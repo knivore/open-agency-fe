@@ -2,6 +2,7 @@ export const queryKeys = {
   backendAgents: () => ['backendAgents'] as const,
   backendAgentDefinitions: () => ['backendAgents', 'definitions'] as const,
   backendAgentCatalog: () => ['backendAgents', 'catalog'] as const,
+  backendAgentMarkdownLibrary: () => ['backendAgents', 'markdownLibrary'] as const,
   backendMainAgent: () => ['backendMainAgent'] as const,
   backendMainAgentMonitor: () => ['backendMainAgentMonitor'] as const,
   backendGoals: (filters: Record<string, unknown> = {}) => ['backendGoals', filters] as const,

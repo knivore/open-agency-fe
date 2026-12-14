@@ -13,6 +13,7 @@ import {
   Database,
   CircleHelp,
   CircleUserRound,
+  Code2,
   LayoutDashboard,
   Menu,
   MessagesSquare,
@@ -85,6 +86,12 @@ const navSections: NavSection[] = [
     title: 'Build',
     description: 'Configure agents, workflows, models, and capabilities',
     items: [
+      {
+        name: 'Coding',
+        path: '/coding',
+        icon: Code2,
+        description: 'Work on local repositories with the main agent',
+      },
       {
         name: 'Workflows',
         path: '/workflows',

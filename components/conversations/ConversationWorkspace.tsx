@@ -1,5 +1,8 @@
 'use client';
 
+import CodingEvidencePanel from '@/components/conversations/CodingEvidencePanel';
+import type { CodingMode, CodingProject } from '@/components/conversations/CodingWorkspace';
+
 import WorkspaceSearch from '@/components/app-shell/WorkspaceSearch';
 import { Textarea } from '@/components/library/shadcn/textarea';
 import { NativeSelect } from '@/components/library/shadcn/select';
@@ -263,6 +266,12 @@ const defaultAssistantPromptSuggestions: AssistantPromptSuggestion[] = [
     label: 'Draft a handoff',
     prompt: 'Draft a compact handoff for this conversation.',
   },
+];
+
+const codingPromptSuggestions: AssistantPromptSuggestion[] = [
+  { id: 'git-review', label: 'Review changes', prompt: 'Inspect the working tree and summarize the Git diff. Keep the inspection read-only.' },
+  { id: 'plan-fix', label: 'Plan a fix', prompt: 'Inspect the relevant code and tests and propose a plan. Keep the working tree read-only. The issue is: ' },
+  { id: 'targeted-tests', label: 'Run targeted tests', prompt: 'Find and run the relevant project tests for the current change, then report the actual outcome.' },
 ];
 
 const defaultCompactForm: CompactFormState = {
@@ -3414,11 +3423,13 @@ function ConversationContextUsageMeter({
 
 function AssistantEmptyState({
                                mainAgentName,
+                               coding,
                                contextLabel,
                                suggestions,
                                onSelectPrompt,
                              }: {
   mainAgentName: string;
+  coding?: boolean;
   contextLabel?: string;
   suggestions: AssistantPromptSuggestion[];
   onSelectPrompt: (prompt: string) => void;
@@ -3435,10 +3446,12 @@ function AssistantEmptyState({
           className="absolute -right-1 -top-1 h-4 w-4 rounded-full border-2 border-white bg-emerald-400"/>
       </div>
       <h2 className="mt-5 text-2xl font-semibold text-slate-950 dark:text-slate-100">
-        {contextLabel ? `What should we do with ${contextLabel}?` : 'What should we work on?'}
+        {coding ? 'What should we work on in this repo?' : contextLabel ? `What should we do with ${contextLabel}?` : 'What should we work on?'}
       </h2>
       <p className="mt-2 max-w-xl text-sm leading-6 text-slate-500 dark:text-slate-400">
-        {contextLabel
+        {coding
+          ? `${mainAgentName} can inspect the repo, make a focused change, and verify it. Commands go through review.`
+          : contextLabel
           ? `${mainAgentName} can use the current page context. Suggestions only fill the composer so you can review them before sending.`
           : `${mainAgentName} is your main agent. It can help set up workflows, review runs, and decide what to do next.`}
       </p>
@@ -4092,6 +4105,7 @@ function ConversationActivityPanel({
 }
 
 interface ConversationWorkspaceProps {
+  codingWorkspace?: { project: CodingProject; mode: CodingMode };
   interfaceMode?: InterfaceMode;
   voiceFirst?: boolean;
   mode?: 'page' | 'popup';
@@ -4465,12 +4479,17 @@ export default function ConversationWorkspace({
                                                 voiceRoutes = [],
                                                 companion,
                                                 contextMetadata,
+                                                codingWorkspace,
                                                 onOpenFullPage,
                                               }: ConversationWorkspaceProps) {
   const {data: session} = useSession();
   const router = useRouter();
   const queryClient = useQueryClient();
   const user = session?.user as AuthUser | undefined;
+  const codingProject = codingWorkspace?.project;
+  const activeConversationKey = codingProject
+    ? `${ACTIVE_CONVERSATION_STORAGE_KEY}.coding.${user?.id ?? 'session'}.${codingProject}`
+    : ACTIVE_CONVERSATION_STORAGE_KEY;
   const [conversation, setConversation] = useState<Conversation | null>(null);
   const [messages, setMessages] = useState<ConversationMessage[]>([]);
   const [approvals, setApprovals] = useState<Record<string, ApprovalRequest>>({});
@@ -4490,7 +4509,7 @@ export default function ConversationWorkspace({
   const [input, setInput] = useState(() =>
     typeof window === 'undefined'
       ? ''
-      : (window.localStorage.getItem(DRAFT_INPUT_STORAGE_KEY) ?? '')
+      : (codingProject ? '' : window.localStorage.getItem(DRAFT_INPUT_STORAGE_KEY) ?? '')
   );
   const [selectedGoalId, setSelectedGoalId] = useState<string | null>(null);
   const [selectedGoalSummary, setSelectedGoalSummary] = useState<GoalOperatorSummary | null>(null);
@@ -4703,18 +4722,21 @@ export default function ConversationWorkspace({
   const currentContext = currentContextMetadata();
   const currentAssistantPageTarget = assistantPageTarget(currentContext);
   const contextualPromptSuggestions = assistantContextPromptSuggestions(currentContext);
-  const visiblePromptSuggestions =
-    contextualPromptSuggestions.length > 0
+  const visiblePromptSuggestions = codingProject
+    ? codingPromptSuggestions
+    : contextualPromptSuggestions.length > 0
       ? contextualPromptSuggestions
       : defaultAssistantPromptSuggestions;
   // Normalize to a primitive before using this ID in mutable context-suppression sets.
   const currentWorkflowContextId = String(workflowIdFromAssistantMetadata(currentContext) || '') || null;
   const conversationItems = useMemo(
     () =>
-      [...(conversationsQuery.data?.items ?? [])].sort(
-        (left, right) => new Date(right.updated_at).getTime() - new Date(left.updated_at).getTime()
-      ),
-    [conversationsQuery.data?.items]
+      (conversationsQuery.data?.items ?? [])
+        .filter((item) => codingProject
+          ? item.metadata?.coding_workspace === codingProject
+          : !item.metadata?.coding_workspace)
+        .sort((left, right) => new Date(right.updated_at).getTime() - new Date(left.updated_at).getTime()),
+    [codingProject, conversationsQuery.data?.items]
   );
   const visibleConversationItems = conversationItems.filter(item =>
     (conversationDisplayTitle(item) + ' ' + item.id + ' ' + item.channel_type).toLowerCase().includes(historySearch.trim().toLowerCase()));
@@ -4940,6 +4962,9 @@ export default function ConversationWorkspace({
     // Resolve the parent first so a stale persisted ID does not trigger dependent requests for a
     // resource that no longer exists.
     const storedConversation = await conversationsApi.getConversation(conversationId);
+    if (codingProject && storedConversation.metadata?.coding_workspace !== codingProject) {
+      throw new Error('This session belongs to a different coding project.');
+    }
     const [storedMessages, storedApprovals] = await Promise.all([
       conversationsApi.listMessages(conversationId),
       conversationsApi.listApprovalRequests(conversationId),
@@ -4956,7 +4981,7 @@ export default function ConversationWorkspace({
     setInterruptedPendingTurnKey(null);
     setApprovals(approvalsById(storedApprovalItems));
     setError(null);
-  }, [resetVoiceTurn]);
+  }, [codingProject, resetVoiceTurn]);
 
   const refreshConversationApprovals = useCallback(async (conversationId: string) => {
     try {
@@ -5110,7 +5135,7 @@ export default function ConversationWorkspace({
     }
     initialConversationRestoreRef.current = true;
 
-    window.localStorage.removeItem(DRAFT_INPUT_STORAGE_KEY);
+    if (!codingProject) window.localStorage.removeItem(DRAFT_INPUT_STORAGE_KEY);
 
     // Workflow popup chats should resolve from workflow metadata instead of inheriting the
     // globally active assistant thread from another surface.
@@ -5118,7 +5143,7 @@ export default function ConversationWorkspace({
       return;
     }
 
-    const conversationId = window.localStorage.getItem(ACTIVE_CONVERSATION_STORAGE_KEY);
+    const conversationId = window.localStorage.getItem(activeConversationKey);
     if (!conversationId) {
       return;
     }
@@ -5130,10 +5155,10 @@ export default function ConversationWorkspace({
         if (!isMissingConversationError(loadError)) {
           console.error('Failed to restore active conversation', loadError);
         }
-        window.localStorage.removeItem(ACTIVE_CONVERSATION_STORAGE_KEY);
+        window.localStorage.removeItem(activeConversationKey);
       }
     })();
-  }, [currentWorkflowContextId, isPopup, loadConversationThread]);
+  }, [activeConversationKey, codingProject, currentWorkflowContextId, isPopup, loadConversationThread]);
 
   useEffect(() => {
     if (typeof window === 'undefined') {
@@ -5141,12 +5166,12 @@ export default function ConversationWorkspace({
     }
 
     if (!conversation?.id) {
-      window.localStorage.removeItem(ACTIVE_CONVERSATION_STORAGE_KEY);
+      window.localStorage.removeItem(activeConversationKey);
       return;
     }
 
-    window.localStorage.setItem(ACTIVE_CONVERSATION_STORAGE_KEY, conversation.id);
-  }, [conversation?.id]);
+    window.localStorage.setItem(activeConversationKey, conversation.id);
+  }, [activeConversationKey, conversation?.id]);
 
   useEffect(() => {
     if (
@@ -5354,6 +5379,7 @@ export default function ConversationWorkspace({
       metadata: {
         surface: 'assistant',
         ...currentContext,
+        ...(codingProject ? {coding_workspace: codingProject} : {}),
         ...(currentWorkflowContextId ? {workflow_id: currentWorkflowContextId} : {}),
       },
     });
@@ -5386,9 +5412,9 @@ export default function ConversationWorkspace({
     setCompactError(null);
     setHistoryOpen(false);
     if (typeof window !== 'undefined') {
-      window.localStorage.removeItem(ACTIVE_CONVERSATION_STORAGE_KEY);
+      window.localStorage.removeItem(activeConversationKey);
     }
-  }, [currentWorkflowContextId, resetVoiceTurn]);
+  }, [activeConversationKey, currentWorkflowContextId, resetVoiceTurn]);
 
   useEffect(() => {
     if (
@@ -5821,10 +5847,10 @@ export default function ConversationWorkspace({
     window.requestAnimationFrame(() => messageInputRef.current?.focus());
   }
 
-  function playSavedVoiceMessage(message: ConversationMessage) {
+  function playSavedVoiceMessage(message: ConversationMessage, mode?: 'spell') {
     spokenVoiceItemsRef.current.add(message.id);
     playingVoiceProgressRef.current = false;
-    void playOnClick(message.conversation_id, message.id);
+    void playOnClick(message.conversation_id, message.id, mode);
   }
 
   function selectPromptSuggestion(prompt: string) {
@@ -5881,6 +5907,7 @@ export default function ConversationWorkspace({
         try {
           const targetConversation = await ensureConversation();
           const messageMetadata = currentContextMetadata();
+          if (codingWorkspace) messageMetadata.coding_mode = codingWorkspace.mode;
           const personaMentions = personaMentionsFromText(trimmed, invokablePersonas);
           if (personaMentions.length > 0) {
             messageMetadata.persona_mentions = personaMentions;
@@ -6197,6 +6224,16 @@ export default function ConversationWorkspace({
     : voiceSubmitting || playback === 'loading' || (managedTurn && !voiceRetry) ? 'working'
     : live === 'standby' ? 'standby' : live === 'listening' ? 'listening' : 'idle';
 
+  // Match the short word limit enforced on the saved message by the speech endpoint.
+  const replyText = voiceReply?.plain_text?.trim() ?? '';
+  const spellButton = voiceReply?.message_type === 'assistant_text' && playback === 'idle' &&
+    replyText.length <= 24 && /^[a-z]+(?: [a-z]+)*[.!?]?$/i.test(replyText) &&
+    replyText.replace(/[.!?]$/, '').length >= 2 ? (
+    <Button type="button" variant="ghost" size={voiceFirst ? 'default' : 'sm'}
+            onClick={() => playSavedVoiceMessage(voiceReply, 'spell')}>
+      Spell reply
+    </Button>
+  ) : null;
   // Link only resources named by structured results in this turn. A sentence
   // in a transcript isn't evidence of a run or permission to perform an action.
   const voiceLinks: VoiceLink[] = [];
@@ -6284,6 +6321,7 @@ export default function ConversationWorkspace({
               {playback === 'idle' ? 'Play reply' : 'Stop playback'}
             </Button>
           )}
+          {spellButton}
           {voiceSettings.spoken && <Button variant="ghost" onClick={toggleMute}>
             {muted ? 'Unmute voice replies' : 'Mute voice replies'}
           </Button>}
@@ -6482,6 +6520,7 @@ export default function ConversationWorkspace({
         {messages.length === 0 ? (
           <AssistantEmptyState
             mainAgentName={mainAgentName}
+            coding={Boolean(codingProject)}
             contextLabel={isPopup ? currentAssistantPageTarget?.label : undefined}
             suggestions={visiblePromptSuggestions}
             onSelectPrompt={selectPromptSuggestion}
@@ -6988,6 +7027,7 @@ export default function ConversationWorkspace({
                   {playback === 'idle' ? 'Play reply' : 'Stop playback'}
                 </Button>
               ) : null}
+              {spellButton}
               <Button type="button" variant="ghost" size="sm" onClick={toggleMute} className={voiceFirst ? 'min-h-11' : undefined}>
                 {muted ? 'Unmute voice replies' : 'Mute voice replies'}
               </Button>
@@ -7232,7 +7272,11 @@ export default function ConversationWorkspace({
           {conversationShell}
         </div>
       ) : <div
-        className="flex h-[calc(100dvh-7.5rem)] min-h-0 overflow-hidden rounded-xl border border-border bg-card md:h-[calc(100dvh-8.5rem)]">
+        className={`flex min-h-0 overflow-hidden rounded-xl border border-border bg-card ${
+          codingProject
+            ? 'h-[max(28rem,calc(100dvh-14rem))]'
+            : 'h-[calc(100dvh-7.5rem)] md:h-[calc(100dvh-8.5rem)]'
+        }`}>
         <aside
           className={`relative hidden shrink-0 overflow-visible border-r border-border bg-card transition-[width,border-color] duration-300 ease-out md:block ${
             desktopHistoryOpen ? 'w-80' : 'w-0 border-r-transparent'
@@ -7267,7 +7311,20 @@ export default function ConversationWorkspace({
             <TooltipContent>Open history sidebar</TooltipContent>
           </Tooltip>
         </TooltipProvider>
-        <div className="flex min-w-0 flex-1 flex-col">{conversationShell}</div>
+        <div className="flex min-w-0 flex-1 flex-col">
+          {codingProject && (
+            <details className="shrink-0 border-b border-border xl:hidden">
+              <summary className="cursor-pointer px-4 py-2 text-sm font-medium">Run evidence</summary>
+              <CodingEvidencePanel messages={messages} compact />
+            </details>
+          )}
+          {conversationShell}
+        </div>
+        {codingProject && (
+          <aside className="hidden w-80 shrink-0 overflow-hidden border-l border-border xl:block 2xl:w-96">
+            <CodingEvidencePanel messages={messages} />
+          </aside>
+        )}
         <aside
           id="conversation-files-drawer"
           className={`relative hidden shrink-0 overflow-hidden border-l border-border bg-card transition-[width,border-color] duration-300 ease-out md:block ${

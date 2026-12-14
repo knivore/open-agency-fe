@@ -218,10 +218,11 @@ export const conversationsApi = {
     );
   },
   async getMessageSpeech(conversationId: string, messageId: string, signal: AbortSignal,
-    progress?: ConversationVoiceProgress, format: 'pcm' | 'file' = 'pcm') {
+    mode?: ConversationVoiceProgress | 'spell', format: 'pcm' | 'file' = 'pcm') {
+    const purpose = mode === 'spell' ? {spell: true} : {progress: mode};
     const response = await agencyApiClient.get<Response>(
       `${backendRoutes.conversations.messages(conversationId)}/${encodePathSegment(messageId)}/speech`,
-      {responseType: 'raw', signal, query: {format, progress, verify_completion: format === 'pcm' || undefined},
+      {responseType: 'raw', signal, query: {format, ...purpose, verify_completion: format === 'pcm' || undefined},
         timeoutMs: CONVERSATION_LLM_REQUEST_TIMEOUT_MS}
     );
     if (!response.headers.get('content-type')?.startsWith('audio/')) {

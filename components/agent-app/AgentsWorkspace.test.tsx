@@ -24,6 +24,7 @@ const {
 } = vi.hoisted(() => ({
   agentsApi: {
     listAgentCatalog: vi.fn(),
+    getMarkdownLibrary: vi.fn(),
     createAgent: vi.fn(),
     updateAgent: vi.fn(),
     deleteAgent: vi.fn(),
@@ -167,6 +168,7 @@ function openToolAssignment() {
 describe('AgentsWorkspace', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    agentsApi.getMarkdownLibrary.mockResolvedValue({items: []});
 
     agentsApi.listAgentCatalog.mockResolvedValue([
       {
@@ -655,6 +657,27 @@ describe('AgentsWorkspace', () => {
         handoff_agent_ids: [],
       });
     });
+  });
+
+  it('shows Markdown formats and skills in the import dialog', async () => {
+    agentsApi.getMarkdownLibrary.mockResolvedValueOnce({
+      items: [{id: 'agents_md', label: 'AGENTS.md', description: 'Project instructions.'}],
+      bundled_skills: [{name: 'workflow-readback', description: 'Verify the saved workflow.'}],
+      community_skills: [{
+        name: 'Vercel React Best Practices',
+        description: 'React performance guidance.',
+        url: 'https://www.skills.sh/vercel-labs/agent-skills/vercel-react-best-practices',
+      }],
+    });
+    renderWorkspace();
+    fireEvent.click(await screen.findByRole('button', {name: 'Import agent'}));
+    fireEvent.click(screen.getByText('Markdown library'));
+    expect(await screen.findByText('AGENTS.md')).toBeInTheDocument();
+    expect(screen.getByText('workflow-readback')).toBeInTheDocument();
+    expect(screen.getByRole('link', {name: 'Vercel React Best Practices'})).toHaveAttribute(
+      'href', 'https://www.skills.sh/vercel-labs/agent-skills/vercel-react-best-practices'
+    );
+    expect(agentsApi.previewAgentImport).not.toHaveBeenCalled();
   });
 
   it('previews and commits a pasted Markdown agent import', async () => {

@@ -280,6 +280,14 @@ function ImportAgentCard({
   const [approvedHandoffIds, setApprovedHandoffIds] = useState<string[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [isPending, startTransition] = useTransition();
+  const markdownLibrary = useQuery({
+    queryKey: queryKeys.backendAgentMarkdownLibrary(),
+    queryFn: () => agentsApi.getMarkdownLibrary(),
+    enabled: isOpen,
+  });
+  const markdownFormats = markdownLibrary.data?.items.filter(
+    ({ id }) => id === 'agents_md' || id === 'skill_md'
+  );
   const proposal = proposals[selectedProposalIndex] ?? null;
   const safeBatchProposals = proposals.filter((item) => !proposalRequiresIndividualReview(item));
   const riskyBatchProposals = proposals.filter(proposalRequiresIndividualReview);
@@ -506,6 +514,46 @@ function ImportAgentCard({
             icon={<Upload className="size-4" aria-hidden="true" />}
             contentClassName="flex flex-col gap-4"
           >
+            <details className="rounded-md border p-3">
+              <summary className="cursor-pointer text-sm font-medium">Markdown library</summary>
+              {markdownLibrary.isPending ? (
+                <p className="mt-2 text-sm text-muted-foreground">Loading Markdown library…</p>
+              ) : markdownLibrary.isError ? (
+                <p className="mt-2 text-sm text-muted-foreground">The Markdown library is unavailable.</p>
+              ) : (
+                <div className="mt-3 space-y-4 text-sm">
+                  <ul className="space-y-2">
+                    {markdownFormats?.map(({ id, label, description }) => (
+                      <li key={id}><strong>{label}</strong> · {description}</li>
+                    ))}
+                  </ul>
+                  {markdownLibrary.data?.bundled_skills?.length ? (
+                    <div>
+                      <p className="font-medium">Bundled skills</p>
+                      <ul className="mt-1 space-y-2 text-muted-foreground">
+                        {markdownLibrary.data.bundled_skills.map(({ name, description }) => (
+                          <li key={name}><strong>{name}</strong> · {description}</li>
+                        ))}
+                      </ul>
+                    </div>
+                  ) : null}
+                  {markdownLibrary.data?.community_skills?.length ? (
+                    <div>
+                      <p className="font-medium">Community skills to review</p>
+                      <ul className="mt-1 space-y-2 text-muted-foreground">
+                        {markdownLibrary.data.community_skills.map(({ name, description, url }) => (
+                          <li key={url}>
+                            <a href={url} target="_blank" rel="noreferrer" className="text-foreground underline">
+                              {name}
+                            </a>{' '}· {description}
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                  ) : null}
+                </div>
+              )}
+            </details>
             <div className="grid gap-2 sm:grid-cols-3">
               {(['paste', 'file', 'url'] as const).map((mode) => (
                 <Button

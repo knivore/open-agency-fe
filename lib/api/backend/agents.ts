@@ -64,6 +64,13 @@ export const agentsApi = {
     const response = await this.listAgentExecutions(agentId);
     return response.items.map(toAgentRun);
   },
+  getMarkdownLibrary() {
+    return agencyApiClient.get<{
+      items: Array<{ id: string; label: string; description: string }>;
+      bundled_skills?: Array<{ name: string; description: string }>;
+      community_skills?: Array<{ name: string; description: string; url: string }>;
+    }>(backendRoutes.agents.importFormats());
+  },
   previewAgentImport(payload: AgentImportPreviewPayload) {
     return agencyApiClient.post<AgentImportProposal>(backendRoutes.agents.importPreview(), {
       markdown_text: payload.markdownText,

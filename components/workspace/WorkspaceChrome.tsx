@@ -25,7 +25,7 @@ const home = {
   description: 'Overview, runs and reviews',
 };
 const shortcuts = ['/workflows', '/agents', '/runs', '/goals', '/memory-graph', '/integrations'];
-const everyday = ['/workflows', '/runs', monitorPath, '/profile', '/help/faq', '/assistant'];
+const everyday = ['/coding', '/workflows', '/runs', monitorPath, '/profile', '/help/faq', '/assistant'];
 const productivity = [
   ...everyday,
   '/agents',

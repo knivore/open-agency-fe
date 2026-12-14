@@ -459,7 +459,8 @@ export function useConversationVoice(microphoneId = '', spokenReplies = true) {
     }
   }
 
-  const play = useCallback(async (conversationId: string, messageId: string, progress?: ConversationVoiceProgress) => {
+  const play = useCallback(async (conversationId: string, messageId: string, mode?: ConversationVoiceProgress | 'spell') => {
+    const progress = mode && mode !== 'spell';
     releasePlayback();
     if (!progress) setPlaybackError(null);
     const request = new AbortController();
@@ -472,8 +473,8 @@ export function useConversationVoice(microphoneId = '', spokenReplies = true) {
         if (!progress) setPlaybackError('Select Play reply to enable sound in this browser.');
         return;
       }
-      let response = progress
-        ? await conversationsApi.getMessageSpeech(conversationId, messageId, request.signal, progress)
+      let response = mode
+        ? await conversationsApi.getMessageSpeech(conversationId, messageId, request.signal, mode)
         : await conversationsApi.getMessageSpeech(conversationId, messageId, request.signal);
       const schedule = (buffer: AudioBuffer, start = 0) => {
         if (request.signal.aborted) return;
@@ -502,7 +503,7 @@ export function useConversationVoice(microphoneId = '', spokenReplies = true) {
           if (request.signal.aborted) return;
           clearSpeechSources();
           setPlayback('loading');
-          response = await conversationsApi.getMessageSpeech(conversationId, messageId, request.signal, progress, 'file');
+          response = await conversationsApi.getMessageSpeech(conversationId, messageId, request.signal, mode, 'file');
         }
       }
       const buffer = await context.decodeAudioData(await response.arrayBuffer());
@@ -523,7 +524,7 @@ export function useConversationVoice(microphoneId = '', spokenReplies = true) {
     }
   }, [clearSpeechSources, releasePlayback]);
 
-  async function playOnClick(conversationId: string, messageId: string) {
+  async function playOnClick(conversationId: string, messageId: string, mode?: 'spell') {
     preparePlayback();
     try {
       await audioContext.current?.resume();
@@ -531,7 +532,7 @@ export function useConversationVoice(microphoneId = '', spokenReplies = true) {
       setPlaybackError('Could not enable sound in this browser. You can still read the reply.');
       return;
     }
-    await play(conversationId, messageId);
+    await play(conversationId, messageId, mode);
   }
 
   function toggleMute() {

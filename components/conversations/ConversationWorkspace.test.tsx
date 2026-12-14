@@ -3165,9 +3165,11 @@ describe('ConversationWorkspace', () => {
   });
 
   it.each([
-    {surface: 'chat', voiceFirst: false},
-    {surface: 'Voice options', voiceFirst: true},
-  ])('stops an open PCM reply from $surface without fetching a file retry', async ({voiceFirst}) => {
+    {surface: 'chat', voiceFirst: false, spell: false},
+    {surface: 'Voice options', voiceFirst: true, spell: false},
+    {surface: 'chat spelling', voiceFirst: false, spell: true},
+    {surface: 'Voice options spelling', voiceFirst: true, spell: true},
+  ])('stops an open PCM reply from $surface without fetching a file retry', async ({voiceFirst, spell}) => {
     const message = {id: 'voice-stop-input', conversation_id: 'conversation-1', role: 'user', message_type: 'user_text',
       plain_text: 'Read the saved reply', metadata: {input_modality: 'voice'}, created_at: '2026-05-06T00:00:03.000Z'};
     const reply = {...message, id: 'voice-stop-reply', role: 'assistant', message_type: 'assistant_text',
@@ -3192,13 +3194,15 @@ describe('ConversationWorkspace', () => {
     }}));
     renderConversationWorkspace({voiceFirst});
     if (voiceFirst) fireEvent.click(screen.getByLabelText('Voice options'));
-    fireEvent.click(await screen.findByRole('button', {name: 'Play reply'}));
+    fireEvent.click(await screen.findByRole('button', {name: spell ? 'Spell reply' : 'Play reply'}));
     await waitFor(() => expect(start).toHaveBeenCalledTimes(1));
     fireEvent.click(screen.getByRole('button', {name: 'Stop playback'}));
     await waitFor(() => expect(cancel).toHaveBeenCalledTimes(1));
     expect(stop).toHaveBeenCalledTimes(1);
     expect(screen.getByRole('button', {name: 'Play reply'})).toBeVisible();
-    expect(conversationsApi.getMessageSpeech).toHaveBeenCalledExactlyOnceWith('conversation-1', reply.id, expect.any(AbortSignal));
+    expect(conversationsApi.getMessageSpeech).toHaveBeenCalledExactlyOnceWith(
+      'conversation-1', reply.id, expect.any(AbortSignal), ...(spell ? ['spell'] : []));
+    expect(conversationsApi.postAudioMessage).not.toHaveBeenCalled();
   });
 
   it('replaces a spoken progress request with scoped workflow queue and completion notices', async () => {
