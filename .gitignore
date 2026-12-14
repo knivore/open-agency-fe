@@ -46,4 +46,5 @@ venv/
 !/docs/workflow-monitoring.md
 !/docs/workflow-runtime-governance.md
 /test-results/
-/public/agency/wake/
+/public/agency/wake/*
+!/public/agency/wake/.gitkeep
