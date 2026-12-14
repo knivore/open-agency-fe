@@ -11,6 +11,8 @@ import { cn } from '@/lib/utils';
 
 interface UserAvatarProps {
   isMobile?: boolean;
+  rail?: boolean;
+  alignEnd?: boolean;
 }
 
 const userNavigation = [
@@ -99,7 +101,7 @@ function MobileUserMenu() {
   );
 }
 
-function DesktopUserMenu() {
+function DesktopUserMenu({ rail, alignEnd }: UserAvatarProps) {
   const { data: session } = useSession();
   const user = session?.user;
 
@@ -119,7 +121,16 @@ function DesktopUserMenu() {
         leaveFrom="transform opacity-100 scale-100"
         leaveTo="transform opacity-0 scale-95"
       >
-        <MenuItems className="absolute right-0 z-50 mt-2 w-64 origin-top-right overflow-hidden rounded-xl border border-(--agency-shell-border) bg-(--agency-shell-panel-strong) p-1.5 text-(--agency-shell-text) shadow-xl backdrop-blur-xl focus:outline-none">
+        <MenuItems
+          className={cn(
+            rail
+              ? alignEnd
+                ? 'bottom-full right-0 mb-2 origin-bottom-right'
+                : 'bottom-full left-0 mb-2 origin-bottom-left'
+              : 'right-0 mt-2 origin-top-right',
+            'absolute z-50 w-64 overflow-hidden rounded-xl border border-(--agency-shell-border) bg-(--agency-shell-panel-strong) p-1.5 text-(--agency-shell-text) shadow-xl backdrop-blur-xl focus:outline-none'
+          )}
+        >
           <div className="px-3 py-2.5">
             <p className="truncate text-sm font-medium">{user?.name || 'Guest User'}</p>
             <p className="truncate text-xs text-(--agency-shell-muted)">
@@ -172,6 +183,6 @@ function DesktopUserMenu() {
   );
 }
 
-export default function UserAvatar({ isMobile = false }: UserAvatarProps) {
-  return isMobile ? <MobileUserMenu /> : <DesktopUserMenu />;
+export default function UserAvatar({ isMobile = false, rail, alignEnd }: UserAvatarProps) {
+  return isMobile ? <MobileUserMenu /> : <DesktopUserMenu rail={rail} alignEnd={alignEnd} />;
 }

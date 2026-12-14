@@ -79,6 +79,22 @@ describe('persisted assistant turn control', () => {
       message_type: 'assistant_text'
     }], 'origin')).toBe(true);
   });
+
+  it('keeps a model turn pending while a workflow from its tool call queues or finishes', () => {
+    const origin = user('origin', '2026-10-03T13:30:00Z');
+    const queued: ConversationMessage = {
+      id: 'queued', conversation_id: 'chat', role: 'system', message_type: 'execution_started',
+      content: {status: 'queued'}, metadata: {turn_id: 'turn:origin', turn_handoff: false},
+      created_at: '2026-10-03T13:31:00Z',
+    };
+    const completed: ConversationMessage = {
+      ...queued, id: 'completed', message_type: 'execution_completed', content: {status: 'completed'},
+    };
+    expect(hasTerminalAssistantTurnMessageAfterCursor([origin, queued, completed], origin.id)).toBe(false);
+    expect(hasTerminalAssistantTurnMessageAfterCursor([origin, {
+      ...queued, metadata: {...queued.metadata, turn_handoff: true},
+    }], origin.id)).toBe(true);
+  });
 });
 
 

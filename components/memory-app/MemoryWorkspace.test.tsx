@@ -1,6 +1,6 @@
 import type { HTMLAttributes, ReactNode } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import MemoryWorkspace from '@/components/memory-app/MemoryWorkspace';
 import type { MemoryCatalogResponse, MemoryRecord } from '@/types/memory';
@@ -33,13 +33,17 @@ const {
     backfillDailySummaries: vi.fn(),
     backfillEmbeddings: vi.fn(),
     createMemory: vi.fn(),
+    decideLearningCandidate: vi.fn(),
     deleteDocumentMemories: vi.fn(),
     deleteMemory: vi.fn(),
     deleteMemoryExclusion: vi.fn(),
     listMemories: vi.fn(),
+    listLearningCandidates: vi.fn(),
+    controlWorkspaceDailyReview: vi.fn(),
     listMemoryCatalog: vi.fn(),
     runDailySummaries: vi.fn(),
     updateMemory: vi.fn(),
+    workspaceDailyReview: vi.fn(),
   },
   pushMock: vi.fn(),
   toast: {
@@ -156,6 +160,190 @@ vi.mock('@/components/library/shadcn/badge', () => ({
     <span {...props}>{children}</span>
   ),
 }));
+
+beforeEach(() => {
+  vi.clearAllMocks();
+});
+
+it('stops and resumes an owner workspace receipt while retaining its existing suggestions', async () => {
+  usersApi.getCurrentUser.mockResolvedValue({ id: 'review-owner', email: 'owner@example.test', roles: [] });
+  agentsApi.listAgents.mockResolvedValue({ items: [] });
+  conversationsApi.listConversations.mockResolvedValue({ items: [] });
+  workflowsApi.listWorkflows.mockResolvedValue({ items: [] });
+  memoriesApi.listMemories.mockResolvedValue({ items: [] });
+  memoriesApi.listMemoryCatalog.mockResolvedValue(catalogResponse);
+  const receipt = {
+    target_date: '2026-12-12',
+    timezone: 'UTC',
+    page_budget: 1,
+    items: [{
+      workspace_id: 'Shipping',
+      queued_conversations: 2,
+      stopped: false,
+      running: true,
+      sources: [{
+        conversation_id: 'shipping-a',
+        title: 'Delivery briefing',
+        summary_id: 'shipping-day',
+        messages: { scanned: 16, pending: true },
+        workflows: { scanned: 1, pending: false, findings_scanned: 1 },
+        goal_monitor: { scanned: 4, pending: true },
+        standalone_workflows: { scanned: 1, pending: false },
+        pending_suggestions: 1,
+      }],
+    }],
+  };
+  memoriesApi.workspaceDailyReview.mockResolvedValue(receipt);
+  memoriesApi.controlWorkspaceDailyReview.mockImplementation(async ({ stopped }) => {
+    memoriesApi.workspaceDailyReview.mockResolvedValue({
+      ...receipt,
+      items: [{ ...receipt.items[0], stopped, running: !stopped }],
+    });
+    return { stopped, revision: stopped ? 1 : 2 };
+  });
+  memoriesApi.listLearningCandidates.mockResolvedValue({ items: [] });
+  renderWorkspace();
+
+  expect(memoriesApi.workspaceDailyReview).not.toHaveBeenCalled();
+  fireEvent.click(await screen.findByRole('button', { name: 'Workspace learning review' }));
+  expect(await screen.findByRole('heading', { name: 'Shipping' })).toBeVisible();
+  expect(screen.getByText('Conversations queued for another pass (2)')).toBeVisible();
+  expect(screen.getByText('Conversation events scanned (16) · More queued')).toBeVisible();
+  expect(screen.getByText('Workflow records scanned (1) · Monitor observations (1)')).toBeVisible();
+  expect(screen.getByText('Goal observations scanned (4) · More queued')).toBeVisible();
+  expect(screen.getByText('Standalone workflow records scanned (1)')).toBeVisible();
+  fireEvent.click(screen.getByRole('button', { name: 'Stop review' }));
+  expect(await screen.findByText('Review stopped')).toBeVisible();
+  expect(memoriesApi.controlWorkspaceDailyReview).toHaveBeenCalledWith({
+    workspace_id: 'Shipping', target_date: '2026-12-12', stopped: true,
+  });
+  fireEvent.click(screen.getByRole('button', { name: 'Resume review' }));
+  expect(await screen.findByText('Review running')).toBeVisible();
+  expect(memoriesApi.controlWorkspaceDailyReview).toHaveBeenCalledWith({
+    workspace_id: 'Shipping', target_date: '2026-12-12', stopped: false,
+  });
+  fireEvent.click(screen.getByRole('button', { name: 'Review learning suggestions' }));
+  await waitFor(() => expect(memoriesApi.listLearningCandidates).toHaveBeenCalledWith('shipping-day'));
+});
+
+it('opens suggestions from a goal monitor receipt without a conversation', async () => {
+  usersApi.getCurrentUser.mockResolvedValue({ id: 'review-owner', email: 'owner@example.test', roles: [] });
+  agentsApi.listAgents.mockResolvedValue({ items: [] });
+  conversationsApi.listConversations.mockResolvedValue({ items: [] });
+  workflowsApi.listWorkflows.mockResolvedValue({ items: [] });
+  memoriesApi.listMemories.mockResolvedValue({ items: [] });
+  memoriesApi.listMemoryCatalog.mockResolvedValue(catalogResponse);
+  memoriesApi.workspaceDailyReview.mockResolvedValue({
+    target_date: '2026-12-12', timezone: 'UTC', page_budget: 1,
+    items: [{
+      workspace_id: 'Operations', sources: [], queued_conversations: 0, stopped: false, running: false,
+      goal_monitor: { summary_id: 'workspace-goals-review', scanned: 5, pending: false, pending_suggestions: 1 },
+    }],
+  });
+  memoriesApi.listLearningCandidates.mockResolvedValue({ items: [] });
+  renderWorkspace();
+
+  fireEvent.click(await screen.findByRole('button', { name: 'Workspace learning review' }));
+  expect(await screen.findByText('Goal monitor', { exact: true })).toBeVisible();
+  expect(screen.getByText('Goal observations scanned (5)')).toBeVisible();
+  expect(screen.queryByText(/Conversation events scanned/)).toBeNull();
+  fireEvent.click(screen.getByRole('button', { name: 'Review learning suggestions' }));
+  await waitFor(() => expect(memoriesApi.listLearningCandidates).toHaveBeenCalledWith('workspace-goals-review'));
+});
+
+it('loads owner learning evidence on demand and submits the exact reviewed version', async () => {
+  const summary = {
+    id: 'day-1',
+    scope: 'conversation',
+    memory_type: 'daily_summary',
+    created_by_user_id: 'review-owner',
+    content: 'Daily learning reviewed one message.',
+    metadata: { learning_review: { status: 'pending_review' } },
+    tags: [],
+    sensitive: false,
+  };
+  const candidate = {
+    id: 'suggestion-1',
+    kind: 'memory',
+    status: 'pending_review',
+    version: 'a'.repeat(64),
+    proposed_change: 'Use Launch Beacon as the rollout heading.',
+    validation: 'Verify the heading in a fresh conversation.',
+    evidence: [{ id: 'spoken-source', text: 'For future rollouts, please call the checklist Launch Beacon.' }],
+    can_save: true,
+    can_dismiss: true,
+    revises_candidate_ids: ['original-suggestion'],
+  };
+  const original = {
+    ...candidate,
+    id: 'original-suggestion',
+    status: 'superseded',
+    proposed_change: 'Use Cedar as the rollout heading.',
+    evidence: [],
+    revises_candidate_ids: [],
+    can_save: false,
+    can_dismiss: false,
+  };
+  usersApi.getCurrentUser.mockResolvedValue({ id: 'review-owner', email: 'review@example.test', roles: [] });
+  agentsApi.listAgents.mockResolvedValue({ items: [] });
+  conversationsApi.listConversations.mockResolvedValue({ items: [] });
+  workflowsApi.listWorkflows.mockResolvedValue({ items: [] });
+  memoriesApi.listMemories.mockResolvedValue({ items: [summary] });
+  memoriesApi.listMemoryCatalog.mockResolvedValue(catalogResponse);
+  const lesson = {
+    ...candidate,
+    id: 'workflow-lesson',
+    kind: 'lesson',
+    proposed_change: 'Check why the workflow is waiting for approval.',
+    evidence: [{
+      id: 'execution:inventory-a',
+      workflow_id: 'inventory',
+      execution_id: 'inventory-a',
+      type: 'workflow_finding',
+      monitor_finding: { id: 'finding-a', category: 'approval_stall', severity: 'high', recorded_at: '2026-12-12T10:00:00Z' },
+    }, {
+      id: 'goal-monitor:goal-a-observation',
+      type: 'goal_finding',
+      goal_id: 'dispatch-goal',
+      category: 'stalled_goal',
+      severity: 'medium',
+    }],
+    can_save: false,
+  };
+  const workflow_progress = { scanned: 1, pending: true, findings_scanned: 1 };
+  const message_progress = { scanned: 16, pending: true };
+  memoriesApi.listLearningCandidates.mockResolvedValue({ items: [candidate, original, lesson], workflow_progress, message_progress });
+  const saved = { ...candidate, status: 'saved', can_save: false, can_dismiss: false, saved_memory_id: 'saved-1' };
+  memoriesApi.decideLearningCandidate.mockImplementation(async () => {
+    memoriesApi.listLearningCandidates.mockResolvedValue({ items: [saved, original, lesson], workflow_progress, message_progress });
+    return saved;
+  });
+
+  renderWorkspace();
+  const review = await screen.findByRole('button', { name: 'Review learning suggestions' });
+  expect(memoriesApi.listLearningCandidates).not.toHaveBeenCalled();
+  fireEvent.click(review);
+  expect(await screen.findByText(candidate.evidence[0].text)).toBeVisible();
+  expect(screen.getByText('Scanned 16 conversation events. More events are queued for review.')).toBeVisible();
+  expect(screen.getByText('Scanned 1 workflow record. Monitor observations (1). More records are queued for review.')).toBeVisible();
+  expect(screen.getByText('Monitor observation · approval stall · high severity')).toBeVisible();
+  expect(screen.getByRole('link', { name: 'View goal' })).toHaveAttribute('href', '/goals/dispatch-goal');
+  expect(screen.getByRole('link', { name: 'View workflow run' })).toHaveAttribute('href', '/runs/inventory-a');
+  const proposal = screen.getByText(candidate.proposed_change, { exact: true }).parentElement;
+  if (!proposal) throw new Error('Learning suggestion card not found');
+  expect(within(proposal).getByText(/Earlier suggestion was.*Cedar/)).toBeVisible();
+  const earlier = screen.getByText(original.proposed_change, { exact: true }).parentElement;
+  if (!earlier) throw new Error('Original suggestion card not found');
+  expect(within(earlier).getByText('Superseded')).toBeVisible();
+  expect(within(earlier).queryByRole('button', { name: 'Save preference' })).toBeNull();
+  fireEvent.click(within(proposal).getByRole('button', { name: 'Save preference' }));
+  expect(await within(proposal).findByText('Saved preference')).toBeVisible();
+  expect(screen.getByText('Scanned 1 workflow record. Monitor observations (1). More records are queued for review.')).toBeVisible();
+  expect(memoriesApi.decideLearningCandidate).toHaveBeenCalledWith('day-1', 'suggestion-1', {
+    decision: 'save',
+    version: candidate.version,
+  });
+});
 
 function renderWorkspace() {
   const queryClient = new QueryClient({
@@ -313,7 +501,6 @@ const catalogResponse: MemoryCatalogResponse = {
 
 describe('MemoryWorkspace', () => {
   beforeEach(() => {
-    vi.clearAllMocks();
     window.localStorage.clear();
     usersApi.getCurrentUser.mockResolvedValue({
       id: 'user-1',

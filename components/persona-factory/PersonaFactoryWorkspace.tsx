@@ -1,5 +1,6 @@
 'use client';
 import WorkspaceSearch from '@/components/app-shell/WorkspaceSearch';
+import LearnedSkillEvaluation from './LearnedSkillEvaluation';
 
 import WorkspaceDirectory from '@/components/app-shell/WorkspaceDirectory';
 import InlineEditActions from '@/components/app-shell/InlineEditActions';
@@ -759,6 +760,10 @@ export default function PersonaFactoryWorkspace({
       ? routeSelectedPersona
       : selectedPersonaState;
   const selectedPersonaId = selectedPersona?.id ?? '';
+  const hasPersonaGraph = Boolean(
+    selectedPersonaId &&
+    !selectedPersona?.metadata?.daily_learning_origin
+  );
   const defaultDetailDraft = {
     description: selectedPersona?.description ?? '',
     name: selectedPersona?.name ?? '',
@@ -832,7 +837,7 @@ export default function PersonaFactoryWorkspace({
       graphContextQuery,
       graphContextPreset
     ),
-    enabled: Boolean(selectedPersonaId),
+    enabled: hasPersonaGraph,
     queryFn: () =>
       personasApi.getGraphContext(selectedPersonaId, {
         query: graphContextQuery.trim() || undefined,
@@ -1573,6 +1578,11 @@ export default function PersonaFactoryWorkspace({
       if (!activeResult?.run.id) {
         throw new Error('Select a persona package before approving.');
       }
+      if (activeResult.persona?.metadata?.daily_learning_origin) {
+        return personasApi.approveRun(activeResult.run.id, {
+          evaluation_id: activeResult.run.distillation_metrics?.skill_evaluation?.id,
+        });
+      }
       return personasApi.approveRun(activeResult.run.id);
     },
     onSuccess: (result) => {
@@ -1708,6 +1718,13 @@ export default function PersonaFactoryWorkspace({
       activePersona?.status === 'published')
   );
   const isPublished = activePersona?.status === 'published';
+  const isLearnedSkill = Boolean(activePersona?.metadata?.daily_learning_origin);
+  const skillEvaluation = activeResult?.run.distillation_metrics?.skill_evaluation;
+  const canApprovePackage =
+    canUsePackage &&
+    (!isLearnedSkill ||
+      (skillEvaluation?.status === 'passed' &&
+        JSON.stringify(parsed.packageValue) === JSON.stringify(activeResult?.run.output_package)));
   const activeLifecycleStep = isPublished
     ? 5
     : packageApproved
@@ -1947,16 +1964,18 @@ export default function PersonaFactoryWorkspace({
               </section>
             ) : null}
 
-            <PersonaGraphContextPanel
-              graphContext={graphContextQueryResult.data}
-              isError={graphContextQueryResult.isError}
-              isLoading={graphContextQueryResult.isLoading || graphContextQueryResult.isFetching}
-              onRefresh={() => void graphContextQueryResult.refetch()}
-              preset={graphContextPreset}
-              query={graphContextQuery}
-              setPreset={setGraphContextPreset}
-              setQuery={setGraphContextQuery}
-            />
+            {hasPersonaGraph ? (
+              <PersonaGraphContextPanel
+                graphContext={graphContextQueryResult.data}
+                isError={graphContextQueryResult.isError}
+                isLoading={graphContextQueryResult.isLoading || graphContextQueryResult.isFetching}
+                onRefresh={() => void graphContextQueryResult.refetch()}
+                preset={graphContextPreset}
+                query={graphContextQuery}
+                setPreset={setGraphContextPreset}
+                setQuery={setGraphContextQuery}
+              />
+            ) : null}
           </div>
         </details>
 
@@ -2277,7 +2296,7 @@ export default function PersonaFactoryWorkspace({
                   />
                   <LifecycleStep
                     index={4}
-                    title="Publish"
+                    title={isLearnedSkill ? 'Approve' : 'Publish'}
                     status={
                       displayedLifecycleStep > 4
                         ? 'done'
@@ -2285,11 +2304,13 @@ export default function PersonaFactoryWorkspace({
                           ? 'active'
                           : 'locked'
                     }
-                    actionLabel={packageApproved ? 'Publish' : 'Approve'}
+                    actionLabel={
+                      packageApproved ? (isLearnedSkill ? 'Approved' : 'Publish') : 'Approve'
+                    }
                     disabled={
                       packageApproved
-                        ? !activeResult || publishMutation.isPending
-                        : !canUsePackage || approveRunMutation.isPending
+                        ? isLearnedSkill || !activeResult || publishMutation.isPending
+                        : !canApprovePackage || approveRunMutation.isPending
                     }
                     onAction={() =>
                       packageApproved ? publishMutation.mutate() : approveRunMutation.mutate()
@@ -2731,24 +2752,61 @@ export default function PersonaFactoryWorkspace({
                           variant="outline"
                           className="w-full justify-start"
                           disabled={
-                            !canUsePackage || packageApproved || approveRunMutation.isPending
+                            !canApprovePackage || packageApproved || approveRunMutation.isPending
                           }
                           onClick={() => approveRunMutation.mutate()}
                         >
                           <CheckCircle2 className="mr-2 h-4 w-4" />
                           Approve Package
                         </Button>
-                        <Button
-                          type="button"
-                          className="w-full justify-start"
-                          disabled={!activeResult || !packageApproved || publishMutation.isPending}
-                          onClick={() => publishMutation.mutate()}
-                        >
-                          <Rocket className="mr-2 h-4 w-4" />
-                          Publish Persona
-                        </Button>
+                        {isLearnedSkill ? (
+                          <p className="text-sm text-muted-foreground">
+                            Use a Main Agent procedure review to activate this skill after approval.
+                          </p>
+                        ) : (
+                          <Button
+                            type="button"
+                            className="w-full justify-start"
+                            disabled={!activeResult || !packageApproved || publishMutation.isPending}
+                            onClick={() => publishMutation.mutate()}
+                          >
+                            <Rocket className="mr-2 h-4 w-4" />
+                            Publish Persona
+                          </Button>
+                        )}
                       </div>
                     </div>
+                    {isLearnedSkill && activeResult ? (
+                      <LearnedSkillEvaluation
+                        key={activeResult.run.id}
+                        runId={activeResult.run.id}
+                        procedureTitle={activeResult.run.output_package.workflows?.[0]?.title ?? 'Learned procedure'}
+                        result={skillEvaluation}
+                        approved={packageApproved}
+                        onEvaluated={(result) => {
+                          const runId = activeResult.run.id;
+                          setActiveResult((current) =>
+                            current?.run.id === runId
+                              ? {
+                                  ...current,
+                                  run: {
+                                    ...current.run,
+                                    distillation_metrics: {
+                                      ...current.run.distillation_metrics,
+                                      skill_evaluation: result,
+                                    },
+                                  },
+                                }
+                              : current
+                          );
+                          if (activePersona) {
+                            void queryClient.invalidateQueries({
+                              queryKey: queryKeys.backendPersonaRuns(activePersona.id),
+                            });
+                          }
+                        }}
+                      />
+                    ) : null}
                     {publishedResult ? (
                       <div className="mt-4 rounded-md border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-900">
                         <div className="flex items-center gap-2 font-medium">

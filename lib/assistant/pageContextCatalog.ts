@@ -2,6 +2,7 @@ import type { JsonObject } from '@/types/api';
 
 export type AssistantPageSurface =
   | 'assistant'
+  | 'workspace'
   | 'workflow.list'
   | 'workflow.detail'
   | 'agent.list'
@@ -654,6 +655,13 @@ const assistantRouteContexts: AssistantRouteContextDefinition[] = [
         'diagnose'
       ),
     ],
+  },
+  {
+    matches: under('/workspace'),
+    surface: 'workspace',
+    title: 'My workspace',
+    description: 'Review workflow activity, pending approvals, and scheduled runs.',
+    allowedActions: ['assistant.ask'],
   },
   {
     matches: under('/assistant'),

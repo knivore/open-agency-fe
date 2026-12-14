@@ -64,7 +64,7 @@ export function FormSection({
       >
         <summary className="flex cursor-pointer list-none items-center gap-3 px-4 py-3.5 outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring [&::-webkit-details-marker]:hidden">
           {icon ? (
-            <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-(--agency-row-hover) text-(--agency-shell-muted)">
+            <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-accent text-primary">
               {icon}
             </span>
           ) : null}
@@ -96,12 +96,12 @@ export function FormSection({
     >
       <div className="flex items-start gap-3 px-4 py-3.5 sm:px-5">
         {icon ? (
-          <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-(--agency-row-hover) text-(--agency-shell-muted)">
+          <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-accent text-primary">
             {icon}
           </span>
         ) : null}
         <div className="min-w-0">
-          <h3 id={headingId} className="text-sm font-semibold text-(--agency-shell-text)">
+          <h3 id={headingId} className="text-base font-semibold text-(--agency-shell-text)">
             {title}
           </h3>
           {description ? (

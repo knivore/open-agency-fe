@@ -16,7 +16,8 @@ import { isAgencyDevAuthEnabled } from '@/lib/api/config';
 
 function getSafeCallbackUrl(value: string | null) {
   if (!value) {
-    return '/workflows';
+    // Let the configured home route resolve the last view after a fresh sign-in.
+    return '/';
   }
 
   if (value.startsWith('/') && !value.startsWith('//')) {
@@ -25,9 +26,9 @@ function getSafeCallbackUrl(value: string | null) {
 
   try {
     const url = new URL(value);
-    return `${url.pathname}${url.search}${url.hash}` || '/workflows';
+    return `${url.pathname}${url.search}${url.hash}` || '/assistant';
   } catch {
-    return '/workflows';
+    return '/assistant';
   }
 }
 
@@ -50,35 +51,24 @@ function ThemeToggle() {
 
 function BrandPanel() {
   return (
-    <section className="relative hidden overflow-hidden border-r border-(--agency-shell-border) bg-(--agency-sidebar-bg) lg:flex lg:flex-col lg:justify-between lg:p-10 xl:p-14">
-      <div
-        className="pointer-events-none absolute inset-0 opacity-70"
-        style={{
-          backgroundImage: 'radial-gradient(circle, var(--agency-grid-dot) 1px, transparent 1px)',
-          backgroundSize: '24px 24px',
-          maskImage: 'linear-gradient(to bottom right, black, transparent 72%)',
-        }}
-      />
-      <div className="relative flex items-center gap-3">
-        <Image src="/images/open-agency.svg" alt="Open Agency" width={38} height={38} priority />
-        <span className="text-xl font-semibold tracking-[-0.03em] text-(--agency-shell-text)">
-          Open Agency
-        </span>
-      </div>
-
-      <div className="relative max-w-xl pb-[8vh]">
-        <h1 className="max-w-lg text-4xl font-semibold leading-[1.08] tracking-[-0.045em] text-(--agency-shell-text) xl:text-5xl">
-          Your agentic workspace, clearly orchestrated.
-        </h1>
-        <p className="mt-5 max-w-lg text-base leading-7 text-(--agency-shell-muted)">
-          Design workflows, coordinate agents, and keep every execution visible from one calm
-          operating surface.
+    <section className="relative hidden overflow-hidden border-r bg-card lg:flex lg:flex-col lg:justify-between lg:p-12 xl:p-16">
+      <p className="agency-display text-3xl">Open Agency</p>
+      <div className="max-w-lg pb-[24vh]">
+        <h1 className="agency-display text-5xl xl:text-6xl">Your workspace</h1>
+        <p className="mt-5 max-w-md text-lg leading-relaxed text-muted-foreground">
+          Check recent runs, review requests, and work with your agents.
         </p>
       </div>
-
-      <p className="relative text-xs text-(--agency-shell-muted)">
-        Secure local development access
-      </p>
+      <div className="absolute inset-x-0 bottom-0 h-[36%]">
+        <Image
+          src="/images/workspace-terraces.webp"
+          fill
+          priority
+          alt=""
+          sizes="55vw"
+          className="object-cover object-right"
+        />
+      </div>
     </section>
   );
 }
@@ -92,10 +82,7 @@ export default function Login() {
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
-  const callbackUrl = useMemo(
-    () => getSafeCallbackUrl(searchParams.get('callbackUrl')),
-    [searchParams]
-  );
+  const callbackUrl = useMemo(() => getSafeCallbackUrl(searchParams.get('callbackUrl')), [searchParams]);
   const isDevAuthEnabled = isAgencyDevAuthEnabled();
 
   useEffect(() => {
@@ -148,21 +135,14 @@ export default function Login() {
 
         <div className="w-full max-w-[430px]">
           <div className="mb-9 flex items-center gap-3 lg:hidden">
-            <Image
-              src="/images/open-agency.svg"
-              alt="Open Agency"
-              width={34}
-              height={34}
-              priority
-            />
-            <span className="text-lg font-semibold tracking-[-0.03em]">Open Agency</span>
+            <span className="agency-display text-2xl">Open Agency</span>
           </div>
 
           <div className="mb-8">
             <p className="text-[0.68rem] font-semibold uppercase tracking-[0.16em] text-(--agency-header-eyebrow)">
               Development access
             </p>
-            <h2 className="mt-3 text-3xl font-semibold tracking-[-0.04em] sm:text-4xl">Sign in</h2>
+            <h2 className="agency-display mt-3 text-4xl sm:text-5xl">Sign in</h2>
             <p className="mt-3 text-sm leading-6 text-(--agency-shell-muted)">
               Use the local admin credentials created during setup. First time here?{' '}
               <Link

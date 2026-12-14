@@ -87,6 +87,51 @@ export interface PersonaSource extends JsonObject {
   updated_at?: string;
 }
 
+export interface SkillTerminalFixture extends JsonObject {
+  required_file: string;
+  files: Record<string, string>;
+}
+
+export interface SkillEvaluationCase extends JsonObject {
+  request: string;
+  expected: JsonObject;
+  fixture?: SkillTerminalFixture;
+}
+
+export interface SkillEvaluationRequest extends JsonObject {
+  title: string;
+  triggers: string[];
+  task: SkillEvaluationCase;
+  holdout: SkillEvaluationCase;
+}
+
+export interface SkillEvaluationAnswer extends JsonObject {
+  actual: JsonObject | null;
+  passed: boolean;
+  required_read_verified?: boolean;
+  tool_receipts?: (JsonObject & {
+    status: 'ok' | 'denied' | 'error';
+    filename?: string;
+    command?: string;
+    exit_code?: number | null;
+  })[];
+}
+
+export interface SkillEvaluationResult extends JsonObject {
+  id: string;
+  status: 'passed' | 'failed';
+  task_outcome: 'improved' | 'parity' | 'failed';
+  model: string;
+  title: string;
+  triggers: string[];
+  cases: (SkillEvaluationCase & {
+    case: 'task' | 'holdout';
+    terminal_fixture?: { required_file: string; filenames: string[]; input_digest: string };
+    baseline: SkillEvaluationAnswer;
+    candidate: SkillEvaluationAnswer;
+  })[];
+}
+
 export interface PersonaDistillationRun extends JsonObject {
   id: string;
   persona_id: string;
@@ -99,6 +144,7 @@ export interface PersonaDistillationRun extends JsonObject {
   model_profile_id?: string | null;
   input_source_ids: string[];
   output_package: PersonaPackage;
+  distillation_metrics?: JsonObject & { skill_evaluation?: SkillEvaluationResult };
   warnings: JsonObject[];
   errors: JsonObject[];
   completed_at?: string | null;

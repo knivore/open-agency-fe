@@ -42,6 +42,10 @@ export const backendRoutes = {
       `/conversations/${encodePathSegment(conversationId)}/compact-packs`,
     stream: (conversationId: string) =>
       `/conversations/${encodePathSegment(conversationId)}/stream`,
+    voicePreview: () => '/conversations/voice/preview',
+    voicePrepare: () => '/conversations/voice/prepare',
+    voicePairing: (conversationId: string) =>
+      `/conversations/${encodePathSegment(conversationId)}/voice/pairing`,
     approvalRequests: (conversationId: string) =>
       `/conversations/${encodePathSegment(conversationId)}/approval-requests`,
     approveApprovalRequest: (approvalRequestId: string) =>
@@ -149,7 +153,14 @@ export const backendRoutes = {
     create: () => '/memories',
     backfillEmbeddings: () => '/memories/embeddings/backfill',
     runDailySummaries: () => '/memories/daily-summaries/run',
+    workspaceDailyReview: () => '/memories/daily-summaries/workspace-review',
     backfillDailySummaries: () => '/memories/daily-summaries/backfill',
+    learningWorkflowGrant: (conversationId: string) =>
+      `/memories/learning-workflow-grants/${encodePathSegment(conversationId)}`,
+    learningCandidates: (memoryId: string) =>
+      `/memories/${encodePathSegment(memoryId)}/learning-candidates`,
+    learningCandidateDecision: (memoryId: string, candidateId: string) =>
+      `/memories/${encodePathSegment(memoryId)}/learning-candidates/${encodePathSegment(candidateId)}/decision`,
     backfillCompactPacks: () => '/memories/compact/backfill',
     exclusionById: (memoryId: string, exclusionId: string) =>
       `/memories/${encodePathSegment(memoryId)}/exclusions/${encodePathSegment(exclusionId)}`,
@@ -202,6 +213,7 @@ export const backendRoutes = {
     synthesizeRun: (runId: string) =>
       `/persona-factory/runs/${encodePathSegment(runId)}/synthesize-package`,
     runPackage: (runId: string) => `/persona-factory/runs/${encodePathSegment(runId)}/package`,
+    evaluateSkill: (runId: string) => `/persona-factory/runs/${encodePathSegment(runId)}/evaluate-skill`,
     approveRun: (runId: string) => `/persona-factory/runs/${encodePathSegment(runId)}/approve`,
     publishRun: (runId: string) => `/persona-factory/runs/${encodePathSegment(runId)}/publish`,
   },

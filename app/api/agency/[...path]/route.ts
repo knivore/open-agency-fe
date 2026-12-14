@@ -56,6 +56,7 @@ async function proxy(request: Request, context: RouteContext) {
     method: request.method,
     headers,
     redirect: 'manual',
+    signal: path.at(-1) === 'speech' || path.join('/') === 'conversations/voice/preview' ? request.signal : undefined,
   };
   if (!['GET', 'HEAD'].includes(request.method)) {
     init.body = await request.arrayBuffer();

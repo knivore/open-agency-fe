@@ -5,6 +5,7 @@ import type { SigmaGraphDocument, SigmaGraphSelection } from './types';
 import { normalizeSigmaGraphDocument } from './normalize';
 import { sigmaDocumentToGraphology } from './graphologyAdapter';
 import { createConstellationSigmaGraphPositions } from './layout';
+import { createLabelPlacement, type LabelBox } from './labelPlacement';
 import { agencyColors } from '../design/colors';
 
 export interface SigmaGraphCanvasProps {
@@ -17,6 +18,7 @@ export interface SigmaGraphCanvasProps {
   testId?: string;
   selection?: SigmaGraphSelection;
   settings?: Record<string, unknown>;
+  labelObstacles?: { readonly current: readonly LabelBox[] };
   onSelectionChange?: (selection: SigmaGraphSelection) => void;
 }
 
@@ -30,6 +32,7 @@ export default function SigmaGraphCanvas({
   testId,
   selection,
   settings,
+  labelObstacles,
   onSelectionChange,
 }: SigmaGraphCanvasProps) {
   const shellRef = useRef<HTMLDivElement | null>(null);
@@ -107,6 +110,11 @@ export default function SigmaGraphCanvas({
       if (disposed || !containerRef.current) {
         return;
       }
+      const labels: Array<{
+        context: CanvasRenderingContext2D;
+        data: Record<string, unknown>;
+        settings: Parameters<typeof drawConstellationNodeLabel>[2];
+      }> = [];
       const renderer = new Sigma(graph, containerRef.current, {
         renderEdgeLabels: appearance !== 'constellation',
         enableEdgeEvents: Boolean(onSelectionChange),
@@ -132,7 +140,9 @@ export default function SigmaGraphCanvas({
                   labelSize: number;
                   labelWeight: string;
                 }
-              ) => drawConstellationNodeLabel(context, data, settings, palette)
+              ) => {
+                if (data.label) labels.push({ context, data, settings });
+              }
             : undefined,
         labelDensity: appearance === 'constellation' ? 0.72 : 1,
         labelRenderedSizeThreshold: appearance === 'constellation' ? 10 : 8,
@@ -176,6 +186,21 @@ export default function SigmaGraphCanvas({
             : undefined,
         ...(settings || {}),
       });
+      if (appearance === 'constellation') {
+        // Give selected nodes first choice of space, regardless of Sigma's iteration order.
+        const paintLabels = () => {
+          if (!labels.length) return;
+          const { clientWidth, clientHeight } = labels[0].context.canvas;
+          const place = createLabelPlacement(clientWidth, clientHeight, labelObstacles?.current);
+          labels.sort((a, b) => Number(b.data.zIndex) - Number(a.data.zIndex));
+          for (const { context, data, settings } of labels) {
+            drawConstellationNodeLabel(context, data, settings, palette, place, clientWidth);
+          }
+          labels.length = 0;
+        };
+        renderer.on('afterRender', paintLabels);
+        paintLabels();
+      }
       rendererRef.current = renderer;
       graphRef.current = graph;
       const camera = renderer.getCamera();
@@ -389,7 +414,7 @@ export default function SigmaGraphCanvas({
       graphRef.current = null;
       graph.clear();
     };
-  }, [animate, appearance, normalizedDocument, onSelectionChange, settings, theme]);
+  }, [animate, appearance, labelObstacles, normalizedDocument, onSelectionChange, settings, theme]);
 
   useEffect(() => {
     if (appearance !== 'constellation' || !shellRef.current || !backdropCanvasRef.current) {
@@ -876,7 +901,8 @@ function constellationZoomDetail(ratio: number): ConstellationZoomDetail {
   const ratioValue = Number.isFinite(ratio) && ratio > 0 ? ratio : 1;
   const zoomedInProgress = clampNumberToRange((1.2 - ratioValue) / 0.9, 0, 1);
   return {
-    ambientFocusThreshold: 0.9 - zoomedInProgress * 0.16,
+    // Keep labels visible after the entrance animation settles at 0.72 focus.
+    ambientFocusThreshold: 0.7 - zoomedInProgress * 0.16,
     ambientLabelThreshold: zoomedInProgress > 0.72 ? 8 : zoomedInProgress > 0.42 ? 10 : 13,
     connectedLabelThreshold: zoomedInProgress > 0.6 ? 7 : 9,
     dimmedNodeScale: 0.68 + zoomedInProgress * 0.14,
@@ -920,7 +946,9 @@ function drawConstellationNodeLabel(
     labelSize: number;
     labelWeight: string;
   },
-  palette: ConstellationPalette
+  palette: ConstellationPalette,
+  place: ReturnType<typeof createLabelPlacement>,
+  canvasWidth: number
 ) {
   const label = truncateCanvasLabel(
     context,
@@ -928,7 +956,7 @@ function drawConstellationNodeLabel(
     settings.labelFont,
     settings.labelSize,
     settings.labelWeight,
-    360
+    Math.min(240, canvasWidth * 0.42)
   );
   if (!label) {
     return;
@@ -942,8 +970,12 @@ function drawConstellationNodeLabel(
   const labelSize = settings.labelSize;
   const color = settings.labelColor.color || palette.labelColor;
   const focusFade = typeof data.focusFade === 'number' ? data.focusFade : 1;
-  const labelX = x + nodeSize + 8;
   const textWidth = context.measureText(label).width;
+  const labelX = place(x, y, nodeSize, textWidth, labelSize);
+  if (labelX === undefined) {
+    context.restore();
+    return;
+  }
   const glowAlpha = palette.labelGlowAlpha.base + focusFade * palette.labelGlowAlpha.gain;
   const plateAlpha = palette.labelPlateAlpha.base + focusFade * palette.labelPlateAlpha.gain;
 
@@ -1072,16 +1104,20 @@ function truncateCanvasLabel(
     return label;
   }
   const ellipsis = '...';
-  let trimmed = label;
-  while (trimmed.length > 1) {
-    trimmed = trimmed.slice(0, -1);
-    if (context.measureText(`${trimmed}${ellipsis}`).width <= maxWidth) {
-      context.restore();
-      return `${trimmed}${ellipsis}`;
+  // Long error messages are measured on every animated frame.
+  const characters = Array.from(label);
+  let low = 0;
+  let high = characters.length;
+  while (low < high) {
+    const middle = Math.ceil((low + high) / 2);
+    if (context.measureText(characters.slice(0, middle).join('') + ellipsis).width <= maxWidth) {
+      low = middle;
+    } else {
+      high = middle - 1;
     }
   }
   context.restore();
-  return ellipsis;
+  return characters.slice(0, low).join('') + ellipsis;
 }
 
 interface ConstellationPalette {

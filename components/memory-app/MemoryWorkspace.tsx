@@ -7,6 +7,9 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { LearningSuggestions } from '@/components/memory-app/LearningSuggestions';
+import { WorkflowLearningGrantPanel } from '@/components/memory-app/WorkflowLearningGrantPanel';
+import { WorkspaceDailyReview } from '@/components/memory-app/WorkspaceDailyReview';
 import {
   Ban,
   Bookmark,
@@ -1754,7 +1757,7 @@ function DailySummaryBackfillResultPanel({
   );
 }
 
-function SummaryReviewPanel({ memories }: { memories: MemoryRecord[] }) {
+function SummaryReviewPanel({ memories, ownerId }: { memories: MemoryRecord[]; ownerId?: string }) {
   const [summaryType, setSummaryType] = useState<'all' | 'daily_summary' | 'run_summary'>('all');
   const [dateFrom, setDateFrom] = useState('');
   const [dateTo, setDateTo] = useState('');
@@ -1852,13 +1855,14 @@ function SummaryReviewPanel({ memories }: { memories: MemoryRecord[] }) {
           </FormField>
         </FormFieldGroup>
 
+        {ownerId && <WorkspaceDailyReview ownerId={ownerId} />}
         {summaryMemories.length === 0 ? (
           <div className="rounded-md border border-slate-200 bg-white px-4 py-6 text-sm text-slate-600">
             No summaries match the current filters.
           </div>
         ) : (
           <div className="grid gap-4 lg:grid-cols-2">
-            <SummaryList title="Daily summaries" memories={dailySummaries} />
+            <SummaryList title="Daily summaries" memories={dailySummaries} ownerId={ownerId} />
             <SummaryList title="Run summaries" memories={runSummaries} />
           </div>
         )}
@@ -1867,7 +1871,7 @@ function SummaryReviewPanel({ memories }: { memories: MemoryRecord[] }) {
   );
 }
 
-function SummaryList({ title, memories }: { title: string; memories: MemoryRecord[] }) {
+function SummaryList({ title, memories, ownerId }: { title: string; memories: MemoryRecord[]; ownerId?: string }) {
   return (
     <section className="space-y-3">
       <div className="flex items-center justify-between gap-3">
@@ -1905,6 +1909,9 @@ function SummaryList({ title, memories }: { title: string; memories: MemoryRecor
                 </div>
                 <div>Source execution: {memory.source_execution_id || '—'}</div>
               </div>
+              {ownerId && memory.created_by_user_id === ownerId && memory.metadata?.learning_review ? (
+                <LearningSuggestions memoryId={memory.id} />
+              ) : null}
             </div>
           ))}
         </div>
@@ -4420,7 +4427,12 @@ export default function MemoryWorkspace() {
         </TabsContent>
 
         <TabsContent value="summaries" className="mt-0 space-y-5">
-          <SummaryReviewPanel memories={memories} />
+          <WorkflowLearningGrantPanel
+            conversations={conversations}
+            workflows={workflows}
+            ownerId={currentUser?.id}
+          />
+          <SummaryReviewPanel memories={memories} ownerId={currentUser?.id} />
           <DailySummaryAdminPanel
             isAdmin={isAdmin}
             onCompleted={async () => {

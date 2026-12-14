@@ -65,7 +65,7 @@ export default function WorkspaceDirectory({
       )}
     >
       <div className="flex flex-col gap-3 border-b p-3">
-        <h2 className="px-1 text-sm font-semibold">{title}</h2>
+        <h2 className="agency-display px-1 text-xl">{title}</h2>
         {search ? <WorkspaceSearch {...search} disabled={disabled} /> : null}
         <div className="flex flex-wrap items-center justify-between gap-2">
           {summary ? (

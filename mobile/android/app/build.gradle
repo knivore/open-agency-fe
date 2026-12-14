@@ -1,0 +1,27 @@
+plugins {
+    id "com.android.application" version "8.8.2"
+}
+
+def publicResources = providers.environmentVariable("AGENCY_ANDROID_RES").getOrNull()
+if (!publicResources) throw new GradleException("Run the Wi-Fi setup to generate the laptop's public certificate.")
+
+android {
+    namespace "org.openagency.workspace"
+    compileSdk 35
+    defaultConfig {
+        applicationId "org.openagency.workspace"
+        minSdk 28
+        targetSdk 35
+        versionCode 1
+        versionName "0.1"
+    }
+    // Local installations use the SDK's per-user signing key. Never ship a debuggable WebView.
+    buildTypes {
+        debug { debuggable false }
+    }
+    sourceSets.main.res.srcDir publicResources
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}

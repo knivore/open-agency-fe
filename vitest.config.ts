@@ -12,6 +12,8 @@ export default defineConfig({
   },
   test: {
     environment: 'jsdom',
+    // Match the wake worker bundle's JSON handling for the pronunciation dictionary.
+    server: {deps: {inline: ['phonemize']}},
     globals: true,
     setupFiles: ['./vitest.setup.ts'],
     include: ['**/*.test.ts', '**/*.test.tsx'],

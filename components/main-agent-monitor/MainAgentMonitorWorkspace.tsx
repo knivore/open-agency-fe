@@ -2,6 +2,7 @@
 import { FormField } from '@/components/app-shell/FormSection';
 
 import DiffViewer from '@/components/tools/DiffViewer';
+import { ApprovalReceiptsDialog } from '@/components/conversations/ApprovalReceiptsDialog';
 
 import Link from 'next/link';
 import WorkflowReviewQueue from './WorkflowReviewQueue';
@@ -807,17 +808,20 @@ export default function MainAgentMonitorWorkspace() {
         title="Main-agent Monitor"
         description="Dedicated operations queue for workflow health findings, improvement approvals, repo-write gates, and notification routing."
         actions={
-          <Button
-            type="button"
-            variant="outline"
-            disabled={monitorQuery.isFetching}
-            onClick={() => monitorQuery.refetch()}
-          >
-            <RefreshCw
-              className={`mr-2 h-4 w-4 ${monitorQuery.isFetching ? 'animate-spin' : ''}`}
-            />
-            Refresh
-          </Button>
+          <>
+            {session?.user?.id && <ApprovalReceiptsDialog ownerId={session.user.id} />}
+            <Button
+              type="button"
+              variant="outline"
+              disabled={monitorQuery.isFetching}
+              onClick={() => monitorQuery.refetch()}
+            >
+              <RefreshCw
+                className={`mr-2 h-4 w-4 ${monitorQuery.isFetching ? 'animate-spin' : ''}`}
+              />
+              Refresh
+            </Button>
+          </>
         }
       />
 

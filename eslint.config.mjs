@@ -18,6 +18,6 @@ const customRules = {
   },
 };
 
-const eslintConfig = [...nextCoreWebVitals, customRules];
+const eslintConfig = [...nextCoreWebVitals, {ignores: ['public/agency/wake/**']}, customRules];
 
 export default eslintConfig;

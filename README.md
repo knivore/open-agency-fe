@@ -20,6 +20,58 @@ The current local-development flow is:
 - auth in local dev: backend email/password auth with env-backed fallback
 - backend base URL in local dev: `http://127.0.0.1:8000`
 
+## Hands-free voice
+
+The Open Agency Compose stack automatically installs Jarvis medium for Piper replies and Faster Whisper
+small.en for English transcription on first start. Allow about 550 MB for the two downloads. Both the web
+app and paired phone use the backend voice. The Main Agent name controls the wake phrase independently.
+
+On Assistant, choose **Enable voice** once and grant microphone access over HTTPS or localhost.
+Say “Hey” followed by the full Main Agent name. While waiting, the browser checks the phrase locally.
+After activation, speech goes to the configured backend for transcription and normal request processing.
+Basic releases the microphone when you leave Assistant. In Intermediate and Advanced the conversation
+moves into a floating panel on other Open Agency pages. Hide the tab to pause capture, or expand the
+panel and choose **Turn voice off**. Drag the ring to a corner or use **Move assistant** in the panel.
+
+If Assistant stays on Standby, open **… → Voice options** and check the **Input level** while speaking.
+Choose your physical microphone if the default points to a virtual cable. The choice stays in this
+browser for your account. **Listen now** starts the usual follow-up window without a wake phrase.
+
+While voice is in Standby, choose **Voice options → Learn my wake phrase**. Say “Hey” and the agent’s
+name three times, pausing after each example. The app saves sound patterns on this device for your
+account and agent name. **Forget** removes them. When using a learned phrase, pause for **Listening**
+before asking your question.
+You can also type a phonetic spelling under **Name pronunciation**, such as **Jar viss**.
+While voice is in Standby, use **Voice options → Test wake phrase** to check how your device hears
+your name. The test gives immediate feedback without starting a conversation.
+
+In Advanced mode, open **Profile → Browser preferences → Hands-free voice** to change the 30-second
+follow-up window, spoken replies or interruptions. **Always listen without a wake word** is off by default.
+Enabling it lets nearby speech start requests whenever hands-free voice is active. Settings apply to this
+account and browser across all three interfaces.
+
+After `npm ci`, `npm run dev` and `npm run build` generate the same-origin worker and model in
+`public/agency/wake`. Deploy that folder with the other public assets. The detector uses English
+pronunciations and approximates unfamiliar names. No per-name training is required.
+For the paired browser, run `npm run voice:assets -- ../open-agency/.agency/voice-wake` from this
+repository and pair again after renaming the Main Agent.
+
+### Phone access
+
+For the full Workspace and Assistant on Android, follow the [Wi-Fi app instructions](mobile/README.md).
+On Windows, connect the phone over USB for initial pairing and run `.\mobile\wifi.ps1 install`
+from this repository. After pairing, the Windows Open Agency launcher starts and stops the gateway automatically.
+
+For voice only, keep the local services bound to loopback. The companion relay on port 8092
+serves a smaller phone interface. Follow the backend's [private HTTPS setup](../open-agency/docs/runbook.md#connect-a-phone-to-the-companion-over-private-https)
+and open `/voice-companion` on that private address. Choose **Voice options → Pair phone** on the
+computer to issue a single-use code. A paired device is scoped to one conversation.
+
+For the full responsive workspace, use a separate trusted HTTPS address for the frontend on port 3000.
+A phone's `localhost` refers to the phone. A plain HTTP address on Wi-Fi will not provide browser
+microphone access. Keep the backend private and use the normal authenticated frontend routes.
+Check your allowed development origins and authentication settings before testing from a second device.
+
 ## Quick Start
 
 From the sibling backend repo, the easiest path is:

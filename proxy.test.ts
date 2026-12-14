@@ -83,6 +83,22 @@ describe('proxy auth redirects', () => {
     }
   });
 
+  it.each([['', '/workspace'], ['?callbackUrl=%2Fassistant', '/assistant']])(
+    'uses the remembered home only without a login destination %s',
+    async (query, expected) => {
+      const originalFetch = global.fetch;
+      global.fetch = async () => Response.json({user: {id: 'dev-user'}});
+      try {
+        const request = new NextRequest('http://localhost:3000/login' + query, {
+          headers: {cookie: 'agency.home=workspace'},
+        });
+        expect((await proxy(request)).headers.get('location')).toBe('http://localhost:3000' + expected);
+      } finally {
+        global.fetch = originalFetch;
+      }
+    }
+  );
+
   it('does not let a slash-backslash callback escape the application origin', async () => {
     const originalFetch = global.fetch;
     global.fetch = async () =>
@@ -98,7 +114,7 @@ describe('proxy auth redirects', () => {
       const response = await proxy(request);
 
       expect(response.status).toBe(307);
-      expect(response.headers.get('location')).toBe('http://localhost:3000/workflows');
+      expect(response.headers.get('location')).toBe('http://localhost:3000/assistant');
     } finally {
       global.fetch = originalFetch;
     }

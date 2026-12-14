@@ -338,7 +338,7 @@ export default function RunsWorkspace() {
       <div className="space-y-6">
         <RunsLoadingCard
           title="Runs"
-          description="Loading execution runs from the transformed backend."
+          description="Loading workflow runs…"
         />
       </div>
     );
@@ -431,7 +431,6 @@ export default function RunsWorkspace() {
         meta={
           <>
             <Badge variant="outline">{runs.length} total</Badge>
-            <Badge variant="outline">{activeCount} active</Badge>
             {statusFilter !== 'all' ? (
               <Badge variant="secondary">Filtered: {formatRunStatus(statusFilter)}</Badge>
             ) : null}
@@ -499,7 +498,7 @@ export default function RunsWorkspace() {
               label="Filter execution runs"
               search={{
                 label: 'Search runs',
-                placeholder: 'Workflow, run ID, runtime, or error',
+                placeholder: 'Search runs',
                 value: search,
                 onChange: setSearch,
               }}

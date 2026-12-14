@@ -25,6 +25,8 @@ import type {
   PersonaSourceClassificationPatch,
   PersonaVersion,
   PersonaWorkflowUsagesResponse,
+  SkillEvaluationRequest,
+  SkillEvaluationResult,
 } from '@/types/personas';
 
 export const personasApi = {
@@ -250,7 +252,12 @@ export const personasApi = {
       { package: personaPackage }
     );
   },
-  approveRun(runId: string, payload: { version?: string | null } = {}) {
+  evaluateSkill(runId: string, sample: SkillEvaluationRequest) {
+    return agencyApiClient.post<SkillEvaluationResult>(backendRoutes.personas.evaluateSkill(runId), sample, {
+      timeoutMs: 160_000,
+    });
+  },
+  approveRun(runId: string, payload: { version?: string | null; evaluation_id?: string } = {}) {
     return agencyApiClient.post<PersonaApproveResult>(
       backendRoutes.personas.approveRun(runId),
       payload

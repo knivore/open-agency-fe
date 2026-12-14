@@ -22,6 +22,8 @@ export function backendRewrites(env = process.env) {
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   reactStrictMode: false,
+  // The development badge overlaps the sidebar preferences on localhost.
+  devIndicators: false,
   allowedDevOrigins,
   images: {
     remotePatterns: [

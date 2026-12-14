@@ -1,3 +1,4 @@
+import type {JsonObject} from '@/types/api';
 import {agencyApiClient} from '@/lib/api/clientInstances';
 import {isApiError} from '@/lib/api/errors';
 import {backendRoutes} from '@/lib/api/backend/routes';
@@ -13,6 +14,7 @@ import type {
   ConversationMessage,
   ConversationPostMessageResponse,
   ConversationStreamEvent,
+  ConversationVoiceProgress,
   MainAgent,
 } from '@/types/conversations';
 import type {CrudListResponse} from '@/types/api';
@@ -60,6 +62,12 @@ function toMainAgentContract(agent: AgentDefinition): MainAgent {
 }
 
 export const conversationsApi = {
+  createVoicePairing(conversationId: string) {
+    return agencyApiClient.post<{code: string; device_id: string; expires_at: string}>(
+      backendRoutes.conversations.voicePairing(conversationId),
+      {name: 'Phone companion'},
+    );
+  },
   listConversations() {
     return agencyApiClient.get<CrudListResponse<Conversation>>(backendRoutes.conversations.list());
   },
@@ -184,6 +192,42 @@ export const conversationsApi = {
       payload,
       {timeoutMs: CONVERSATION_LLM_REQUEST_TIMEOUT_MS}
     );
+  },
+  postAudioMessage(conversationId: string, audio: File, options: {
+    recordingId: string; stopTarget?: string; allowFollowup?: boolean; pageContext?: JsonObject;
+  }) {
+    const body = new FormData();
+    body.set('audio', audio);
+    body.set('recording_id', options.recordingId);
+    if (options.pageContext) body.set('page_context', JSON.stringify(options.pageContext));
+    if (options.stopTarget) body.set('stop_target', options.stopTarget);
+    if (options.allowFollowup) body.set('allow_followup', 'true');
+    return agencyApiClient.post<ConversationPostMessageResponse>(
+      `${backendRoutes.conversations.messages(conversationId)}/audio`,
+      body,
+      {timeoutMs: CONVERSATION_LLM_REQUEST_TIMEOUT_MS}
+    );
+  },
+  prepareLiveVoice(conversationId?: string) {
+    return agencyApiClient.post<void>(backendRoutes.conversations.voicePrepare(), undefined,
+      {query: {conversation_id: conversationId}});
+  },
+  previewLiveSpeech(pcm: Blob, signal: AbortSignal, conversationId?: string) {
+    return agencyApiClient.post<{text: string} | null>(
+      backendRoutes.conversations.voicePreview(), pcm, {signal, query: {conversation_id: conversationId}},
+    );
+  },
+  async getMessageSpeech(conversationId: string, messageId: string, signal: AbortSignal,
+    progress?: ConversationVoiceProgress, format: 'pcm' | 'file' = 'pcm') {
+    const response = await agencyApiClient.get<Response>(
+      `${backendRoutes.conversations.messages(conversationId)}/${encodePathSegment(messageId)}/speech`,
+      {responseType: 'raw', signal, query: {format, progress, verify_completion: format === 'pcm' || undefined},
+        timeoutMs: CONVERSATION_LLM_REQUEST_TIMEOUT_MS}
+    );
+    if (!response.headers.get('content-type')?.startsWith('audio/')) {
+      throw new Error('The server did not return playable speech.');
+    }
+    return response;
   },
   listApprovalRequests(conversationId: string) {
     return agencyApiClient.get<CrudListResponse<ApprovalRequest>>(

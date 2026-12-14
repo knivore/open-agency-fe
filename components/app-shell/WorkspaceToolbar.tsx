@@ -33,11 +33,11 @@ export default function WorkspaceToolbar({
   return (
     <section
       aria-label={label}
-      className={cn('flex min-w-0 flex-col gap-3 rounded-xl border bg-card p-3', className)}
+      className={cn('flex min-w-0 flex-col gap-3 rounded-(--agency-radius-panel) border bg-card p-3.5', className)}
     >
       <div className="flex min-w-0 flex-wrap items-center gap-2">
         {search ? (
-          <WorkspaceSearch {...search} disabled={disabled} className="min-w-48 flex-1" />
+          <WorkspaceSearch {...search} disabled={disabled} className="min-w-[min(100%,12rem)] flex-1" />
         ) : null}
         {children}
         {onReset ? (

@@ -24,6 +24,7 @@ describe('resolveAssistantRouteContext', () => {
     ['/operations/devices', 'devices'],
     ['/observatory/builder', 'observatory.builder'],
     ['/assistant', 'assistant'],
+    ['/workspace', 'workspace'],
   ])('maps %s to the %s Assistant surface', (pathname, surface) => {
     expect(resolveAssistantRouteContext(pathname).surface).toBe(surface);
   });

@@ -27,10 +27,20 @@ export interface CommandPaletteRoute {
   icon: React.ComponentType<{ className?: string }>;
 }
 
-export default function CommandPalette({ routes }: { routes: CommandPaletteRoute[] }) {
+export default function CommandPalette({
+  routes,
+  workspace = false,
+  showRecent,
+}: {
+  routes: CommandPaletteRoute[];
+  workspace?: boolean;
+  showRecent?: (path: string) => boolean;
+}) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
-  const recentItems = useWorkspaceHistory();
+  // History can outlive a change in mode or the availability of a device.
+  const history = useWorkspaceHistory();
+  const recentItems = showRecent ? history.filter((item) => showRecent(item.path)) : history;
   const workflowsQuery = useQuery({
     queryKey: queryKeys.backendWorkflowList(),
     queryFn: () => workflowsApi.listWorkflows(),
@@ -70,11 +80,15 @@ export default function CommandPalette({ routes }: { routes: CommandPaletteRoute
       >
         <span className="inline-flex items-center gap-2">
           <Search className="size-4" aria-hidden="true" />
-          <span className="hidden sm:inline">Search Open Agency</span>
+          <span className="hidden sm:inline">
+            {workspace ? 'Search your workspace…' : 'Search Open Agency'}
+          </span>
         </span>
-        <kbd className="hidden rounded border border-(--agency-shell-border) bg-background px-1.5 py-0.5 font-sans text-[0.65rem] sm:inline">
-          ⌘K
-        </kbd>
+        {!workspace && (
+          <kbd className="hidden rounded border border-(--agency-shell-border) bg-background px-1.5 py-0.5 font-sans text-[0.65rem] sm:inline">
+            ⌘K
+          </kbd>
+        )}
       </button>
 
       <CommandDialog open={open} onOpenChange={setOpen}>

@@ -34,7 +34,7 @@ Assistant, Profile, FAQ, Memory Ops, Monitor, and Agency Graph.
 - Compose pages and forms from reusable, configurable components.
 - Support a capability catalog with hundreds of operations and continued growth.
 - Preserve Open Agency branding and stable backend protocol identifiers.
-- The user selected Wayfinder and authorized implementation across the frontend.
+- Keep voice accessible across Workspace pages and preserve the dedicated Assistant view.
 
 ## Evidence on Hand
 
@@ -51,9 +51,9 @@ configuration changes, real results, or new capabilities.
 - Preserve original evidence while leading with readable summaries.
 - Keep shared interface patterns consistent across configuration and operations.
 
-## Open Decisions
+## Interface direction
 
-Wayfinder is the selected visual direction: grouped top navigation, Public Sans,
-blue wayfinding, white working surfaces, and contextual discovery. Existing theme
-preferences remain available. Team collaboration roles or new permission models
-are outside this visual redesign unless separately requested.
+Use grouped sidebar navigation, serif titles, and Public Sans controls. Support
+ivory and forest green in light mode and charcoal and sage in dark mode.
+Basic, Intermediate, and Advanced adjust how many tools are visible within
+the same Workspace. Keep the last selected home and the user's theme.

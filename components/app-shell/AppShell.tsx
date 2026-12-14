@@ -1,18 +1,19 @@
 'use client';
 
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import Image from 'next/image';
 import Link from 'next/link';
-import { usePathname, useRouter } from 'next/navigation';
+import { usePathname } from 'next/navigation';
 import {
   Activity,
-  Bot,
-  BotMessageSquare,
+  Layers,
+  Sparkle,
+  Puzzle,
   BrainCircuit,
   BrainCog,
-  ChartNetwork,
+  Database,
   CircleHelp,
   CircleUserRound,
+  LayoutDashboard,
   Menu,
   MessagesSquare,
   Moon,
@@ -21,13 +22,11 @@ import {
   RadioTower,
   Router,
   SlidersHorizontal,
-  Sparkles,
   Stethoscope,
   Sun,
   TabletSmartphone,
   Target,
   UserRoundCog,
-  Workflow,
   X,
 } from 'lucide-react';
 import { useQuery } from '@tanstack/react-query';
@@ -41,25 +40,12 @@ import {
 import ConversationWorkspace from '@/components/conversations/ConversationWorkspace';
 import { Button } from '@/components/library/shadcn/button';
 import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogTitle,
-} from '@/components/library/shadcn/dialog';
-import {
   Sheet,
   SheetContent,
   SheetDescription,
   SheetTitle,
 } from '@/components/library/shadcn/sheet';
-import {
-  Tooltip,
-  TooltipContent,
-  TooltipProvider,
-  TooltipTrigger,
-} from '@/components/library/shadcn/tooltip';
 import UserAvatar from '@/components/navbar/UserAvatar';
-import { conversationsApi } from '@/lib/api/backend/conversations';
 import { assistantOpenEvent } from '@/lib/assistant/events';
 import { physicalDevicesApi } from '@/lib/api/backend/physicalDevices';
 import { smartHomeApi } from '@/lib/api/backend/smartHome';
@@ -67,8 +53,14 @@ import { useAgencyUserPreferences } from '@/lib/userPreferences';
 import { queryKeys } from '@/lib/react-query/queryKeys';
 import { cn } from '@/lib/utils';
 
-import BackendHealthIndicator from './BackendHealthIndicator';
-import CommandPalette from './CommandPalette';
+import {
+  WorkspaceChrome,
+  WorkspaceNavigation,
+  workspaceSections,
+} from '@/components/workspace/WorkspaceChrome';
+import workspaceStyles from '@/components/workspace/workspace.module.css';
+import { InterfaceModeMenu } from './InterfaceModeMenu';
+import { useVoicePreferences } from '@/lib/voicePreferences';
 import { rememberWorkspaceItem } from '@/lib/workspaceHistory';
 
 interface NavItem {
@@ -96,13 +88,13 @@ const navSections: NavSection[] = [
       {
         name: 'Workflows',
         path: '/workflows',
-        icon: Workflow,
+        icon: Layers,
         description: 'Design and run reusable workflows',
       },
       {
         name: 'Agents',
         path: '/agents',
-        icon: Bot,
+        icon: Sparkle,
         description: 'Configure agents and their capabilities',
       },
       {
@@ -132,7 +124,7 @@ const navSections: NavSection[] = [
       {
         name: 'Integrations',
         path: '/integrations',
-        icon: Plug,
+        icon: Puzzle,
         description: 'Connect services and assign capabilities',
       },
       {
@@ -196,7 +188,7 @@ const navSections: NavSection[] = [
       {
         name: 'Agency Graph',
         path: '/memory-graph',
-        icon: ChartNetwork,
+        icon: Database,
         description: 'Explore operations and knowledge relationships',
       },
       {
@@ -249,7 +241,7 @@ function isNavItemActive(pathname: string, path: string) {
   return pathname === path || pathname.startsWith(`${path}/`);
 }
 
-function useVisibleNavSections() {
+function useVisibleNavSections(enabled: boolean) {
   const {
     preferences: { showDiagnostics },
   } = useAgencyUserPreferences();
@@ -258,12 +250,14 @@ function useVisibleNavSections() {
     queryFn: () => physicalDevicesApi.getAvailability(),
     staleTime: 60 * 1000,
     retry: 1,
+    enabled,
   });
   const smartHomeAvailabilityQuery = useQuery({
     queryKey: queryKeys.backendSmartHomeAvailability(),
     queryFn: () => smartHomeApi.getAvailability(),
     staleTime: 60 * 1000,
     retry: 1,
+    enabled,
   });
   const physicalDevicesAvailable = physicalDevicesAvailabilityQuery.data?.available === true;
   const smartHomeAvailable = smartHomeAvailabilityQuery.data?.available === true;
@@ -287,141 +281,12 @@ function useVisibleNavSections() {
   );
 }
 
-function Logo({ inverted = false }: { inverted?: boolean }) {
-  return (
-    <Link
-      href="/"
-      className="flex items-center gap-3 rounded-lg outline-none transition-opacity hover:opacity-80 focus-visible:ring-2 focus-visible:ring-ring"
-    >
-      <Image src="/images/open-agency.svg" alt="Open Agency" width={32} height={32} priority />
-      <span
-        className={cn(
-          'text-[1.05rem] font-semibold tracking-[-0.025em]',
-          inverted
-            ? 'hidden text-(--agency-masthead-text) sm:inline lg:hidden xl:inline'
-            : 'text-foreground'
-        )}
-      >
-        Open Agency
-      </span>
-    </Link>
-  );
-}
-
 /** Longest match prevents a nested destination from marking its parent current too. */
 function currentDestination(sections: NavSection[], pathname: string) {
   return sections
     .flatMap((section) => section.items)
     .filter((item) => isNavItemActive(pathname, item.path))
     .sort((left, right) => right.path.length - left.path.length)[0];
-}
-
-function NavigationItem({
-  item,
-  current,
-  onNavigate,
-}: {
-  item: NavItem;
-  current?: string;
-  onNavigate?: () => void;
-}) {
-  const Icon = item.icon;
-  const active = current === item.path;
-  return (
-    <Link
-      href={item.path}
-      onClick={onNavigate}
-      aria-current={active ? 'page' : undefined}
-      className={cn(
-        'flex min-h-11 items-center gap-3 rounded-lg px-3 py-2 text-sm outline-none transition-colors hover:bg-accent hover:text-accent-foreground focus-visible:ring-2 focus-visible:ring-ring',
-        active ? 'bg-accent font-semibold text-primary' : 'text-foreground'
-      )}
-    >
-      <Icon className="size-4 shrink-0 stroke-[1.75]" aria-hidden="true" />
-      <span>{item.name}</span>
-    </Link>
-  );
-}
-
-function NavigationDrawerContent({
-  sections,
-  current,
-  onNavigate,
-}: {
-  sections: NavSection[];
-  current?: string;
-  onNavigate: () => void;
-}) {
-  return (
-    <div className="flex h-full flex-col">
-      <div className="flex h-16 shrink-0 items-center border-b px-5">
-        <Logo />
-      </div>
-      <nav
-        className="flex min-h-0 flex-1 flex-col gap-6 overflow-y-auto p-4"
-        aria-label="All workspaces"
-      >
-        {sections.map((section) => (
-          <section key={section.title} className="flex flex-col gap-1" aria-label={section.title}>
-            <h2 className="px-3 text-sm font-semibold">{section.title}</h2>
-            <p className="px-3 pb-2 text-xs leading-5 text-muted-foreground">
-              {section.description}
-            </p>
-            {section.items.map((item) => (
-              <NavigationItem
-                key={item.path}
-                item={item}
-                current={current}
-                onNavigate={onNavigate}
-              />
-            ))}
-          </section>
-        ))}
-      </nav>
-      <div className="border-t p-4">
-        <ThemeToggleButton />
-      </div>
-    </div>
-  );
-}
-
-function IconButton({
-  children,
-  label,
-  onClick,
-  className,
-  buttonRef,
-}: {
-  children: React.ReactNode;
-  label: string;
-  onClick: () => void;
-  className?: string;
-  buttonRef?: React.Ref<HTMLButtonElement>;
-}) {
-  return (
-    <TooltipProvider delayDuration={150}>
-      <Tooltip>
-        <TooltipTrigger asChild>
-          <Button
-            ref={buttonRef}
-            type="button"
-            variant="outline"
-            size="icon"
-            onClick={onClick}
-            aria-label={label}
-            className={cn(
-              'inline-flex size-9 items-center justify-center rounded-lg border border-(--agency-control-border) bg-(--agency-control-bg) text-(--agency-shell-muted) shadow-(--agency-outline-shadow) outline-none transition-colors',
-              'hover:bg-(--agency-control-bg-hover) hover:text-(--agency-shell-text) focus-visible:ring-2 focus-visible:ring-ring',
-              className
-            )}
-          >
-            {children}
-          </Button>
-        </TooltipTrigger>
-        <TooltipContent>{label}</TooltipContent>
-      </Tooltip>
-    </TooltipProvider>
-  );
 }
 
 function ThemeToggleButton() {
@@ -457,103 +322,59 @@ function ThemeToggleButton() {
   );
 }
 
-function AssistantGlyph({
-  label,
-  icon,
-  className = 'size-5',
-}: {
-  label: string;
-  icon: 'bot' | 'sparkles' | 'initial';
-  className?: string;
-}) {
-  if (icon === 'sparkles') {
-    return <Sparkles className={cn(className, 'stroke-[1.75]')} aria-hidden="true" />;
-  }
-  if (icon === 'initial') {
-    return (
-      <span className="text-sm font-semibold" aria-hidden="true">
-        {label.slice(0, 1).toUpperCase()}
-      </span>
-    );
-  }
-  return <BotMessageSquare className={cn(className, 'stroke-[1.75]')} aria-hidden="true" />;
-}
+type ShellProps = { children: React.ReactNode };
 
-function AssistantLauncher({
-  label,
-  mode,
-  icon,
-  onOpen,
-}: {
-  label: string;
-  mode: 'floating' | 'dock' | 'hidden';
-  icon: 'bot' | 'sparkles' | 'initial';
-  onOpen: () => void;
-}) {
+function AppShellChrome({ children }: ShellProps) {
   const pathname = usePathname();
-  if (pathname === '/assistant' || mode === 'hidden') {
-    return null;
-  }
-
-  return (
-    <button
-      type="button"
-      onClick={onOpen}
-      aria-label={`Open ${label}`}
-      title={`Open ${label}`}
-      data-placement={mode}
-      className={cn(
-        'group fixed z-20 hidden items-center justify-center bg-background p-[2px] shadow-(--agency-elevation-2) outline-none motion-reduce:transition-none motion-reduce:transform-none focus-visible:ring-2 focus-visible:ring-ring sm:inline-flex',
-        mode === 'floating'
-          ? 'bottom-4 right-4 size-12 rounded-full transition-transform hover:-translate-y-0.5 sm:bottom-6 sm:right-6 sm:size-13'
-          : 'bottom-20 right-0 h-12 w-10 rounded-l-2xl border border-r-0 border-(--agency-shell-border) transition-[width] hover:w-12 focus-visible:w-12 sm:bottom-24'
-      )}
-    >
-      <span
-        className={cn(
-          'agency-gradient flex size-full items-center justify-center text-primary-foreground',
-          mode === 'floating' ? 'rounded-full' : 'rounded-l-[0.85rem]'
-        )}
-      >
-        <span className="transition-transform group-hover:scale-105 motion-reduce:transform-none">
-          <AssistantGlyph label={label} icon={icon} />
-        </span>
-      </span>
-    </button>
-  );
-}
-
-function AppShellChrome({ children }: { children: React.ReactNode }) {
-  const pathname = usePathname();
-  const router = useRouter();
   const getAssistantContextMetadata = useAssistantPageContextMetadata();
   const [mobileOpen, setMobileOpen] = useState(false);
   const mobileMenuRef = useRef<HTMLButtonElement>(null);
   const [assistantOpen, setAssistantOpen] = useState(false);
   const {
-    preferences: { assistantLauncherMode, assistantLauncherIcon },
+    preferences: { interfaceMode, assistantLauncherMode, assistantLauncherIcon, sidebarCollapsed },
+    setInterfaceMode,
   } = useAgencyUserPreferences();
-  const visibleNavSections = useVisibleNavSections();
-  const destination = currentDestination(visibleNavSections, pathname);
-  const activeSection =
-    visibleNavSections.find((section) =>
-      section.items.some((item) => item.path === destination?.path)
-    ) ?? visibleNavSections[0];
-  const commandPaletteRoutes = useMemo(
-    () => visibleNavSections.flatMap((section) => section.items),
-    [visibleNavSections]
+  const advanced = interfaceMode === 'advanced';
+  const assistantHome = pathname === '/assistant';
+  const workspaceHome = pathname === '/workspace';
+  useEffect(() => {
+    // A restored background tab must not overwrite the last foreground view.
+    if (document.hidden || (!workspaceHome && !assistantHome)) return;
+    document.cookie =
+      'agency.home=' +
+      (workspaceHome ? 'workspace' : 'assistant') +
+      '; Path=/; Max-Age=31536000; SameSite=Lax';
+  }, [workspaceHome, assistantHome]);
+  const [showChat, setShowChat] = useState(false);
+  const voiceHome = assistantHome && !(advanced && showChat);
+  const available = useVisibleNavSections(interfaceMode !== 'basic');
+  const groups = useMemo(
+    () => workspaceSections(available, interfaceMode),
+    [available, interfaceMode]
   );
+  const destination = currentDestination(available, pathname);
+  const current = workspaceHome ? '/workspace' : destination?.path;
+  const commandPaletteRoutes = useMemo(() => groups.flatMap((group) => group.items), [groups]);
   const { data: session } = useSession();
   const user = session?.user;
-  const assistantDialogOpen = assistantOpen && pathname !== '/assistant';
-  const mainAgentQuery = useQuery({
-    queryKey: queryKeys.backendMainAgent(),
-    queryFn: () => conversationsApi.getMainAgent(),
-    staleTime: 60 * 1000,
-    retry: 1,
-  });
-  const assistantLabel = mainAgentQuery.data?.name?.trim() || 'Main Agent';
-
+  const { settings: voiceSettings } = useVoicePreferences(user?.id);
+  const [voiceOwner, setVoiceOwner] = useState<string>();
+  // Only carry a session opened in Assistant or explicitly enabled in the dock. A direct link
+  // to a workspace must never start the microphone on its own.
+  const nextOwner = voiceHome ? user?.id : undefined;
+  if ((assistantHome || user?.id !== voiceOwner) && voiceOwner !== nextOwner) {
+    setVoiceOwner(nextOwner);
+  }
+  if (assistantHome && assistantOpen) setAssistantOpen(false);
+  const carryingVoice = Boolean(user?.id && user.id === voiceOwner);
+  const [dismissed, setDismissed] = useState(false);
+  if (dismissed && (assistantHome || assistantOpen)) setDismissed(false);
+  // A hidden launcher must not strand an active microphone without a stop control.
+  const floating =
+    !assistantHome &&
+    (assistantOpen ||
+      (carryingVoice && voiceSettings.enabled) ||
+      (!dismissed && assistantLauncherMode !== 'hidden'));
   useEffect(() => {
     const openAssistant = () => setAssistantOpen(true);
     window.addEventListener(assistantOpenEvent, openAssistant);
@@ -564,12 +385,12 @@ function AppShellChrome({ children }: { children: React.ReactNode }) {
     // Match the navigation breakpoint so a hidden drawer cannot retain the modal lock.
     const desktop = window.matchMedia('(min-width: 1024px)');
     const closeOnDesktop = () => {
-      if (desktop.matches) setMobileOpen(false);
+      if (desktop.matches && !assistantHome) setMobileOpen(false);
     };
     desktop.addEventListener('change', closeOnDesktop);
     closeOnDesktop();
     return () => desktop.removeEventListener('change', closeOnDesktop);
-  }, []);
+  }, [assistantHome]);
 
   useEffect(() => {
     if (!destination) return;
@@ -582,7 +403,10 @@ function AppShellChrome({ children }: { children: React.ReactNode }) {
   }, [destination, pathname]);
 
   return (
-    <div className="h-dvh overflow-hidden bg-(--agency-shell-bg) text-(--agency-shell-text)">
+    <div
+      data-voice-home={voiceHome || undefined}
+      className="h-dvh overflow-hidden bg-(--agency-shell-bg) text-(--agency-shell-text)"
+    >
       <a
         href="#main-content"
         className="fixed left-4 top-3 z-[70] -translate-y-20 rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground shadow-lg transition-transform focus:translate-y-0 focus:outline-none focus:ring-2 focus:ring-ring motion-reduce:transition-none"
@@ -594,151 +418,180 @@ function AppShellChrome({ children }: { children: React.ReactNode }) {
         <SheetContent
           side="left"
           hideCloseButton
-          className="w-[min(88vw,18rem)] max-w-none p-0 lg:hidden"
+          className="flex w-[min(90vw,21rem)] flex-col gap-0 bg-background p-0"
           onCloseAutoFocus={(event) => {
-            // The opener lives outside the Sheet root, so restore its focus explicitly.
             event.preventDefault();
-            if (window.matchMedia('(min-width: 1024px)').matches) {
+            if (!assistantHome && window.matchMedia('(min-width: 1024px)').matches) {
               document.getElementById('main-content')?.focus();
             } else {
               mobileMenuRef.current?.focus();
             }
           }}
         >
-          <SheetTitle className="sr-only">Open Agency navigation</SheetTitle>
-          <SheetDescription className="sr-only">
-            Navigate between Open Agency workspace and account pages.
-          </SheetDescription>
-          <div className="relative h-full bg-card">
-            <IconButton
-              label="Close navigation menu"
-              className="absolute right-4 top-[18px]"
+          <div className="flex items-center justify-between border-b px-5 py-3">
+            <SheetTitle>Open Agency navigation</SheetTitle>
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon"
+              aria-label="Close navigation menu"
               onClick={() => setMobileOpen(false)}
             >
-              <X className="size-4" />
-            </IconButton>
-            <NavigationDrawerContent
-              sections={visibleNavSections}
-              current={destination?.path}
-              onNavigate={() => setMobileOpen(false)}
-            />
+              <X />
+            </Button>
+          </div>
+          <SheetDescription className="sr-only">Workspace pages and preferences</SheetDescription>
+          <WorkspaceNavigation
+            groups={groups}
+            current={current}
+            onNavigate={() => setMobileOpen(false)}
+          />
+          <div className="flex shrink-0 items-center justify-between gap-2 border-t p-4">
+            <InterfaceModeMenu mode={interfaceMode} onChange={setInterfaceMode} />
+            <ThemeToggleButton />
+            <div
+              onClick={(event) => {
+                if ((event.target as Element).closest('a')) setMobileOpen(false);
+              }}
+            >
+              <UserAvatar rail alignEnd />
+            </div>
           </div>
         </SheetContent>
       </Sheet>
 
-      <div className="flex h-full min-w-0 flex-col">
-        <header className="agency-masthead flex min-h-16 shrink-0 items-center gap-4 px-4 sm:px-6 lg:min-h-[76px] lg:gap-7 lg:px-8">
-          <div className="lg:hidden">
-            <IconButton
-              label="Open navigation menu"
-              buttonRef={mobileMenuRef}
-              onClick={() => setMobileOpen(true)}
-            >
-              <Menu className="size-4" />
-            </IconButton>
-          </div>
-          <Logo inverted />
-          <nav aria-label="Workspace groups" className="hidden min-w-0 items-center gap-1 lg:flex">
-            {visibleNavSections.map((section) => (
-              <Link
-                key={section.title}
-                href={section.items[0].path}
-                title={section.description}
-                aria-current={activeSection?.title === section.title ? 'true' : undefined}
-                className="agency-group-link rounded-md px-3 py-3 text-sm font-medium outline-none transition-colors focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-white"
+      <div
+        className={cn('flex h-full min-w-0 flex-col', !assistantHome && workspaceStyles.shell)}
+        data-compact={sidebarCollapsed || undefined}
+      >
+        {assistantHome ? (
+          <header
+            data-assistant-header=""
+            className={cn(
+              'flex min-h-16 shrink-0 items-center gap-3 px-4 sm:px-6 lg:px-8',
+              advanced ? 'agency-masthead lg:min-h-[76px] lg:gap-7' : 'border-b bg-background'
+            )}
+          >
+            {advanced && (
+              <Button
+                ref={mobileMenuRef}
+                aria-label="Open navigation menu"
+                variant="ghost"
+                size="icon"
+                onClick={() => setMobileOpen(true)}
               >
-                {section.title}
-              </Link>
-            ))}
-          </nav>
-          <div className="ml-auto flex shrink-0 items-center gap-2 sm:gap-3">
-            <CommandPalette routes={commandPaletteRoutes} />
-            <div className="hidden xl:block">
-              <BackendHealthIndicator compact showRefresh={false} />
-            </div>
-            <div className="hidden sm:block">
-              <ThemeToggleButton />
-            </div>
-            {pathname !== '/assistant' && assistantLauncherMode !== 'hidden' ? (
-              <div className="sm:hidden">
-                <IconButton
-                  label={'Open ' + assistantLabel + ' assistant'}
-                  onClick={() => setAssistantOpen(true)}
-                >
-                  <AssistantGlyph
-                    label={assistantLabel}
-                    icon={assistantLauncherIcon}
-                    className="size-4"
-                  />
-                </IconButton>
-              </div>
-            ) : null}
-            <div title={user?.name || 'Your profile'}>
-              <UserAvatar />
-            </div>
-          </div>
-        </header>
-        <nav
-          aria-label={(activeSection?.title ?? 'Workspace') + ' destinations'}
-          className="agency-destination-rail flex min-h-12 shrink-0 items-stretch gap-2 overflow-x-auto border-b bg-card px-4 sm:px-6 lg:gap-4 lg:px-8"
-        >
-          <span className="hidden shrink-0 items-center pr-7 text-xs font-semibold text-muted-foreground lg:flex">
-            {activeSection?.title}
-          </span>
-          {activeSection?.items.map((item) => (
-            <Link
-              key={item.path}
-              href={item.path}
-              aria-current={destination?.path === item.path ? 'page' : undefined}
-              className="agency-destination-link inline-flex min-h-12 shrink-0 items-center border-b-2 border-transparent px-2 text-sm text-muted-foreground outline-none transition-colors hover:text-primary focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
-            >
-              {item.name}
+                <Menu />
+              </Button>
+            )}
+            <Link href="/assistant" className="voice-brand font-semibold">
+              Open Agency
             </Link>
-          ))}
-        </nav>
+            <Link
+              href="/workspace"
+              aria-label="Workspace"
+              title="Workspace"
+              className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-current/25 px-2 text-sm hover:bg-current/10 sm:px-3"
+            >
+              <LayoutDashboard size={18} />
+              <span className="hidden md:inline">Workspace</span>
+            </Link>
+            {advanced && (
+              <div className="voice-tabs" aria-label="Assistant view" role="group">
+                {['Voice', 'Chat'].map((label, index) => (
+                  <Button
+                    key={label}
+                    variant="ghost"
+                    aria-pressed={index === Number(showChat)}
+                    onClick={() => setShowChat(index === 1)}
+                  >
+                    {label}
+                  </Button>
+                ))}
+              </div>
+            )}
+            <div className="ml-auto flex shrink-0 items-center gap-2 sm:gap-3">
+              <InterfaceModeMenu
+                mode={interfaceMode}
+                onChange={(mode) => {
+                  setShowChat(false);
+                  setInterfaceMode(mode);
+                }}
+              />
+              <div title={user?.name || 'Your profile'}>
+                <UserAvatar />
+              </div>
+            </div>
+          </header>
+        ) : (
+          <WorkspaceChrome
+            current={current}
+            groups={groups}
+            showRecent={(path) => {
+              const target = path.split(/[?#]/, 1)[0];
+              const item = currentDestination(navSections, target);
+              return (
+                target === '/workspace' ||
+                commandPaletteRoutes.some((route) => route.path === item?.path)
+              );
+            }}
+            mode={interfaceMode}
+            onChange={setInterfaceMode}
+            theme={<ThemeToggleButton />}
+            menuRef={mobileMenuRef}
+            openMobile={() => setMobileOpen(true)}
+          />
+        )}
         <main
           id="main-content"
           tabIndex={-1}
-          className="agency-workspace-background min-h-0 min-w-0 flex-1 overflow-y-auto bg-(--agency-shell-bg) outline-none"
+          className={cn(
+            'min-h-0 min-w-0 flex-1 overflow-y-auto outline-none',
+            !assistantHome && workspaceStyles.canvas
+          )}
         >
           <div
-            className={cn(
-              'mx-auto w-full max-w-[1680px] px-4 pb-28 pt-5 sm:px-6 sm:pb-12 sm:pt-6 lg:px-8',
-              pathname === '/assistant' && 'pb-4 sm:pb-4'
-            )}
+            className={
+              voiceHome
+                ? 'grid min-h-full'
+                : cn(workspaceStyles.content, !workspaceHome && workspaceStyles.feature)
+            }
           >
             {children}
+            {(assistantHome || floating) && (
+              <ConversationWorkspace
+                key={user?.id}
+                interfaceMode={interfaceMode}
+                voiceFirst={voiceHome || floating}
+                voiceRoutes={commandPaletteRoutes}
+                contextMetadata={floating ? getAssistantContextMetadata : undefined}
+                companion={
+                  floating
+                    ? {
+                        workspace: true,
+                        placement: assistantLauncherMode,
+                        icon: assistantLauncherIcon,
+                        manualOnly: !carryingVoice,
+                        onVoiceRequest: () => setVoiceOwner(user?.id),
+                        expanded: assistantOpen,
+                        setExpanded: setAssistantOpen,
+                        dismiss: () => {
+                          setAssistantOpen(false);
+                          setVoiceOwner(undefined);
+                          setDismissed(true);
+                        },
+                      }
+                    : undefined
+                }
+              />
+            )}
           </div>
         </main>
       </div>
-
-      <AssistantLauncher
-        label={assistantLabel}
-        mode={assistantLauncherMode}
-        icon={assistantLauncherIcon}
-        onOpen={() => setAssistantOpen(true)}
-      />
-      <Dialog open={assistantDialogOpen} onOpenChange={setAssistantOpen}>
-        <DialogContent className="flex h-[min(85dvh,760px)] max-w-5xl flex-col overflow-hidden border-(--agency-shell-border) bg-(--agency-shell-panel-strong) p-0 text-(--agency-shell-text) shadow-2xl">
-          <DialogTitle className="sr-only">Ask {assistantLabel}</DialogTitle>
-          <DialogDescription className="sr-only">
-            Popup assistant conversation window.
-          </DialogDescription>
-          <ConversationWorkspace
-            mode="popup"
-            contextMetadata={getAssistantContextMetadata}
-            onOpenFullPage={() => {
-              setAssistantOpen(false);
-              router.push('/assistant');
-            }}
-          />
-        </DialogContent>
-      </Dialog>
     </div>
   );
 }
 
-export default function AppShell({ children }: { children: React.ReactNode }) {
+export default function AppShell({ children }: ShellProps) {
   return (
     <AssistantPageContextProvider>
       <AppShellChrome>{children}</AppShellChrome>

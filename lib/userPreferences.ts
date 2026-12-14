@@ -7,14 +7,21 @@ import { useSyncExternalStore } from 'react';
 const userPreferencesStorageKey = 'agency:user-preferences:v1';
 const userPreferencesChangeEvent = 'agency:user-preferences-change';
 
+export const interfaceModes = ['basic', 'intermediate', 'advanced'] as const;
+export type InterfaceMode = (typeof interfaceModes)[number];
+
 export interface AgencyUserPreferences {
+  interfaceMode: InterfaceMode;
   showDiagnostics: boolean;
+  sidebarCollapsed: boolean;
   assistantLauncherMode: 'floating' | 'dock' | 'hidden';
   assistantLauncherIcon: 'bot' | 'sparkles' | 'initial';
 }
 
 export const defaultAgencyUserPreferences: AgencyUserPreferences = {
+  interfaceMode: 'basic',
   showDiagnostics: false,
+  sidebarCollapsed: false,
   assistantLauncherMode: 'dock',
   assistantLauncherIcon: 'bot',
 };
@@ -38,7 +45,11 @@ function normalizePreferences(value: unknown): AgencyUserPreferences {
     ? candidate.assistantLauncherIcon!
     : defaultAgencyUserPreferences.assistantLauncherIcon;
   return {
+    interfaceMode:
+      interfaceModes.find((mode) => mode === candidate.interfaceMode) ??
+      defaultAgencyUserPreferences.interfaceMode,
     showDiagnostics: candidate.showDiagnostics === true,
+    sidebarCollapsed: candidate.sidebarCollapsed === true,
     assistantLauncherMode,
     assistantLauncherIcon,
   };
@@ -64,7 +75,11 @@ export function readAgencyUserPreferences(): AgencyUserPreferences {
 
 function writeAgencyUserPreferences(preferences: AgencyUserPreferences) {
   userPreferencesCache = preferences;
-  window.localStorage.setItem(userPreferencesStorageKey, JSON.stringify(preferences));
+  try {
+    window.localStorage.setItem(userPreferencesStorageKey, JSON.stringify(preferences));
+  } catch {
+    // The mode remains usable for this tab when storage is blocked or full.
+  }
   window.dispatchEvent(
     new CustomEvent<AgencyUserPreferences>(userPreferencesChangeEvent, {
       detail: preferences,
@@ -114,6 +129,8 @@ export function useAgencyUserPreferences() {
   return {
     isLoaded,
     preferences,
+    setInterfaceMode: (interfaceMode: InterfaceMode) => updatePreferences({ interfaceMode }),
+    setSidebarCollapsed: (sidebarCollapsed: boolean) => updatePreferences({ sidebarCollapsed }),
     setShowDiagnostics: (showDiagnostics: boolean) => updatePreferences({ showDiagnostics }),
     setAssistantLauncherMode: (
       assistantLauncherMode: AgencyUserPreferences['assistantLauncherMode']

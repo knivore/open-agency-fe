@@ -44,6 +44,7 @@ import {
 import PageHeader, { WorkspaceSectionNav } from '@/components/app-shell/PageHeader';
 import { FieldFeedback, FormField, FormSection } from '@/components/app-shell/FormSection';
 import OpenVoiceSettingsCard from '@/components/profile/OpenVoiceSettingsCard';
+import VoicePreferences from '@/components/profile/VoicePreferences';
 import LocalSignInSettingsCard from '@/components/profile/LocalSignInSettingsCard';
 import PersonalProfileSettingsCard from '@/components/profile/PersonalProfileSettingsCard';
 import {
@@ -224,7 +225,7 @@ export default function ProfilePage() {
   const [pendingTunnelProvider, setPendingTunnelProvider] = useState<TunnelProvider | null>(null);
   const [tunnelPreferenceError, setTunnelPreferenceError] = useState<string | null>(null);
   const {
-    preferences: { showDiagnostics, assistantLauncherMode, assistantLauncherIcon },
+    preferences: { showDiagnostics, assistantLauncherMode, assistantLauncherIcon, interfaceMode },
     setShowDiagnostics,
     setAssistantLauncherMode,
     setAssistantLauncherIcon,
@@ -452,8 +453,8 @@ export default function ProfilePage() {
         ]}
       />
       <div className="grid gap-5">
-        <Card className="overflow-hidden border border-neutral-200 bg-white shadow-sm lg:grid lg:grid-cols-[minmax(0,1.15fr)_minmax(0,2fr)] dark:border-white/10 dark:bg-slate-950/45 dark:shadow-none">
-          <CardHeader className="border-b border-neutral-200 bg-neutral-50/80 p-0 lg:border-r lg:border-b-0 dark:border-white/10 dark:bg-white/5">
+        <Card className="overflow-hidden border border-border bg-card shadow-sm lg:grid lg:grid-cols-[minmax(0,1.15fr)_minmax(0,2fr)] dark:shadow-none">
+          <CardHeader className="border-b border-border bg-muted p-0 lg:border-r lg:border-b-0">
             <div className="flex w-full items-center gap-4 px-5 py-5 text-left sm:px-6">
               {displayImage ? (
                 <div className="relative h-16 w-16 shrink-0 overflow-hidden rounded-full ring-4 ring-white dark:ring-white/10">
@@ -471,10 +472,10 @@ export default function ProfilePage() {
                 </div>
               )}
               <div className="min-w-0">
-                <p className="truncate text-xl font-semibold text-neutral-900 dark:text-slate-100">
+                <p className="truncate text-xl font-semibold text-foreground">
                   {displayName}
                 </p>
-                <p className="mt-1 truncate text-sm text-neutral-500 dark:text-slate-400">
+                <p className="mt-1 truncate text-sm text-muted-foreground">
                   {displayEmail}
                 </p>
                 <Badge className="mt-2" variant={backendUser ? 'successful' : 'outline'}>
@@ -486,15 +487,15 @@ export default function ProfilePage() {
           <CardContent className="p-0">
             <div className="divide-y divide-neutral-200 sm:grid sm:grid-cols-3 sm:divide-x sm:divide-y-0 dark:divide-white/10">
               <div className="px-5 py-4 sm:px-6">
-                <p className="text-xs font-semibold uppercase tracking-[0.16em] text-neutral-500 dark:text-slate-400">
+                <p className="text-xs font-semibold uppercase tracking-[0.16em] text-muted-foreground">
                   Backend User ID
                 </p>
-                <p className="mt-2 break-all text-sm font-medium text-neutral-900 dark:text-slate-100">
+                <p className="mt-2 break-all text-sm font-medium text-foreground">
                   {backendUser?.id || 'Pending sync'}
                 </p>
               </div>
               <div className="px-5 py-4 sm:px-6">
-                <p className="text-xs font-semibold uppercase tracking-[0.16em] text-neutral-500 dark:text-slate-400">
+                <p className="text-xs font-semibold uppercase tracking-[0.16em] text-muted-foreground">
                   Status
                 </p>
                 <div className="mt-2">
@@ -504,10 +505,10 @@ export default function ProfilePage() {
                 </div>
               </div>
               <div className="px-5 py-4 sm:px-6">
-                <p className="text-xs font-semibold uppercase tracking-[0.16em] text-neutral-500 dark:text-slate-400">
+                <p className="text-xs font-semibold uppercase tracking-[0.16em] text-muted-foreground">
                   Session Source
                 </p>
-                <p className="mt-2 text-sm text-neutral-700 dark:text-slate-300">
+                <p className="mt-2 text-sm text-foreground">
                   {backendUser?.local_credentials_enabled
                     ? 'Local password'
                     : user?.authMode === 'dev'
@@ -540,18 +541,18 @@ export default function ProfilePage() {
         <div className="flex flex-col gap-5">
           <Card
             id="integration-details"
-            className="scroll-mt-28 border border-neutral-200 bg-white shadow-sm dark:border-white/10 dark:bg-white/5 dark:shadow-none"
+            className="scroll-mt-28 border border-border bg-card shadow-sm dark:shadow-none"
           >
-            <CardHeader className="border-b border-neutral-200 bg-neutral-50/80 dark:border-white/10 dark:bg-white/5">
+            <CardHeader className="border-b border-border bg-muted">
               <div className="flex w-full flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
                 <div>
                   <div className="flex items-center gap-2">
                     <Globe2 className="h-5 w-5 text-primary" />
-                    <h2 className="text-xl font-semibold text-neutral-900 dark:text-slate-100">
+                    <h2 className="text-xl font-semibold text-foreground">
                       Integration Setup Details
                     </h2>
                   </div>
-                  <p className="mt-2 max-w-2xl text-sm text-neutral-600 dark:text-slate-300">
+                  <p className="mt-2 max-w-2xl text-sm text-muted-foreground">
                     Use these values when another service asks where to reach this Open Agency
                     backend. Tunnel changes are configured from setup and take effect after Open
                     Agency restarts.
@@ -589,8 +590,8 @@ export default function ProfilePage() {
               ) : null}
 
               <div className="grid gap-4 md:grid-cols-2">
-                <div className="rounded-2xl border border-neutral-200 bg-neutral-50 p-4 dark:border-white/10 dark:bg-white/5">
-                  <p className="text-xs font-semibold uppercase tracking-[0.16em] text-neutral-500 dark:text-slate-400">
+                <div className="rounded-2xl border border-border bg-muted p-4">
+                  <p className="text-xs font-semibold uppercase tracking-[0.16em] text-muted-foreground">
                     Public Backend Base URL
                   </p>
                   {publicEndpointQuery.data?.current_public_url ? (
@@ -623,13 +624,13 @@ export default function ProfilePage() {
                       </Button>
                     </div>
                   ) : (
-                    <p className="mt-3 text-sm text-neutral-600 dark:text-slate-300">
+                    <p className="mt-3 text-sm text-muted-foreground">
                       Waiting for the launcher to report a tunnel URL.
                     </p>
                   )}
                 </div>
-                <div className="rounded-2xl border border-neutral-200 bg-neutral-50 p-4 dark:border-white/10 dark:bg-white/5">
-                  <p className="text-xs font-semibold uppercase tracking-[0.16em] text-neutral-500 dark:text-slate-400">
+                <div className="rounded-2xl border border-border bg-muted p-4">
+                  <p className="text-xs font-semibold uppercase tracking-[0.16em] text-muted-foreground">
                     Tunnel Preference
                   </p>
                   <div className="mt-3 space-y-2">
@@ -656,7 +657,7 @@ export default function ProfilePage() {
                       </SelectContent>
                     </Select>
                   </div>
-                  <p className="mt-3 break-all text-xs text-neutral-500 dark:text-slate-400">
+                  <p className="mt-3 break-all text-xs text-muted-foreground">
                     {publicEndpointQuery.data?.custom_domain
                       ? `Custom domain: ${publicEndpointQuery.data.custom_domain}`
                       : 'Provider-assigned tunnel URL'}
@@ -693,7 +694,7 @@ export default function ProfilePage() {
                     Common integration URL format
                   </p>
                   <div className="mt-2 flex items-start gap-2">
-                    <code className="min-w-0 flex-1 break-all rounded bg-white px-3 py-2 text-xs text-sky-900 dark:bg-slate-950/80 dark:text-sky-100">
+                    <code className="min-w-0 flex-1 break-all rounded bg-card px-3 py-2 text-xs text-sky-900 dark:text-sky-100">
                       {publicEndpointQuery.data.current_public_url}
                       /integrations/conversations/adapters/&lt;provider&gt;/webhook
                     </code>
@@ -772,18 +773,18 @@ export default function ProfilePage() {
 
           <Card
             id="browser-preferences"
-            className="scroll-mt-28 border border-neutral-200 bg-white shadow-sm dark:border-white/10 dark:bg-white/5 dark:shadow-none"
+            className="scroll-mt-28 border border-border bg-card shadow-sm dark:shadow-none"
           >
-            <CardHeader className="border-b border-neutral-200 bg-neutral-50/80 dark:border-white/10 dark:bg-white/5">
+            <CardHeader className="border-b border-border bg-muted">
               <div className="flex w-full flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
                 <div>
                   <div className="flex items-center gap-2">
                     <SlidersHorizontal className="h-5 w-5 text-primary" />
-                    <h2 className="text-xl font-semibold text-neutral-900 dark:text-slate-100">
+                    <h2 className="text-xl font-semibold text-foreground">
                       Browser preferences
                     </h2>
                   </div>
-                  <p className="mt-2 max-w-2xl text-sm text-neutral-600 dark:text-slate-300">
+                  <p className="mt-2 max-w-2xl text-sm text-muted-foreground">
                     Control interface behavior stored locally on this browser.
                   </p>
                 </div>
@@ -796,6 +797,7 @@ export default function ProfilePage() {
               </div>
             </CardHeader>
             <CardContent className="flex flex-col gap-3 pt-5 sm:pt-6">
+              {interfaceMode === 'advanced' && user?.id && <VoicePreferences userId={user.id} />}
               <FormSection
                 title="Main Agent launcher"
                 description="Choose where help appears and how the launcher identifies itself."
@@ -804,10 +806,10 @@ export default function ProfilePage() {
               >
                 <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
                   <div>
-                    <p className="text-sm font-semibold text-neutral-900 dark:text-slate-100">
+                    <p className="text-sm font-semibold text-foreground">
                       Main Agent launcher
                     </p>
-                    <p className="mt-1 max-w-2xl text-sm text-neutral-600 dark:text-slate-300">
+                    <p className="mt-1 max-w-2xl text-sm text-muted-foreground">
                       Keep help at the right edge, float it over the workspace, or hide the
                       launcher. The full Assistant page remains available from navigation and
                       search.
@@ -821,7 +823,7 @@ export default function ProfilePage() {
                 </div>
 
                 <fieldset className="flex flex-col gap-2">
-                  <legend className="text-sm font-medium text-neutral-900 dark:text-slate-100">
+                  <legend className="text-sm font-medium text-foreground">
                     Launcher placement
                   </legend>
                   <div
@@ -862,8 +864,8 @@ export default function ProfilePage() {
                           onClick={() => setAssistantLauncherMode(option.id)}
                           className={`rounded-xl border p-3 text-left outline-none transition focus-visible:ring-2 focus-visible:ring-primary-400 ${
                             selected
-                              ? 'border-primary-300 bg-primary-50 text-primary-950 dark:border-violet-300/30 dark:bg-violet-400/10 dark:text-violet-100'
-                              : 'border-neutral-200 bg-white text-neutral-800 hover:border-primary-200 dark:border-white/10 dark:bg-slate-950/50 dark:text-slate-200'
+                              ? 'border-primary bg-accent text-accent-foreground'
+                              : 'border-border bg-card text-neutral-800 hover:border-primary-200 dark:text-slate-200'
                           }`}
                         >
                           <Icon className="size-4" aria-hidden="true" />
@@ -877,8 +879,8 @@ export default function ProfilePage() {
                   </div>
                 </fieldset>
 
-                <fieldset className="flex flex-col gap-2 border-t border-neutral-200 pt-4 dark:border-white/10">
-                  <legend className="text-sm font-medium text-neutral-900 dark:text-slate-100">
+                <fieldset className="flex flex-col gap-2 border-t border-border pt-4">
+                  <legend className="text-sm font-medium text-foreground">
                     Launcher identity
                   </legend>
                   <div
@@ -904,8 +906,8 @@ export default function ProfilePage() {
                           onClick={() => setAssistantLauncherIcon(option.id)}
                           className={`inline-flex items-center gap-2 rounded-full border px-3 py-2 text-sm font-medium outline-none transition focus-visible:ring-2 focus-visible:ring-primary-400 ${
                             selected
-                              ? 'border-primary-300 bg-primary-50 text-primary-900 dark:border-violet-300/30 dark:bg-violet-400/10 dark:text-violet-100'
-                              : 'border-neutral-200 bg-white text-neutral-700 hover:border-primary-200 dark:border-white/10 dark:bg-slate-950/50 dark:text-slate-300'
+                              ? 'border-primary bg-accent text-accent-foreground'
+                              : 'border-border bg-card text-neutral-700 hover:border-primary-200 dark:text-slate-300'
                           }`}
                         >
                           <Icon className="size-4" aria-hidden="true" />
@@ -931,10 +933,10 @@ export default function ProfilePage() {
                     className="mt-0.5"
                   />
                   <div>
-                    <p className="text-sm font-semibold text-neutral-900 dark:text-slate-100">
+                    <p className="text-sm font-semibold text-foreground">
                       Show diagnostics workspace
                     </p>
-                    <p className="mt-1 text-sm text-neutral-600 dark:text-slate-300">
+                    <p className="mt-1 text-sm text-muted-foreground">
                       Adds a dedicated Operations diagnostics page for backend capabilities, graph
                       status, run health, and module availability. The Agency Graph stays focused on
                       operational insight instead of local debug controls.
@@ -946,7 +948,7 @@ export default function ProfilePage() {
                     ) : null}
                   </div>
                 </label>
-                <p className="mt-3 text-xs text-neutral-500 dark:text-slate-400">
+                <p className="mt-3 text-xs text-muted-foreground">
                   Preference is stored locally for this browser until a backend user-preferences API
                   is available.
                 </p>
@@ -956,17 +958,17 @@ export default function ProfilePage() {
 
           <details
             id="automation-keys"
-            className="scroll-mt-28 group overflow-hidden rounded-xl border border-neutral-200 bg-white shadow-sm dark:border-white/10 dark:bg-slate-950/45 dark:shadow-none"
+            className="scroll-mt-28 group overflow-hidden rounded-xl border border-border bg-card shadow-sm dark:shadow-none"
           >
             <summary className="flex cursor-pointer list-none items-center gap-3 px-5 py-4 marker:hidden focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary-400 sm:px-6">
-              <span className="flex size-9 shrink-0 items-center justify-center rounded-lg border border-primary-100 bg-primary-50 text-primary-700 dark:border-violet-300/15 dark:bg-violet-400/10 dark:text-violet-200">
+              <span className="flex size-9 shrink-0 items-center justify-center rounded-lg border border-primary/25 bg-accent text-primary">
                 <Key className="size-4" aria-hidden="true" />
               </span>
               <span className="min-w-0 flex-1">
-                <span className="block text-lg font-semibold text-neutral-900 dark:text-slate-100">
+                <span className="block text-lg font-semibold text-foreground">
                   Automation keys
                 </span>
-                <span className="mt-0.5 block text-sm text-neutral-600 dark:text-slate-400">
+                <span className="mt-0.5 block text-sm text-muted-foreground">
                   Give trusted scripts and services limited access to Open Agency.
                 </span>
               </span>
@@ -975,7 +977,7 @@ export default function ProfilePage() {
               </Badge>
               <ChevronDown className="size-4 shrink-0 text-neutral-500 transition-transform group-open:rotate-180" />
             </summary>
-            <div className="flex flex-col gap-6 border-t border-neutral-200 p-5 sm:p-6 dark:border-white/10">
+            <div className="flex flex-col gap-6 border-t border-border p-5 sm:p-6">
               <div className="flex flex-wrap gap-2">
                 {renderSupportChip(apiTokenCapability.readSupported, 'Read')}
                 {renderSupportChip(apiTokenCapability.writeSupported, 'Write')}
@@ -988,8 +990,8 @@ export default function ProfilePage() {
               </div>
 
               <div className="grid gap-4 md:grid-cols-3">
-                <div className="rounded-2xl border border-neutral-200 bg-neutral-50 p-4 dark:border-white/10 dark:bg-white/5">
-                  <p className="text-xs font-semibold uppercase tracking-[0.16em] text-neutral-500 dark:text-slate-400">
+                <div className="rounded-2xl border border-border bg-muted p-4">
+                  <p className="text-xs font-semibold uppercase tracking-[0.16em] text-muted-foreground">
                     Routes
                   </p>
                   <div className="mt-3 flex flex-wrap gap-2">
@@ -1000,19 +1002,19 @@ export default function ProfilePage() {
                     ))}
                   </div>
                 </div>
-                <div className="rounded-2xl border border-neutral-200 bg-neutral-50 p-4 dark:border-white/10 dark:bg-white/5">
-                  <p className="text-xs font-semibold uppercase tracking-[0.16em] text-neutral-500 dark:text-slate-400">
+                <div className="rounded-2xl border border-border bg-muted p-4">
+                  <p className="text-xs font-semibold uppercase tracking-[0.16em] text-muted-foreground">
                     Active keys
                   </p>
-                  <p className="mt-3 text-2xl font-semibold text-neutral-900 dark:text-slate-100">
+                  <p className="mt-3 text-2xl font-semibold text-foreground">
                     {automationKeyRows.filter((token) => !token.revoked_at).length}
                   </p>
                 </div>
-                <div className="rounded-2xl border border-neutral-200 bg-neutral-50 p-4 dark:border-white/10 dark:bg-white/5">
-                  <p className="text-xs font-semibold uppercase tracking-[0.16em] text-neutral-500 dark:text-slate-400">
+                <div className="rounded-2xl border border-border bg-muted p-4">
+                  <p className="text-xs font-semibold uppercase tracking-[0.16em] text-muted-foreground">
                     Scopes In Use
                   </p>
-                  <p className="mt-3 text-2xl font-semibold text-neutral-900 dark:text-slate-100">
+                  <p className="mt-3 text-2xl font-semibold text-foreground">
                     {new Set(automationKeyRows.flatMap((token) => token.scopes)).size}
                   </p>
                 </div>
@@ -1020,23 +1022,23 @@ export default function ProfilePage() {
             </div>
 
             <div className="grid gap-6 border-t border-(--agency-shell-border) p-5 sm:p-6 2xl:grid-cols-[minmax(0,420px)_minmax(0,1fr)]">
-              <Card className="border border-neutral-200 bg-white shadow-sm dark:border-white/10 dark:bg-white/5 dark:shadow-none">
-                <CardHeader className="border-b border-neutral-200 bg-neutral-50/80 dark:border-white/10 dark:bg-white/5">
+              <Card className="border border-border bg-card shadow-sm dark:shadow-none">
+                <CardHeader className="border-b border-border bg-muted">
                   <div>
-                    <h3 className="text-lg font-semibold text-neutral-900 dark:text-slate-100">
+                    <h3 className="text-lg font-semibold text-foreground">
                       Create automation key
                     </h3>
-                    <p className="mt-1 text-sm text-neutral-600 dark:text-slate-300">
+                    <p className="mt-1 text-sm text-muted-foreground">
                       Issue a scoped key for scripts, jobs, or backend integrations.
                     </p>
                   </div>
                 </CardHeader>
                 <CardContent className="flex flex-col gap-5 pt-5 sm:pt-6">
-                  <div className="rounded-2xl border border-neutral-200 bg-neutral-50 p-4 dark:border-white/10 dark:bg-white/5">
-                    <p className="text-xs font-semibold uppercase tracking-[0.16em] text-neutral-500 dark:text-slate-400">
+                  <div className="rounded-2xl border border-border bg-muted p-4">
+                    <p className="text-xs font-semibold uppercase tracking-[0.16em] text-muted-foreground">
                       Recommended
                     </p>
-                    <p className="mt-2 text-sm text-neutral-700 dark:text-slate-300">
+                    <p className="mt-2 text-sm text-foreground">
                       Create a key only when a trusted script or service needs Open Agency access.
                       Use a descriptive name and only the route families that automation needs.
                     </p>
@@ -1066,30 +1068,30 @@ export default function ProfilePage() {
 
                   <fieldset className="flex flex-col gap-2">
                     <div className="flex items-center justify-between gap-3">
-                      <legend className="text-sm font-medium text-neutral-800 dark:text-slate-200">
+                      <legend className="text-sm font-medium text-foreground">
                         Scopes
                       </legend>
-                      <span className="text-xs text-neutral-500 dark:text-slate-400">
+                      <span className="text-xs text-muted-foreground">
                         {selectedTokenScopes.length} selected
                       </span>
                     </div>
-                    <div className="flex max-h-72 flex-col gap-3 overflow-y-auto rounded-2xl border border-neutral-200 bg-white p-4 dark:border-white/10 dark:bg-slate-950/60">
+                    <div className="flex max-h-72 flex-col gap-3 overflow-y-auto rounded-2xl border border-border bg-card p-4">
                       {tokenScopesQuery.isLoading ? (
-                        <div className="flex items-center gap-2 text-sm text-neutral-500 dark:text-slate-400">
+                        <div className="flex items-center gap-2 text-sm text-muted-foreground">
                           <LoaderCircle className="size-4 animate-spin text-primary" />
                           <span>Loading allowed scopes...</span>
                         </div>
                       ) : (
                         groupedTokenScopes.map((group) => (
                           <div key={group.category} className="flex flex-col gap-2">
-                            <p className="text-xs font-semibold uppercase tracking-[0.16em] text-neutral-500 dark:text-slate-400">
+                            <p className="text-xs font-semibold uppercase tracking-[0.16em] text-muted-foreground">
                               {group.category}
                             </p>
                             <div className="flex flex-col gap-2">
                               {group.items.map((scope) => (
                                 <label
                                   key={scope.id}
-                                  className="flex cursor-pointer items-start gap-3 rounded-xl border border-transparent px-1 py-1 transition hover:border-neutral-200 dark:hover:border-white/10"
+                                  className="flex cursor-pointer items-start gap-3 rounded-xl border border-transparent px-1 py-1 transition hover:border-border dark:hover:border-white/10"
                                 >
                                   <Checkbox
                                     checked={selectedTokenScopes.includes(scope.id)}
@@ -1101,14 +1103,14 @@ export default function ProfilePage() {
                                   />
                                   <div>
                                     <div className="flex flex-wrap items-center gap-2">
-                                      <span className="text-sm font-medium text-neutral-900 dark:text-slate-100">
+                                      <span className="text-sm font-medium text-foreground">
                                         {scope.label}
                                       </span>
                                       <code className="rounded bg-neutral-100 px-2 py-0.5 text-xs text-neutral-700 dark:bg-white/10 dark:text-slate-300">
                                         {scope.id}
                                       </code>
                                     </div>
-                                    <p className="mt-1 text-xs text-neutral-500 dark:text-slate-400">
+                                    <p className="mt-1 text-xs text-muted-foreground">
                                       {scope.description}
                                     </p>
                                   </div>
@@ -1119,7 +1121,7 @@ export default function ProfilePage() {
                         ))
                       )}
                     </div>
-                    <p className="text-xs text-neutral-500 dark:text-slate-400">
+                    <p className="text-xs text-muted-foreground">
                       Scope definitions are maintained by the backend. Read scopes allow viewing
                       resources, while write scopes allow creating and changing them.
                     </p>
@@ -1131,7 +1133,7 @@ export default function ProfilePage() {
                       <p className="mb-2 text-sm font-semibold text-amber-900 dark:text-amber-100">
                         Copy this automation key now. It will not be shown again.
                       </p>
-                      <code className="block break-all rounded bg-white px-3 py-2 text-xs text-amber-900 dark:bg-slate-950/80 dark:text-amber-100">
+                      <code className="block break-all rounded bg-card px-3 py-2 text-xs text-amber-900 dark:text-amber-100">
                         {revealedToken}
                       </code>
                     </div>
@@ -1156,14 +1158,14 @@ export default function ProfilePage() {
                 </CardContent>
               </Card>
 
-              <Card className="border border-neutral-200 bg-white shadow-sm dark:border-white/10 dark:bg-white/5 dark:shadow-none">
-                <CardHeader className="border-b border-neutral-200 bg-neutral-50/80 dark:border-white/10 dark:bg-white/5">
+              <Card className="border border-border bg-card shadow-sm dark:shadow-none">
+                <CardHeader className="border-b border-border bg-muted">
                   <div className="flex w-full items-center justify-between gap-3">
                     <div>
-                      <h3 className="text-lg font-semibold text-neutral-900 dark:text-slate-100">
+                      <h3 className="text-lg font-semibold text-foreground">
                         Automation keys
                       </h3>
-                      <p className="mt-1 text-sm text-neutral-600 dark:text-slate-300">
+                      <p className="mt-1 text-sm text-muted-foreground">
                         Review scope coverage, recent usage, and revoke state for your scripts and
                         services.
                       </p>
@@ -1182,7 +1184,7 @@ export default function ProfilePage() {
                       Failed to load automation keys.
                     </div>
                   ) : automationKeyRows.length === 0 ? (
-                    <div className="rounded-2xl border border-dashed border-neutral-300 bg-neutral-50 p-10 text-center text-sm text-neutral-500 dark:border-white/10 dark:bg-slate-950/60 dark:text-slate-400">
+                    <div className="rounded-2xl border border-dashed border-neutral-300 bg-muted p-10 text-center text-sm text-muted-foreground">
                       No automation keys have been created yet.
                     </div>
                   ) : (
@@ -1202,10 +1204,10 @@ export default function ProfilePage() {
                           <TableRow key={token.id}>
                             <TableCell>
                               <div>
-                                <p className="font-medium text-neutral-900 dark:text-slate-100">
+                                <p className="font-medium text-foreground">
                                   {token.name}
                                 </p>
-                                <p className="text-xs text-neutral-500 dark:text-slate-400">
+                                <p className="text-xs text-muted-foreground">
                                   {token.prefix}...{token.last4}
                                 </p>
                               </div>

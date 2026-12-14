@@ -29,7 +29,7 @@ const CardTitle = React.forwardRef<HTMLDivElement, React.HTMLAttributes<HTMLDivE
       ref={ref}
       role="heading"
       aria-level={2}
-      className={cn('text-lg font-semibold leading-6 tracking-[-0.02em]', className)}
+      className={cn('agency-display text-[1.35rem]', className)}
       {...props}
     />
   )

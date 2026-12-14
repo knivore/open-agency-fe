@@ -54,6 +54,94 @@ export interface MemoryRecord extends JsonObject {
   updated_at?: string;
 }
 
+export type LearningDecision = 'save' | 'dismiss' | 'draft_skill';
+
+export interface LearningCandidate {
+  id: string;
+  kind: 'memory' | 'lesson' | 'skill' | 'instruction';
+  observation: string;
+  proposed_change: string;
+  validation: string;
+  version: string;
+  status: 'pending_review' | 'saved' | 'drafted' | 'dismissed' | 'superseded';
+  revises_candidate_ids?: string[];
+  saved_memory_id?: string | null;
+  persona_id?: string | null;
+  persona_run_id?: string | null;
+  can_draft_skill?: boolean;
+  evidence: Array<{
+    id: string;
+    type?: 'owner_message' | 'tool_receipt' | 'workflow_outcome' | 'workflow_finding' | 'goal_finding';
+    text?: string;
+    tool_id?: string;
+    workflow_id?: string;
+    execution_id?: string;
+    goal_id?: string;
+    category?: string;
+    severity?: string;
+    status?: string;
+    monitor_finding?: { id: string; category: string; severity: string; recorded_at: string };
+  }>;
+  can_save: boolean;
+  can_dismiss: boolean;
+}
+
+export interface LearningWorkflowGrantResponse {
+  grant: {
+    id: string;
+    workflow_id: string;
+    owner_id: string;
+    workspace_id: string | null;
+    granted_at: string;
+  } | null;
+}
+
+export interface LearningReviewResponse {
+  items: LearningCandidate[];
+  message_progress?: LearningSourceProgress;
+  goal_progress?: LearningSourceProgress;
+  workflow_progress?: LearningSourceProgress;
+  workflow_sources?: Array<LearningSourceProgress & { source: 'conversation' | 'standalone' }>;
+}
+
+interface LearningSourceProgress {
+  scanned: number;
+  pending: boolean;
+  findings_scanned?: number;
+}
+
+export interface WorkspaceDailyReviewResponse {
+  target_date: string;
+  timezone: string;
+  page_budget: number;
+  items: Array<{
+    workspace_id: string | null;
+    queued_conversations: number;
+    stopped: boolean;
+    running: boolean;
+    goal_monitor?: LearningSourceProgress & {
+      summary_id: string;
+      pending_suggestions: number;
+    };
+    sources: Array<{
+      conversation_id: string;
+      title: string | null;
+      summary_id: string;
+      messages: LearningSourceProgress;
+      workflows: LearningSourceProgress;
+      standalone_workflows: LearningSourceProgress | null;
+      goal_monitor?: LearningSourceProgress;
+      pending_suggestions: number;
+    }>;
+  }>;
+}
+
+export interface WorkspaceDailyReviewControlPayload {
+  workspace_id: string | null;
+  target_date: string;
+  stopped: boolean;
+}
+
 export interface MemoryListQuery {
   scope?: MemoryScope | '';
   user_id?: string;

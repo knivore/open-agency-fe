@@ -1,10 +1,17 @@
+import { requestAssistantOpen } from '@/lib/assistant/events';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import AppShell from '@/components/app-shell/AppShell';
+import type { InterfaceMode } from '@/lib/userPreferences';
 
 const navigation = vi.hoisted(() => ({ pathname: '/runs' }));
 const availability = vi.hoisted(() => ({ devices: false, smartHome: false, diagnostics: false }));
 const desktopMedia = vi.hoisted(() => ({ matches: false, onChange: null as (() => void) | null }));
+const interfacePreference = vi.hoisted(() => ({
+  mode: 'advanced' as InterfaceMode,
+  collapsed: false,
+  hidden: false,
+}));
 
 vi.mock('next/navigation', () => ({
   usePathname: () => navigation.pathname,
@@ -12,7 +19,7 @@ vi.mock('next/navigation', () => ({
 }));
 
 vi.mock('next-auth/react', () => ({
-  useSession: () => ({ data: { user: { name: 'Dev User' } } }),
+  useSession: () => ({ data: { user: { id: 'dev-user', name: 'Dev User' } } }),
 }));
 
 vi.mock('@tanstack/react-query', () => ({
@@ -29,12 +36,19 @@ vi.mock('@/app/providers', () => ({
   useAgencyTheme: () => ({ theme: 'light', toggleTheme: vi.fn() }),
 }));
 
-vi.mock('@/lib/userPreferences', () => ({
+vi.mock('@/lib/userPreferences', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/lib/userPreferences')>()),
   useAgencyUserPreferences: () => ({
     preferences: {
+      interfaceMode: interfacePreference.mode,
       showDiagnostics: availability.diagnostics,
-      assistantLauncherMode: 'dock',
+      sidebarCollapsed: interfacePreference.collapsed,
+      assistantLauncherMode: interfacePreference.hidden ? 'hidden' : 'dock',
       assistantLauncherIcon: 'bot',
+    },
+    setInterfaceMode: vi.fn(),
+    setSidebarCollapsed: (collapsed: boolean) => {
+      interfacePreference.collapsed = collapsed;
     },
   }),
 }));
@@ -45,7 +59,26 @@ vi.mock('@/components/assistant/AssistantPageContext', () => ({
 }));
 
 vi.mock('@/components/conversations/ConversationWorkspace', () => ({
-  default: () => <div>Assistant conversation</div>,
+  default: ({
+    companion,
+  }: {
+    companion?: import('@/components/conversations/VoiceCompanion').CompanionControls;
+  }) => (
+    <div
+      data-floating={Boolean(companion)}
+      data-placement={companion?.placement}
+      data-manual={companion?.manualOnly}
+      data-expanded={companion?.expanded}
+    >
+      Assistant conversation
+      {companion?.expanded && (
+        <>
+          <button onClick={companion.onVoiceRequest}>Enable voice</button>
+          <button onClick={() => companion.setExpanded(false)}>Collapse assistant</button>
+        </>
+      )}
+    </div>
+  ),
 }));
 
 vi.mock('@/components/app-shell/BackendHealthIndicator', () => ({
@@ -53,7 +86,16 @@ vi.mock('@/components/app-shell/BackendHealthIndicator', () => ({
 }));
 
 vi.mock('@/components/app-shell/CommandPalette', () => ({
-  default: () => <button type="button">Search Open Agency</button>,
+  default: ({ showRecent }: { showRecent: (path: string) => boolean }) => (
+    <button type="button">
+      Search Open Agency
+      {['/runs/demo?view=all', '/agents', '/integrations/smart-home']
+        .filter(showRecent)
+        .map((path) => (
+          <span key={path}>{path}</span>
+        ))}
+    </button>
+  ),
 }));
 
 vi.mock('@/components/navbar/UserAvatar', () => ({
@@ -63,6 +105,9 @@ vi.mock('@/components/navbar/UserAvatar', () => ({
 describe('AppShell accessibility', () => {
   beforeEach(() => {
     navigation.pathname = '/runs';
+    interfacePreference.mode = 'advanced';
+    interfacePreference.collapsed = false;
+    interfacePreference.hidden = false;
     availability.smartHome = false;
     availability.devices = false;
     availability.diagnostics = false;
@@ -82,6 +127,136 @@ describe('AppShell accessibility', () => {
     );
   });
   afterEach(() => vi.unstubAllGlobals());
+  it('uses the same shell for nested destinations and progressively reveals more tools', () => {
+    navigation.pathname = '/runs/run-42';
+    interfacePreference.mode = 'basic';
+    const tree = (
+      <AppShell>
+        <h1>Run details</h1>
+      </AppShell>
+    );
+    const { rerender } = render(tree);
+    const nav = screen.getByRole('navigation', { name: 'Workspace navigation' });
+    expect(within(nav).getByRole('link', { name: 'Runs' })).toHaveAttribute('aria-current', 'page');
+    expect(within(nav).queryByRole('link', { name: 'Agents' })).not.toBeInTheDocument();
+    expect(within(nav).getByRole('link', { name: 'Monitor' })).toHaveAttribute(
+      'href',
+      '/operations/main-agent-monitor'
+    );
+    interfacePreference.mode = 'intermediate';
+    rerender(
+      <AppShell>
+        <h1>Run details</h1>
+      </AppShell>
+    );
+    expect(within(nav).getByRole('link', { name: 'Agents' })).toHaveAttribute('href', '/agents');
+    expect(within(nav).queryByRole('link', { name: 'Runtime' })).not.toBeInTheDocument();
+  });
+
+  it('keeps the current destination and conversation when collapsing the sidebar', () => {
+    navigation.pathname = '/operators/op-1';
+    const { rerender } = render(<AppShell>{null}</AppShell>);
+    const session = screen.getByText('Assistant conversation');
+    fireEvent.click(screen.getByRole('button', { name: 'Collapse sidebar' }));
+    rerender(<AppShell>{null}</AppShell>);
+    const compact = screen.getByRole('navigation', { name: 'Workspace shortcuts' });
+    expect(within(compact).getByRole('link', { name: 'Operators' })).toHaveAttribute(
+      'aria-current',
+      'page'
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Expand sidebar' }));
+    rerender(<AppShell>{null}</AppShell>);
+    expect(screen.getByRole('navigation', { name: 'Workspace navigation' })).toBeInTheDocument();
+    expect(screen.getByText('Assistant conversation')).toBe(session);
+  });
+
+  it.each(['intermediate', 'advanced'] as const)(
+    'retains one assistant across %s page navigation',
+    (mode) => {
+      interfacePreference.mode = mode;
+      navigation.pathname = '/assistant';
+      const { rerender } = render(<AppShell>{null}</AppShell>);
+      const session = screen.getByText('Assistant conversation');
+      expect(session).toHaveAttribute('data-floating', 'false');
+      navigation.pathname = '/workflows';
+      rerender(
+        <AppShell>
+          <h1>Workflow list</h1>
+        </AppShell>
+      );
+      expect(screen.getByText('Assistant conversation')).toBe(session);
+      expect(session).toHaveAttribute('data-floating', 'true');
+      navigation.pathname = '/assistant';
+      rerender(<AppShell>{null}</AppShell>);
+      expect(screen.getByText('Assistant conversation')).toBe(session);
+      expect(session).toHaveAttribute('data-floating', 'false');
+    }
+  );
+
+  it.each(['basic', 'intermediate', 'advanced'] as const)(
+    'keeps one conversation when switching to the %s Workspace',
+    (mode) => {
+      interfacePreference.mode = mode;
+      navigation.pathname = '/assistant';
+      const { rerender } = render(<AppShell>{null}</AppShell>);
+      const session = screen.getByText('Assistant conversation');
+      expect(screen.getByRole('link', { name: 'Workspace' })).toHaveAttribute('href', '/workspace');
+      navigation.pathname = '/workspace';
+      rerender(
+        <AppShell>
+          <h1>My workspace</h1>
+        </AppShell>
+      );
+      expect(document.cookie).toContain('agency.home=workspace');
+      expect(screen.getByText('Assistant conversation')).toBe(session);
+      expect(session).toHaveAttribute('data-floating', 'true');
+      const nav = screen.getByRole('navigation', { name: 'Workspace navigation' });
+      expect(within(nav).queryByRole('link', { name: 'Agents' }) !== null).toBe(mode !== 'basic');
+      expect(within(nav).queryByRole('link', { name: 'Agency Graph' }) !== null).toBe(
+        mode === 'advanced'
+      );
+      navigation.pathname = '/workflows';
+      rerender(
+        <AppShell>
+          <h1>Workflow list</h1>
+        </AppShell>
+      );
+      expect(screen.getByText('Assistant conversation')).toBe(session);
+      expect(screen.getByRole('navigation', { name: 'Home view' })).toBeInTheDocument();
+      navigation.pathname = '/assistant';
+      rerender(<AppShell>{null}</AppShell>);
+      expect(screen.getByText('Assistant conversation')).toBe(session);
+      expect(document.cookie).toContain('agency.home=assistant');
+    }
+  );
+
+  it('scopes the fullscreen header to Voice without replacing the conversation', () => {
+    navigation.pathname = '/assistant';
+    render(<AppShell>{null}</AppShell>);
+    const session = screen.getByText('Assistant conversation');
+    const header = screen.getByRole('banner');
+    const voiceHeader = '[data-voice-home] [data-assistant-header]';
+    expect(header.matches(voiceHeader)).toBe(true);
+    fireEvent.click(screen.getByRole('button', { name: 'Chat' }));
+    expect(header.matches(voiceHeader)).toBe(false);
+    fireEvent.click(screen.getByRole('button', { name: 'Voice' }));
+    expect(header.matches(voiceHeader)).toBe(true);
+    expect(screen.getByText('Assistant conversation')).toBe(session);
+  });
+
+  it('does not let a background Assistant tab replace the selected home', () => {
+    document.cookie = 'agency.home=workspace; Path=/';
+    const hidden = vi.spyOn(document, 'hidden', 'get').mockReturnValue(true);
+    try {
+      navigation.pathname = '/assistant';
+      render(<AppShell>{null}</AppShell>);
+      expect(document.cookie).toContain('agency.home=workspace');
+    } finally {
+      hidden.mockRestore();
+      document.cookie = 'agency.home=; Path=/; Max-Age=0';
+    }
+  });
+
   it('groups destinations and keeps a single current destination for nested routes', () => {
     navigation.pathname = '/integrations/smart-home';
     availability.smartHome = true;
@@ -90,12 +265,7 @@ describe('AppShell accessibility', () => {
         <h1>Smart Home</h1>
       </AppShell>
     );
-    const groups = screen.getByRole('navigation', { name: 'Workspace groups' });
-    expect(within(groups).getByRole('link', { name: 'Build' })).toHaveAttribute(
-      'aria-current',
-      'true'
-    );
-    const rail = screen.getByRole('navigation', { name: 'Build destinations' });
+    const rail = screen.getByRole('region', { name: 'Build destinations' });
     expect(within(rail).getByRole('link', { name: 'Smart Home' })).toHaveAttribute(
       'aria-current',
       'page'
@@ -174,17 +344,59 @@ describe('AppShell accessibility', () => {
     expect(document.body).not.toHaveAttribute('data-scroll-locked');
   });
 
-  it('keeps the personalized assistant launcher available outside the assistant page', () => {
+  it('closes the focused mobile navigation drawer with one Escape', async () => {
     render(
       <AppShell>
         <h1>Runs</h1>
       </AppShell>
     );
+    const opener = screen.getByRole('button', { name: 'Open navigation menu' });
+    fireEvent.click(opener);
+    expect(screen.getByRole('button', { name: 'Close navigation menu' })).toHaveFocus();
+    fireEvent.keyDown(document, { key: 'Escape' });
+    expect(
+      screen.queryByRole('dialog', { name: 'Open Agency navigation' })
+    ).not.toBeInTheDocument();
+    await waitFor(() => expect(opener).toHaveFocus());
+  });
 
-    expect(screen.getByRole('button', { name: 'Open Jarvis' })).toHaveAttribute(
-      'data-placement',
-      'dock'
-    );
-    expect(screen.getByRole('button', { name: 'Open Jarvis assistant' })).toBeInTheDocument();
+  it('filters history using the most specific available destination for the mode', () => {
+    interfacePreference.mode = 'basic';
+    const { rerender } = render(<AppShell>{null}</AppShell>);
+    expect(screen.getByText('/runs/demo?view=all')).toBeVisible();
+    expect(screen.queryByText('/agents')).toBeNull();
+    interfacePreference.mode = 'intermediate';
+    rerender(<AppShell>{null}</AppShell>);
+    expect(screen.getByText('/agents')).toBeVisible();
+    expect(screen.queryByText('/integrations/smart-home')).toBeNull();
+    availability.smartHome = true;
+    rerender(<AppShell>{null}</AppShell>);
+    expect(screen.getByText('/integrations/smart-home')).toBeVisible();
+  });
+
+  it('keeps voice controls available after explicitly starting a hidden launcher', () => {
+    interfacePreference.hidden = true;
+    localStorage.setItem('agency:voice:v1:dev-user', '{"enabled":true}');
+    try {
+      render(<AppShell>{null}</AppShell>);
+      act(() => requestAssistantOpen());
+      fireEvent.click(screen.getByRole('button', { name: 'Enable voice' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Collapse assistant' }));
+      expect(screen.getByText('Assistant conversation')).toHaveAttribute('data-expanded', 'false');
+      expect(screen.getByText('Assistant conversation')).toHaveAttribute('data-manual', 'false');
+    } finally {
+      localStorage.removeItem('agency:voice:v1:dev-user');
+    }
+  });
+
+  it('respects the launcher preference while supporting explicit commands', () => {
+    const { rerender } = render(<AppShell>{null}</AppShell>);
+    expect(screen.getByText('Assistant conversation')).toHaveAttribute('data-placement', 'dock');
+    expect(screen.getByText('Assistant conversation')).toHaveAttribute('data-manual', 'true');
+    interfacePreference.hidden = true;
+    rerender(<AppShell>{null}</AppShell>);
+    expect(screen.queryByText('Assistant conversation')).toBeNull();
+    act(() => requestAssistantOpen());
+    expect(screen.getByText('Assistant conversation')).toHaveAttribute('data-expanded', 'true');
   });
 });

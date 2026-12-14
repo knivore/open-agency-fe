@@ -1,5 +1,6 @@
 'use client';
 
+import { useOptionalAgencyTheme } from '@/app/providers';
 import { Input } from '@/components/library/shadcn/input';
 import { NativeSelect } from '@/components/library/shadcn/select';
 import {useCallback, useEffect, useMemo, useRef, useState} from 'react';
@@ -37,6 +38,7 @@ import {isAgencyGraphRealtimeEnabled} from '@/lib/agency-graph/config';
 import {useAgencyGraphRealtimeDocument} from '@/lib/agency-graph/realtime';
 import type {ExecutionEventRecord, ExecutionRecord} from '@/types/runtime';
 import ForceGraph3DCanvas from '@/modules/sigma-graph/ForceGraph3DCanvas';
+import type { LabelBox } from '@/modules/sigma-graph/labelPlacement';
 import SigmaGraphCanvas from '@/modules/sigma-graph/SigmaGraphCanvas';
 import {applySigmaGraphFilters} from '@/modules/sigma-graph/filters';
 import type {
@@ -169,6 +171,7 @@ export default function AgencyGraphPanel({
                                            rootOptions = [],
                                            user,
                                          }: AgencyGraphPanelProps) {
+  const labelObstacles = useRef<LabelBox[]>([]);
   const graphSurfaceRef = useRef<HTMLElement | null>(null);
   const graphSearchInputRef = useRef<HTMLInputElement | null>(null);
   const rootSearchInputRef = useRef<HTMLInputElement | null>(null);
@@ -191,7 +194,7 @@ export default function AgencyGraphPanel({
   const [selectedRelationshipType, setSelectedRelationshipType] = useState('all');
   const [graphColorMode] = useState<AgencyGraphColorMode>('category');
   const [graphViewMode, setGraphViewMode] = useState<AgencyGraphViewMode>('global');
-  const [graphCanvasTheme] = useState<AgencyGraphCanvasTheme>('dark');
+  const graphCanvasTheme = useOptionalAgencyTheme()?.theme ?? 'dark';
   const [graphRenderMode, setGraphRenderMode] = useState<AgencyGraphRenderMode>('2d');
   // The WebGL wrapper destroys itself in a passive effect, so rapid remounts can leave stale
   // animation frames. Retain one paused 3D instance after its first activation.
@@ -884,6 +887,24 @@ export default function AgencyGraphPanel({
     ]
   );
   useRegisterAssistantPageContext(assistantPageContext);
+  // Measure the responsive controls when their size changes, outside the animation loop.
+  useEffect(() => {
+    const surface = graphSurfaceRef.current;
+    if (!surface || graphRenderMode !== '2d' || typeof ResizeObserver === 'undefined') return;
+    const overlays = Array.from(surface.querySelectorAll<HTMLElement>('[data-graph-overlay]'));
+    const observer = new ResizeObserver(() => {
+      labelObstacles.current = overlays.filter((el) => el.offsetWidth > 0).map((el) => ({
+        left: el.offsetLeft - 5,
+        top: el.offsetTop - 5,
+        right: el.offsetLeft + el.offsetWidth + 5,
+        bottom: el.offsetTop + el.offsetHeight + 5,
+      }));
+    });
+    observer.observe(surface);
+    overlays.forEach((overlay) => observer.observe(overlay));
+    return () => observer.disconnect();
+  }, [graphRenderMode, hasGraphData, hasSelection]);
+
   const sigmaSettings = useMemo(
     () => ({
       defaultEdgeColor: graphCanvasTheme === 'light' ? '#94a3b8' : '#52525b',
@@ -891,54 +912,17 @@ export default function AgencyGraphPanel({
     }),
     [graphCanvasTheme, hasGraphData]
   );
-  const graphFilterLabelClass =
-    graphCanvasTheme === 'light' ? 'text-neutral-600' : 'text-slate-300';
-  const graphFilterFieldClass =
-    graphCanvasTheme === 'light'
-      ? 'h-9 rounded-md border border-neutral-200 bg-white px-3 text-sm text-neutral-900'
-      : 'h-9 rounded-md border border-white/10 bg-slate-950/85 px-3 text-sm text-slate-100 placeholder:text-slate-500';
-  const graphThemeChrome =
-    graphCanvasTheme === 'light'
-      ? {
-        frame:
-          'border-slate-300/80 bg-[linear-gradient(180deg,rgba(241,245,249,0.98),rgba(226,236,248,0.96))]',
-        toolbar:
-          'border-sky-200/70 bg-[linear-gradient(180deg,rgba(255,255,255,0.95),rgba(244,248,253,0.92))] text-slate-700 shadow-[0_18px_45px_rgba(148,163,184,0.22)]',
-        toolbarButton:
-          'text-slate-700 hover:bg-linear-to-r hover:from-sky-50 hover:to-indigo-50 hover:text-slate-900',
-        legend:
-          'border-sky-200/70 bg-[linear-gradient(180deg,rgba(255,255,255,0.94),rgba(244,248,253,0.9))] text-slate-800 shadow-[0_18px_45px_rgba(148,163,184,0.2)]',
-        legendTitle: 'text-slate-900',
-        legendSection: 'text-slate-600',
-        legendChip:
-          'border-sky-100/90 bg-[linear-gradient(180deg,rgba(248,250,252,0.98),rgba(240,247,255,0.95))]',
-        legendText: 'text-slate-800',
-        legendCount: 'text-slate-500',
-        filterPopover:
-          'border-sky-200/70 bg-[linear-gradient(180deg,rgba(255,255,255,0.98),rgba(244,248,253,0.96))] text-slate-900 shadow-[0_24px_60px_rgba(148,163,184,0.24)]',
-        filterCount: 'text-xs font-semibold uppercase tracking-[0.18em] text-slate-500',
-        inspector:
-          'border-sky-200/70 bg-[linear-gradient(180deg,rgba(255,255,255,0.95),rgba(244,248,253,0.92))] text-slate-900 shadow-[0_18px_45px_rgba(148,163,184,0.2)]',
-      }
-      : {
-        frame:
-          'border-[rgba(94,234,212,0.12)] bg-[radial-gradient(circle_at_top,rgba(34,211,238,0.08),transparent_28%),linear-gradient(180deg,#070b13,#090d15)] shadow-[inset_0_1px_0_rgba(148,163,184,0.06)]',
-        toolbar:
-          'border-white/10 bg-[linear-gradient(180deg,rgba(13,24,39,0.96),rgba(10,18,31,0.92))] text-slate-200 shadow-[0_24px_54px_rgba(0,0,0,0.34)]',
-        toolbarButton: 'text-slate-300 hover:bg-white/8 hover:text-white',
-        legend:
-          'border-[rgba(94,234,212,0.12)] bg-[linear-gradient(180deg,rgba(6,12,24,0.94),rgba(4,9,18,0.92))] text-slate-100 shadow-[0_18px_42px_rgba(0,0,0,0.36)]',
-        legendTitle: 'text-slate-50',
-        legendSection: 'text-slate-300',
-        legendChip: 'border-white/10 bg-white/4',
-        legendText: 'text-slate-100',
-        legendCount: 'text-slate-400',
-        filterPopover:
-          'border-white/10 bg-[linear-gradient(180deg,rgba(7,14,28,0.98),rgba(4,9,18,0.96))] text-slate-100 shadow-[0_24px_60px_rgba(0,0,0,0.44)]',
-        filterCount: 'text-xs font-semibold uppercase tracking-[0.18em] text-slate-400',
-        inspector:
-          'border-[rgba(94,234,212,0.12)] bg-[linear-gradient(180deg,rgba(6,12,24,0.94),rgba(4,9,18,0.92))] text-slate-100 shadow-[0_18px_42px_rgba(0,0,0,0.38)]',
-      };
+  const graphFilterLabelClass = 'text-muted-foreground';
+  const graphFilterFieldClass = 'h-9 text-sm';
+  const graphThemeChrome = {
+    frame: 'border-border bg-muted',
+    toolbar: 'border border-border bg-card/95 text-foreground shadow-md',
+    toolbarButton: 'text-muted-foreground hover:bg-accent hover:text-accent-foreground',
+    legend: 'border border-border bg-card/95 text-foreground shadow-md',
+    filterPopover: 'border-border bg-popover text-popover-foreground',
+    filterCount: 'text-xs font-semibold uppercase tracking-[0.12em] text-muted-foreground',
+    inspector: 'border border-border bg-card/95 text-foreground shadow-lg',
+  };
   const emptyState = agencyGraphEmptyState({
     graphStatus,
     graphStatusError,
@@ -1081,6 +1065,7 @@ export default function AgencyGraphPanel({
     >
       <TooltipProvider delayDuration={150}>
         <div
+          data-graph-overlay=""
           className={`absolute left-2 right-2 top-2 z-20 flex flex-wrap items-center justify-end gap-1 rounded-xl p-1 backdrop-blur sm:left-auto sm:right-4 sm:top-4 sm:flex-nowrap ${graphThemeChrome.toolbar}`}
         >
           <Tooltip>
@@ -1172,14 +1157,10 @@ export default function AgencyGraphPanel({
                   ) : null}
                   {!hasGraphData ? (
                     <div
-                      className={`space-y-1 text-sm ${
-                        graphCanvasTheme === 'light' ? 'text-neutral-600' : 'text-slate-300'
-                      }`}
+                      className="space-y-1 text-sm text-muted-foreground"
                     >
                       <p
-                        className={`font-medium ${
-                          graphCanvasTheme === 'light' ? 'text-neutral-900' : 'text-slate-50'
-                        }`}
+                        className="font-medium text-foreground"
                       >
                         {emptyState.title}
                       </p>
@@ -1220,12 +1201,8 @@ export default function AgencyGraphPanel({
                               aria-pressed={active}
                               className={`h-9 rounded-md border px-2 text-xs font-medium ${
                                 active
-                                  ? graphCanvasTheme === 'light'
-                                    ? 'border-neutral-900 bg-neutral-900 text-white'
-                                    : 'border-(--agency-agent) bg-(--agency-agent) text-white'
-                                  : graphCanvasTheme === 'light'
-                                    ? 'border-neutral-200 bg-white text-neutral-700 hover:bg-neutral-50'
-                                    : 'border-white/10 bg-slate-950/80 text-slate-300 hover:bg-white/8 hover:text-white'
+                                  ? 'border-primary bg-primary text-primary-foreground'
+                                  : 'border-border bg-card text-foreground hover:bg-muted'
                               }`}
                               onClick={() => {
                                 setRootSearchQuery('');
@@ -1543,11 +1520,7 @@ export default function AgencyGraphPanel({
           </Tooltip>
 
           <div
-            className={`flex items-center rounded-full border px-1 py-1 ${
-              graphCanvasTheme === 'dark'
-                ? 'border-white/12 bg-black/45'
-                : 'border-sky-200/70 bg-[linear-gradient(180deg,rgba(255,255,255,0.95),rgba(244,248,253,0.92))]'
-            }`}
+            className="flex items-center rounded-full border bg-muted p-1"
           >
             {[
               {
@@ -1578,9 +1551,7 @@ export default function AgencyGraphPanel({
                       aria-pressed={active}
                       className={`h-8 rounded-full px-3 text-xs font-semibold ${
                         active
-                          ? graphCanvasTheme === 'dark'
-                            ? 'bg-white text-slate-950 hover:bg-white/90'
-                            : 'bg-[linear-gradient(135deg,#0f172a,#1d4ed8)] text-white shadow-[0_10px_24px_rgba(29,78,216,0.2)] hover:brightness-105'
+                          ? 'bg-primary text-primary-foreground hover:bg-primary/90 hover:text-primary-foreground'
                           : graphThemeChrome.toolbarButton
                       }`}
                       onClick={() => {
@@ -1598,11 +1569,7 @@ export default function AgencyGraphPanel({
           </div>
 
           <div
-            className={`flex items-center rounded-full border px-1 py-1 ${
-              graphCanvasTheme === 'dark'
-                ? 'border-white/12 bg-black/45'
-                : 'border-sky-200/70 bg-[linear-gradient(180deg,rgba(255,255,255,0.95),rgba(244,248,253,0.92))]'
-            }`}
+            className="flex items-center rounded-full border bg-muted p-1"
           >
             <Button
               type="button"
@@ -1611,9 +1578,7 @@ export default function AgencyGraphPanel({
               aria-label="Switch agency graph to 2D"
               className={`h-8 rounded-full px-3 text-xs font-semibold ${
                 graphRenderMode === '2d'
-                  ? graphCanvasTheme === 'dark'
-                    ? 'bg-white text-slate-950 hover:bg-white/90'
-                    : 'bg-[linear-gradient(135deg,#0f172a,#1d4ed8)] text-white shadow-[0_10px_24px_rgba(29,78,216,0.2)] hover:brightness-105'
+                  ? 'bg-primary text-primary-foreground hover:bg-primary/90 hover:text-primary-foreground'
                   : graphThemeChrome.toolbarButton
               }`}
               onClick={() => setGraphRenderMode('2d')}
@@ -1627,9 +1592,7 @@ export default function AgencyGraphPanel({
               aria-label="Switch agency graph to 3D"
               className={`h-8 rounded-full px-3 text-xs font-semibold ${
                 graphRenderMode === '3d'
-                  ? graphCanvasTheme === 'dark'
-                    ? 'bg-white text-slate-950 hover:bg-white/90'
-                    : 'bg-[linear-gradient(135deg,#0f172a,#1d4ed8)] text-white shadow-[0_10px_24px_rgba(29,78,216,0.2)] hover:brightness-105'
+                  ? 'bg-primary text-primary-foreground hover:bg-primary/90 hover:text-primary-foreground'
                   : graphThemeChrome.toolbarButton
               }`}
               onClick={() => {
@@ -1763,6 +1726,7 @@ export default function AgencyGraphPanel({
           className="min-h-0 flex-1"
           selection={selection}
           settings={sigmaSettings}
+          labelObstacles={labelObstacles}
           onSelectionChange={setSelection}
         />
       ) : null}
@@ -1781,6 +1745,7 @@ export default function AgencyGraphPanel({
 
       {hasGraphData && !hasSelection ? (
         <div
+          data-graph-overlay=""
           className={`absolute bottom-3 left-3 right-3 z-10 rounded-xl border px-3 py-2.5 backdrop-blur md:hidden ${graphThemeChrome.legend}`}
           aria-label="Agency graph mobile summary"
         >
@@ -1796,6 +1761,7 @@ export default function AgencyGraphPanel({
 
       {hasGraphData ? (
         <div
+          data-graph-overlay=""
           className={`absolute bottom-4 left-4 z-10 hidden w-80 max-w-[calc(100%-2rem)] overflow-hidden rounded-2xl backdrop-blur md:block ${graphThemeChrome.legend}`}
         >
           <div className="h-px bg-linear-to-r from-sky-300/70 via-violet-300/45 to-amber-200/60"/>
@@ -1807,6 +1773,7 @@ export default function AgencyGraphPanel({
 
       {hasGraphData && hasSelection ? (
         <div
+          data-graph-overlay=""
           className={`absolute bottom-3 left-3 right-3 z-10 flex max-h-[55%] overflow-hidden rounded-2xl backdrop-blur md:bottom-4 md:left-auto md:right-4 md:max-h-[calc(100%-6rem)] md:w-80 md:max-w-[calc(100%-2rem)] ${graphThemeChrome.inspector}`}
         >
           <div

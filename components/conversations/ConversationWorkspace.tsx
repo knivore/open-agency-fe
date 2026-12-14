@@ -24,6 +24,7 @@ import {useSession} from 'next-auth/react';
 import {useMutation, useQuery, useQueryClient} from '@tanstack/react-query';
 import {
   AlertTriangle,
+  AudioLines,
   Archive,
   Bot,
   Braces,
@@ -55,6 +56,16 @@ import {
   formatAssistantMarkdownText,
 } from '@/components/conversations/AssistantMarkdown';
 import AssistantContextMenu from '@/components/conversations/AssistantContextMenu';
+import {PhonePairingDialog} from '@/components/conversations/PhonePairingDialog';
+import {ApprovalReceiptsDialog} from '@/components/conversations/ApprovalReceiptsDialog';
+import {useVoicePreferences} from '@/lib/voicePreferences';
+import {LearnWakePhrase, VoiceInput, WakePronunciation} from './VoiceInput';
+import type {InterfaceMode} from '@/lib/userPreferences';
+import voiceStyles from './voice.module.css';
+import {VoiceCompanion, type CompanionControls} from './VoiceCompanion';
+import {consoleRoutes, spokenDestination, type VoiceRoute} from './VoiceConsole';
+import {VoiceHome, type VoiceControlPhase, type VoiceLink} from '@/components/conversations/VoiceHome';
+import {useConversationVoice} from '@/components/conversations/useConversationVoice';
 import RunBrowserPanel from '@/components/runs/components/RunBrowserPanel';
 import {Badge} from '@/components/library/shadcn/badge';
 import {Button} from '@/components/library/shadcn/button';
@@ -89,7 +100,9 @@ import type {
   ConversationContextUsage,
   ConversationEventApproval,
   ConversationMessage,
+  ConversationPostMessageResponse,
   ConversationStreamEvent,
+  ConversationVoiceProgress,
 } from '@/types/conversations';
 import type {ExecutionEventRecord} from '@/types/runtime';
 import type {WorkflowDefinition} from '@/types/workflows';
@@ -107,6 +120,21 @@ const ACTIVE_CONVERSATION_STORAGE_KEY = 'agency.active_conversation_id';
 const DRAFT_INPUT_STORAGE_KEY = 'agency.conversation_draft_input';
 const TERMINAL_RUN_STATUSES = new Set(['completed', 'failed', 'cancelled']);
 const DOCUMENT_UPLOAD_ACCEPT = '.txt,.md,.markdown,.csv,.json,.log,.html,.htm,.pdf,.docx';
+const CHAT_AUDIO_EXTENSIONS = /\.(wav|webm|ogg|opus|mp3|m4a|mp4|flac|aac)$/i;
+
+type VoiceUpload = {
+  pageContext?: JsonObject;
+  file: File;
+  conversationId: string;
+  recordingId: string;
+  stopTarget?: string;
+  viaLive: boolean;
+};
+
+function canRetryVoiceUpload(error: unknown) {
+  return isApiError(error) && (error.code === 'NETWORK_ERROR' || error.code === 'REQUEST_ABORTED' ||
+    [502, 504].includes(error.status));
+}
 const conversationUploadModes: Array<{ value: DocumentUploadMode; label: string }> = [
   {value: 'context', label: 'Use in this chat'},
   {value: 'vector', label: 'Save for retrieval'},
@@ -115,6 +143,9 @@ const conversationUploadModes: Array<{ value: DocumentUploadMode; label: string 
 const ASYNC_TURN_SLOW_MS = 30_000;
 const ASYNC_TURN_STALE_MS = 120_000;
 const ASYNC_TURN_TICK_MS = 1_000;
+const VOICE_ACKNOWLEDGMENT_MS = 4_000;
+const VOICE_FOLLOW_UP_MS = 20_000;
+const MAX_QUEUED_LIVE_RECORDINGS = 3;
 const ASYNC_TURN_BACKFILL_DELAYS_MS = [2_000, 2_000, 3_000, 5_000, 10_000, 30_000];
 const STREAM_RECONNECT_DELAYS_MS = [1_000, 2_000, 5_000, 10_000, 30_000];
 const REDACTED_VALUE = '[REDACTED]';
@@ -249,38 +280,6 @@ const defaultCompactForm: CompactFormState = {
   customDrop: '',
 };
 
-type SpeechRecognitionConstructor = new () => SpeechRecognitionLike;
-
-interface SpeechRecognitionLike {
-  continuous: boolean;
-  interimResults: boolean;
-  lang: string;
-  onend: (() => void) | null;
-  onerror: ((event: { error?: string }) => void) | null;
-  onresult: ((event: SpeechRecognitionResultEventLike) => void) | null;
-  start: () => void;
-  stop: () => void;
-}
-
-interface SpeechRecognitionResultEventLike {
-  results: ArrayLike<{
-    0?: {
-      transcript?: string;
-    };
-  }>;
-}
-
-function speechRecognitionConstructor() {
-  if (typeof window === 'undefined') {
-    return null;
-  }
-  const speechWindow = window as Window & {
-    SpeechRecognition?: SpeechRecognitionConstructor;
-    webkitSpeechRecognition?: SpeechRecognitionConstructor;
-  };
-  return speechWindow.SpeechRecognition ?? speechWindow.webkitSpeechRecognition ?? null;
-}
-
 function conversationDisplayTitle(conversation: Conversation) {
   const trimmed = conversation.title?.trim();
   if (trimmed) {
@@ -410,31 +409,27 @@ function approvalsById(approvalItems: ApprovalRequest[]) {
   }, {});
 }
 
-function pendingAsyncTurnFromMessages(
+function pendingAsyncTurnsFromMessages(
   messages: ConversationMessage[],
   approvals: ApprovalRequest[] = []
-): PendingAsyncTurn | null {
-  const sortedMessages = sortMessages(messages);
-  const latestUserMessage = [...sortedMessages]
-    .reverse()
-    .find((message) => message.role === 'user');
-  if (!latestUserMessage) {
-    return null;
-  }
-
-  if (hasAssistantTurnCompletionAfterCursor(sortedMessages, approvals, latestUserMessage.id)) {
-    return null;
-  }
-
-  const startedAt = new Date(latestUserMessage.created_at).getTime();
-  return {
-    conversationId: latestUserMessage.conversation_id,
-    originMessageId: latestUserMessage.id,
-    startedAt: Number.isFinite(startedAt) ? startedAt : Date.now(),
-    providerLabel: assistantProviderLabel(
-      isRecord(latestUserMessage.metadata) ? latestUserMessage.metadata : {}
-    ),
-  };
+): PendingAsyncTurn[] {
+  const userMessages = messages.filter((message) => message.role === 'user');
+  const latest = userMessages.at(-1);
+  return userMessages.filter((message) => {
+    // Older turns need a saved dispatch receipt. Keep the latest-message fallback for legacy chats.
+    const status = message.metadata?.voice_dispatch_status;
+    return (message === latest || (message.metadata?.input_modality === 'voice' &&
+      (status === 'queued' || status === 'started'))) &&
+      !hasAssistantTurnCompletionAfterCursor(messages, approvals, message.id);
+  }).map((message) => {
+    const startedAt = new Date(message.created_at).getTime();
+    return {
+      conversationId: message.conversation_id,
+      originMessageId: message.id,
+      startedAt: Number.isFinite(startedAt) ? startedAt : Date.now(),
+      providerLabel: assistantProviderLabel(message.metadata ?? {}),
+    };
+  });
 }
 
 function sleep(ms: number) {
@@ -993,6 +988,7 @@ const activityEventTypes = new Set<string>([
   'tool_call.completed',
   'tool_call.failed',
   'workflow.proposed',
+  'workflow.queued',
   'workflow.running',
   'workflow.completed',
   'approval.requested',
@@ -1377,7 +1373,7 @@ function messageTypeLabel(message: ConversationMessage, assistantLabel: string) 
     case 'approval_result':
       return 'Approval result';
     case 'execution_started':
-      return 'Execution started';
+      return message.content?.status === 'queued' ? 'Execution queued' : 'Execution started';
     case 'execution_completed':
       return 'Execution completed';
     case 'workflow_proposal':
@@ -1915,12 +1911,14 @@ function PendingApprovalsPanel({
                                  mainAgentName,
                                  isPending,
                                  isPopup,
+                                 voiceFirst = false,
                                  onDecision,
                                }: {
   approvals: ApprovalRequest[];
   mainAgentName: string;
   isPending: boolean;
   isPopup: boolean;
+  voiceFirst?: boolean;
   onDecision: (approvalRequestId: string, action: 'approve' | 'reject') => Promise<void> | void;
 }) {
   const approvalsListId = useId();
@@ -1939,7 +1937,9 @@ function PendingApprovalsPanel({
     <section
       aria-label="Pending approvals"
       className={
-        isPopup
+        voiceFirst
+          ? 'mx-auto my-4 w-[calc(100%-2rem)] max-w-3xl rounded-xl border border-amber-200 bg-amber-50 px-4 py-3'
+          : isPopup
           ? 'border-b border-amber-200 bg-amber-50 px-4 py-3'
           : 'border-b border-amber-200 bg-amber-50 px-6 py-4'
       }
@@ -3055,7 +3055,7 @@ function GenericApprovalCard({
   );
 }
 
-function ExecutionStatusCard({message}: { message: ConversationMessage }) {
+function ExecutionStatusCard({message, onPlayOutcome}: { message: ConversationMessage; onPlayOutcome?: () => void }) {
   const execution = executionPayloadFromMessage(message);
   if (!execution?.executionId) {
     return null;
@@ -3069,7 +3069,7 @@ function ExecutionStatusCard({message}: { message: ConversationMessage }) {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <p className="font-medium text-slate-900 dark:text-slate-100">
-            {isCompleted ? 'Execution completed' : 'Execution started'}
+            {messageTypeLabel(message, '')}
           </p>
           <p className="mt-1 text-xs text-slate-500 dark:text-cyan-100/90">
             {execution.executionId}
@@ -3109,6 +3109,9 @@ function ExecutionStatusCard({message}: { message: ConversationMessage }) {
       )}
       <div className="mt-3">
         <div className="flex flex-wrap gap-2">
+          {onPlayOutcome ? (
+            <Button type="button" variant="outline" size="sm" onClick={onPlayOutcome}>Play outcome</Button>
+          ) : null}
           <Button asChild variant="outline" size="sm">
             <Link href={`/runs/${execution.executionId}`}>Open run</Link>
           </Button>
@@ -4089,7 +4092,11 @@ function ConversationActivityPanel({
 }
 
 interface ConversationWorkspaceProps {
+  interfaceMode?: InterfaceMode;
+  voiceFirst?: boolean;
   mode?: 'page' | 'popup';
+  voiceRoutes?: VoiceRoute[];
+  companion?: CompanionControls;
   contextMetadata?: () => JsonObject;
   onOpenFullPage?: () => void;
 }
@@ -4453,6 +4460,10 @@ function ChannelTargetDialog({
 
 export default function ConversationWorkspace({
                                                 mode = 'page',
+                                                interfaceMode = 'basic',
+                                                voiceFirst = false,
+                                                voiceRoutes = [],
+                                                companion,
                                                 contextMetadata,
                                                 onOpenFullPage,
                                               }: ConversationWorkspaceProps) {
@@ -4463,10 +4474,19 @@ export default function ConversationWorkspace({
   const [conversation, setConversation] = useState<Conversation | null>(null);
   const [messages, setMessages] = useState<ConversationMessage[]>([]);
   const [approvals, setApprovals] = useState<Record<string, ApprovalRequest>>({});
-  const [mainAgentName, setMainAgentName] = useState('Main Agent');
-  const [mainAgentRole, setMainAgentRole] = useState<string | null>(null);
-  const [mainAgentId, setMainAgentId] = useState<string | null>(null);
-  const [mainAgentLookupError, setMainAgentLookupError] = useState<string | null>(null);
+  // Share invalidations with agent edits. A rename replaces the local detector
+  // when the refreshed profile arrives, without resetting the conversation.
+  const mainProfile = useQuery({
+    queryKey: queryKeys.backendMainAgent(), queryFn: () => conversationsApi.getMainAgent(),
+    retry: false, refetchOnWindowFocus: 'always',
+  });
+  const mainAgentName = mainProfile.data?.name?.trim() || 'Main Agent';
+  const mainAgentRole = mainProfile.data?.description?.trim() || null;
+  const mainAgentId = mainProfile.data?.agent_id ?? null;
+  const mainAgentLookupError = mainProfile.isError ? 'Active main-agent details are temporarily unavailable.' : null;
+  useEffect(() => {
+    if (mainProfile.error) console.error('Failed to resolve active main agent profile', mainProfile.error);
+  }, [mainProfile.error]);
   const [input, setInput] = useState(() =>
     typeof window === 'undefined'
       ? ''
@@ -4477,13 +4497,28 @@ export default function ConversationWorkspace({
   const [selectedDocument, setSelectedDocument] = useState<File | null>(null);
   const [selectedDocumentMode, setSelectedDocumentMode] = useState<DocumentUploadMode>('context');
   const [error, setError] = useState<string | null>(null);
-  const [pendingAsyncTurn, setPendingAsyncTurn] = useState<PendingAsyncTurn | null>(null);
+  const [pendingAsyncTurns, setPendingAsyncTurns] = useState<PendingAsyncTurn[]>([]);
+  const acknowledgedStopsRef = useRef(new Set<string>());
   const [interruptedPendingTurnKey, setInterruptedPendingTurnKey] = useState<string | null>(null);
   const [pendingTurnNow, setPendingTurnNow] = useState(() => Date.now());
   const [turnActivities, setTurnActivities] = useState<Record<string, ConversationTurnActivity>>(
     {}
   );
   const [historyOpen, setHistoryOpen] = useState(false);
+  const [voiceTextOpen, setVoiceTextOpen] = useState(false);
+  const {settings: voiceSettings, update: updateVoice} = useVoicePreferences(user?.id);
+  // Renaming or replacing the agent must retire the previous wake phrase.
+  const savedPronunciation = voiceSettings.pronunciation;
+  const pronunciation = savedPronunciation && savedPronunciation.agentId === mainAgentId &&
+    savedPronunciation.name === mainAgentName ? savedPronunciation.spelling : undefined;
+  const trainingProfile = voiceSettings.learnedWake;
+  const learnedWake = trainingProfile?.agentId === mainAgentId && trainingProfile.name === mainAgentName
+    ? trainingProfile.profile : undefined;
+  const advancedVoice = voiceFirst && interfaceMode === 'advanced';
+  const [drawerOpen, setDrawerOpen] = useState(false);
+  const [voicePreview,setVoicePreview] = useState<VoiceRoute>();
+  const [visible, setVisible] = useState(true);
+  const [voiceTranscriptOpen, setVoiceTranscriptOpen] = useState(false);
   const [historySearch, setHistorySearch] = useState('');
   const [desktopHistoryOpen, setDesktopHistoryOpen] = useState(true);
   const [documentsDrawerOpen, setDocumentsDrawerOpen] = useState(false);
@@ -4496,12 +4531,50 @@ export default function ConversationWorkspace({
   const [dismissedChannelTargetPromptKey, setDismissedChannelTargetPromptKey] = useState<
     string | null
   >(null);
-  const [isListening, setIsListening] = useState(false);
+  const hasVoiceDrawer = voiceFirst && interfaceMode !== 'basic';
+  const transcriptVisible = companion ? companion.expanded : hasVoiceDrawer ? drawerOpen : voiceTranscriptOpen;
+  const {mic, live, meters, listenNow, wakeTest, startWakeTest, cancelWakeTest, wakeTraining, startWakeTraining, cancelWakeTraining,
+    transcriptPreview, toggleLive, playback, muted: sessionMuted, captureError, playbackError, toggleRecording, cancelVoice,
+    discardRecording, clearVoiceErrors, preparePlayback, play, playOnClick, stopPlayback, toggleMute} = useConversationVoice(voiceSettings.microphoneId, voiceSettings.spoken);
+  const muted = sessionMuted || (voiceFirst && !voiceSettings.spoken);
+  const companionCollapsed = companion?.expanded === false;
+  useEffect(() => {
+    if (companionCollapsed) cancelWakeTraining();
+  }, [companionCollapsed, cancelWakeTraining]);
+  const [voiceFile, setVoiceFile] = useState<File | null>(null);
+  const [voiceSubmitting, setVoiceSubmitting] = useState(false);
+  const [voiceRetry, setVoiceRetry] = useState<VoiceUpload | null>(null);
+  const [liveFollowupCount, setLiveFollowupCount] = useState(0);
+  const [liveQueueFull, setLiveQueueFull] = useState(false);
+  const [liveRecordingError, setLiveRecordingError] = useState<string | null>(null);
+  const [voiceOrigin, setVoiceOrigin] = useState<{
+    conversationId: string; messageId: string; live: boolean; acceptedAt: number;
+  } | null>(null);
+  const [voiceApprovalRun, setVoiceApprovalRun] = useState<(PendingAsyncTurn & {approvalId: string}) | null>(null);
+  const voiceSubmissionTokenRef = useRef(0);
+  const voiceUploadActiveRef = useRef(false);
+  const queuedLiveRecordingsRef = useRef<{file: File; pageContext?: JsonObject}[]>([]);
+  // The recording callback lives as long as the microphone. Keep its route
+  // current without tearing down the stream on navigation.
+  const pageSnapshot = useRef<JsonObject | undefined>(undefined);
+  useEffect(() => {
+    const page = contextMetadata?.().page_context;
+    if (!isRecord(page) || typeof page.pathname !== 'string') {
+      pageSnapshot.current = undefined;
+      return;
+    }
+    // Keep query strings, navigation history and unrelated page content out
+    // of the voice receipt. Only send the current workspace and selection.
+    const {pathname, surface, title, selection, entities} = page;
+    pageSnapshot.current = {pathname, surface, title, selection, entities};
+  }, [contextMetadata]);
+  const liveVoiceTurnIdsRef = useRef(new Set<string>());
+  const spokenVoiceItemsRef = useRef(new Set<string>());
+  const playingVoiceProgressRef = useRef(false);
   const [checkingPendingTurn, setCheckingPendingTurn] = useState(false);
   const [stoppingPendingTurn, setStoppingPendingTurn] = useState(false);
   const [isPending, startTransition] = useTransition();
   const streamRef = useRef<EventSource | null>(null);
-  const speechRecognitionRef = useRef<SpeechRecognitionLike | null>(null);
   const reconnectTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const reconnectAttemptRef = useRef(0);
   const latestMessageIdRef = useRef<string | undefined>(undefined);
@@ -4513,24 +4586,57 @@ export default function ConversationWorkspace({
   const initialConversationRestoreRef = useRef(false);
   const optimisticMessageSequenceRef = useRef(0);
   const bottomRef = useRef<HTMLDivElement | null>(null);
+  const transcriptRef = useRef<HTMLDivElement | null>(null);
   const documentInputRef = useRef<HTMLInputElement | null>(null);
   const messageInputRef = useRef<HTMLInputElement | null>(null);
+  const voiceButtonRef = useRef<HTMLButtonElement | null>(null);
 
   const actorUserId = user?.id || user?.email || 'web-user';
   const isPopup = mode === 'popup';
   const approvalItems = useMemo(() => Object.values(approvals), [approvals]);
   const generatedFiles = generatedFilesFromMessages(messages);
   const latestConversationMessageId = messages[messages.length - 1]?.id ?? null;
-  const pendingMainAgentTurn =
-    pendingAsyncTurn &&
-    conversation?.id === pendingAsyncTurn.conversationId &&
-    !hasAssistantTurnCompletionAfterCursor(
-      messages,
-      approvalItems,
-      pendingAsyncTurn.originMessageId
-    )
-      ? pendingAsyncTurn
-      : null;
+  const latestUserTurn = useMemo(() => [...messages].reverse().find((message) => message.role === 'user'), [messages]);
+  const activeVoiceOriginId = voiceOrigin?.conversationId === conversation?.id ? voiceOrigin?.messageId : undefined;
+  const savedVoiceOriginId = latestUserTurn?.conversation_id === conversation?.id &&
+    latestUserTurn?.metadata?.input_modality === 'voice' ? latestUserTurn.id : undefined;
+  const voiceReplyOriginId = activeVoiceOriginId ?? savedVoiceOriginId;
+  const spokenTurnIds = useMemo(() => new Set(messages.filter((message) =>
+    message.conversation_id === conversation?.id && message.role === 'user' &&
+    message.message_type === 'user_text' && message.metadata?.input_modality === 'voice'
+  ).map((message) => `turn:${message.id}`)), [conversation?.id, messages]);
+  const spokenWorkflowOutcomes = useMemo(() => new Map(messages.filter((message) =>
+      message.conversation_id === conversation?.id && message.role === 'system' &&
+      message.message_type === 'execution_completed' && message.execution_id && message.plain_text?.trim() &&
+      typeof message.metadata?.turn_id === 'string' && spokenTurnIds.has(message.metadata.turn_id)
+    ).map((message) => [message.id, message])), [conversation?.id, messages, spokenTurnIds]);
+  const voiceTurnMessages = useMemo(() => voiceReplyOriginId
+    ? messages.filter((message) => message.conversation_id === conversation?.id &&
+      message.metadata?.turn_id === `turn:${voiceReplyOriginId}`)
+    : [], [conversation?.id, messages, voiceReplyOriginId]);
+  const pendingVoiceReview = voiceTurnMessages.find((message) =>
+    message.role === 'assistant' && message.message_type === 'approval_request' &&
+    message.approval_request_id && approvals[message.approval_request_id]?.status === 'pending');
+  const voiceReviewOriginId = pendingVoiceReview && voiceReplyOriginId === latestUserTurn?.id
+    ? voiceReplyOriginId : undefined;
+  const voiceReply = voiceTurnMessages.find((message) =>
+      message.role === 'system' && message.message_type === 'execution_completed' && message.plain_text?.trim()) ??
+    voiceTurnMessages.find((message) =>
+      message.role === 'assistant' && message.message_type === 'assistant_text' && message.plain_text?.trim()) ??
+    (pendingVoiceReview?.plain_text?.trim() ? pendingVoiceReview : undefined) ??
+    voiceTurnMessages.find((message) => message.role === 'system' && message.message_type === 'execution_started' &&
+      message.content?.status === 'queued' && message.plain_text?.trim());
+  const pendingMainAgentTurns = useMemo(() => {
+    const tracked = new Map(pendingAsyncTurns.filter((turn) => turn.conversationId === conversation?.id)
+      .map((turn) => [turn.originMessageId, turn]));
+    return messages.flatMap((message) => {
+      const turn = tracked.get(message.id);
+      return turn && !hasAssistantTurnCompletionAfterCursor(messages, approvalItems, message.id) ? [turn] : [];
+    });
+  }, [approvalItems, conversation?.id, messages, pendingAsyncTurns]);
+  const pendingMainAgentTurn = pendingMainAgentTurns.at(-1) ?? null;
+  const pendingVoiceTranscript = pendingMainAgentTurn?.originMessageId === latestUserTurn?.id &&
+    latestUserTurn?.metadata?.input_modality === 'voice' ? latestUserTurn.plain_text?.trim() : undefined;
   const pendingActivity =
     pendingMainAgentTurn && conversation
       ? latestRunningActivity(
@@ -4539,6 +4645,22 @@ export default function ConversationWorkspace({
         `turn:${pendingMainAgentTurn.originMessageId}`
       )
       : null;
+  const voiceApprovalTurn = voiceApprovalRun && voiceApprovalRun.conversationId === conversation?.id &&
+    voiceApprovalRun.originMessageId === voiceOrigin?.messageId &&
+    (!voiceReply || voiceReply.approval_request_id === voiceApprovalRun.approvalId) &&
+    !voiceTurnMessages.some((message) => message.id.startsWith('turn-stop:') && message.role === 'system')
+    ? voiceApprovalRun : null;
+  const managedTurn = pendingMainAgentTurn ?? voiceApprovalTurn;
+  const voiceProgressSince = voiceApprovalTurn?.startedAt ??
+    (pendingMainAgentTurn && voiceOrigin && pendingMainAgentTurn.originMessageId === voiceOrigin.messageId
+      ? voiceOrigin.acceptedAt : null);
+  const voiceProgressAge = voiceProgressSince === null ? 0 : pendingTurnNow - voiceProgressSince;
+  const runningVoiceTool = useMemo(() => {
+    const results = new Set(voiceTurnMessages.filter((message) => message.message_type === 'tool_result')
+      .map((message) => message.tool_call_id));
+    return voiceTurnMessages.some((message) => message.message_type === 'tool_call' &&
+      message.tool_call_id && !results.has(message.tool_call_id));
+  }, [voiceTurnMessages]);
   const pendingElapsedMs = pendingMainAgentTurn
     ? Math.max(0, pendingTurnNow - pendingMainAgentTurn.startedAt)
     : 0;
@@ -4675,49 +4797,26 @@ export default function ConversationWorkspace({
       : null;
   const workflowRelatedConversation = workflowMetadataConversation ?? workflowApprovalConversation;
 
-  // Some approvals are created from the assistant page and only carry workflow linkage on the
-  // approval record, not the parent conversation metadata. The popup uses this fallback so the
-  // workflow page can still surface the human decision queue.
   useEffect(() => {
-    let cancelled = false;
+    if (!voiceFirst) bottomRef.current?.scrollIntoView({behavior: 'smooth'});
+  }, [messages, pendingMainAgentTurn, turnActivities, voiceFirst]);
 
-    void (async () => {
-      try {
-        const mainAgent = await conversationsApi.getMainAgent();
-        if (cancelled) {
-          return;
-        }
-        setMainAgentLookupError(null);
-        setMainAgentId(mainAgent.agent_id);
-        setMainAgentName(mainAgent.name?.trim() || 'Main Agent');
-        setMainAgentRole(mainAgent.description?.trim() || null);
-      } catch (profileError) {
-        console.error('Failed to resolve active main agent profile', profileError);
-        if (!cancelled) {
-          setMainAgentLookupError('Active main-agent details are temporarily unavailable.');
-          setMainAgentRole(null);
-        }
-      }
-    })();
-
-    return () => {
-      cancelled = true;
-    };
-  }, []);
+  const latestMessageId = messages.at(-1)?.id;
+  useEffect(() => {
+    // Scroll only the transcript. Moving the entire page would hide the ring.
+    const log = transcriptRef.current;
+    if (voiceFirst && transcriptVisible && log) log.scrollTop = log.scrollHeight;
+  }, [transcriptVisible, latestMessageId, voiceFirst]);
 
   useEffect(() => {
-    bottomRef.current?.scrollIntoView({behavior: 'smooth'});
-  }, [messages, pendingMainAgentTurn, turnActivities]);
-
-  useEffect(() => {
-    if (!pendingMainAgentTurn) {
+    if (!managedTurn) {
       return undefined;
     }
     const interval = window.setInterval(() => {
       setPendingTurnNow(Date.now());
     }, ASYNC_TURN_TICK_MS);
     return () => window.clearInterval(interval);
-  }, [pendingMainAgentTurn]);
+  }, [managedTurn]);
 
   useEffect(() => {
     const usage = contextUsageQuery.data;
@@ -4750,6 +4849,57 @@ export default function ConversationWorkspace({
   }, [messages]);
 
   useEffect(() => {
+    if (mic !== 'idle' || live === 'speaking' || voiceSubmitting || liveFollowupCount > 0) return;
+    const canPlay = voiceOrigin && !muted && (!voiceOrigin.live || live === 'listening' || live === 'standby');
+    // A saved reply is available on demand after reopening. Only a turn
+    // recorded by this session can start automatic playback.
+    if (activeVoiceOriginId && voiceReply && !spokenVoiceItemsRef.current.has(voiceReply.id)) {
+      // A review, queue receipt, or result takes over immediately from a pending status prompt.
+      spokenVoiceItemsRef.current.add(voiceReply.id);
+      if (canPlay) {
+        playingVoiceProgressRef.current = false;
+        void play(voiceReply.conversation_id, voiceReply.id);
+        return;
+      }
+    }
+    // Completed runs from earlier live turns wait for a gap in playback.
+    // A reopened chat exposes the outcome on demand from the saved message.
+    if ((live === 'listening' || live === 'standby') && playback === 'idle' && !muted) {
+      const outcome = [...spokenWorkflowOutcomes.values()].find((message) =>
+        liveVoiceTurnIdsRef.current.has(String(message.metadata?.turn_id)) &&
+        !spokenVoiceItemsRef.current.has(message.id));
+      if (outcome) {
+        spokenVoiceItemsRef.current.add(outcome.id);
+        playingVoiceProgressRef.current = false;
+        void play(outcome.conversation_id, outcome.id);
+        return;
+      }
+    }
+    if (!canPlay || voiceProgressSince === null || pendingTurnInterrupted) {
+      if (playingVoiceProgressRef.current) {
+        playingVoiceProgressRef.current = false;
+        stopPlayback();
+      }
+      return;
+    }
+    if (playback !== 'idle' || voiceProgressAge < VOICE_ACKNOWLEDGMENT_MS || voiceProgressAge >= ASYNC_TURN_STALE_MS) return;
+    const followUp = voiceProgressAge >= VOICE_FOLLOW_UP_MS;
+    const phase = `${voiceOrigin.messageId}:${voiceApprovalTurn?.approvalId ?? 'initial'}`;
+    const key = `${phase}:${followUp ? 'follow-up' : 'ack'}`;
+    if (spokenVoiceItemsRef.current.has(key)) return;
+    // After returning from a suspended tab, one current update is enough.
+    if (followUp) spokenVoiceItemsRef.current.add(`${phase}:ack`);
+    const progress: ConversationVoiceProgress = followUp || voiceApprovalTurn
+      ? runningVoiceTool ? 'tool' : 'waiting'
+      : 'received';
+    spokenVoiceItemsRef.current.add(key);
+    playingVoiceProgressRef.current = true;
+    void play(voiceOrigin.conversationId, voiceOrigin.messageId, progress);
+  }, [activeVoiceOriginId, live, liveFollowupCount, mic, muted, pendingTurnInterrupted, play, playback, runningVoiceTool,
+    spokenWorkflowOutcomes, stopPlayback,
+    voiceApprovalTurn, voiceOrigin, voiceProgressAge, voiceProgressSince, voiceReply, voiceSubmitting]);
+
+  useEffect(() => {
     activeConversationIdRef.current = conversation?.id;
   }, [conversation?.id]);
 
@@ -4758,12 +4908,35 @@ export default function ConversationWorkspace({
       // Background backfill loops check this ref after each delay; clearing it prevents work from
       // surviving the conversation workspace and scheduling browser timers after unmount.
       activeConversationIdRef.current = undefined;
-      speechRecognitionRef.current?.stop();
-      speechRecognitionRef.current = null;
+      voiceSubmissionTokenRef.current += 1;
+      queuedLiveRecordingsRef.current = [];
     };
   }, []);
 
-  async function loadConversationThread(conversationId: string) {
+  const clearQueuedLiveRecordings = useCallback(() => {
+    queuedLiveRecordingsRef.current = [];
+    setLiveFollowupCount(0);
+    setLiveQueueFull(false);
+  }, []);
+
+  const resetVoiceTurn = useCallback(() => {
+    voiceSubmissionTokenRef.current += 1;
+    voiceUploadActiveRef.current = false;
+    spokenVoiceItemsRef.current.clear();
+    playingVoiceProgressRef.current = false;
+    setVoiceSubmitting(false);
+    setVoiceRetry(null);
+    clearQueuedLiveRecordings();
+    setLiveRecordingError(null);
+    liveVoiceTurnIdsRef.current = new Set();
+    setVoiceFile(null);
+    setVoiceOrigin(null);
+    setVoiceApprovalRun(null);
+    cancelVoice();
+  }, [cancelVoice, clearQueuedLiveRecordings]);
+
+  const loadConversationThread = useCallback(async (conversationId: string) => {
+    resetVoiceTurn();
     // Resolve the parent first so a stale persisted ID does not trigger dependent requests for a
     // resource that no longer exists.
     const storedConversation = await conversationsApi.getConversation(conversationId);
@@ -4778,11 +4951,12 @@ export default function ConversationWorkspace({
     const sortedMessages = sortMessages(storedMessages.items);
     const storedApprovalItems = storedApprovals.items;
     setMessages(sortedMessages);
-    setPendingAsyncTurn(pendingAsyncTurnFromMessages(sortedMessages, storedApprovalItems));
+    acknowledgedStopsRef.current.clear();
+    setPendingAsyncTurns(pendingAsyncTurnsFromMessages(sortedMessages, storedApprovalItems));
     setInterruptedPendingTurnKey(null);
     setApprovals(approvalsById(storedApprovalItems));
     setError(null);
-  }
+  }, [resetVoiceTurn]);
 
   const refreshConversationApprovals = useCallback(async (conversationId: string) => {
     try {
@@ -4807,13 +4981,22 @@ export default function ConversationWorkspace({
       return {messages: storedMessages.items, approvals: storedApprovals.items};
     }
     const sortedMessages = sortMessages(storedMessages.items);
-    const nextPendingTurn = pendingAsyncTurnFromMessages(sortedMessages, storedApprovals.items);
-    setMessages(sortedMessages);
+    const restoredTurns = pendingAsyncTurnsFromMessages(sortedMessages, storedApprovals.items);
+    // A history response can arrive after a newer stream event or upload receipt.
+    // Keep those rows, including Stop markers, while filling in the snapshot's gaps.
+    setMessages((current) => {
+      const merged = new Map(sortedMessages.map((message) => [message.id, message]));
+      current.forEach((message) => {
+        if (!merged.has(message.id)) merged.set(message.id, message);
+      });
+      return sortMessages([...merged.values()]);
+    });
     setApprovals(approvalsById(storedApprovals.items));
-    setPendingAsyncTurn(nextPendingTurn);
-    if (!nextPendingTurn) {
-      setInterruptedPendingTurnKey(null);
-    }
+    setPendingAsyncTurns((current) => [...new Map([...restoredTurns, ...current]
+      .filter((turn) => turn.conversationId === conversationId &&
+        !acknowledgedStopsRef.current.has(turn.originMessageId) &&
+        !hasAssistantTurnCompletionAfterCursor(sortedMessages, storedApprovals.items, turn.originMessageId))
+      .map((turn) => [turn.originMessageId, turn])).values()]);
     return {messages: storedMessages.items, approvals: storedApprovals.items};
   }
 
@@ -4879,28 +5062,43 @@ export default function ConversationWorkspace({
     }
   }
 
-  async function handleEndPendingTurn() {
-    if (!pendingMainAgentTurn || stoppingPendingTurn) return;
-    const turn = pendingMainAgentTurn;
+  async function stopPendingTurn(turn: PendingAsyncTurn | null) {
+    if (!turn || stoppingPendingTurn) return false;
     setStoppingPendingTurn(true);
     try {
       // Keep the waiting state until the server persists the specific turn's
       // Stop fence. A failed request must not silently hide running work.
       await conversationsApi.stopTurn(turn.conversationId, turn.originMessageId);
-      setPendingAsyncTurn((current) =>
-        current?.conversationId === turn.conversationId &&
-        current.originMessageId === turn.originMessageId
-          ? null
-          : current
-      );
-      setInterruptedPendingTurnKey(null);
+      if (activeConversationIdRef.current !== turn.conversationId) return true;
+      acknowledgedStopsRef.current.add(turn.originMessageId);
+      setVoiceOrigin((current) => current?.messageId === turn.originMessageId ? null : current);
+      setPendingAsyncTurns((current) => current.filter((item) => item.originMessageId !== turn.originMessageId));
+      setInterruptedPendingTurnKey((key) => key === `${turn.conversationId}:${turn.originMessageId}` ? null : key);
       toast.success('Stop requested. Completed actions are retained.');
-      messageInputRef.current?.focus();
+      const returnFocus = messageInputRef.current ?? voiceButtonRef.current;
+      returnFocus?.focus();
+      return true;
     } catch (error) {
       toast.error(error instanceof Error ? error.message : 'Could not stop this turn.');
+      return false;
     } finally {
       setStoppingPendingTurn(false);
     }
+  }
+
+  function handleEndPendingTurn() {
+    return stopPendingTurn(managedTurn);
+  }
+
+  async function editPendingVoiceTranscript() {
+    const conversationId = pendingMainAgentTurn?.conversationId;
+    const voiceSubmissionToken = voiceSubmissionTokenRef.current;
+    if (!conversationId || !pendingVoiceTranscript || !await handleEndPendingTurn()) return;
+    if (activeConversationIdRef.current !== conversationId || voiceSubmissionTokenRef.current !== voiceSubmissionToken) return;
+    resetVoiceTurn();
+    // Restore a draft only after the old turn is fenced. Sending the draft
+    // is a separate user action with the normal model and review flow.
+    setInput((current) => current.trim() ? current : pendingVoiceTranscript);
   }
 
   useEffect(() => {
@@ -4935,7 +5133,7 @@ export default function ConversationWorkspace({
         window.localStorage.removeItem(ACTIVE_CONVERSATION_STORAGE_KEY);
       }
     })();
-  }, [currentWorkflowContextId, isPopup]);
+  }, [currentWorkflowContextId, isPopup, loadConversationThread]);
 
   useEffect(() => {
     if (typeof window === 'undefined') {
@@ -5144,7 +5342,7 @@ export default function ConversationWorkspace({
     };
   }, [applyStreamEvent, conversation?.id, refreshConversationApprovals]);
 
-  async function ensureConversation() {
+  async function ensureConversation(isCurrent?: () => boolean) {
     if (conversation) {
       return conversation;
     }
@@ -5159,6 +5357,7 @@ export default function ConversationWorkspace({
         ...(currentWorkflowContextId ? {workflow_id: currentWorkflowContextId} : {}),
       },
     });
+    if (isCurrent && !isCurrent()) return created;
     if (currentWorkflowContextId) {
       contextScopedConversationIdsRef.current.add(created.id);
       suppressedWorkflowAutoOpenRef.current.delete(currentWorkflowContextId);
@@ -5170,12 +5369,14 @@ export default function ConversationWorkspace({
   }
 
   const handleNewConversation = useCallback(() => {
+    resetVoiceTurn();
     if (currentWorkflowContextId) {
       suppressedWorkflowAutoOpenRef.current.add(currentWorkflowContextId);
     }
     setConversation(null);
     activeConversationIdRef.current = undefined;
-    setPendingAsyncTurn(null);
+    acknowledgedStopsRef.current.clear();
+    setPendingAsyncTurns([]);
     setInterruptedPendingTurnKey(null);
     setTurnActivities({});
     setMessages([]);
@@ -5187,7 +5388,7 @@ export default function ConversationWorkspace({
     if (typeof window !== 'undefined') {
       window.localStorage.removeItem(ACTIVE_CONVERSATION_STORAGE_KEY);
     }
-  }, [currentWorkflowContextId]);
+  }, [currentWorkflowContextId, resetVoiceTurn]);
 
   useEffect(() => {
     if (
@@ -5228,6 +5429,7 @@ export default function ConversationWorkspace({
     currentWorkflowContextId,
     handleNewConversation,
     isPopup,
+    loadConversationThread,
     workflowRelatedConversation,
   ]);
 
@@ -5378,56 +5580,251 @@ export default function ConversationWorkspace({
   function handleDocumentSelected(event: React.ChangeEvent<HTMLInputElement>) {
     setError(null);
     const file = event.target.files?.[0] ?? null;
-    if (!file) {
-      setSelectedDocument(null);
-      setSelectedDocumentMode('context');
+    event.target.value = '';
+    if (!file) return;
+    if (file.type.startsWith('audio/') || CHAT_AUDIO_EXTENSIONS.test(file.name)) {
+      clearVoiceErrors();
+      clearSelectedDocument();
+      setVoiceFile(file);
       return;
     }
+    setVoiceFile(null);
     setSelectedDocument(file);
   }
 
-  function handleVoiceInput() {
-    if (isListening) {
-      speechRecognitionRef.current?.stop();
-      speechRecognitionRef.current = null;
-      setIsListening(false);
+  function applyPostedMessage(
+    conversationId: string,
+    response: ConversationPostMessageResponse,
+    optimisticMessageId?: string,
+    metadata?: JsonObject
+  ) {
+    const {message, assistant_message: assistant, execution_result_message: result, approval_request: approval} = response;
+    setMessages((current) => {
+      const submitted = optimisticMessageId
+        ? replaceOptimisticMessage(current, optimisticMessageId, message)
+        : mergeMessage(current, message);
+      const withReply = assistant ? mergeMessage(submitted, assistant) : submitted;
+      return result ? mergeMessage(withReply, result) : withReply;
+    });
+    if (assistant) setTurnActivities((current) => attachFinalMessageToLatestTurn(current, assistant));
+    if (approval) setApprovals((current) => mergeApproval(current, approval));
+    if (!assistant && response.stream_url && !acknowledgedStopsRef.current.has(message.id)) {
+      setInterruptedPendingTurnKey(null);
+      setPendingAsyncTurns((current) => [...current.filter((turn) => turn.originMessageId !== message.id), {
+        conversationId,
+        originMessageId: message.id,
+        startedAt: Date.now(),
+        providerLabel: assistantProviderLabel(metadata ?? message.metadata ?? {}),
+      }]);
+      void backfillAsyncConversationMessages(conversationId, message.id);
+    }
+  }
+
+  async function submitVoice(file: File, viaLive = false, retry?: VoiceUpload, pageContext?: JsonObject) {
+    if (voiceUploadActiveRef.current) {
+      setError('The last utterance is still being transcribed. Please repeat this one in a moment.');
       return;
     }
-
-    const Recognition = speechRecognitionConstructor();
-    if (!Recognition) {
-      setError('Voice input is not supported in this browser.');
-      return;
-    }
-
-    const recognition = new Recognition();
-    recognition.continuous = false;
-    recognition.interimResults = false;
-    recognition.lang =
-      typeof navigator !== 'undefined' && navigator.language ? navigator.language : 'en-US';
-    recognition.onresult = (event) => {
-      const transcript = Array.from(event.results)
-        .map((result) => result[0]?.transcript?.trim() ?? '')
-        .filter(Boolean)
-        .join(' ')
-        .trim();
-      if (transcript) {
-        setInput((current) => (current.trim() ? `${current.trim()} ${transcript}` : transcript));
-      }
-    };
-    recognition.onerror = (event) => {
-      setError(event.error ? `Voice input failed: ${event.error}.` : 'Voice input failed.');
-      setIsListening(false);
-      speechRecognitionRef.current = null;
-    };
-    recognition.onend = () => {
-      setIsListening(false);
-      speechRecognitionRef.current = null;
-    };
-    speechRecognitionRef.current = recognition;
+    voiceUploadActiveRef.current = true;
+    const token = ++voiceSubmissionTokenRef.current;
+    const liveVoiceTurnIds = liveVoiceTurnIdsRef.current;
+    const isCurrent = () => voiceSubmissionTokenRef.current === token;
+    // A review ends the reply stream, but the spoken request still owns that pending action.
+    const stopTarget = viaLive ? managedTurn?.originMessageId ?? voiceReviewOriginId : undefined;
+    let upload = retry;
     setError(null);
-    setIsListening(true);
-    recognition.start();
+    stopPlayback();
+    setVoiceSubmitting(true);
+    try {
+      if (!upload) {
+        const target = await ensureConversation(isCurrent);
+        if (!isCurrent()) return;
+        const recordingId = Array.from(crypto.getRandomValues(new Uint8Array(16)),
+          (byte) => byte.toString(16).padStart(2, '0')).join('');
+        upload = {file, conversationId: target.id, recordingId, stopTarget, viaLive, pageContext};
+      }
+      const {conversationId, recordingId, stopTarget: activeStopTarget, viaLive: liveUpload, pageContext: recordedPage} = upload;
+      if (activeConversationIdRef.current !== conversationId) return;
+      const send = () => conversationsApi.postAudioMessage(conversationId, file, {
+        ...(recordedPage ? {pageContext: recordedPage} : {}),
+        recordingId, stopTarget: activeStopTarget, ...(activeStopTarget && liveUpload ? {allowFollowup: true} : {}),
+      });
+      let response: ConversationPostMessageResponse;
+      try {
+        response = await send();
+      } catch (error) {
+        if (!isCurrent() || !canRetryVoiceUpload(error)) throw error;
+        response = await send();
+      }
+      if (!isCurrent() || activeConversationIdRef.current !== conversationId) return;
+      setVoiceRetry(null);
+      setVoiceFile(null);
+      if (upload.viaLive && liveVoiceTurnIdsRef.current === liveVoiceTurnIds) {
+        liveVoiceTurnIds.add(`turn:${response.message.id}`);
+        if (voiceFirst && interfaceMode !== 'basic' && !response.stopped_turn_id) {
+          const catalog = queryClient.getQueryData<Awaited<ReturnType<typeof workflowsApi.listWorkflows>>>(
+            queryKeys.backendWorkflowList()
+          );
+          const intent = spokenDestination(response.message.plain_text ?? '',
+            consoleRoutes(voiceRoutes, advancedVoice), catalog?.items);
+          setVoicePreview(intent?.open || companion ? undefined : intent?.route);
+          if (intent && (intent.open || companion)) router.push(intent.route.path);
+        }
+      }
+      setVoiceOrigin({conversationId, messageId: response.message.id, live: upload.viaLive, acceptedAt: Date.now()});
+      if (response.stopped_turn_id) {
+        const stoppedOrigin = response.stopped_turn_id.replace(/^turn:/, '');
+        acknowledgedStopsRef.current.add(stoppedOrigin);
+        setPendingAsyncTurns((current) => current.filter((turn) => turn.originMessageId !== stoppedOrigin));
+        setInterruptedPendingTurnKey((key) => key === `${conversationId}:${stoppedOrigin}` ? null : key);
+        void refreshConversationApprovals(conversationId);
+      }
+      applyPostedMessage(conversationId, response);
+      void conversationsQuery.refetch();
+    } catch (error) {
+      if (!isCurrent()) return;
+      const transcriptionUnavailable = isApiError(error) && error.code === 'VOICE_TRANSCRIPTION_UNAVAILABLE';
+      if (upload && (canRetryVoiceUpload(error) || transcriptionUnavailable)) {
+        setVoiceRetry(upload);
+        setVoiceFile(null);
+        setError(transcriptionUnavailable
+          ? `${error.message} Retry the recording or type your message.`
+          : 'The connection was interrupted while sending your recording.');
+      } else {
+        setVoiceRetry(null);
+        const message = error instanceof Error ? error.message : 'Could not send the recording.';
+        const rejectedRecording = upload && isApiError(error) && [413, 422].includes(error.status);
+        const sameLiveSession = liveVoiceTurnIdsRef.current === liveVoiceTurnIds;
+        if (rejectedRecording) {
+          // An invalid attachment must not take over the next typed send.
+          setVoiceFile(null);
+          if (upload?.viaLive && sameLiveSession) {
+            // These rejections occur before Agency saves a turn. Other clips in the queue can proceed.
+            setLiveRecordingError(`${message} Repeat that request or type it.`);
+            return;
+          }
+        }
+        const clearFollowups = !upload?.viaLive || sameLiveSession;
+        const discardedFollowups = clearFollowups && queuedLiveRecordingsRef.current.length > 0;
+        if (clearFollowups) clearQueuedLiveRecordings();
+        const guidance = rejectedRecording ? ' Try a new recording or type your message.' : '';
+        const followupNotice = discardedFollowups ? ' Repeat your queued follow-ups after trying again.' : '';
+        setError(message + guidance + followupNotice);
+      }
+    } finally {
+      if (isCurrent()) {
+        voiceUploadActiveRef.current = false;
+        setVoiceSubmitting(false);
+      }
+    }
+  }
+
+  function queueLiveRecording(file: File) {
+    const queue = queuedLiveRecordingsRef.current;
+    if (queue.length >= MAX_QUEUED_LIVE_RECORDINGS) {
+      setLiveQueueFull(true);
+      return;
+    }
+    queue.push({file, pageContext: pageSnapshot.current});
+    setLiveFollowupCount(queue.length);
+    setLiveQueueFull(false);
+    setLiveRecordingError(null);
+  }
+
+  useEffect(() => {
+    const queue = queuedLiveRecordingsRef.current;
+    if (live === 'off') {
+      if (queue.length || liveQueueFull) clearQueuedLiveRecordings();
+      return;
+    }
+    const next = queue[0];
+    if (!next || live !== 'listening' || voiceUploadActiveRef.current || voiceSubmitting || voiceRetry) return;
+    // Dispatch outside the commit that applied the preceding receipt. Claim the
+    // exact recording once even if another render queued the same dispatch.
+    queueMicrotask(() => {
+      if (queuedLiveRecordingsRef.current[0] !== next || voiceUploadActiveRef.current) return;
+      queue.shift();
+      setLiveFollowupCount(queue.length);
+      void submitVoice(next.file, true, undefined, next.pageContext);
+    });
+  });
+
+  function handleVoiceInput() {
+    if (live !== 'off' || voiceSubmitting || voiceRetry || pendingMainAgentTurn) return;
+    setError(null);
+    void toggleRecording((file) => void submitVoice(file));
+  }
+
+  // Only restore microphone access after opt-in and while this page is visible.
+  // A failed attempt waits for a gesture instead of retrying on every render.
+  useEffect(() => {
+    function visibility() { setVisible(!document.hidden); }
+    visibility();
+    document.addEventListener('visibilitychange', visibility);
+    return () => document.removeEventListener('visibilitychange', visibility);
+  }, []);
+  const {always, enabled, seconds, interrupt} = voiceSettings;
+  // A dormant Workspace companion may restore chat, but only an explicit Enable voice
+  // action or a session carried from Assistant may arm capture on this page.
+  const [voiceRequested, setVoiceRequested] = useState(false);
+  const canStartVoice = !companion?.manualOnly || voiceRequested;
+  const readyForVoice = voiceFirst && visible && Boolean(user?.id && mainAgentId && !mainAgentLookupError);
+  // Manual chat capture has no wake gate. Close it before entering voice,
+  // even if the user has never enabled hands-free mode.
+  useEffect(() => {
+    if (!voiceFirst) return cancelVoice;
+  }, [voiceFirst, cancelVoice]);
+  const autoStart = useRef<() => void>(() => {});
+  useEffect(() => {
+    autoStart.current = () => {
+      if (!document.hidden && !voiceRetry && mic === 'idle') startHandsFree();
+    };
+  });
+  useEffect(() => {
+    if (!readyForVoice || !enabled || !canStartVoice) return;
+    autoStart.current();
+    return cancelVoice;
+  }, [readyForVoice, enabled, canStartVoice, user?.id, mainAgentId, mainAgentName, pronunciation, learnedWake, always, seconds, interrupt, voiceSettings.microphoneId, cancelVoice]);
+
+  function startHandsFree() {
+    liveVoiceTurnIdsRef.current = new Set();
+    void toggleLive(queueLiveRecording, conversation?.id, {
+      wakeName: always ? undefined : mainAgentName, pronunciation, learnedWake, seconds, interrupt,
+    });
+  }
+
+  function handleLiveVoiceToggle() {
+    setError(null);
+    setLiveRecordingError(null);
+    if (live !== 'off') clearQueuedLiveRecordings();
+    if (voiceFirst) {
+      if (live !== 'off') updateVoice({enabled: false});
+      else if (!canStartVoice) {
+        companion?.onVoiceRequest?.();
+        setVoiceRequested(true);
+        if (!enabled) updateVoice({enabled: true});
+      }
+      else if (!enabled) updateVoice({enabled: true});
+      else startHandsFree();
+      return;
+    }
+    liveVoiceTurnIdsRef.current = new Set();
+    void toggleLive(queueLiveRecording, conversation?.id);
+  }
+
+  function openVoiceText() {
+    if (hasVoiceDrawer) setDrawerOpen(true);
+    else {
+      setVoiceTextOpen(true);
+      setVoiceTranscriptOpen(true);
+    }
+    window.requestAnimationFrame(() => messageInputRef.current?.focus());
+  }
+
+  function playSavedVoiceMessage(message: ConversationMessage) {
+    spokenVoiceItemsRef.current.add(message.id);
+    playingVoiceProgressRef.current = false;
+    void playOnClick(message.conversation_id, message.id);
   }
 
   function selectPromptSuggestion(prompt: string) {
@@ -5456,6 +5853,15 @@ export default function ConversationWorkspace({
 
   async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (voiceSubmitting || mic !== 'idle') return;
+    if (voiceFile) {
+      if (!pendingMainAgentTurn) {
+        setLiveRecordingError(null);
+        preparePlayback();
+        void submitVoice(voiceFile);
+      }
+      return;
+    }
     const trimmed = input.trim();
     const documentToUpload = selectedDocument;
     const documentUploadMode = selectedDocumentMode;
@@ -5463,6 +5869,8 @@ export default function ConversationWorkspace({
       return;
     }
 
+    clearVoiceErrors();
+    setLiveRecordingError(null);
     setError(null);
     setInput('');
     clearSelectedDocument();
@@ -5548,32 +5956,8 @@ export default function ConversationWorkspace({
           });
 
           const submittedOptimisticMessageId = optimisticMessageId;
-          setMessages((current) =>
-            replaceOptimisticMessage(current, submittedOptimisticMessageId, response.message)
-          );
+          applyPostedMessage(targetConversation.id, response, submittedOptimisticMessageId, messageMetadata);
           optimisticMessageId = null;
-          if (response.assistant_message) {
-            setMessages((current) => mergeMessage(current, response.assistant_message!));
-            setTurnActivities((current) =>
-              attachFinalMessageToLatestTurn(current, response.assistant_message!)
-            );
-          }
-          if (response.execution_result_message) {
-            setMessages((current) => mergeMessage(current, response.execution_result_message!));
-          }
-          if (response.approval_request) {
-            setApprovals((current) => mergeApproval(current, response.approval_request!));
-          }
-          if (!response.assistant_message && response.stream_url) {
-            setInterruptedPendingTurnKey(null);
-            setPendingAsyncTurn({
-              conversationId: targetConversation.id,
-              originMessageId: response.message.id,
-              startedAt: Date.now(),
-              providerLabel: assistantProviderLabel(messageMetadata),
-            });
-            void backfillAsyncConversationMessages(targetConversation.id, response.message.id);
-          }
           const refreshed = await conversationsApi.getConversation(targetConversation.id);
           setConversation(refreshed);
           void conversationsQuery.refetch();
@@ -5595,8 +5979,15 @@ export default function ConversationWorkspace({
 
   async function handleApprovalDecision(approvalRequestId: string, action: 'approve' | 'reject') {
     setError(null);
+    const approval = approvals[approvalRequestId];
+    if (action === 'approve' && voiceOrigin && voiceOrigin.conversationId === conversation?.id &&
+        approval?.approval_type === 'tool_execute' && hasApprovalAfterCursor(messages, [approval], voiceOrigin.messageId)) {
+      setVoiceApprovalRun({approvalId: approvalRequestId, conversationId: voiceOrigin.conversationId,
+        originMessageId: voiceOrigin.messageId, startedAt: Date.now()});
+    }
     startTransition(() => {
       void (async () => {
+        let continuationPending = false;
         try {
           const relatedWorkflowIds = workflowIdsFromApproval(approvals[approvalRequestId]);
           const relatedAgentIds = agentIdsFromApproval(approvals[approvalRequestId]);
@@ -5608,6 +5999,8 @@ export default function ConversationWorkspace({
               : await conversationsApi.rejectApprovalRequest(approvalRequestId, {
                 user_id: actorUserId,
               });
+          // The approval POST can finish while Ollama is still working from the saved tool result.
+          continuationPending = response.continuation_status === 'pending';
 
           if (response.message) {
             setMessages((current) => mergeMessage(current, response.message));
@@ -5622,6 +6015,10 @@ export default function ConversationWorkspace({
           const executionResultMessage = response.execution_result_message;
           if (executionResultMessage) {
             setMessages((current) => mergeMessage(current, executionResultMessage));
+          }
+          const toolResultMessage = response.tool_result_message;
+          if (toolResultMessage) {
+            setMessages((current) => mergeMessage(current, toolResultMessage));
           }
           if (response.approval_request) {
             setApprovals((current) => mergeApproval(current, response.approval_request));
@@ -5667,6 +6064,10 @@ export default function ConversationWorkspace({
           setError(
             decisionError instanceof Error ? decisionError.message : `Failed to ${action} approval.`
           );
+        } finally {
+          if (!continuationPending) {
+            setVoiceApprovalRun((current) => current?.approvalId === approvalRequestId ? null : current);
+          }
         }
       })();
     });
@@ -5773,9 +6174,121 @@ export default function ConversationWorkspace({
     </div>
   );
 
-  const conversationShell = (
+  const voiceStatus = mic === 'opening' ? 'Opening microphone…' : mic === 'recording' ? 'Recording…'
+    : live === 'opening' ? 'Starting live voice…' : live === 'speaking' ? 'Hearing you…'
+    : liveFollowupCount > 0 && (voiceRetry || voiceSubmitting)
+      ? `${liveFollowupCount === 1 ? 'Follow-up queued.' : `${liveFollowupCount} follow-ups queued.`}${
+        voiceRetry ? ' Retry the previous recording to continue.' : ''}`
+    : voiceSubmitting ? 'Transcribing recording…' : playback === 'loading' ? 'Preparing speech…'
+    : playback === 'playing' ? 'Speaking…'
+    : voiceRetry ? 'Recording awaiting retry.'
+    : managedTurn
+      ? (live === 'listening'
+        ? (pendingMainAgentTurns.length > 1 ? 'Several requests are in progress. Say “stop” to stop the newest.'
+          : 'Working. Say “stop” to stop the turn.')
+        : 'Working on your request…')
+    : voiceReviewOriginId ? (live === 'listening' ? 'Review pending. Say “stop” to cancel it.' : 'Review pending.')
+    : live === 'standby' ? 'Standby' : live === 'listening' ? 'Listening…' : '';
+  // Live capture and reply playback report independently. Hearing the user
+  // takes precedence if they speak while an assistant reply is playing.
+  const voicePhase: VoiceControlPhase = mic === 'opening' || live === 'opening' ? 'opening'
+    : mic === 'recording' || live === 'speaking' ? 'hearing'
+    : playback === 'playing' ? 'speaking'
+    : voiceSubmitting || playback === 'loading' || (managedTurn && !voiceRetry) ? 'working'
+    : live === 'standby' ? 'standby' : live === 'listening' ? 'listening' : 'idle';
+
+  // Link only resources named by structured results in this turn. A sentence
+  // in a transcript isn't evidence of a run or permission to perform an action.
+  const voiceLinks: VoiceLink[] = [];
+  const currentTurn = voiceFirst && latestUserTurn
+    ? messages.slice(messages.lastIndexOf(latestUserTurn) + 1).filter(message =>
+      !message.metadata?.turn_id || message.metadata.turn_id === `turn:${latestUserTurn.id}`)
+    : [];
+  const captionReply = currentTurn.findLast(message => message.message_type === 'assistant_text' ||
+    message.message_type === 'execution_completed');
+  for (const message of [...currentTurn].reverse()) {
+    const execution = executionPayloadFromMessage(message);
+    const tool = message.message_type === 'tool_result' ? toolPayloadFromMessage(message)?.rawResultPayload : null;
+    const result = isRecord(tool) ? tool : {};
+    const run = execution?.executionId || message.execution_id || result.execution_id;
+    const workflow = execution?.workflowId || result.workflow_id;
+    if (typeof workflow === 'string' && workflow) voiceLinks.push({label: 'Workflow',
+      title: execution?.workflowName || 'View workflow', href: '/workflows/' + encodeURIComponent(workflow)});
+    if (typeof run === 'string' && run) voiceLinks.push({label: 'Activity', title: 'View run', href: '/runs/' + encodeURIComponent(run)});
+    if (voiceLinks.length) break;
+  }
+  if (approvalItems.some(item => item.status === 'pending')) {
+    voiceLinks.unshift({label: 'Review', title: 'Approvals', href: '#voice-approvals'});
+  }
+  const voiceInputDisabled = mic !== 'idle' || !['idle', 'standby', 'listening'].includes(voicePhase);
+  const trainingActive = wakeTraining !== null && wakeTraining !== 'timedOut';
+  function closeVoiceOptions() {
+    cancelWakeTest();
+    cancelWakeTraining();
+  }
+  const voiceInput = (<>
+    <VoiceInput value={voiceSettings.microphoneId} onChange={microphoneId => updateVoice({microphoneId})}
+      active={live !== 'off' && live !== 'opening'} meters={meters}
+      disabled={voiceInputDisabled || trainingActive} />
+    {!always && mainAgentId && <LearnWakePhrase name={mainAgentName} learned={Boolean(learnedWake)}
+      available={live === 'standby' && !voiceInputDisabled} training={wakeTraining}
+      onStart={() => startWakeTraining(profile => updateVoice({learnedWake: {agentId: mainAgentId, name: mainAgentName, profile}}))}
+      onCancel={cancelWakeTraining} onForget={() => updateVoice({learnedWake: undefined})} />}
+    {!always && mainAgentId && !trainingActive && <WakePronunciation key={JSON.stringify([user?.id, mainAgentId, mainAgentName, pronunciation])}
+      name={mainAgentName} value={pronunciation ?? ''} disabled={voiceInputDisabled}
+      test={live === 'standby' ? wakeTest : undefined} onTest={startWakeTest} onCancelTest={cancelWakeTest}
+      onSave={spelling => updateVoice({pronunciation: spelling ? {agentId: mainAgentId, name: mainAgentName, spelling} : undefined})} />}
+  </>);
+  const conversationHeader = (
     <>
-      <div
+      {voiceFirst ? (
+        <VoiceHome
+          mode={interfaceMode}
+          agent={mainAgentName}
+          always={always}
+          meters={meters}
+          links={voiceLinks.slice(0,2)}
+          routes={voiceRoutes}
+          model={mainProfile.data?.default_model_profile_id}
+          preview={voicePreview}
+          approvals={approvalItems.filter(item=>item.status==='pending').length}
+          question={latestUserTurn?.plain_text?.trim()}
+          answer={captionReply?.plain_text?.trim()}
+          active={live !== 'off'}
+          disabled={!readyForVoice || mic !== 'idle' || (live === 'off' && Boolean(voiceRetry))}
+          phase={voicePhase}
+          status={voiceStatus || 'Microphone off'}
+          transcriptPreview={transcriptPreview}
+          textOpen={voiceTextOpen}
+          hasTranscript={messages.length > 0}
+          transcriptOpen={transcriptVisible}
+          voiceButtonRef={voiceButtonRef}
+          onToggleVoice={handleLiveVoiceToggle}
+          onListenNow={listenNow}
+          onCloseOptions={closeVoiceOptions}
+          onToggleText={() => voiceTextOpen ? setVoiceTextOpen(false) : openVoiceText()}
+          onToggleTranscript={() => hasVoiceDrawer ? setDrawerOpen(open => !open) : setVoiceTranscriptOpen(open => !open)}
+        >
+          {voiceInput}
+          <PhonePairingDialog
+            getConversationId={async () => (await ensureConversation()).id}
+            disabled={live !== 'off' || voiceSubmitting || isPending}
+            compact
+          />
+          {user?.id ? (
+            <ApprovalReceiptsDialog ownerId={user.id} conversation={conversation} messages={messages} />
+          ) : null}
+          {(voiceReply || playback !== 'idle') && (
+            <Button variant="ghost" onClick={playback === 'idle' && voiceReply
+              ? () => playSavedVoiceMessage(voiceReply) : stopPlayback}>
+              {playback === 'idle' ? 'Play reply' : 'Stop playback'}
+            </Button>
+          )}
+          {voiceSettings.spoken && <Button variant="ghost" onClick={toggleMute}>
+            {muted ? 'Unmute voice replies' : 'Mute voice replies'}
+          </Button>}
+        </VoiceHome>
+      ) : <div
         className={
           isPopup
             ? 'border-b border-primary-100 bg-white px-5 py-4 dark:border-white/10 dark:bg-slate-950'
@@ -5848,6 +6361,7 @@ export default function ConversationWorkspace({
                       onCompact={() => setCompactPanelOpen(true)}
                     />
                   ) : null}
+                  {conversation ? <PhonePairingDialog key={conversation.id} conversationId={conversation.id} /> : null}
                   <Button
                     type="button"
                     variant="outline"
@@ -5893,9 +6407,9 @@ export default function ConversationWorkspace({
         {!isPopup && historyOpen ? (
           <div className="mt-4 border-t border-primary-100 pt-4 md:hidden">{historyPanel}</div>
         ) : null}
-      </div>
+      </div>}
 
-      {!isPopup && compactPanelOpen ? (
+      {!voiceFirst && !isPopup && compactPanelOpen ? (
         <ConversationCompactPanel
           conversation={conversation}
           messages={messages}
@@ -5930,7 +6444,7 @@ export default function ConversationWorkspace({
         />
       ) : null}
 
-      {conversation?.id && !isPopup ? (
+      {!voiceFirst && conversation?.id && !isPopup ? (
         <section aria-label="Conversation browser" className="shrink-0 border-b px-4 py-2">
           <Button
             variant="outline"
@@ -5948,17 +6462,19 @@ export default function ConversationWorkspace({
         </section>
       ) : null}
 
-      <PendingApprovalsPanel
-        approvals={approvalItems}
-        mainAgentName={mainAgentName}
-        isPending={isPending}
-        isPopup={isPopup}
-        onDecision={handleApprovalDecision}
-      />
+    </>
+  );
 
+  const transcript = (
       <div
+        ref={transcriptRef}
+        hidden={voiceFirst && (!transcriptVisible || messages.length === 0)}
+        role={voiceFirst ? 'region' : undefined}
+        aria-label={voiceFirst ? 'Conversation transcript' : undefined}
         className={
-          isPopup
+          voiceFirst
+            ? voiceStyles.log + ' mx-auto w-full max-w-3xl px-4 py-5 sm:px-6'
+            : isPopup
             ? 'min-h-0 flex-1 overflow-y-auto bg-white px-4 py-6 dark:bg-slate-950'
             : 'flex-1 overflow-y-auto bg-slate-50/70 px-4 py-6 dark:bg-slate-950/45'
         }
@@ -5979,6 +6495,9 @@ export default function ConversationWorkspace({
                 : undefined;
               const messageActivity = activityForMessage(message, turnActivities);
               const personaAttribution = personaAttributionLabel(message);
+              const otherPendingTurn = pendingMainAgentTurns.length > 1 || message.id !== latestUserTurn?.id
+                ? pendingMainAgentTurns.find((turn) => turn.originMessageId === message.id)
+                : undefined;
               return (
                 <div key={message.id} className="space-y-1.5">
                   {messageActivity ? (
@@ -5988,7 +6507,7 @@ export default function ConversationWorkspace({
                     />
                   ) : null}
                   {!group.tools ? <div
-                    className={`flex ${message.role === 'user' ? 'justify-end' : 'justify-start'}`}
+                    className={hasVoiceDrawer || companion ? voiceStyles.line : `flex ${message.role === 'user' ? 'justify-end' : 'justify-start'}`}
                   >
                     <div
                       className={[
@@ -6034,6 +6553,21 @@ export default function ConversationWorkspace({
                       >
                         <AssistantMarkdown>{messageText(message)}</AssistantMarkdown>
                       </div>
+                      {otherPendingTurn ? (
+                        <Button type="button" variant="ghost" size="sm" className="mt-2" disabled={stoppingPendingTurn}
+                                onClick={() => void stopPendingTurn(otherPendingTurn)}>
+                          Stop this turn
+                        </Button>
+                      ) : null}
+                      {message.id !== voiceReply?.id && message.conversation_id === conversation?.id &&
+                      message.role === 'assistant' && message.message_type === 'assistant_text' &&
+                      message.plain_text?.trim() && typeof message.metadata?.turn_id === 'string' &&
+                      spokenTurnIds.has(message.metadata.turn_id) ? (
+                        <Button type="button" variant="ghost" size="sm" className="mt-2"
+                                onClick={() => playSavedVoiceMessage(message)}>
+                          Play reply
+                        </Button>
+                      ) : null}
                     </div>
                   </div> : null}
                   {message.message_type === 'workflow_proposal' ||
@@ -6057,7 +6591,8 @@ export default function ConversationWorkspace({
                   ) : null}
                   {message.message_type === 'execution_started' ||
                   message.message_type === 'execution_completed' ? (
-                    <ExecutionStatusCard message={message}/>
+                    <ExecutionStatusCard message={message}
+                      onPlayOutcome={spokenWorkflowOutcomes.has(message.id) ? () => playSavedVoiceMessage(message) : undefined}/>
                   ) : null}
                   {message.message_type === 'tool_call' ? (
                     <ToolCallCard
@@ -6205,10 +6740,15 @@ export default function ConversationWorkspace({
         )}
       </div>
 
+  );
+
+  const composer = (
       <form
         onSubmit={handleSubmit}
         className={
-          isPopup
+          voiceFirst
+            ? 'mx-auto w-full max-w-3xl px-4 pt-3 sm:px-6'
+            : isPopup
             ? 'border-t border-primary-100 bg-white px-4 py-3 dark:border-white/10 dark:bg-slate-950'
             : 'border-t border-primary-100 bg-white/95 px-4 py-3 shadow-sm shadow-primary/5 backdrop-blur dark:border-white/10 dark:bg-slate-950/95 dark:shadow-none'
         }
@@ -6240,7 +6780,13 @@ export default function ConversationWorkspace({
               </div>
             </div>
           ) : null}
-          {error ? <p className="mb-3 text-sm text-red-600">{error}</p> : null}
+          {error ? <p role="alert" className="mb-3 text-sm text-red-600">{error}</p> : null}
+          {voiceFirst && mainAgentLookupError ? (
+            <p className="mb-3 text-center text-sm text-muted-foreground">Couldn’t load the assistant’s profile.</p>
+          ) : null}
+          {captureError ? <p role="alert" className="mb-3 text-sm text-red-600">{captureError}</p> : null}
+          {liveRecordingError ? <p role="alert" className="mb-3 text-sm text-red-600">{liveRecordingError}</p> : null}
+          {playbackError ? <p role="alert" className="mb-3 text-sm text-red-600">{playbackError}</p> : null}
           {pendingIsStale ? (
             <div
               className="mb-3 flex flex-col gap-2 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900 sm:flex-row sm:items-center sm:justify-between">
@@ -6276,6 +6822,22 @@ export default function ConversationWorkspace({
                 >
                   Stop turn
                 </Button>
+                {pendingVoiceTranscript ? (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    className="border-amber-300 bg-white text-amber-900 hover:bg-amber-100"
+                    disabled={stoppingPendingTurn || voiceSubmitting ||
+                      Boolean(input.trim() || voiceRetry || voiceFile || selectedDocument)}
+                    onClick={() => {
+                      if (voiceFirst) openVoiceText();
+                      void editPendingVoiceTranscript();
+                    }}
+                  >
+                    Stop and edit transcript
+                  </Button>
+                ) : null}
               </div>
             </div>
           ) : null}
@@ -6312,7 +6874,7 @@ export default function ConversationWorkspace({
               </TooltipProvider>
             </div>
           ) : null}
-          {personaAutocompleteOptions.length > 0 ? (
+          {!voiceFirst && personaAutocompleteOptions.length > 0 ? (
             <div
               className="mb-3 rounded-xl border border-primary-100 bg-white p-2 shadow-sm shadow-primary/5 dark:border-white/10 dark:bg-white/5 dark:shadow-none">
               <div
@@ -6379,8 +6941,61 @@ export default function ConversationWorkspace({
               </TooltipProvider>
             </div>
           ) : null}
-          {pendingMainAgentTurn ? (
-            <div className="mb-2 flex justify-end">
+          {voiceFile ? (
+            <div className="mb-2 flex items-center gap-2 text-sm">
+              <Mic className="h-4 w-4 shrink-0"/>
+              <span className="truncate">{voiceFile.name}</span>
+              <Button type="button" variant="ghost" size="sm" disabled={voiceSubmitting}
+                      onClick={() => setVoiceFile(null)} aria-label="Remove audio attachment">
+                <X className="h-4 w-4"/>
+              </Button>
+            </div>
+          ) : null}
+          {voiceRetry ? (
+            <div className="mb-2 flex flex-wrap items-center gap-2">
+              <Button type="button" variant="outline" size="sm" disabled={voiceSubmitting}
+                      onClick={() => {
+                        preparePlayback();
+                        void submitVoice(voiceRetry.file, voiceRetry.viaLive, voiceRetry);
+                      }}>
+                Retry recording
+              </Button>
+              <Button type="button" variant="ghost" size="sm" disabled={voiceSubmitting}
+                      onClick={() => { setVoiceRetry(null); clearQueuedLiveRecordings(); setError(null); }}>
+                {liveFollowupCount ? 'Dismiss recording and follow-ups' : 'Dismiss recording'}
+              </Button>
+            </div>
+          ) : null}
+          {!voiceFirst && (mic !== 'idle' || live !== 'off' || voiceSubmitting || voiceOrigin || voiceReply || playback !== 'idle' || muted) ? (
+            <div className={`mb-2 flex flex-wrap items-center gap-2 text-sm text-muted-foreground ${voiceFirst ? 'justify-center' : ''}`}>
+              {!voiceFirst ? <span role="status">{voiceStatus}</span> : null}
+              {!voiceFirst && transcriptPreview && (
+                <p className="w-full leading-6" aria-label="Live transcript preview">{transcriptPreview}</p>
+              )}
+              {liveQueueFull ? (
+                <span role="alert">The voice queue was full. Repeat your last recording when a slot is available.</span>
+              ) : null}
+              {mic !== 'idle' ? (
+                <Button type="button" variant="ghost" size="sm" onClick={discardRecording}>
+                  Cancel recording
+                </Button>
+              ) : null}
+              {voiceReply || playback !== 'idle' ? (
+                <Button type="button" variant="ghost" size="sm" className={voiceFirst ? 'min-h-11' : undefined}
+                        onClick={playback === 'idle' && voiceReply
+                          ? () => playSavedVoiceMessage(voiceReply)
+                          : stopPlayback}>
+                  {playback === 'idle' ? 'Play reply' : 'Stop playback'}
+                </Button>
+              ) : null}
+              <Button type="button" variant="ghost" size="sm" onClick={toggleMute} className={voiceFirst ? 'min-h-11' : undefined}>
+                {muted ? 'Unmute voice replies' : 'Mute voice replies'}
+              </Button>
+            </div>
+          ) : null}
+          {voiceFirst && liveQueueFull && <span role="alert">The voice queue was full. Repeat your last recording when a slot is available.</span>}
+          {managedTurn ? (
+            <div className={`mb-2 flex ${voiceFirst ? 'justify-center' : 'justify-end'}`}>
               <Button
                 type="button"
                 variant="outline"
@@ -6388,17 +7003,34 @@ export default function ConversationWorkspace({
                 onClick={handleEndPendingTurn}
                 disabled={stoppingPendingTurn}
                 aria-label="Stop assistant turn"
+                className={voiceFirst ? 'min-h-11' : undefined}
               >
                 {stoppingPendingTurn ? 'Requesting Stop…' : 'Stop assistant turn'}
               </Button>
             </div>
           ) : null}
-          <div
+          {voiceFirst && (companion || (hasVoiceDrawer ? drawerOpen : voiceTextOpen)) ? (
+            <div className="mx-auto flex max-w-lg items-center gap-2">
+              <Input
+                ref={messageInputRef}
+                className="min-h-11 min-w-0"
+                value={input}
+                placeholder={`Message ${mainAgentName}`}
+                aria-label={`Message ${mainAgentName}`}
+                onChange={(event) => setInput(event.target.value)}
+              />
+              <Button type="submit" className="min-h-11 shrink-0" disabled={isPending || voiceSubmitting || mic !== 'idle' ||
+                (voiceFile ? Boolean(pendingMainAgentTurn) : !input.trim() && !selectedDocument)}>
+                <SendHorizontal className="size-4" aria-hidden="true" /> Send
+              </Button>
+            </div>
+          ) : null}
+          {!voiceFirst ? <div
             className="flex items-center gap-2 rounded-2xl border border-primary-100 bg-white px-2 py-2 shadow-sm shadow-primary/5 focus-within:border-primary-300 focus-within:ring-2 focus-within:ring-primary/10 dark:border-white/10 dark:bg-slate-950 dark:shadow-none dark:focus-within:border-cyan-400/24">
             <Input
               ref={documentInputRef}
               type="file"
-              accept={DOCUMENT_UPLOAD_ACCEPT}
+              accept={`${DOCUMENT_UPLOAD_ACCEPT},audio/*,.webm,.m4a,.mp4,.opus`}
               className="hidden"
               onChange={handleDocumentSelected}
             />
@@ -6419,16 +7051,17 @@ export default function ConversationWorkspace({
                     type="button"
                     variant="outline"
                     className="h-10 w-10 shrink-0 rounded-xl p-0"
-                    disabled={isPending}
+                    disabled={isPending || live !== 'off' || voiceSubmitting || Boolean(voiceRetry) ||
+                      mic === 'opening' || Boolean(pendingMainAgentTurn)}
                     onClick={handleVoiceInput}
-                    aria-label={isListening ? 'Stop speech input' : 'Start speech input'}
-                    title={isListening ? 'Stop speech input' : 'Start speech input'}
+                    aria-label={mic === 'recording' ? 'Send recording' : 'Record voice message'}
+                    title={mic === 'recording' ? 'Send recording' : 'Record voice message'}
                   >
-                    <Mic className={`h-4 w-4 ${isListening ? 'text-primary-600' : ''}`}/>
+                    <Mic className={`h-4 w-4 ${mic === 'recording' ? 'text-primary-600' : ''}`}/>
                   </Button>
                 </TooltipTrigger>
                 <TooltipContent>
-                  {isListening ? 'Stop speech input' : 'Start speech input'}
+                  {mic === 'recording' ? 'Send recording' : 'Record voice message'}
                 </TooltipContent>
               </Tooltip>
               <Tooltip>
@@ -6437,15 +7070,31 @@ export default function ConversationWorkspace({
                     type="button"
                     variant="outline"
                     className="h-10 w-10 shrink-0 rounded-xl p-0"
-                    disabled={isPending}
+                    disabled={mic !== 'idle' || (live === 'off' && Boolean(voiceRetry))}
+                    onClick={handleLiveVoiceToggle}
+                    aria-label={live === 'off' ? 'Start live voice' : 'End live voice'}
+                    aria-pressed={live !== 'off'}
+                  >
+                    <AudioLines className={`h-4 w-4 ${live !== 'off' ? 'text-primary-600' : ''}`}/>
+                  </Button>
+                </TooltipTrigger>
+                <TooltipContent>{live === 'off' ? 'Start live voice' : 'End live voice'}</TooltipContent>
+              </Tooltip>
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    className="h-10 w-10 shrink-0 rounded-xl p-0"
+                    disabled={isPending || live !== 'off' || voiceSubmitting || Boolean(voiceRetry) || mic !== 'idle'}
                     onClick={() => documentInputRef.current?.click()}
-                    aria-label="Attach document"
-                    title="Attach document"
+                    aria-label="Attach document or audio"
+                    title="Attach document or audio"
                   >
                     <Paperclip className="h-4 w-4"/>
                   </Button>
                 </TooltipTrigger>
-                <TooltipContent>Attach document</TooltipContent>
+                <TooltipContent>Attach document or audio</TooltipContent>
               </Tooltip>
             </TooltipProvider>
             <div className="flex min-w-0 flex-1 items-center gap-2 px-1">
@@ -6472,18 +7121,93 @@ export default function ConversationWorkspace({
               type="submit"
               aria-label={isPending ? (selectedDocument ? 'Uploading' : 'Sending') : 'Send'}
               className="h-10 shrink-0 rounded-xl px-3 text-white sm:px-4"
-              disabled={isPending || (input.trim().length === 0 && !selectedDocument)}
+              disabled={isPending || voiceSubmitting || mic !== 'idle' ||
+                (voiceFile ? Boolean(pendingMainAgentTurn) : input.trim().length === 0 && !selectedDocument)}
             >
               <SendHorizontal className="h-4 w-4 sm:mr-2"/>
               <span className="hidden sm:inline">
                 {isPending ? (selectedDocument ? 'Uploading' : 'Sending') : 'Send'}
               </span>
             </Button>
-          </div>
+          </div> : null}
         </div>
       </form>
+  );
+
+  const approvalPanel = (
+    <PendingApprovalsPanel
+      approvals={approvalItems}
+      mainAgentName={mainAgentName}
+      isPending={isPending}
+      isPopup={isPopup}
+      voiceFirst={voiceFirst}
+      onDecision={handleApprovalDecision}
+    />
+  );
+  const latestApprovalResult = voiceFirst && !transcriptVisible ? messages.findLast((message) =>
+    message.message_type === 'approval_result' &&
+    (!latestUserTurn || messageComesAfterCursor(messages, message.id, latestUserTurn.id))
+  ) : undefined;
+  const approvalResultText = latestApprovalResult?.plain_text?.trim() ||
+    [latestApprovalResult?.content?.summary, latestApprovalResult?.content?.reason]
+      .filter((value): value is string => typeof value === 'string' && Boolean(value.trim()))
+      .join(' — ');
+
+  const conversationShell = voiceFirst ? (
+    <>
+      <div className={voiceStyles.main}>
+      {conversationHeader}
+      {!(hasVoiceDrawer && drawerOpen) && composer}
+      <div id="voice-approvals">{approvalPanel}</div>
+      <div aria-live="polite" className="mx-auto w-full max-w-3xl px-4 sm:px-6">
+        {approvalResultText ? (
+          <section aria-label="Approval result" className="mt-4 rounded-xl border bg-card px-4 py-3 text-sm text-card-foreground">
+            <p className="mb-1 font-semibold">Approval result</p>
+            <AssistantMarkdown>{approvalResultText}</AssistantMarkdown>
+          </section>
+        ) : null}
+      </div>
+      {!hasVoiceDrawer && transcript}
+      </div>
+      {hasVoiceDrawer && drawerOpen && (
+        <aside className={voiceStyles.drawer} aria-label="Transcript">
+          <h2>Transcript<Button variant="ghost" size="icon" aria-label="Close transcript" onClick={() => setDrawerOpen(false)}><X/></Button></h2>
+          {transcript}
+          {!messages.length && <p className="flex-1 px-6 py-5 text-muted-foreground">Your conversation will appear here.</p>}
+          {composer}
+        </aside>
+      )}
+    </>
+  ) : (
+    <>
+      {conversationHeader}
+      {approvalPanel}
+      {transcript}
+      {composer}
     </>
   );
+
+  if (companion) {
+    const problem = captureError || liveRecordingError || playbackError || error;
+    const miniCaption = problem || (voiceRetry ? 'Recording awaiting retry' : transcriptPreview ||
+      (voicePhase === 'standby' ? 'Hey ' + mainAgentName : voicePhase === 'speaking' ? captionReply?.plain_text :
+        live !== 'off' && always ? 'Always listening' : null));
+    return (
+      <VoiceCompanion controls={companion} agent={mainAgentName} intermediate={interfaceMode==='intermediate'}
+        phase={voicePhase} caption={miniCaption || undefined} meters={meters} active={live!=='off'}
+        disabled={!readyForVoice || (live==='off' && Boolean(voiceRetry))}
+        context={currentAssistantPageTarget?.label} onToggle={handleLiveVoiceToggle} onListenNow={listenNow}>
+        {(live !== 'off' || captureError) && <details className="text-sm text-cyan-100"
+          onToggle={event => { if (!event.currentTarget.open) closeVoiceOptions(); }}>
+          <summary className="cursor-pointer">Voice options</summary>
+          {voiceInput}
+        </details>}
+        {transcript}
+        {approvalPanel}
+        {composer}
+      </VoiceCompanion>
+    );
+  }
 
   if (isPopup) {
     return (
@@ -6503,7 +7227,11 @@ export default function ConversationWorkspace({
         mainAgentName={mainAgentName}
         mainAgentLookupError={mainAgentLookupError}
       />
-      <div
+      {voiceFirst ? (
+        <div className={voiceStyles.workspace}>
+          {conversationShell}
+        </div>
+      ) : <div
         className="flex h-[calc(100dvh-7.5rem)] min-h-0 overflow-hidden rounded-xl border border-border bg-card md:h-[calc(100dvh-8.5rem)]">
         <aside
           className={`relative hidden shrink-0 overflow-visible border-r border-border bg-card transition-[width,border-color] duration-300 ease-out md:block ${
@@ -6576,7 +7304,7 @@ export default function ConversationWorkspace({
             </aside>
           </div>
         ) : null}
-      </div>
+      </div>}
     </>
   );
 }

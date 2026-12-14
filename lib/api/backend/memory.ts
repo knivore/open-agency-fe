@@ -8,6 +8,10 @@ import type {
   DailySummaryBackfillResult,
   DailySummaryRunPayload,
   DailySummaryRunResult,
+  LearningCandidate,
+  LearningReviewResponse,
+  LearningWorkflowGrantResponse,
+  LearningDecision,
   MemoryEmbeddingBackfillPayload,
   MemoryEmbeddingBackfillResult,
   MemoryCatalogQuery,
@@ -22,9 +26,20 @@ import type {
   MemoryRecord,
   MemoryUpdatePayload,
   MemoryWritePayload,
+  WorkspaceDailyReviewResponse,
+  WorkspaceDailyReviewControlPayload,
 } from '@/types/memory';
 
 export const memoriesApi = {
+  getLearningWorkflowGrant(conversationId: string) {
+    return agencyApiClient.get<LearningWorkflowGrantResponse>(backendRoutes.memories.learningWorkflowGrant(conversationId));
+  },
+  setLearningWorkflowGrant(conversationId: string, workflowId: string | null) {
+    return agencyApiClient.put<LearningWorkflowGrantResponse>(
+      backendRoutes.memories.learningWorkflowGrant(conversationId),
+      { workflow_id: workflowId }
+    );
+  },
   listMemories(query: MemoryListQuery = {}) {
     return agencyApiClient.get<CrudListResponse<MemoryRecord>>(backendRoutes.memories.list(), {
       query: {
@@ -98,10 +113,26 @@ export const memoriesApi = {
       payload
     );
   },
+  workspaceDailyReview(targetDate?: string) {
+    return agencyApiClient.get<WorkspaceDailyReviewResponse>(backendRoutes.memories.workspaceDailyReview(), {
+      query: { target_date: targetDate },
+    });
+  },
+  controlWorkspaceDailyReview(payload: WorkspaceDailyReviewControlPayload) {
+    return agencyApiClient.put<{ stopped: boolean; revision: number }>(backendRoutes.memories.workspaceDailyReview(), payload);
+  },
   backfillDailySummaries(payload: DailySummaryBackfillPayload) {
     return agencyApiClient.post<DailySummaryBackfillResult>(
       backendRoutes.memories.backfillDailySummaries(),
       payload
+    );
+  },
+  listLearningCandidates(memoryId: string) {
+    return agencyApiClient.get<LearningReviewResponse>(backendRoutes.memories.learningCandidates(memoryId));
+  },
+  decideLearningCandidate(memoryId: string, candidateId: string, payload: { decision: LearningDecision; version: string }) {
+    return agencyApiClient.post<LearningCandidate>(
+      backendRoutes.memories.learningCandidateDecision(memoryId, candidateId), payload
     );
   },
   backfillCompactPacks(payload: CompactBackfillPayload) {

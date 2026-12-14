@@ -133,7 +133,7 @@ describe('LocalSetupPage', () => {
 
     expect(
       await screen.findByRole('heading', {
-        name: 'Turn this backend into your local Open Agency install',
+        name: 'Set up Open Agency',
       })
     ).toBeInTheDocument();
     expect(
@@ -343,6 +343,7 @@ describe('LocalSetupPage', () => {
     expect(screen.getByRole('heading', { name: 'Ready to use' })).toBeInTheDocument();
     expect(screen.getAllByRole('link', { name: 'Open workflows' }).length).toBeGreaterThan(0);
     expect(screen.getByText('Build your first workflow')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Open workspace' })).toHaveAttribute('href', '/workspace');
     expect(screen.getByRole('link', { name: 'Create first workflow' })).toHaveAttribute(
       'href',
       '/workflows'

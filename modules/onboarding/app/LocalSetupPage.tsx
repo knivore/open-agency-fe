@@ -463,32 +463,31 @@ export default function LocalSetupPage() {
       : 'locked';
 
   return (
-    <div className="agency-gradient-soft min-h-dvh bg-(--agency-shell-bg) px-4 py-8 text-(--agency-shell-text) sm:py-10">
+    <div className="min-h-dvh bg-(--agency-shell-bg) px-4 py-8 text-(--agency-shell-text) sm:py-10">
       <StandaloneThemeToggle className="fixed right-4 top-4 z-20 sm:right-6 sm:top-6" />
       <div className="mx-auto grid max-w-6xl gap-8 lg:grid-cols-[1.15fr_0.85fr]">
         <section className="agency-card rounded-2xl border p-6 backdrop-blur sm:p-8">
           <div className="max-w-2xl">
-            <p className="text-xs font-medium uppercase tracking-[0.28em] text-neutral-500 dark:text-cyan-300">
+            <p className="text-xs font-medium uppercase tracking-[0.28em] text-primary">
               Local setup
             </p>
-            <h1 className="mt-3 text-3xl font-semibold tracking-[-0.045em] text-(--agency-shell-text) sm:text-4xl">
-              Turn this backend into your local Open Agency install
+            <h1 className="agency-display mt-3 text-4xl sm:text-[2.8rem]">
+              Set up Open Agency
             </h1>
-            <p className="mt-4 text-base leading-7 text-neutral-600 dark:text-slate-300">
-              Create your local admin, connect one runnable model, then finish setting up the
-              default main agent. When these are done, Open Agency will stop routing you back here.
+            <p className="mt-4 text-base leading-7 text-muted-foreground">
+              Create an administrator account, connect a model, and name your main agent.
             </p>
           </div>
 
           <div className="mt-8 grid gap-3 md:grid-cols-3">
-            <div className={`rounded-[22px] border px-4 py-4 ${stepTone(adminStepState)}`}>
+            <div className={`rounded-(--agency-radius-panel) border px-4 py-4 ${stepTone(adminStepState)}`}>
               <p className="text-xs font-semibold uppercase tracking-[0.2em]">Step 1</p>
               <p className="mt-2 text-base font-semibold">Create local admin</p>
               <p className="mt-1 text-sm">
                 {hasAdmin ? 'Completed' : 'Required before anything else.'}
               </p>
             </div>
-            <div className={`rounded-[22px] border px-4 py-4 ${stepTone(runtimeStepState)}`}>
+            <div className={`rounded-(--agency-radius-panel) border px-4 py-4 ${stepTone(runtimeStepState)}`}>
               <p className="text-xs font-semibold uppercase tracking-[0.2em]">Step 2</p>
               <p className="mt-2 text-base font-semibold">Connect model + agent</p>
               <p className="mt-1 text-sm">
@@ -499,12 +498,12 @@ export default function LocalSetupPage() {
                     : 'Locked until the admin account exists.'}
               </p>
             </div>
-            <div className={`rounded-[22px] border px-4 py-4 ${stepTone(finishStepState)}`}>
+            <div className={`rounded-(--agency-radius-panel) border px-4 py-4 ${stepTone(finishStepState)}`}>
               <p className="text-xs font-semibold uppercase tracking-[0.2em]">Step 3</p>
               <p className="mt-2 text-base font-semibold">Enter Open Agency</p>
               <p className="mt-1 text-sm">
                 {isReady
-                  ? 'Setup complete. Default landing moves to workflows.'
+                  ? 'Setup complete. Open Workspace or Assistant.'
                   : 'The app becomes ready once all blockers are cleared.'}
               </p>
               {isReady && sessionStatus === 'authenticated' ? (
@@ -516,7 +515,7 @@ export default function LocalSetupPage() {
           </div>
 
           {isLoading ? (
-            <div className="mt-10 rounded-3xl border border-dashed border-neutral-200 bg-neutral-50 px-5 py-6 text-sm text-neutral-600 dark:border-white/10 dark:bg-white/5 dark:text-slate-300">
+            <div className="mt-10 rounded-(--agency-radius-panel) border border-dashed border-border bg-muted px-5 py-6 text-sm text-muted-foreground">
               Loading setup status…
             </div>
           ) : null}
@@ -535,14 +534,14 @@ export default function LocalSetupPage() {
 
           {canBootstrapAdmin ? (
             <form
-              className="mt-10 space-y-5 rounded-3xl border border-neutral-200 bg-neutral-50 p-6 dark:border-white/10 dark:bg-[#0c1624]"
+              className="mt-10 space-y-5 rounded-(--agency-radius-panel) border border-border bg-muted p-6"
               onSubmit={handleBootstrap}
             >
               <div>
-                <h2 className="text-xl font-semibold text-neutral-900 dark:text-slate-100">
+                <h2 className="agency-display text-2xl text-foreground">
                   Step 1: Create the local admin
                 </h2>
-                <p className="mt-2 text-sm leading-6 text-neutral-600 dark:text-slate-300">
+                <p className="mt-2 text-sm leading-6 text-muted-foreground">
                   This account becomes the local operator for this install. After sign-in, the same
                   screen continues directly into runtime setup.
                 </p>
@@ -607,11 +606,11 @@ export default function LocalSetupPage() {
           ) : null}
 
           {!canBootstrapAdmin && !isLoading && setupStatus ? (
-            <div className="mt-10 rounded-3xl border border-neutral-200 bg-neutral-50 p-6 dark:border-white/10 dark:bg-[#0c1624]">
-              <h2 className="text-xl font-semibold text-neutral-900 dark:text-slate-100">
+            <div className="mt-10 rounded-(--agency-radius-panel) border border-border bg-muted p-6">
+              <h2 className="agency-display text-2xl text-foreground">
                 {isReady ? 'Open Agency is ready' : 'Step 1 is complete'}
               </h2>
-              <p className="mt-2 text-sm leading-6 text-neutral-600 dark:text-slate-300">
+              <p className="mt-2 text-sm leading-6 text-muted-foreground">
                 {isReady
                   ? 'Setup is complete. Continue to workflows, or stay here to review public tunnel settings.'
                   : 'The local admin exists. Stay on this page to finish model and main-agent setup, or sign in first if this browser session is not authenticated yet.'}
@@ -633,14 +632,14 @@ export default function LocalSetupPage() {
 
           {canConfigureRuntime ? (
             <form
-              className="mt-10 space-y-5 rounded-3xl border border-neutral-200 bg-neutral-50 p-6 dark:border-white/10 dark:bg-[#0c1624]"
+              className="mt-10 space-y-5 rounded-(--agency-radius-panel) border border-border bg-muted p-6"
               onSubmit={handleRuntimeSetup}
             >
               <div>
-                <h2 className="text-xl font-semibold text-neutral-900 dark:text-slate-100">
+                <h2 className="agency-display text-2xl text-foreground">
                   Step 2: Connect the runtime
                 </h2>
-                <p className="mt-2 text-sm leading-6 text-neutral-600 dark:text-slate-300">
+                <p className="mt-2 text-sm leading-6 text-muted-foreground">
                   Use an existing model profile or create a new one, then bind it to the default
                   main agent in one pass. Keep the quick setup option enabled if you also want the
                   recommended supporting agents provisioned now.
@@ -663,7 +662,7 @@ export default function LocalSetupPage() {
                     ))}
                     <option value={CREATE_NEW_PROFILE_VALUE}>Create a new model profile</option>
                   </NativeSelect>
-                  <p className="text-sm leading-6 text-neutral-600 dark:text-slate-300">
+                  <p className="text-sm leading-6 text-muted-foreground">
                     Reuse an existing runtime profile when you already trust its provider and model
                     settings. Create a new one only when you actually need a different runtime path.
                   </p>
@@ -671,15 +670,15 @@ export default function LocalSetupPage() {
               ) : null}
 
               {selectedExistingProfile ? (
-                <div className="rounded-2xl border border-neutral-200 bg-white px-4 py-4 text-sm text-neutral-700 dark:border-cyan-500/15 dark:bg-[#0f1a2b] dark:text-slate-200">
-                  <p className="font-medium text-neutral-900 dark:text-slate-100">
+                <div className="rounded-2xl border border-border bg-card px-4 py-4 text-sm text-foreground">
+                  <p className="font-medium text-foreground">
                     Selected existing profile
                   </p>
                   <p className="mt-2">{selectedExistingProfile.name}</p>
-                  <p className="mt-1 text-neutral-600 dark:text-slate-300">
+                  <p className="mt-1 text-muted-foreground">
                     Provider: <code>{selectedExistingProfile.provider}</code>
                   </p>
-                  <p className="mt-1 text-neutral-600 dark:text-slate-300">
+                  <p className="mt-1 text-muted-foreground">
                     Model: <code>{selectedExistingProfile.model}</code>
                   </p>
                 </div>
@@ -765,12 +764,12 @@ export default function LocalSetupPage() {
               )}
 
               {isLoadingProfiles ? (
-                <div className="rounded-2xl border border-dashed border-neutral-200 bg-white px-4 py-3 text-sm text-neutral-600 dark:border-white/10 dark:bg-[#0f1a2b] dark:text-slate-300">
+                <div className="rounded-2xl border border-dashed border-border bg-card px-4 py-3 text-sm text-muted-foreground">
                   Loading available model profiles…
                 </div>
               ) : null}
 
-              <label className="flex items-start gap-3 rounded-2xl border border-neutral-200 bg-white px-4 py-4 text-sm text-neutral-700 dark:border-cyan-500/15 dark:bg-[#0f1a2b] dark:text-slate-200">
+              <label className="flex items-start gap-3 rounded-2xl border border-border bg-card px-4 py-4 text-sm text-foreground">
                 <Input
                   type="checkbox"
                   className="mt-1 h-4 w-4 rounded border-neutral-300"
@@ -778,10 +777,10 @@ export default function LocalSetupPage() {
                   onChange={(event) => setSetupRecommendedAgents(event.target.checked)}
                 />
                 <span>
-                  <span className="block font-medium text-neutral-900 dark:text-slate-100">
+                  <span className="block font-medium text-foreground">
                     Optional: add recommended supporting agents
                   </span>
-                  <span className="mt-1 block text-neutral-600 dark:text-slate-300">
+                  <span className="mt-1 block text-muted-foreground">
                     Also provision the default Coder, Embedding, and Evaluation agents so you do not
                     need the older aggregate setup command later.
                   </span>
@@ -813,16 +812,15 @@ export default function LocalSetupPage() {
           <p className="text-xs font-medium uppercase tracking-[0.24em] text-amber-700 dark:text-amber-300">
             Readiness
           </p>
-          <h2 className="mt-3 text-2xl font-semibold text-neutral-900 dark:text-slate-100">
+          <h2 className="agency-display mt-3 text-3xl text-foreground">
             {isReady ? 'Ready to use' : 'What is left'}
           </h2>
-          <p className="mt-3 text-sm leading-6 text-neutral-600 dark:text-slate-300">
+          <p className="mt-3 text-sm leading-6 text-muted-foreground">
             {isReady ? (
               <>All required local services and runtime settings are configured.</>
             ) : (
               <>
-                Open Agency switches its default landing page from <code>/setup</code> to{' '}
-                <code>/workflows</code> once these blockers are gone.
+                Finish these steps to start using Workspace and Assistant.
               </>
             )}
           </p>
@@ -837,7 +835,7 @@ export default function LocalSetupPage() {
               statusList.map((blocker) => (
                 <div
                   key={blocker}
-                  className="rounded-2xl border border-neutral-200 bg-white px-4 py-3 text-sm text-neutral-700 dark:border-white/10 dark:bg-[#0b1322] dark:text-slate-200"
+                  className="rounded-2xl border border-border bg-card px-4 py-3 text-sm text-foreground"
                 >
                   {BLOCKER_LABELS[blocker] ?? blocker}
                 </div>
@@ -850,7 +848,7 @@ export default function LocalSetupPage() {
           </div>
 
           {isReady ? (
-            <div className="mt-6 rounded-3xl border border-primary/20 bg-(--agency-active-bg) p-5">
+            <div className="mt-6 rounded-(--agency-radius-panel) border border-primary/20 bg-(--agency-active-bg) p-5">
               <div className="flex items-start gap-3">
                 <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-primary text-primary-foreground">
                   <Workflow className="size-5" aria-hidden="true" />
@@ -860,8 +858,7 @@ export default function LocalSetupPage() {
                     Build your first workflow
                   </p>
                   <p className="mt-1 text-sm leading-6 text-(--agency-shell-muted)">
-                    The required setup is complete. Start with one agent and one task; the Main
-                    Agent can help explain or assemble the rest.
+                    Start with one agent and one task. Your main agent can help build the rest.
                   </p>
                 </div>
               </div>
@@ -886,45 +883,48 @@ export default function LocalSetupPage() {
                   <Link href="/workflows">Create first workflow</Link>
                 </Button>
                 <Button asChild variant="outline">
+                  <Link href="/workspace">Open workspace</Link>
+                </Button>
+                <Button asChild variant="outline">
                   <Link href="/assistant">Ask the Main Agent</Link>
                 </Button>
               </div>
             </div>
           ) : null}
 
-          <div className="mt-8 space-y-4 rounded-3xl bg-white p-5 shadow-[inset_0_1px_0_rgba(255,255,255,0.8)] dark:border dark:border-white/10 dark:bg-[#0b1322] dark:shadow-none">
+          <div className="mt-8 space-y-4 rounded-(--agency-radius-panel) border bg-card p-5">
             <div>
-              <p className="text-sm font-medium text-neutral-900 dark:text-slate-100">
+              <p className="text-sm font-medium text-foreground">
                 Backend database
               </p>
-              <p className="mt-1 text-sm text-neutral-600 dark:text-slate-300">
+              <p className="mt-1 text-sm text-muted-foreground">
                 {setupStatus ? (databaseReachable ? 'Reachable' : 'Not ready yet') : 'Unknown'}
               </p>
               {databaseDetail ? (
-                <p className="mt-1 text-xs leading-5 text-neutral-500 dark:text-slate-400">
+                <p className="mt-1 text-xs leading-5 text-muted-foreground">
                   {databaseDetail}
                 </p>
               ) : null}
             </div>
             <div>
-              <p className="text-sm font-medium text-neutral-900 dark:text-slate-100">
+              <p className="text-sm font-medium text-foreground">
                 Local admin
               </p>
-              <p className="mt-1 text-sm text-neutral-600 dark:text-slate-300">
+              <p className="mt-1 text-sm text-muted-foreground">
                 {setupStatus ? (hasAdmin ? 'Created' : 'Still required') : 'Unknown'}
               </p>
             </div>
             <div>
-              <p className="text-sm font-medium text-neutral-900 dark:text-slate-100">
+              <p className="text-sm font-medium text-foreground">
                 Model provider
               </p>
-              <p className="mt-1 text-sm text-neutral-600 dark:text-slate-300">
+              <p className="mt-1 text-sm text-muted-foreground">
                 {setupStatus ? (hasModelProfile ? 'Configured' : 'Still required') : 'Unknown'}
               </p>
             </div>
             <div>
-              <p className="text-sm font-medium text-neutral-900 dark:text-slate-100">Main agent</p>
-              <p className="mt-1 text-sm text-neutral-600 dark:text-slate-300">
+              <p className="text-sm font-medium text-foreground">Main agent</p>
+              <p className="mt-1 text-sm text-muted-foreground">
                 {setupStatus ? (hasMainAgent ? 'Configured' : 'Still required') : 'Unknown'}
               </p>
             </div>
@@ -945,15 +945,15 @@ export default function LocalSetupPage() {
 
           <form
             id="public-tunnel"
-            className="mt-8 border-t border-neutral-200 pt-8 dark:border-white/10"
+            className="mt-8 border-t border-border pt-8"
             onSubmit={handleTunnelPreferenceSave}
           >
-            <div className="flex items-center gap-2 text-neutral-900 dark:text-slate-100">
+            <div className="flex items-center gap-2 text-foreground">
               <Globe2 className="h-5 w-5" aria-hidden="true" />
               <h3 className="text-lg font-semibold">Public tunnel</h3>
               <Badge variant="secondary">Optional</Badge>
             </div>
-            <p className="mt-2 text-sm leading-6 text-neutral-600 dark:text-slate-300">
+            <p className="mt-2 text-sm leading-6 text-muted-foreground">
               Open Agency starts with a public tunnel by default when one is available. Use the
               current public URL below as the backend base URL for webhook callbacks and external
               integrations.
@@ -1013,8 +1013,8 @@ export default function LocalSetupPage() {
             ) : null}
 
             {tunnelPreference?.current_public_url ? (
-              <div className="mt-4 rounded-2xl border border-sky-200 bg-sky-50 px-4 py-3 dark:border-sky-400/25 dark:bg-sky-500/10">
-                <p className="text-xs font-medium uppercase text-neutral-500 dark:text-slate-400">
+              <div className="mt-4 rounded-2xl border border-primary/25 bg-accent px-4 py-3">
+                <p className="text-xs font-medium uppercase text-muted-foreground">
                   Current tunnel URL
                 </p>
                 <a
@@ -1025,7 +1025,7 @@ export default function LocalSetupPage() {
                 >
                   {tunnelPreference.current_public_url}
                 </a>
-                <p className="mt-2 text-xs leading-5 text-neutral-600 dark:text-slate-300">
+                <p className="mt-2 text-xs leading-5 text-muted-foreground">
                   For integration setup, use this as the public Open Agency backend base URL.
                   Personal API tokens and account-specific setup details live on{' '}
                   <Link
@@ -1038,7 +1038,7 @@ export default function LocalSetupPage() {
                 </p>
               </div>
             ) : (
-              <div className="mt-4 rounded-2xl border border-dashed border-neutral-300 bg-white px-4 py-3 text-sm text-neutral-600 dark:border-white/10 dark:bg-[#0f1a2b] dark:text-slate-300">
+              <div className="mt-4 rounded-2xl border border-dashed border-neutral-300 bg-card px-4 py-3 text-sm text-muted-foreground">
                 No public tunnel URL has been reported yet. After Open Agency starts with a tunnel,
                 the current backend URL will appear here and on your profile.
               </div>
@@ -1059,7 +1059,7 @@ export default function LocalSetupPage() {
           </form>
 
           {isReady ? (
-            <div className="mt-6 rounded-3xl border border-emerald-200 bg-emerald-50 p-5 text-sm text-emerald-900 dark:border-emerald-400/30 dark:bg-emerald-500/10 dark:text-emerald-100">
+            <div className="mt-6 rounded-(--agency-radius-panel) border border-emerald-200 bg-emerald-50 p-5 text-sm text-emerald-900 dark:border-emerald-400/30 dark:bg-emerald-500/10 dark:text-emerald-100">
               <p className="font-medium">Open Agency is ready.</p>
               <p className="mt-2 leading-6">
                 Continue into the product now. Tunnel changes saved above take effect the next time
@@ -1072,7 +1072,7 @@ export default function LocalSetupPage() {
                   </Button>
                 ) : (
                   <Button asChild>
-                    <Link href="/login?callbackUrl=/workflows">Sign in</Link>
+                    <Link href="/login">Sign in</Link>
                   </Button>
                 )}
               </div>

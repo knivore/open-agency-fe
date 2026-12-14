@@ -11,22 +11,7 @@ relatedTargets:
 
 Mode: Operate. Audience: a mix of newcomers, teams, and experienced operators.
 Scope: the shared app shell and every configuration, conversation, and operations workspace.
-Build path: code-led, carrying the user-selected native vector concept boards as critique references.
 
-## Direction contract
+The Workspace puts capabilities, active work, and review decisions first. A persistent sidebar groups destinations, and a compact voice companion keeps a conversation within reach. Assistant opens a dedicated voice view with a quieter Basic layout and more context at higher levels.
 
-THESIS: A clear path through a powerful agency. Group destinations and keep the selected record beside the task.
-
-OWN-WORLD: Public Sans, a blue navigation band, white working surfaces, cool blue-gray ground, quiet borders, and consistent compact controls. Color identifies navigation, selection, and consequential state.
-
-STORY: Find the right workspace, discover related capabilities, configure a specialist, and inspect evidence before making an explicit decision. The main agent retains all enabled capabilities.
-
-FIRST VIEWPORT: A full-width blue masthead contains four navigation groups and global search. A white destination rail sits below. The title and actions lead into a directory or filter row and the working area. Integrations exposes families, operations, and assignment review; Agents edits inline; Monitor places the queue beside selected evidence. Mobile uses a focus-trapped navigation drawer and stacks the working areas.
-
-FORM: Public transport wayfinding, third grounded candidate, selected by the user as Wayfinder. The printed exploration reference was not saved; seed: none (unavailable).
-
-FINISH: unreviewed and undocumented is unfinished; this build ends with the finish review, the verdict, DESIGN.md, and every shipping raster carrying its provenance
-
-## Verification limits
-
-The browser URL security policy previously rejected localhost access and explicitly prohibits alternate-browser or automation workarounds. Do not retry the blocked outcome. Use source and DOM interaction tests, report the missing live visual verification, and preserve the selected concept boards as references. Figma screen authoring remains blocked by the Starter MCP quota; saved foundations are available.
+Use DESIGN.md for shared controls, typography, themes, responsive navigation, and voice continuity. Keep the directory next to the selected record where space allows. Preserve explicit approvals and harness-managed ownership.

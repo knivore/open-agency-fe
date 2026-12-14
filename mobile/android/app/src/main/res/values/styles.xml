@@ -1,0 +1,10 @@
+<resources>
+    <string name="reconnect">Reconnect</string>
+    <style name="AppTheme" parent="android:style/Theme.Material.NoActionBar">
+        <item name="android:windowBackground">#182C21</item>
+        <item name="android:colorAccent">#B7E3BE</item>
+        <item name="android:fontFamily">sans</item>
+        <item name="android:navigationBarColor">#182C21</item>
+        <item name="android:statusBarColor">#182C21</item>
+    </style>
+</resources>

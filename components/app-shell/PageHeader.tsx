@@ -81,8 +81,8 @@ export default function PageHeader({
           ) : null}
           <h1
             className={cn(
-              'break-words font-semibold leading-tight tracking-[-0.025em] text-(--agency-shell-text)',
-              compact ? 'text-[1.75rem] sm:text-[2rem]' : 'text-[1.85rem] sm:text-[2rem]'
+              'agency-display break-words text-(--agency-shell-text)',
+              compact ? 'text-[1.85rem] sm:text-[2.15rem]' : 'text-[clamp(2rem,3vw,2.85rem)]'
             )}
           >
             {title}
@@ -103,7 +103,7 @@ export default function PageHeader({
         </div>
       </div>
       {actions ? (
-        <div className="flex shrink-0 flex-wrap items-center gap-2 lg:max-w-[50%] lg:justify-end lg:pt-0.5">
+        <div className="flex shrink-0 flex-wrap items-center gap-2 lg:max-w-[50%] lg:justify-end lg:pt-1">
           {actions}
         </div>
       ) : null}
@@ -122,7 +122,7 @@ export function WorkspaceSectionNav({
   return (
     <nav
       aria-label={label}
-      className="sticky top-0 z-10 flex flex-wrap gap-1 rounded-xl border bg-card p-2"
+      className="sticky top-0 z-10 mb-4 flex flex-wrap gap-1 rounded-xl border bg-card p-2"
     >
       {sections.map((section) => (
         <a

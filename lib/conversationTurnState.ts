@@ -17,7 +17,7 @@ export function isTerminalAssistantTurnMessage(message: ConversationMessage) {
     message.role === 'assistant' ||
     message.message_type === 'approval_request' ||
     message.message_type === 'approval_result' ||
-    message.message_type === 'execution_completed'
+    (message.message_type === 'execution_completed' && message.metadata?.turn_handoff !== false)
   );
 }
 
@@ -43,7 +43,12 @@ export function hasTerminalAssistantTurnMessageAfterCursor(
     // late reply/approval complete this one merely because it arrived later.
     // Legacy rows without identity retain timeline-based compatibility.
     const sameTurn = messageTurnId == null || messageTurnId === `turn:${cursorMessageId}`;
-    if (seenCursor && sameConversation && ((sameTurn && isTerminalAssistantTurnMessage(message)) || stopRequested)) {
+    // A scoped workflow receipt ends this chat turn once the worker owns the queued work.
+    const workflowQueued = messageTurnId === `turn:${cursorMessageId}` && message.role === 'system' &&
+      message.message_type === 'execution_started' && message.content?.status === 'queued' &&
+      message.metadata?.turn_handoff === true;
+    if (seenCursor && sameConversation &&
+        ((sameTurn && isTerminalAssistantTurnMessage(message)) || stopRequested || workflowQueued)) {
       return true;
     }
     if (message.id === cursorMessageId) {

@@ -1,30 +1,30 @@
 ---
-name: Open Agency — Wayfinder
-description: Clear blue wayfinding and quiet working surfaces for configuring and supervising an agency.
+name: Open Agency Workspace
+description: A capability-first workspace with a persistent conversation and a dedicated voice view.
 colors:
-  primary: hsl(221.29 70.25% 47.45%)
+  primary: hsl(138 52.08% 18.82%)
   primary-foreground: hsl(0 0% 100%)
-  agency-primary-hover: '#1b49b1'
-  agency-masthead-bg: '#163d93'
+  agency-primary-hover: '#0c361c'
+  agency-masthead-bg: '#182c21'
   agency-masthead-text: '#ffffff'
-  agency-masthead-selected: '#2b50a2'
-  background: hsl(212.73 44% 95.1%)
-  foreground: hsl(214.74 55.34% 20.2%)
-  card: hsl(0 0% 100%)
-  card-foreground: hsl(214.74 55.34% 20.2%)
-  muted: hsl(217.5 57.14% 97.25%)
-  muted-foreground: hsl(213.96 24.88% 41.76%)
-  accent: hsl(218.57 100% 94.51%)
-  accent-foreground: hsl(214.74 55.34% 20.2%)
-  border: hsl(214.62 36.11% 85.88%)
-  input: hsl(214.62 36.11% 85.88%)
-  ring: hsl(221.29 70.25% 47.45%)
-  agency-shell-bg: '#edf2f8'
-  agency-shell-text: '#172f50'
-  agency-shell-muted: '#506785'
-  agency-shell-border: '#ced9e8'
-  agency-surface-subtle: '#f4f7fc'
-  agency-active-bg: '#e3edff'
+  agency-masthead-selected: '#375440'
+  background: hsl(35 66.67% 96.47%)
+  foreground: hsl(120 8.7% 9.02%)
+  card: hsl(30 100% 98.04%)
+  card-foreground: hsl(120 8.7% 9.02%)
+  muted: hsl(34.29 38.89% 92.94%)
+  muted-foreground: hsl(36 8.02% 36.67%)
+  accent: hsl(75.43 45.45% 84.9%)
+  accent-foreground: hsl(120 8.7% 9.02%)
+  border: hsl(33.33 34.18% 84.51%)
+  input: hsl(35 15.79% 70.2%)
+  ring: hsl(143.68 41.3% 36.08%)
+  agency-shell-bg: '#fcf7f0'
+  agency-shell-text: '#151915'
+  agency-shell-muted: '#655f56'
+  agency-shell-border: '#e5d9ca'
+  agency-surface-subtle: '#f4eee6'
+  agency-active-bg: '#e1eac7'
   agency-success-bg: '#e2f4e9'
   agency-success-text: '#166346'
   agency-warning-bg: '#fff0ce'
@@ -33,29 +33,29 @@ colors:
   agency-danger-text: '#9f3439'
   destructive: hsl(357.2 50.71% 41.37%)
   destructive-foreground: hsl(0 0% 100%)
-  dark-primary: hsl(220.54 100% 85.49%)
-  dark-primary-foreground: hsl(216.73 53.85% 17.84%)
-  dark-agency-primary-hover: '#c9dbff'
-  dark-agency-masthead-bg: '#102752'
+  dark-primary: hsl(121.36 44% 80.39%)
+  dark-primary-foreground: hsl(140 46.88% 12.55%)
+  dark-agency-primary-hover: '#ceefc6'
+  dark-agency-masthead-bg: '#182c21'
   dark-agency-masthead-text: '#ffffff'
-  dark-agency-masthead-selected: '#2b50a2'
-  dark-background: hsl(217.5 47.06% 13.33%)
-  dark-foreground: hsl(220 100% 96.47%)
-  dark-card: hsl(216.59 44.09% 18.24%)
-  dark-card-foreground: hsl(220 100% 96.47%)
-  dark-muted: hsl(214.47 40.87% 22.55%)
-  dark-muted-foreground: hsl(215.71 36.84% 77.65%)
-  dark-accent: hsl(218 38.46% 30.59%)
-  dark-accent-foreground: hsl(220 100% 96.47%)
-  dark-border: hsl(213.75 27.27% 34.51%)
-  dark-input: hsl(213.75 27.27% 34.51%)
-  dark-ring: hsl(220.54 100% 85.49%)
-  dark-agency-shell-bg: '#121e32'
-  dark-agency-shell-text: '#edf3ff'
-  dark-agency-shell-muted: '#b1c2db'
-  dark-agency-shell-border: '#405570'
-  dark-agency-surface-subtle: '#223651'
-  dark-agency-active-bg: '#30466c'
+  dark-agency-masthead-selected: '#375440'
+  dark-background: hsl(165 7.69% 10.2%)
+  dark-foreground: hsl(42 55.56% 96.47%)
+  dark-card: hsl(144 7.04% 13.92%)
+  dark-card-foreground: hsl(42 55.56% 96.47%)
+  dark-muted: hsl(140 6.82% 17.25%)
+  dark-muted-foreground: hsl(126.67 6.57% 73.14%)
+  dark-accent: hsl(138.62 20.86% 27.25%)
+  dark-accent-foreground: hsl(42 55.56% 96.47%)
+  dark-border: hsl(150 7.94% 24.71%)
+  dark-input: hsl(144.71 7.98% 41.76%)
+  dark-ring: hsl(126.55 40.15% 73.14%)
+  dark-agency-shell-bg: '#181c1b'
+  dark-agency-shell-text: '#fbf8f1'
+  dark-agency-shell-muted: '#b6bfb7'
+  dark-agency-shell-border: '#3a443f'
+  dark-agency-surface-subtle: '#292f2b'
+  dark-agency-active-bg: '#375440'
   dark-agency-success-bg: '#253d34'
   dark-agency-success-text: '#a4e6bc'
   dark-agency-warning-bg: '#473b28'
@@ -63,32 +63,32 @@ colors:
   dark-agency-danger-bg: '#492e3b'
   dark-agency-danger-text: '#ffb9bc'
   dark-destructive: hsl(357.43 100% 86.27%)
-  dark-destructive-foreground: hsl(216.73 53.85% 17.84%)
+  dark-destructive-foreground: hsl(355 50% 14.12%)
 typography:
   headline:
-    fontFamily: var(--font-agency), 'Public Sans', ui-sans-serif, system-ui, sans-serif
-    fontSize: 1.85rem
-    fontWeight: 600
-    lineHeight: 1.25
-    letterSpacing: '-0.025em'
-  headline-compact:
-    fontFamily: var(--font-agency), 'Public Sans', ui-sans-serif, system-ui, sans-serif
-    fontSize: 1.75rem
-    fontWeight: 600
-    lineHeight: 1.25
-    letterSpacing: '-0.025em'
-  headline-wide:
-    fontFamily: var(--font-agency), 'Public Sans', ui-sans-serif, system-ui, sans-serif
+    fontFamily: var(--agency-display), Georgia, 'Times New Roman', serif
     fontSize: 2rem
-    fontWeight: 600
-    lineHeight: 1.25
-    letterSpacing: '-0.025em'
+    fontWeight: 700
+    lineHeight: 1.14
+    letterSpacing: '-0.028em'
+  headline-compact:
+    fontFamily: var(--agency-display), Georgia, 'Times New Roman', serif
+    fontSize: 1.85rem
+    fontWeight: 700
+    lineHeight: 1.14
+    letterSpacing: '-0.028em'
+  headline-wide:
+    fontFamily: var(--agency-display), Georgia, 'Times New Roman', serif
+    fontSize: 2.85rem
+    fontWeight: 700
+    lineHeight: 1.14
+    letterSpacing: '-0.028em'
   title:
-    fontFamily: var(--font-agency), 'Public Sans', ui-sans-serif, system-ui, sans-serif
-    fontSize: 1.125rem
-    fontWeight: 600
-    lineHeight: 1.5rem
-    letterSpacing: '-0.02em'
+    fontFamily: var(--agency-display), Georgia, 'Times New Roman', serif
+    fontSize: 1.35rem
+    fontWeight: 700
+    lineHeight: 1.14
+    letterSpacing: '-0.028em'
   body:
     fontFamily: var(--font-agency), 'Public Sans', ui-sans-serif, system-ui, sans-serif
     fontSize: 0.875rem
@@ -115,13 +115,13 @@ typography:
     fontWeight: 400
     lineHeight: 1.25rem
 rounded:
-  sm: calc(0.75rem - 4px)
-  md: calc(0.75rem - 2px)
-  lg: 0.75rem
+  sm: calc(0.8rem - 4px)
+  md: calc(0.8rem - 2px)
+  lg: 0.8rem
   xl: 0.75rem
   2xl: 1rem
-  agency-radius-control: 0.5rem
-  agency-radius-panel: 0.75rem
+  agency-radius-control: 0.68rem
+  agency-radius-panel: 1.1rem
 spacing:
   '1': 0.25rem
   '2': 0.5rem
@@ -214,7 +214,7 @@ components:
   card:
     backgroundColor: '{colors.card}'
     textColor: '{colors.card-foreground}'
-    rounded: '{rounded.xl}'
+    rounded: '{rounded.agency-radius-panel}'
   card-header:
     padding: 1.25rem
   tab-trigger:
@@ -224,22 +224,19 @@ components:
   tab-trigger-active:
     textColor: '{colors.primary}'
   nav-group:
-    textColor: '{colors.agency-masthead-text}'
-    typography: '{typography.label}'
-    rounded: '{rounded.md}'
-    padding: 0.75rem
-  nav-group-current:
-    backgroundColor: '{colors.agency-masthead-selected}'
+    textColor: '{colors.agency-shell-muted}'
+    typography: '{typography.label-small}'
   nav-destination:
-    textColor: '{colors.muted-foreground}'
-    typography: '{typography.body}'
-    padding: 0 0.5rem
-    height: 3rem
+    textColor: '{colors.foreground}'
+    rounded: '{rounded.agency-radius-control}'
+    padding: 0.4375rem 0.75rem
+    height: 2.5rem
   nav-destination-current:
+    backgroundColor: '{colors.agency-active-bg}'
     textColor: '{colors.primary}'
   directory:
     backgroundColor: '{colors.card}'
-    rounded: '{rounded.xl}'
+    rounded: '{rounded.agency-radius-panel}'
   directory-current:
     backgroundColor: '{colors.accent}'
     textColor: '{colors.primary}'
@@ -247,11 +244,11 @@ components:
     padding: 0.75rem
   workspace-toolbar:
     backgroundColor: '{colors.card}'
-    rounded: '{rounded.xl}'
+    rounded: '{rounded.agency-radius-panel}'
     padding: 0.75rem
   form-section:
     backgroundColor: '{colors.card}'
-    rounded: '{rounded.xl}'
+    rounded: '{rounded.agency-radius-panel}'
   badge-default:
     backgroundColor: '{colors.agency-active-bg}'
     textColor: '{colors.primary}'
@@ -284,19 +281,17 @@ components:
     padding: 0.125rem 0.625rem
 ---
 
-# Design System: Open Agency — Wayfinder
+# Design System: Open Agency Workspace
 
 ## Overview
 
-**Creative North Star: "Wayfinder"**
+The Workspace puts capabilities, active work, and review decisions first. A persistent sidebar groups destinations, and a compact voice companion keeps a conversation within reach. Assistant opens a dedicated voice view with a quieter Basic layout and more context at higher levels.
 
-A blue masthead groups destinations above quiet working surfaces. Public Sans, compact controls, cool ground, and consistent borders keep configuration and execution evidence readable. Selection and operational state have distinct, labeled roles.
-
-This document records the source implementation. Concept boards are design references; live browser and viewport verification remain pending because the browser URL policy blocked localhost. The retained Open Agency SVG mark is the only product artwork. CSS variables in app/globals.css are the runtime authority; frontmatter records their light/dark values, and .impeccable/design.json carries depth, motion, breakpoints, and core examples.
+Use app/globals.css for runtime values. The frontmatter records both themes, and .impeccable/design.json includes component examples. The landscape belongs to Workspace home and sign-in. Feature pages keep the focus on their data.
 
 ## Colors
 
-Primary blue identifies navigation, selection, focus, and primary actions. The masthead retains white text in both themes. Working surfaces use card; ground, supporting ink, borders, and hover surfaces use the agency-shell and neutral semantic variables. Dark-prefixed frontmatter entries are snapshots; components consume the unprefixed runtime variables.
+Use warm ivory and forest green in light mode, charcoal and sage in dark mode. The primary token identifies actions, focus, and selection. Pair it with primary-foreground for filled controls. Use the agency-shell variables for navigation and the card and muted tokens for surfaces. Keep the cyan voice visualization distinct in Assistant and the floating conversation.
 
 Success, warning, and danger pair a state background with legible text. Always include a state label, icon, or evidence. Existing graph, chat, and AppState feature colors remain specialized exceptions. Shared form feedback uses semantic danger and success text.
 
@@ -304,29 +299,33 @@ Theme selection follows saved agency-theme preference, then system preference. P
 
 ## Typography
 
-Public Sans is self-hosted with next/font/local from app/fonts/PublicSans.ttf (100–900, swap); retain its OFL license. Use the established headline, title, body, label, and caption roles. PageHeader handles responsive headline sizing, CardTitle supplies heading semantics, and evidence/code views keep their platform monospace stack. Prefer readable wrapping over truncating consequential text.
+Georgia gives page, section, and dialog titles their hierarchy. Use the agency-display class for these roles. Use Public Sans for navigation, controls, and body copy. Public Sans is self-hosted with next/font/local from app/fonts/PublicSans.ttf (100–900, swap). Retain its OFL license. Use the established headline, title, body, label, and caption roles. PageHeader handles responsive headline sizing, CardTitle supplies heading semantics, and evidence/code views keep their platform monospace stack. Prefer readable wrapping over truncating consequential text.
 
 ## Layout
 
-AppShell owns Build, Operate, Knowledge, and Workspace groups, a destination rail, and global discovery. Active nested routes select their parent destination. Mobile uses the existing focus-trapped Sheet; it returns focus on dismissal and closes when the desktop navigation becomes available at 1024px.
+AppShell owns the Workspace and Assistant switch, global search, and the Build, Operate, Knowledge, and Workspace groups. The desktop sidebar remembers its expanded or compact state. Basic surfaces everyday workflows, runs, approvals, and account controls. Intermediate adds agent configuration, goals, and integrations. Advanced exposes the full set of available destinations. Search and recent links follow the same filters. Capability availability and permissions stay with the feature services.
 
-Compose pages from PageHeader, WorkspaceDirectory, WorkspaceSearch, WorkspaceToolbar, AppState, FormSection, FormFieldGroup, and FormField. Keep feature-specific widgets data-driven through labels, options, disabled states, slots, and callbacks. Directories keep selected records available when filtering; forms wrap and collapse columns on smaller screens. Integrations places catalog and access review side by side on laptops; Agents edits inline; Monitor pairs the queue with selected evidence.
+Keep the same conversation mounted when changing pages. A direct Workspace visit requires an explicit voice request before microphone capture. Keep a live conversation accessible even when the idle launcher is hidden.
+
+Active nested routes select their parent destination. Mobile uses the existing focus-trapped Sheet. It returns focus on dismissal and closes when the desktop navigation becomes available at 1024px.
+
+Compose pages from PageHeader, WorkspaceDirectory, WorkspaceSearch, WorkspaceToolbar, AppState, FormSection, FormFieldGroup, and FormField. Keep feature-specific widgets data-driven through labels, options, disabled states, slots, and callbacks. Directories keep selected records available when filtering. Forms wrap and collapse columns on smaller screens. Integrations places catalog and access review side by side on laptops. Agents edits inline. Monitor pairs the queue with selected evidence.
 
 ## Elevation & Depth
 
-Working panels and controls are flat at rest. Tone and quiet borders establish hierarchy; agency-elevation-2 lifts the assistant launcher. Dialogs, Sheets, and popovers retain their library shadows and scrims. Shared primitive state transitions consume agency-motion-fast (140ms); overlays retain their existing animation durations. Reduced-motion styles shorten animations and remove moving graph packets. Details live in the sidecar.
+Use a quiet border and agency-elevation-1 for resting panels. Reserve stronger shadows for floating surfaces. Dialogs, Sheets, and popovers retain their library shadows and scrims. Shared primitive state transitions consume agency-motion-fast (140ms). Overlays retain their existing animation durations. Reduced-motion styles shorten animations and remove moving graph packets. Details live in the sidecar.
 
 ## Shapes
 
-Shared controls consume agency-radius-control (8px). Card, FormSection, and WorkspaceDirectory consume agency-radius-panel (12px); other library panels retain the equivalent rounded-xl shape. Library radius steps remain available for feature overrides. Destination rails and tabs have square outer edges and a current underline. Badges use the medium library radius; checkboxes keep compact corners.
+Shared controls use agency-radius-control (0.68rem). Card, FormSection, and WorkspaceDirectory use agency-radius-panel (1.1rem). Highlight the current sidebar destination with a rounded background, stronger type, and aria-current. Badges use the medium library radius.
 
 ## Components
 
 Use the existing Button variants and sizes for actions, including asChild for links. Default and brand share the primary appearance. Maintain visible focus, accessible names on icon actions, disabled/busy states, and native control semantics.
 
-PageHeader accepts title, description, breadcrumbs, metadata, actions, tone, compact, and children. Do not pass obsolete eyebrow or icon props. Card and FormSection compose surfaces; FormFieldGroup handles repeated columns. FormField associates its label with the control ID and links direct controls to description/error/success feedback. Repeated instances need unique IDs; compound controls explicitly connect their trigger and feedback. Required/optional copy does not add validation rules. Use Input, Textarea, and NativeSelect for ordinary controls, and keep canvas interactions in their feature module.
+PageHeader accepts title, description, breadcrumbs, metadata, actions, tone, compact, and children. Do not pass obsolete eyebrow or icon props. Card and FormSection compose surfaces. FormFieldGroup handles repeated columns. FormField associates its label with the control ID and links direct controls to description/error/success feedback. Repeated instances need unique IDs. Compound controls explicitly connect their trigger and feedback. Required/optional copy does not add validation rules. Use Input, Textarea, and NativeSelect for ordinary controls, and keep canvas interactions in their feature module.
 
-CapabilityCatalog and CapabilityStudio separate discovery, operation selection, draft specialist access, and saved access. Unavailable selected IDs remain visible. The main agent reads “All enabled capabilities / Harness managed”; ownership remains harness-managed. Switching specialists with unsaved changes uses the existing discard guard.
+CapabilityCatalog and CapabilityStudio separate discovery, operation selection, draft specialist access, and saved access. Unavailable selected IDs remain visible. The main agent reads “All enabled capabilities / Harness managed”. Ownership remains harness-managed. Switching specialists with unsaved changes uses the existing discard guard.
 
 ApprovalCard displays selected evidence in an explicit Review request disclosure before Approve/Reject controls. Changing requests resets disclosure state. Permission checks, API calls, save handlers, execution authority, and approval decisions remain in feature workspaces/services. Shared controls report intent through callbacks.
 

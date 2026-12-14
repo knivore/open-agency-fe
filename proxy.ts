@@ -10,7 +10,7 @@ const publicApiRoutes = ['/api/external/workflows'];
 
 function getSafeCallbackPath(rawValue: string | null) {
   if (!rawValue) {
-    return '/workflows';
+    return '/assistant';
   }
 
   // Backslashes are URL authority separators in WHATWG parsing, so accepting
@@ -21,9 +21,9 @@ function getSafeCallbackPath(rawValue: string | null) {
 
   try {
     const url = new URL(rawValue);
-    return `${url.pathname}${url.search}` || '/workflows';
+    return `${url.pathname}${url.search}` || '/assistant';
   } catch {
-    return '/workflows';
+    return '/assistant';
   }
 }
 
@@ -79,7 +79,10 @@ export default async function proxy(req: NextRequest) {
     }
     return new NextResponse('Unauthorized', {status: 401});
   } else if (isAuthRoute) {
-    const callbackPath = getSafeCallbackPath(nextUrl.searchParams.get('callbackUrl'));
+    const requestedPath = nextUrl.searchParams.get('callbackUrl');
+    const callbackPath = !requestedPath && req.cookies.get('agency.home')?.value === 'workspace'
+      ? '/workspace'
+      : getSafeCallbackPath(requestedPath);
     // This URL can survive in a browser tab from an older proxy build that
     // treated first-run setup as protected. Recover it without blocking setup.
     if (nextUrl.searchParams.get('status') === 'unauthorized' && callbackPath === '/setup') {

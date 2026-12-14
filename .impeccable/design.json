@@ -1,23 +1,13 @@
 {
   "schemaVersion": 2,
-  "generatedAt": "2026-10-14T05:57:01.047Z",
-  "title": "Design System: Open Agency — Wayfinder",
+  "generatedAt": "2026-12-13T14:09:39.207Z",
+  "title": "Design System: Open Agency Workspace",
   "extensions": {
     "colorMeta": {
       "primary": {
         "role": "primary",
         "displayName": "Primary",
-        "canonical": "hsl(221.29 70.25% 47.45%)",
-        "tonalRamp": [
-          "hsl(219.09 67.35% 19.22%)",
-          "hsl(221.28 73.96% 33.14%)",
-          "hsl(221.6 73.53% 40%)",
-          "hsl(221.29 70.25% 47.45%)",
-          "hsl(220.42 68.57% 58.82%)",
-          "hsl(219.49 92.94% 83.33%)",
-          "hsl(218.57 100% 94.51%)",
-          "hsl(217.5 57.14% 97.25%)"
-        ]
+        "canonical": "hsl(138 52.08% 18.82%)"
       },
       "primary-foreground": {
         "role": "neutral",
@@ -27,12 +17,12 @@
       "agency-primary-hover": {
         "role": "primary",
         "displayName": "Agency Primary Hover",
-        "canonical": "#1b49b1"
+        "canonical": "#0c361c"
       },
       "agency-masthead-bg": {
         "role": "primary",
         "displayName": "Agency Masthead Bg",
-        "canonical": "#163d93"
+        "canonical": "#182c21"
       },
       "agency-masthead-text": {
         "role": "neutral",
@@ -42,102 +32,92 @@
       "agency-masthead-selected": {
         "role": "primary",
         "displayName": "Agency Masthead Selected",
-        "canonical": "#2b50a2"
+        "canonical": "#375440"
       },
       "background": {
         "role": "neutral",
         "displayName": "Background",
-        "canonical": "hsl(212.73 44% 95.1%)",
-        "tonalRamp": [
-          "hsl(214 55% 15%)",
-          "hsl(214 55% 17%)",
-          "hsl(214 45% 22%)",
-          "hsl(214 33% 27%)",
-          "hsl(214 25% 42%)",
-          "hsl(214 30% 75%)",
-          "hsl(214 50% 95%)",
-          "hsl(214 57% 97%)"
-        ]
+        "canonical": "hsl(35 66.67% 96.47%)"
       },
       "foreground": {
         "role": "neutral",
         "displayName": "Foreground",
-        "canonical": "hsl(214.74 55.34% 20.2%)"
+        "canonical": "hsl(120 8.7% 9.02%)"
       },
       "card": {
         "role": "neutral",
         "displayName": "Card",
-        "canonical": "hsl(0 0% 100%)"
+        "canonical": "hsl(30 100% 98.04%)"
       },
       "card-foreground": {
         "role": "neutral",
         "displayName": "Card Foreground",
-        "canonical": "hsl(214.74 55.34% 20.2%)"
+        "canonical": "hsl(120 8.7% 9.02%)"
       },
       "muted": {
         "role": "neutral",
         "displayName": "Muted",
-        "canonical": "hsl(217.5 57.14% 97.25%)"
+        "canonical": "hsl(34.29 38.89% 92.94%)"
       },
       "muted-foreground": {
         "role": "neutral",
         "displayName": "Muted Foreground",
-        "canonical": "hsl(213.96 24.88% 41.76%)"
+        "canonical": "hsl(36 8.02% 36.67%)"
       },
       "accent": {
         "role": "primary",
         "displayName": "Accent",
-        "canonical": "hsl(218.57 100% 94.51%)"
+        "canonical": "hsl(75.43 45.45% 84.9%)"
       },
       "accent-foreground": {
         "role": "neutral",
         "displayName": "Accent Foreground",
-        "canonical": "hsl(214.74 55.34% 20.2%)"
+        "canonical": "hsl(120 8.7% 9.02%)"
       },
       "border": {
         "role": "neutral",
         "displayName": "Border",
-        "canonical": "hsl(214.62 36.11% 85.88%)"
+        "canonical": "hsl(33.33 34.18% 84.51%)"
       },
       "input": {
         "role": "neutral",
         "displayName": "Input",
-        "canonical": "hsl(214.62 36.11% 85.88%)"
+        "canonical": "hsl(35 15.79% 70.2%)"
       },
       "ring": {
         "role": "primary",
         "displayName": "Ring",
-        "canonical": "hsl(221.29 70.25% 47.45%)"
+        "canonical": "hsl(143.68 41.3% 36.08%)"
       },
       "agency-shell-bg": {
         "role": "neutral",
         "displayName": "Agency Shell Bg",
-        "canonical": "#edf2f8"
+        "canonical": "#fcf7f0"
       },
       "agency-shell-text": {
         "role": "neutral",
         "displayName": "Agency Shell Text",
-        "canonical": "#172f50"
+        "canonical": "#151915"
       },
       "agency-shell-muted": {
         "role": "neutral",
         "displayName": "Agency Shell Muted",
-        "canonical": "#506785"
+        "canonical": "#655f56"
       },
       "agency-shell-border": {
         "role": "neutral",
         "displayName": "Agency Shell Border",
-        "canonical": "#ced9e8"
+        "canonical": "#e5d9ca"
       },
       "agency-surface-subtle": {
         "role": "neutral",
         "displayName": "Agency Surface Subtle",
-        "canonical": "#f4f7fc"
+        "canonical": "#f4eee6"
       },
       "agency-active-bg": {
         "role": "primary",
         "displayName": "Agency Active Bg",
-        "canonical": "#e3edff"
+        "canonical": "#e1eac7"
       },
       "agency-success-bg": {
         "role": "secondary",
@@ -147,17 +127,7 @@
       "agency-success-text": {
         "role": "secondary",
         "displayName": "Agency Success Text",
-        "canonical": "#166346",
-        "tonalRamp": [
-          "hsl(160 96% 9%)",
-          "hsl(160 90% 16%)",
-          "hsl(160 94% 20%)",
-          "hsl(160 100% 24%)",
-          "hsl(160 90% 39%)",
-          "hsl(160 82% 80%)",
-          "hsl(161 89% 93%)",
-          "hsl(160 90% 96%)"
-        ]
+        "canonical": "#166346"
       },
       "agency-warning-bg": {
         "role": "secondary",
@@ -167,17 +137,7 @@
       "agency-warning-text": {
         "role": "secondary",
         "displayName": "Agency Warning Text",
-        "canonical": "#875000",
-        "tonalRamp": [
-          "hsl(40 100% 14%)",
-          "hsl(40 84% 26%)",
-          "hsl(40 90% 31%)",
-          "hsl(40 98% 37%)",
-          "hsl(40 100% 50%)",
-          "hsl(40 100% 75%)",
-          "hsl(40 100% 93%)",
-          "hsl(40 100% 96%)"
-        ]
+        "canonical": "#875000"
       },
       "agency-danger-bg": {
         "role": "secondary",
@@ -187,17 +147,7 @@
       "agency-danger-text": {
         "role": "secondary",
         "displayName": "Agency Danger Text",
-        "canonical": "#9f3439",
-        "tonalRamp": [
-          "hsl(0 84% 15%)",
-          "hsl(0 85% 31%)",
-          "hsl(0 85% 35%)",
-          "hsl(0 85% 42%)",
-          "hsl(0 85% 57%)",
-          "hsl(0 85% 79%)",
-          "hsl(0 83% 93%)",
-          "hsl(0 87% 97%)"
-        ]
+        "canonical": "#9f3439"
       },
       "destructive": {
         "role": "secondary",
@@ -212,22 +162,22 @@
       "dark-primary": {
         "role": "primary",
         "displayName": "Dark Primary",
-        "canonical": "hsl(220.54 100% 85.49%)"
+        "canonical": "hsl(121.36 44% 80.39%)"
       },
       "dark-primary-foreground": {
         "role": "neutral",
         "displayName": "Dark Primary Foreground",
-        "canonical": "hsl(216.73 53.85% 17.84%)"
+        "canonical": "hsl(140 46.88% 12.55%)"
       },
       "dark-agency-primary-hover": {
         "role": "primary",
         "displayName": "Dark Agency Primary Hover",
-        "canonical": "#c9dbff"
+        "canonical": "#ceefc6"
       },
       "dark-agency-masthead-bg": {
         "role": "primary",
         "displayName": "Dark Agency Masthead Bg",
-        "canonical": "#102752"
+        "canonical": "#182c21"
       },
       "dark-agency-masthead-text": {
         "role": "neutral",
@@ -237,92 +187,92 @@
       "dark-agency-masthead-selected": {
         "role": "primary",
         "displayName": "Dark Agency Masthead Selected",
-        "canonical": "#2b50a2"
+        "canonical": "#375440"
       },
       "dark-background": {
         "role": "neutral",
         "displayName": "Dark Background",
-        "canonical": "hsl(217.5 47.06% 13.33%)"
+        "canonical": "hsl(165 7.69% 10.2%)"
       },
       "dark-foreground": {
         "role": "neutral",
         "displayName": "Dark Foreground",
-        "canonical": "hsl(220 100% 96.47%)"
+        "canonical": "hsl(42 55.56% 96.47%)"
       },
       "dark-card": {
         "role": "neutral",
         "displayName": "Dark Card",
-        "canonical": "hsl(216.59 44.09% 18.24%)"
+        "canonical": "hsl(144 7.04% 13.92%)"
       },
       "dark-card-foreground": {
         "role": "neutral",
         "displayName": "Dark Card Foreground",
-        "canonical": "hsl(220 100% 96.47%)"
+        "canonical": "hsl(42 55.56% 96.47%)"
       },
       "dark-muted": {
         "role": "neutral",
         "displayName": "Dark Muted",
-        "canonical": "hsl(214.47 40.87% 22.55%)"
+        "canonical": "hsl(140 6.82% 17.25%)"
       },
       "dark-muted-foreground": {
         "role": "neutral",
         "displayName": "Dark Muted Foreground",
-        "canonical": "hsl(215.71 36.84% 77.65%)"
+        "canonical": "hsl(126.67 6.57% 73.14%)"
       },
       "dark-accent": {
         "role": "primary",
         "displayName": "Dark Accent",
-        "canonical": "hsl(218 38.46% 30.59%)"
+        "canonical": "hsl(138.62 20.86% 27.25%)"
       },
       "dark-accent-foreground": {
         "role": "neutral",
         "displayName": "Dark Accent Foreground",
-        "canonical": "hsl(220 100% 96.47%)"
+        "canonical": "hsl(42 55.56% 96.47%)"
       },
       "dark-border": {
         "role": "neutral",
         "displayName": "Dark Border",
-        "canonical": "hsl(213.75 27.27% 34.51%)"
+        "canonical": "hsl(150 7.94% 24.71%)"
       },
       "dark-input": {
         "role": "neutral",
         "displayName": "Dark Input",
-        "canonical": "hsl(213.75 27.27% 34.51%)"
+        "canonical": "hsl(144.71 7.98% 41.76%)"
       },
       "dark-ring": {
         "role": "primary",
         "displayName": "Dark Ring",
-        "canonical": "hsl(220.54 100% 85.49%)"
+        "canonical": "hsl(126.55 40.15% 73.14%)"
       },
       "dark-agency-shell-bg": {
         "role": "neutral",
         "displayName": "Dark Agency Shell Bg",
-        "canonical": "#121e32"
+        "canonical": "#181c1b"
       },
       "dark-agency-shell-text": {
         "role": "neutral",
         "displayName": "Dark Agency Shell Text",
-        "canonical": "#edf3ff"
+        "canonical": "#fbf8f1"
       },
       "dark-agency-shell-muted": {
         "role": "neutral",
         "displayName": "Dark Agency Shell Muted",
-        "canonical": "#b1c2db"
+        "canonical": "#b6bfb7"
       },
       "dark-agency-shell-border": {
         "role": "neutral",
         "displayName": "Dark Agency Shell Border",
-        "canonical": "#405570"
+        "canonical": "#3a443f"
       },
       "dark-agency-surface-subtle": {
         "role": "neutral",
         "displayName": "Dark Agency Surface Subtle",
-        "canonical": "#223651"
+        "canonical": "#292f2b"
       },
       "dark-agency-active-bg": {
         "role": "primary",
         "displayName": "Dark Agency Active Bg",
-        "canonical": "#30466c"
+        "canonical": "#375440"
       },
       "dark-agency-success-bg": {
         "role": "secondary",
@@ -362,7 +312,7 @@
       "dark-destructive-foreground": {
         "role": "neutral",
         "displayName": "Dark Destructive Foreground",
-        "canonical": "hsl(216.73 53.85% 17.84%)"
+        "canonical": "hsl(355 50% 14.12%)"
       }
     },
     "typographyMeta": {
@@ -376,7 +326,7 @@
       },
       "headline-wide": {
         "displayName": "Headline Wide",
-        "purpose": "Both PageHeader title variants from 640px."
+        "purpose": "Upper bound for fluid page titles."
       },
       "title": {
         "displayName": "Title",
@@ -406,8 +356,8 @@
     "shadows": [
       {
         "name": "agency-elevation-1",
-        "value": "none",
-        "purpose": "Flat working surfaces."
+        "value": "0 5px 16px #54361708",
+        "purpose": "Resting panels in light mode."
       },
       {
         "name": "agency-input-shadow",
@@ -421,7 +371,7 @@
       },
       {
         "name": "agency-elevation-2",
-        "value": "0 12px 28px rgb(12 32 64 / 0.14)",
+        "value": "0 14px 40px #372b1b1f",
         "purpose": "Floating assistant launcher."
       },
       {
@@ -513,7 +463,7 @@
       "refersTo": "button-primary",
       "description": "Default and brand share this primary action geometry.",
       "html": "<button class=\"ds-button-primary\" type=\"button\">Save access</button>",
-      "css": ".ds-button-primary{font-family:var(--font-agency,'Public Sans'),ui-sans-serif,system-ui,sans-serif;display:inline-flex;align-items:center;justify-content:center;gap:.5rem;white-space:nowrap;height:2.5rem;padding:.5rem 1rem;border-radius:var(--agency-radius-control,.5rem);font-size:.875rem;line-height:1.25rem;font-weight:500;transition:background-color var(--agency-motion-fast,140ms) cubic-bezier(0.4,0,0.2,1),border-color var(--agency-motion-fast,140ms) cubic-bezier(0.4,0,0.2,1),color var(--agency-motion-fast,140ms) cubic-bezier(0.4,0,0.2,1),box-shadow var(--agency-motion-fast,140ms) cubic-bezier(0.4,0,0.2,1),transform var(--agency-motion-fast,140ms) cubic-bezier(0.4,0,0.2,1);border:0;background:hsl(var(--primary,221.29 70.25% 47.45%));color:hsl(var(--primary-foreground,0 0% 100%));}.ds-button-primary:hover{background:var(--agency-primary-hover,#1b49b1);}.ds-button-primary:focus-visible{outline:none;box-shadow:0 0 0 2px hsl(var(--ring,221.29 70.25% 47.45%));}.ds-button-primary:disabled{pointer-events:none;opacity:.5;}@media(prefers-reduced-motion:reduce){[class^=\"ds-\"],[class*=\" ds-\"]{transition-duration:.01ms!important;animation-duration:.01ms!important;animation-iteration-count:1!important;}}"
+      "css": ".ds-button-primary{font-family:var(--font-agency,'Public Sans'),ui-sans-serif,system-ui,sans-serif;display:inline-flex;align-items:center;justify-content:center;gap:.5rem;white-space:nowrap;height:2.5rem;padding:.5rem 1rem;border-radius:var(--agency-radius-control,.68rem);font-size:.875rem;line-height:1.25rem;font-weight:500;transition:background-color var(--agency-motion-fast,140ms) cubic-bezier(0.4,0,0.2,1),border-color var(--agency-motion-fast,140ms) cubic-bezier(0.4,0,0.2,1),color var(--agency-motion-fast,140ms) cubic-bezier(0.4,0,0.2,1),box-shadow var(--agency-motion-fast,140ms) cubic-bezier(0.4,0,0.2,1),transform var(--agency-motion-fast,140ms) cubic-bezier(0.4,0,0.2,1);border:0;background:hsl(var(--primary,138 52.08% 18.82%));color:hsl(var(--primary-foreground,0 0% 100%));}.ds-button-primary:hover{background:var(--agency-primary-hover,#0c361c);}.ds-button-primary:focus-visible{outline:none;box-shadow:0 0 0 2px hsl(var(--ring,143.68 41.3% 36.08%));}.ds-button-primary:disabled{pointer-events:none;opacity:.5;}@media(prefers-reduced-motion:reduce){[class^=\"ds-\"],[class*=\" ds-\"]{transition-duration:.01ms!important;animation-duration:.01ms!important;animation-iteration-count:1!important;}}"
     },
     {
       "name": "Outline Button",
@@ -521,7 +471,7 @@
       "refersTo": "button-outline",
       "description": "Source-derived outline button variant.",
       "html": "<button class=\"ds-button-outline\" type=\"button\">Cancel</button>",
-      "css": ".ds-button-outline{font-family:var(--font-agency,'Public Sans'),ui-sans-serif,system-ui,sans-serif;display:inline-flex;align-items:center;justify-content:center;gap:.5rem;white-space:nowrap;height:2.5rem;padding:.5rem 1rem;border-radius:var(--agency-radius-control,.5rem);font-size:.875rem;line-height:1.25rem;font-weight:500;transition:background-color var(--agency-motion-fast,140ms) cubic-bezier(0.4,0,0.2,1),border-color var(--agency-motion-fast,140ms) cubic-bezier(0.4,0,0.2,1),color var(--agency-motion-fast,140ms) cubic-bezier(0.4,0,0.2,1),box-shadow var(--agency-motion-fast,140ms) cubic-bezier(0.4,0,0.2,1),transform var(--agency-motion-fast,140ms) cubic-bezier(0.4,0,0.2,1);border:1px solid var(--agency-control-border,#ced9e8);background:var(--agency-control-bg,#ffffff);color:var(--agency-control-text,#172f50);}.ds-button-outline:hover{background:var(--agency-control-bg-hover,#f4f7fc);}.ds-button-outline:focus-visible{outline:none;box-shadow:0 0 0 2px hsl(var(--ring,221.29 70.25% 47.45%));}.ds-button-outline:disabled{pointer-events:none;opacity:.5;}@media(prefers-reduced-motion:reduce){[class^=\"ds-\"],[class*=\" ds-\"]{transition-duration:.01ms!important;animation-duration:.01ms!important;animation-iteration-count:1!important;}}"
+      "css": ".ds-button-outline{font-family:var(--font-agency,'Public Sans'),ui-sans-serif,system-ui,sans-serif;display:inline-flex;align-items:center;justify-content:center;gap:.5rem;white-space:nowrap;height:2.5rem;padding:.5rem 1rem;border-radius:var(--agency-radius-control,.68rem);font-size:.875rem;line-height:1.25rem;font-weight:500;transition:background-color var(--agency-motion-fast,140ms) cubic-bezier(0.4,0,0.2,1),border-color var(--agency-motion-fast,140ms) cubic-bezier(0.4,0,0.2,1),color var(--agency-motion-fast,140ms) cubic-bezier(0.4,0,0.2,1),box-shadow var(--agency-motion-fast,140ms) cubic-bezier(0.4,0,0.2,1),transform var(--agency-motion-fast,140ms) cubic-bezier(0.4,0,0.2,1);border:1px solid var(--agency-control-border,hsl(35 15.79% 70.2%));background:var(--agency-control-bg,#fffaf5);color:var(--agency-control-text,#151915);}.ds-button-outline:hover{background:var(--agency-control-bg-hover,#f4eee6);}.ds-button-outline:focus-visible{outline:none;box-shadow:0 0 0 2px hsl(var(--ring,143.68 41.3% 36.08%));}.ds-button-outline:disabled{pointer-events:none;opacity:.5;}@media(prefers-reduced-motion:reduce){[class^=\"ds-\"],[class*=\" ds-\"]{transition-duration:.01ms!important;animation-duration:.01ms!important;animation-iteration-count:1!important;}}"
     },
     {
       "name": "Secondary Button",
@@ -529,7 +479,7 @@
       "refersTo": "button-secondary",
       "description": "Source-derived secondary button variant.",
       "html": "<button class=\"ds-button-secondary\" type=\"button\">Options</button>",
-      "css": ".ds-button-secondary{font-family:var(--font-agency,'Public Sans'),ui-sans-serif,system-ui,sans-serif;display:inline-flex;align-items:center;justify-content:center;gap:.5rem;white-space:nowrap;height:2.5rem;padding:.5rem 1rem;border-radius:var(--agency-radius-control,.5rem);font-size:.875rem;line-height:1.25rem;font-weight:500;transition:background-color var(--agency-motion-fast,140ms) cubic-bezier(0.4,0,0.2,1),border-color var(--agency-motion-fast,140ms) cubic-bezier(0.4,0,0.2,1),color var(--agency-motion-fast,140ms) cubic-bezier(0.4,0,0.2,1),box-shadow var(--agency-motion-fast,140ms) cubic-bezier(0.4,0,0.2,1),transform var(--agency-motion-fast,140ms) cubic-bezier(0.4,0,0.2,1);border:0;background:var(--agency-surface-subtle,#f4f7fc);color:hsl(var(--foreground,214.74 55.34% 20.2%));}.ds-button-secondary:hover{background:hsl(var(--accent,218.57 100% 94.51%));}.ds-button-secondary:focus-visible{outline:none;box-shadow:0 0 0 2px hsl(var(--ring,221.29 70.25% 47.45%));}.ds-button-secondary:disabled{pointer-events:none;opacity:.5;}@media(prefers-reduced-motion:reduce){[class^=\"ds-\"],[class*=\" ds-\"]{transition-duration:.01ms!important;animation-duration:.01ms!important;animation-iteration-count:1!important;}}"
+      "css": ".ds-button-secondary{font-family:var(--font-agency,'Public Sans'),ui-sans-serif,system-ui,sans-serif;display:inline-flex;align-items:center;justify-content:center;gap:.5rem;white-space:nowrap;height:2.5rem;padding:.5rem 1rem;border-radius:var(--agency-radius-control,.68rem);font-size:.875rem;line-height:1.25rem;font-weight:500;transition:background-color var(--agency-motion-fast,140ms) cubic-bezier(0.4,0,0.2,1),border-color var(--agency-motion-fast,140ms) cubic-bezier(0.4,0,0.2,1),color var(--agency-motion-fast,140ms) cubic-bezier(0.4,0,0.2,1),box-shadow var(--agency-motion-fast,140ms) cubic-bezier(0.4,0,0.2,1),transform var(--agency-motion-fast,140ms) cubic-bezier(0.4,0,0.2,1);border:0;background:var(--agency-surface-subtle,#f4eee6);color:hsl(var(--foreground,120 8.7% 9.02%));}.ds-button-secondary:hover{background:hsl(var(--accent,75.43 45.45% 84.9%));}.ds-button-secondary:focus-visible{outline:none;box-shadow:0 0 0 2px hsl(var(--ring,143.68 41.3% 36.08%));}.ds-button-secondary:disabled{pointer-events:none;opacity:.5;}@media(prefers-reduced-motion:reduce){[class^=\"ds-\"],[class*=\" ds-\"]{transition-duration:.01ms!important;animation-duration:.01ms!important;animation-iteration-count:1!important;}}"
     },
     {
       "name": "Ghost Button",
@@ -537,7 +487,7 @@
       "refersTo": "button-ghost",
       "description": "Source-derived ghost button variant.",
       "html": "<button class=\"ds-button-ghost\" type=\"button\">Clear filters</button>",
-      "css": ".ds-button-ghost{font-family:var(--font-agency,'Public Sans'),ui-sans-serif,system-ui,sans-serif;display:inline-flex;align-items:center;justify-content:center;gap:.5rem;white-space:nowrap;height:2.5rem;padding:.5rem 1rem;border-radius:var(--agency-radius-control,.5rem);font-size:.875rem;line-height:1.25rem;font-weight:500;transition:background-color var(--agency-motion-fast,140ms) cubic-bezier(0.4,0,0.2,1),border-color var(--agency-motion-fast,140ms) cubic-bezier(0.4,0,0.2,1),color var(--agency-motion-fast,140ms) cubic-bezier(0.4,0,0.2,1),box-shadow var(--agency-motion-fast,140ms) cubic-bezier(0.4,0,0.2,1),transform var(--agency-motion-fast,140ms) cubic-bezier(0.4,0,0.2,1);border:0;background:transparent;color:hsl(var(--foreground,214.74 55.34% 20.2%));}.ds-button-ghost:hover{background:hsl(var(--accent,218.57 100% 94.51%));color:hsl(var(--accent-foreground,214.74 55.34% 20.2%));}.ds-button-ghost:focus-visible{outline:none;box-shadow:0 0 0 2px hsl(var(--ring,221.29 70.25% 47.45%));}.ds-button-ghost:disabled{pointer-events:none;opacity:.5;}@media(prefers-reduced-motion:reduce){[class^=\"ds-\"],[class*=\" ds-\"]{transition-duration:.01ms!important;animation-duration:.01ms!important;animation-iteration-count:1!important;}}"
+      "css": ".ds-button-ghost{font-family:var(--font-agency,'Public Sans'),ui-sans-serif,system-ui,sans-serif;display:inline-flex;align-items:center;justify-content:center;gap:.5rem;white-space:nowrap;height:2.5rem;padding:.5rem 1rem;border-radius:var(--agency-radius-control,.68rem);font-size:.875rem;line-height:1.25rem;font-weight:500;transition:background-color var(--agency-motion-fast,140ms) cubic-bezier(0.4,0,0.2,1),border-color var(--agency-motion-fast,140ms) cubic-bezier(0.4,0,0.2,1),color var(--agency-motion-fast,140ms) cubic-bezier(0.4,0,0.2,1),box-shadow var(--agency-motion-fast,140ms) cubic-bezier(0.4,0,0.2,1),transform var(--agency-motion-fast,140ms) cubic-bezier(0.4,0,0.2,1);border:0;background:transparent;color:hsl(var(--foreground,120 8.7% 9.02%));}.ds-button-ghost:hover{background:hsl(var(--accent,75.43 45.45% 84.9%));color:hsl(var(--accent-foreground,120 8.7% 9.02%));}.ds-button-ghost:focus-visible{outline:none;box-shadow:0 0 0 2px hsl(var(--ring,143.68 41.3% 36.08%));}.ds-button-ghost:disabled{pointer-events:none;opacity:.5;}@media(prefers-reduced-motion:reduce){[class^=\"ds-\"],[class*=\" ds-\"]{transition-duration:.01ms!important;animation-duration:.01ms!important;animation-iteration-count:1!important;}}"
     },
     {
       "name": "Destructive Button",
@@ -545,7 +495,7 @@
       "refersTo": "button-destructive",
       "description": "Source-derived destructive button variant.",
       "html": "<button class=\"ds-button-destructive\" type=\"button\">Discard changes</button>",
-      "css": ".ds-button-destructive{font-family:var(--font-agency,'Public Sans'),ui-sans-serif,system-ui,sans-serif;display:inline-flex;align-items:center;justify-content:center;gap:.5rem;white-space:nowrap;height:2.5rem;padding:.5rem 1rem;border-radius:var(--agency-radius-control,.5rem);font-size:.875rem;line-height:1.25rem;font-weight:500;transition:background-color var(--agency-motion-fast,140ms) cubic-bezier(0.4,0,0.2,1),border-color var(--agency-motion-fast,140ms) cubic-bezier(0.4,0,0.2,1),color var(--agency-motion-fast,140ms) cubic-bezier(0.4,0,0.2,1),box-shadow var(--agency-motion-fast,140ms) cubic-bezier(0.4,0,0.2,1),transform var(--agency-motion-fast,140ms) cubic-bezier(0.4,0,0.2,1);border:0;background:hsl(var(--destructive,357.2 50.71% 41.37%));color:hsl(var(--destructive-foreground,0 0% 100%));}.ds-button-destructive:hover{background:hsl(var(--destructive,357.2 50.71% 41.37%) / .9);}.ds-button-destructive:focus-visible{outline:none;box-shadow:0 0 0 2px hsl(var(--ring,221.29 70.25% 47.45%));}.ds-button-destructive:disabled{pointer-events:none;opacity:.5;}@media(prefers-reduced-motion:reduce){[class^=\"ds-\"],[class*=\" ds-\"]{transition-duration:.01ms!important;animation-duration:.01ms!important;animation-iteration-count:1!important;}}"
+      "css": ".ds-button-destructive{font-family:var(--font-agency,'Public Sans'),ui-sans-serif,system-ui,sans-serif;display:inline-flex;align-items:center;justify-content:center;gap:.5rem;white-space:nowrap;height:2.5rem;padding:.5rem 1rem;border-radius:var(--agency-radius-control,.68rem);font-size:.875rem;line-height:1.25rem;font-weight:500;transition:background-color var(--agency-motion-fast,140ms) cubic-bezier(0.4,0,0.2,1),border-color var(--agency-motion-fast,140ms) cubic-bezier(0.4,0,0.2,1),color var(--agency-motion-fast,140ms) cubic-bezier(0.4,0,0.2,1),box-shadow var(--agency-motion-fast,140ms) cubic-bezier(0.4,0,0.2,1),transform var(--agency-motion-fast,140ms) cubic-bezier(0.4,0,0.2,1);border:0;background:hsl(var(--destructive,357.2 50.71% 41.37%));color:hsl(var(--destructive-foreground,0 0% 100%));}.ds-button-destructive:hover{background:hsl(var(--destructive,357.2 50.71% 41.37%) / .9);}.ds-button-destructive:focus-visible{outline:none;box-shadow:0 0 0 2px hsl(var(--ring,143.68 41.3% 36.08%));}.ds-button-destructive:disabled{pointer-events:none;opacity:.5;}@media(prefers-reduced-motion:reduce){[class^=\"ds-\"],[class*=\" ds-\"]{transition-duration:.01ms!important;animation-duration:.01ms!important;animation-iteration-count:1!important;}}"
     },
     {
       "name": "Link Button",
@@ -553,7 +503,7 @@
       "refersTo": "button-link",
       "description": "Source-derived link button variant.",
       "html": "<button class=\"ds-button-link\" type=\"button\">View details</button>",
-      "css": ".ds-button-link{font-family:var(--font-agency,'Public Sans'),ui-sans-serif,system-ui,sans-serif;display:inline-flex;align-items:center;justify-content:center;gap:.5rem;white-space:nowrap;height:2.5rem;padding:.5rem 1rem;border-radius:var(--agency-radius-control,.5rem);font-size:.875rem;line-height:1.25rem;font-weight:500;transition:background-color var(--agency-motion-fast,140ms) cubic-bezier(0.4,0,0.2,1),border-color var(--agency-motion-fast,140ms) cubic-bezier(0.4,0,0.2,1),color var(--agency-motion-fast,140ms) cubic-bezier(0.4,0,0.2,1),box-shadow var(--agency-motion-fast,140ms) cubic-bezier(0.4,0,0.2,1),transform var(--agency-motion-fast,140ms) cubic-bezier(0.4,0,0.2,1);border:0;background:transparent;color:hsl(var(--primary,221.29 70.25% 47.45%));text-underline-offset:.25rem;}.ds-button-link:hover{text-decoration:underline;}.ds-button-link:focus-visible{outline:none;box-shadow:0 0 0 2px hsl(var(--ring,221.29 70.25% 47.45%));}.ds-button-link:disabled{pointer-events:none;opacity:.5;}@media(prefers-reduced-motion:reduce){[class^=\"ds-\"],[class*=\" ds-\"]{transition-duration:.01ms!important;animation-duration:.01ms!important;animation-iteration-count:1!important;}}"
+      "css": ".ds-button-link{font-family:var(--font-agency,'Public Sans'),ui-sans-serif,system-ui,sans-serif;display:inline-flex;align-items:center;justify-content:center;gap:.5rem;white-space:nowrap;height:2.5rem;padding:.5rem 1rem;border-radius:var(--agency-radius-control,.68rem);font-size:.875rem;line-height:1.25rem;font-weight:500;transition:background-color var(--agency-motion-fast,140ms) cubic-bezier(0.4,0,0.2,1),border-color var(--agency-motion-fast,140ms) cubic-bezier(0.4,0,0.2,1),color var(--agency-motion-fast,140ms) cubic-bezier(0.4,0,0.2,1),box-shadow var(--agency-motion-fast,140ms) cubic-bezier(0.4,0,0.2,1),transform var(--agency-motion-fast,140ms) cubic-bezier(0.4,0,0.2,1);border:0;background:transparent;color:hsl(var(--primary,138 52.08% 18.82%));text-underline-offset:.25rem;}.ds-button-link:hover{text-decoration:underline;}.ds-button-link:focus-visible{outline:none;box-shadow:0 0 0 2px hsl(var(--ring,143.68 41.3% 36.08%));}.ds-button-link:disabled{pointer-events:none;opacity:.5;}@media(prefers-reduced-motion:reduce){[class^=\"ds-\"],[class*=\" ds-\"]{transition-duration:.01ms!important;animation-duration:.01ms!important;animation-iteration-count:1!important;}}"
     },
     {
       "name": "Workspace Search",
@@ -561,15 +511,15 @@
       "refersTo": "workspace-search",
       "description": "Controlled WorkspaceSearch geometry; filtering remains feature-owned.",
       "html": "<div class=\"ds-workspace-search\"><svg class=\"ds-workspace-search-icon\" width=\"16\" height=\"16\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><circle cx=\"11\" cy=\"11\" r=\"8\"/><path d=\"m21 21-4.3-4.3\"/></svg><input class=\"ds-workspace-search-input\" type=\"search\" aria-label=\"Search capabilities\" placeholder=\"Search capabilities\"/></div>",
-      "css": ".ds-workspace-search{position:relative;min-width:0;}.ds-workspace-search-icon{position:absolute;left:.75rem;top:50%;transform:translateY(-50%);pointer-events:none;color:hsl(var(--muted-foreground,213.96 24.88% 41.76%));}.ds-workspace-search-input{font-family:var(--font-agency,'Public Sans'),ui-sans-serif,system-ui,sans-serif;display:flex;height:2.5rem;width:100%;padding:.5rem .75rem .5rem 2.25rem;border:1px solid hsl(var(--input,214.62 36.11% 85.88%));border-radius:var(--agency-radius-control,.5rem);background:var(--agency-input-bg,#ffffff);color:hsl(var(--foreground,214.74 55.34% 20.2%));font-size:.875rem;line-height:1.25rem;font-weight:400;box-shadow:var(--agency-input-shadow,none);transition:color var(--agency-motion-fast,140ms) cubic-bezier(0.4,0,0.2,1),background-color var(--agency-motion-fast,140ms) cubic-bezier(0.4,0,0.2,1),border-color var(--agency-motion-fast,140ms) cubic-bezier(0.4,0,0.2,1);}.ds-workspace-search-input::placeholder{color:hsl(var(--muted-foreground,213.96 24.88% 41.76%));}.ds-workspace-search-input:hover{border-color:hsl(var(--primary,221.29 70.25% 47.45%) / .7);}.ds-workspace-search-input:focus-visible{outline:none;border-color:hsl(var(--primary,221.29 70.25% 47.45%));box-shadow:0 0 0 2px hsl(var(--ring,221.29 70.25% 47.45%) / .25);}.ds-workspace-search-input:disabled{cursor:not-allowed;background:hsl(var(--muted,217.5 57.14% 97.25%));opacity:.7;}.ds-workspace-search-input[aria-invalid=\"true\"]{border-color:hsl(var(--destructive,357.2 50.71% 41.37%));box-shadow:0 0 0 2px hsl(var(--destructive,357.2 50.71% 41.37%) / .2);}@media(prefers-reduced-motion:reduce){[class^=\"ds-\"],[class*=\" ds-\"]{transition-duration:.01ms!important;animation-duration:.01ms!important;animation-iteration-count:1!important;}}"
+      "css": ".ds-workspace-search{position:relative;min-width:0;}.ds-workspace-search-icon{position:absolute;left:.75rem;top:50%;transform:translateY(-50%);pointer-events:none;color:hsl(var(--muted-foreground,36 8.02% 36.67%));}.ds-workspace-search-input{font-family:var(--font-agency,'Public Sans'),ui-sans-serif,system-ui,sans-serif;display:flex;height:2.5rem;width:100%;padding:.5rem .75rem .5rem 2.25rem;border:1px solid hsl(var(--input,35 15.79% 70.2%));border-radius:var(--agency-radius-control,.68rem);background:var(--agency-input-bg,#fffaf5);color:hsl(var(--foreground,120 8.7% 9.02%));font-size:.875rem;line-height:1.25rem;font-weight:400;box-shadow:var(--agency-input-shadow,none);transition:color var(--agency-motion-fast,140ms) cubic-bezier(0.4,0,0.2,1),background-color var(--agency-motion-fast,140ms) cubic-bezier(0.4,0,0.2,1),border-color var(--agency-motion-fast,140ms) cubic-bezier(0.4,0,0.2,1);}.ds-workspace-search-input::placeholder{color:hsl(var(--muted-foreground,36 8.02% 36.67%));}.ds-workspace-search-input:hover{border-color:hsl(var(--primary,138 52.08% 18.82%) / .7);}.ds-workspace-search-input:focus-visible{outline:none;border-color:hsl(var(--primary,138 52.08% 18.82%));box-shadow:0 0 0 2px hsl(var(--ring,143.68 41.3% 36.08%) / .25);}.ds-workspace-search-input:disabled{cursor:not-allowed;background:hsl(var(--muted,34.29 38.89% 92.94%));opacity:.7;}.ds-workspace-search-input[aria-invalid=\"true\"]{border-color:hsl(var(--destructive,357.2 50.71% 41.37%));box-shadow:0 0 0 2px hsl(var(--destructive,357.2 50.71% 41.37%) / .2);}@media(prefers-reduced-motion:reduce){[class^=\"ds-\"],[class*=\" ds-\"]{transition-duration:.01ms!important;animation-duration:.01ms!important;animation-iteration-count:1!important;}}"
     },
     {
-      "name": "Destination Rail",
+      "name": "Workspace sidebar",
       "kind": "nav",
       "refersTo": "nav-destination",
-      "description": "Shared current-group destinations with a current-page underline.",
+      "description": "A grouped sidebar with a highlighted destination.",
       "html": "<nav class=\"ds-destination-rail\" aria-label=\"Build destinations\"><a class=\"ds-destination-link\" href=\"#workflows\">Workflows</a><a class=\"ds-destination-link\" href=\"#agents\">Agents</a><a class=\"ds-destination-link\" href=\"#integrations\" aria-current=\"page\">Integrations</a></nav>",
-      "css": ".ds-destination-rail{font-family:var(--font-agency,'Public Sans'),ui-sans-serif,system-ui,sans-serif;display:flex;min-height:3rem;align-items:stretch;gap:.5rem;overflow-x:auto;padding:0 1rem;border-bottom:1px solid hsl(var(--border,214.62 36.11% 85.88%));background:hsl(var(--card,0 0% 100%));scrollbar-width:thin;}.ds-destination-link{display:inline-flex;min-height:3rem;flex-shrink:0;align-items:center;padding:0 .5rem;border-bottom:2px solid transparent;font-size:.875rem;line-height:1.25rem;font-weight:400;text-decoration:none;color:hsl(var(--muted-foreground,213.96 24.88% 41.76%));transition:color 150ms cubic-bezier(0.4,0,0.2,1);}.ds-destination-link:hover{color:hsl(var(--primary,221.29 70.25% 47.45%));}.ds-destination-link[aria-current=\"page\"]{color:hsl(var(--primary,221.29 70.25% 47.45%));border-bottom-color:hsl(var(--primary,221.29 70.25% 47.45%));font-weight:600;}.ds-destination-link:focus-visible{outline:none;box-shadow:inset 0 0 0 2px hsl(var(--ring,221.29 70.25% 47.45%));}@media(min-width:640px){.ds-destination-rail{padding:0 1.5rem;}}@media(min-width:1024px){.ds-destination-rail{gap:1rem;padding:0 2rem;}}@media(prefers-reduced-motion:reduce){[class^=\"ds-\"],[class*=\" ds-\"]{transition-duration:.01ms!important;animation-duration:.01ms!important;animation-iteration-count:1!important;}}"
+      "css": ".ds-destination-rail{display:grid;gap:2px;width:234px;font:15px 'Public Sans',sans-serif}.ds-destination-link{padding:10px 12px;border-radius:11px;color:var(--agency-shell-text,#151915);text-decoration:none}.ds-destination-link:hover{background:var(--agency-surface-subtle,#f4eee6)}.ds-destination-link[aria-current=\"page\"]{font-weight:640;color:hsl(var(--primary,138 52.08% 18.82%));background:var(--agency-active-bg,#e1eac7)}"
     },
     {
       "name": "Default Badge",
@@ -577,7 +527,7 @@
       "refersTo": "badge-default",
       "description": "Badge default variant labels access or selected state.",
       "html": "<div class=\"ds-badge-default\">Read access</div>",
-      "css": ".ds-badge-default{font-family:var(--font-agency,'Public Sans'),ui-sans-serif,system-ui,sans-serif;display:inline-flex;align-items:center;border:1px solid var(--agency-shell-border,#ced9e8);border-radius:calc(var(--radius,.75rem) - 2px);padding:.125rem .625rem;font-size:.75rem;line-height:1rem;font-weight:600;background:var(--agency-active-bg,#e3edff);color:hsl(var(--primary,221.29 70.25% 47.45%));transition:color 150ms cubic-bezier(0.4,0,0.2,1),background-color 150ms cubic-bezier(0.4,0,0.2,1),border-color 150ms cubic-bezier(0.4,0,0.2,1);}.ds-badge-default:focus{outline:none;box-shadow:0 0 0 2px hsl(var(--primary,221.29 70.25% 47.45%) / .25);}@media(prefers-reduced-motion:reduce){[class^=\"ds-\"],[class*=\" ds-\"]{transition-duration:.01ms!important;animation-duration:.01ms!important;animation-iteration-count:1!important;}}"
+      "css": ".ds-badge-default{font-family:var(--font-agency,'Public Sans'),ui-sans-serif,system-ui,sans-serif;display:inline-flex;align-items:center;border:1px solid var(--agency-shell-border,#e5d9ca);border-radius:calc(var(--radius,.75rem) - 2px);padding:.125rem .625rem;font-size:.75rem;line-height:1rem;font-weight:600;background:var(--agency-active-bg,#e1eac7);color:hsl(var(--primary,138 52.08% 18.82%));transition:color 150ms cubic-bezier(0.4,0,0.2,1),background-color 150ms cubic-bezier(0.4,0,0.2,1),border-color 150ms cubic-bezier(0.4,0,0.2,1);}.ds-badge-default:focus{outline:none;box-shadow:0 0 0 2px hsl(var(--primary,138 52.08% 18.82%) / .25);}@media(prefers-reduced-motion:reduce){[class^=\"ds-\"],[class*=\" ds-\"]{transition-duration:.01ms!important;animation-duration:.01ms!important;animation-iteration-count:1!important;}}"
     },
     {
       "name": "Card",
@@ -585,15 +535,15 @@
       "refersTo": "card",
       "description": "Card with the actual CardHeader, CardTitle, CardDescription, and CardContent spacing.",
       "html": "<div class=\"ds-card\"><div class=\"ds-card-header\"><div class=\"ds-card-title\" role=\"heading\" aria-level=\"2\">Agent access</div><div class=\"ds-card-description\">Choose the operations each specialist can use.</div></div><div class=\"ds-card-content\">All enabled capabilities · Harness managed</div></div>",
-      "css": ".ds-card{font-family:var(--font-agency,'Public Sans'),ui-sans-serif,system-ui,sans-serif;border:1px solid var(--agency-shell-border,#ced9e8);border-radius:.75rem;background:hsl(var(--card,0 0% 100%));color:hsl(var(--card-foreground,214.74 55.34% 20.2%));}.ds-card-header{display:flex;flex-direction:column;gap:.375rem;padding:1.25rem;}.ds-card-title{font-size:1.125rem;line-height:1.5rem;font-weight:600;letter-spacing:-.02em;}.ds-card-description{font-size:.875rem;line-height:1.5rem;color:hsl(var(--muted-foreground,213.96 24.88% 41.76%));}.ds-card-content{padding:0 1.25rem 1.25rem;font-size:.875rem;line-height:1.25rem;}@media(min-width:640px){.ds-card-header{padding:1.5rem;}.ds-card-content{padding:0 1.5rem 1.5rem;}}@media(prefers-reduced-motion:reduce){[class^=\"ds-\"],[class*=\" ds-\"]{transition-duration:.01ms!important;animation-duration:.01ms!important;animation-iteration-count:1!important;}}"
+      "css": ".ds-card{font-family:var(--font-agency,'Public Sans'),ui-sans-serif,system-ui,sans-serif;border:1px solid var(--agency-shell-border,#e5d9ca);border-radius:1.1rem;background:hsl(var(--card,30 100% 98.04%));color:hsl(var(--card-foreground,120 8.7% 9.02%));}.ds-card-header{display:flex;flex-direction:column;gap:.375rem;padding:1.25rem;}.ds-card-title{font:700 1.35rem/1.14 Georgia,serif;letter-spacing:-.028em;}.ds-card-description{font-size:.875rem;line-height:1.5rem;color:hsl(var(--muted-foreground,36 8.02% 36.67%));}.ds-card-content{padding:0 1.25rem 1.25rem;font-size:.875rem;line-height:1.25rem;}@media(min-width:640px){.ds-card-header{padding:1.5rem;}.ds-card-content{padding:0 1.5rem 1.5rem;}}@media(prefers-reduced-motion:reduce){[class^=\"ds-\"],[class*=\" ds-\"]{transition-duration:.01ms!important;animation-duration:.01ms!important;animation-iteration-count:1!important;}}"
     }
   ],
   "narrative": {
-    "northStar": "Wayfinder",
-    "overview": "A blue masthead groups destinations above quiet working surfaces. Public Sans, compact controls, cool ground, and consistent borders keep configuration and execution evidence readable. Selection and operational state have distinct, labeled roles.",
+    "northStar": "Open Agency Workspace",
+    "overview": "The Workspace puts capabilities, active work, and review decisions first. A persistent sidebar groups destinations, and a compact voice companion keeps a conversation within reach. Assistant opens a dedicated voice view with a quieter Basic layout and more context at higher levels.",
     "keyCharacteristics": [
-      "Blue wayfinding",
-      "Flat working surfaces",
+      "Grouped sidebar navigation",
+      "Warm panels and serif titles",
       "Reusable compact controls",
       "Explicit ownership and approvals"
     ],

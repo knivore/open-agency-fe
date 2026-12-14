@@ -95,6 +95,8 @@ export interface ApprovalRequest extends JsonObject {
 }
 
 export interface ConversationPostMessageResponse extends JsonObject {
+  continuation_status?: 'pending';
+  tool_result_message?: ConversationMessage;
   message: ConversationMessage;
   assistant_message?: ConversationMessage;
   approval_request?: ApprovalRequest;
@@ -103,6 +105,7 @@ export interface ConversationPostMessageResponse extends JsonObject {
   workflow?: JsonObject;
   agent?: JsonObject;
   stream_url?: string;
+  stopped_turn_id?: string;
 }
 
 export type ConversationCompactMode =
@@ -261,6 +264,7 @@ export type ConversationActivityEventType =
   | 'tool_call.completed'
   | 'tool_call.failed'
   | 'workflow.proposed'
+  | 'workflow.queued'
   | 'workflow.running'
   | 'workflow.completed'
   | 'approval.requested'
@@ -275,10 +279,13 @@ export type ConversationActivityEventType =
 
 export type ConversationActivityStatus =
   | 'pending'
+  | 'queued'
   | 'running'
   | 'completed'
   | 'failed'
   | 'cancelled';
+
+export type ConversationVoiceProgress = 'received' | 'waiting' | 'tool';
 
 export type ConversationActivityVisibility = 'user' | 'debug' | 'internal';
 

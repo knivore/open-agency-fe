@@ -17,7 +17,7 @@ const TableHeader = React.forwardRef<
 >(({ className, ...props }, ref) => (
   <thead
     ref={ref}
-    className={cn('bg-muted/30 text-(--agency-shell-muted) [&_tr]:border-b', className)}
+    className={cn('bg-muted/75 text-(--agency-shell-muted) [&_tr]:border-b', className)}
     {...props}
   />
 ));
@@ -64,7 +64,7 @@ const TableHead = React.forwardRef<
   <th
     ref={ref}
     className={cn(
-      'h-11 px-4 text-left align-middle text-[0.68rem] font-semibold uppercase tracking-[0.1em] text-(--agency-shell-muted) [&:has([role=checkbox])]:pr-0',
+      'h-11 px-4 text-left align-middle text-xs font-semibold tracking-[0.015em] text-(--agency-shell-muted) [&:has([role=checkbox])]:pr-0',
       className
     )}
     {...props}
