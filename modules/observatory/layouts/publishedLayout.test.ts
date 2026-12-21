@@ -85,7 +85,7 @@ describe('observatory pixel repo published layout', () => {
     const layout = validation.layout;
 
     expect(layout?.world.grid.tileSize).toBe(48);
-    expect(layout?.world.grid.size).toEqual({ height: 17, width: 27 });
+    expect(layout?.world.grid.size).toEqual({ height: 22, width: 27 });
     expect(
       layout?.world.maps.map((map) => ({
         heightPx: map.size.height * layout.world.grid.tileSize,
@@ -93,8 +93,8 @@ describe('observatory pixel repo published layout', () => {
         widthPx: map.size.width * layout.world.grid.tileSize,
       }))
     ).toEqual([
-      { heightPx: 816, id: 'map:level-1', widthPx: 1296 },
-      { heightPx: 960, id: 'map:level-2', widthPx: 1536 },
+      { heightPx: 1056, id: 'map:level-1', widthPx: 1296 },
+      { heightPx: 1152, id: 'map:level-2', widthPx: 1536 },
     ]);
   });
 
@@ -252,7 +252,7 @@ describe('observatory pixel repo published layout', () => {
       expect.arrayContaining([
         'decor:runtime-screens',
         'decor:runtime-server',
-        furniture('dual-monitor-workstation-wide'),
+        'decor:dual-monitor-rear',
         furniture('tall-control-server-rack'),
       ])
     );
@@ -261,7 +261,7 @@ describe('observatory pixel repo published layout', () => {
         furniture('modern-office-low-wood-service-counter'),
         furniture('modern-office-desk-phone-handset'),
         furniture('modern-office-small-tan-desk-front'),
-        furniture('modern-office-orange-office-chair-front-alt'),
+        furniture('modern-office-orange-office-chair-back'),
       ])
     );
     // Complementary table pieces are valid only as linked trim, never as stray floor props.
@@ -274,7 +274,8 @@ describe('observatory pixel repo published layout', () => {
     ).toBe(false);
   });
 
-  it('provides 20 work points with paired north-facing seats', () => {
+  it('pairs every desk with a centered chair and equipment facing its occupant', () => {
+    const assets = new Map(getObservatoryFullModuleAssetRegistry().assets.map((a) => [a.id, a]));
     const maps = validateObservatoryLayout(publishedLayout).layout!.world.maps;
     expect(
       maps.map(
@@ -287,21 +288,80 @@ describe('observatory pixel repo published layout', () => {
       )
     ).toHaveLength(6);
     maps.forEach((map) => {
-      const desks = map.objects.filter((object) => object.runtime?.role === 'workstation');
-      const seats = map.objects.filter((object) => object.runtime?.role === 'workstation-seat');
+      const desks = map.objects.filter((object) =>
+        ['workstation', 'visitor-desk'].includes(object.runtime?.role ?? '')
+      );
+      const seats = map.objects.filter(
+        (object) =>
+          desks.some((desk) => desk.id === object.runtime?.targetObjectId) &&
+          object.runtime?.role?.endsWith('-seat')
+      );
       expect(seats).toHaveLength(desks.length);
+      const directions = new Set<string>();
       desks.forEach((desk) => {
         const paired = seats.filter((seat) => seat.runtime?.targetObjectId === desk.id);
         expect(paired, desk.id).toHaveLength(1);
         // Front/back filenames are inconsistent across colors; use the reviewed
         // direction instead of applying the gray chair's name to every variant.
-        const asset = getObservatoryFullModuleAssetRegistry().assets.find(
-          (candidate) => candidate.id === paired[0]!.assetId
+        const seat = paired[0]!;
+        const above = seat.position.y < desk.position.y;
+        const direction = above ? 'south-facing' : 'north-facing';
+        directions.add(direction);
+        const asset = assets.get(seat.assetId);
+        expect(asset?.tags, seat.id).toContain(direction);
+        const chair = observatoryObjectVisibleBounds(seat, asset);
+        const surface = observatoryObjectVisibleBounds(desk, assets.get(desk.assetId));
+        expect(chair.x + chair.width / 2, desk.id).toBe(surface.x + surface.width / 2);
+        if (above) {
+          const inset = seat.render!.seatInsetPx!;
+          expect(inset).toBeGreaterThan(0);
+          expect(inset).toBeLessThan(24);
+          expect(chair.y + chair.height - inset, desk.id).toBe(desk.position.y * 48);
+          expect(seat.position.y).toBe(desk.position.y - 1);
+        } else {
+          expect(chair.y - surface.y - surface.height, desk.id).toBe(3);
+          expect(seat.position.y).toBe(desk.position.y + desk.size!.height);
+        }
+        const computer = map.objects.find(
+          (o) => o.runtime?.targetObjectId === desk.id && o.id.endsWith('-computer')
         );
-        expect(asset?.tags, paired[0]!.id).toContain('north-facing');
-        expect(paired[0]!.position.y).toBeGreaterThan(desk.position.y);
+        if (computer) {
+          expect(computer.assetId, desk.id).toMatch(
+            above
+              ? /^decor:.*-rear$/
+              : /blue-screen-monitor|tower-terminal-front|dual-monitor-workstation-wide/
+          );
+        }
       });
+      expect(directions.size).toBe(2);
     });
+  });
+
+  it('closes the top edge of every short table, counter and sideboard', () => {
+    const assets = new Map(getObservatoryFullModuleAssetRegistry().assets.map((a) => [a.id, a]));
+    const maps = validateObservatoryLayout(publishedLayout).layout!.world.maps;
+    const tables = maps
+      .flatMap((map) => map.objects)
+      .filter((object) =>
+        /small-(beige|tan)-desk-front$|low-wood-service-counter$/.test(object.assetId)
+      );
+    expect(tables).toHaveLength(11);
+    for (const table of tables) {
+      const top = maps
+        .flatMap((map) => map.objects)
+        .find(
+          (object) =>
+            object.runtime?.role === 'surface-trim' && object.runtime.targetObjectId === table.id
+        )!;
+      expect(top, table.id).toBeDefined();
+      const base = observatoryObjectVisibleBounds(table, assets.get(table.assetId));
+      const cap = observatoryObjectVisibleBounds(top, assets.get(top.assetId));
+      expect(cap.x, table.id).toBe(base.x);
+      expect(cap.width, table.id).toBe(base.width);
+      expect(cap.y, table.id).toBe(table.position.y * 48);
+      expect(cap.y + cap.height, table.id).toBeGreaterThanOrEqual(base.y);
+      expect(base.y + base.height, table.id).toBe(cap.y + 48);
+    }
   });
 
   it('joins the entire right desk half at the same top edge and keeps agents off furniture', () => {
@@ -488,12 +548,12 @@ describe('observatory pixel repo published layout', () => {
       getObservatoryFullModuleAssetRegistry().assets.map((asset) => [asset.id, asset])
     );
     const maps = validateObservatoryLayout(publishedLayout).layout!.world.maps;
-    const starts = [
-      { x: 14, y: 9 },
-      { x: 13, y: 11 },
-    ];
-    maps.forEach((map, index) => {
-      const start = starts[index]!;
+    maps.forEach((map) => {
+      const corridor = map.rooms.find(
+        (room) => room.id === map.id.replace('map:', 'room:') + '-corridor'
+      )!;
+      const { x, y, width, height } = corridor.bounds;
+      const start = { x: x + Math.floor(width / 2), y: y + Math.floor(height / 2) };
       expect(isObservatoryGridWalkable(map, start, assets)).toBe(true);
       map.objects
         .filter((object) => object.runtime?.role === 'workstation')

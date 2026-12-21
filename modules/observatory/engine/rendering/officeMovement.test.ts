@@ -7,18 +7,38 @@ import { pointInGridRect } from '../world/grid';
 import { observatoryObjectVisibleBounds } from '../world/objectGeometry';
 import {
   isObservatoryGridWalkable,
+  isObservatorySeat,
+  observatorySeatContact,
+  observatoryRoomInteriorBounds,
   pickObservatoryAgentBehaviorTargetPoint,
   pickObservatoryRoomRoamPoint,
   resolveObservatoryGridPath,
   resolveObservatoryObjectInteraction,
 } from './agentBehaviorTargets';
 import { createOfficeWalkthroughStops, resolveOfficeWalkthroughStop } from './officeWalkthrough';
+import { officeSeatPose } from './seatPose';
 
 const assets = new Map(
   getObservatoryFullModuleAssetRegistry().assets.map((asset) => [asset.id, asset])
 );
 const maps = (published as ObservatoryLayoutDocument).world.maps;
 describe('furnished office movement', () => {
+  it('pulls the chair toward the desk without changing the reserved tile', () => {
+    for (const direction of ['up', 'down'] as const) {
+      const pose = officeSeatPose(direction, 48);
+      const towardDesk = direction === 'up' ? -pose.travelY : pose.travelY;
+      expect(towardDesk).toBeGreaterThan(0);
+      expect(towardDesk).toBeLessThanOrEqual(12);
+      expect(pose.visibleFraction * 96).toBe(72);
+      expect(officeSeatPose(direction, 24).travelY).toBe(pose.travelY / 2);
+    }
+    for (const direction of ['left', 'right'] as const) {
+      const pose = officeSeatPose(direction, 48);
+      expect(pose.visibleFraction).toBe(1);
+      expect(pose.travelY).toBe(0);
+      expect(Math.sign(pose.spriteX)).toBe(direction === 'left' ? -1 : 1);
+    }
+  });
   for (const map of maps) {
     describe(map.name, () => {
       for (const room of map.rooms) {
@@ -72,13 +92,81 @@ describe('furnished office movement', () => {
           const bounds = observatoryObjectVisibleBounds(seat, assets.get(seat.assetId), 48);
           const footX = (interaction!.point.x + 0.5) * 48 + interaction!.offsetPx.x;
           expect(footX, desk.id).toBeCloseTo(bounds.x + bounds.width / 2);
-          expect(interaction!.direction, desk.id).toBe('up');
+          const above = seat.position.y < desk.position.y;
+          expect(interaction!.seatId, desk.id).toBe(seat.id);
+          expect(interaction!.point.y, desk.id).toBe(seat.position.y);
+          expect(interaction!.direction, desk.id).toBe(above ? 'down' : 'up');
+          expect(isObservatoryGridWalkable(map, interaction!.point, assets)).toBe(true);
           expect(interaction!.action, desk.id).toBe('idle');
         }
+      });
+      it('keeps both the doors and the first interior tiles clear of furniture', () => {
+        for (const room of map.rooms.filter((room) => room.bounds.height > 3)) {
+          const { minX, minY, maxX, maxY } = observatoryRoomInteriorBounds(room);
+          for (const door of room.wallOpenings ?? []) {
+            const inside = {
+              x: Math.max(minX, Math.min(maxX, door.x)),
+              y: Math.max(minY, Math.min(maxY, door.y)),
+            };
+            expect(isObservatoryGridWalkable(map, door, assets), room.name).toBe(true);
+            expect(isObservatoryGridWalkable(map, inside, assets), room.name).toBe(true);
+          }
+        }
+      });
+      it('uses a clear aisle to reach each individual seat and faces its own table', () => {
+        const seats = map.objects.filter(isObservatorySeat);
+        const contacts = seats.map((seat) => observatorySeatContact(seat, assets).point);
+        const hall = map.rooms.find((room) => room.name.includes('Corridor'))!;
+        const from = pickObservatoryRoomRoamPoint(map, hall, { assetsById: assets })!;
+        for (const [index, seat] of seats.entries()) {
+          const interaction = resolveObservatoryObjectInteraction(map, seat, {
+            assetsById: assets,
+            fromPoint: from,
+          });
+          expect(interaction?.point, seat.id).toEqual(contacts[index]);
+          if (seat.assetId.includes('chair-side-')) {
+            expect(interaction?.action, seat.id).toBe('sit');
+            expect(interaction?.direction, seat.id).toBe(
+              seat.assetId.endsWith('right') ? 'right' : 'left'
+            );
+          }
+          const path = resolveObservatoryGridPath(map, from, contacts[index], assets);
+          expect(path.at(-1), seat.id).toEqual(contacts[index]);
+          for (const step of path.slice(0, -1))
+            expect(
+              contacts.some((c) => c.x === step.x && c.y === step.y),
+              seat.id
+            ).toBe(false);
+        }
+      });
+      it('offers the opposite pantry seat when one is occupied', () => {
+        const table = map.objects.find((object) => object.runtime?.role === 'break-table')!;
+        const first = resolveObservatoryObjectInteraction(map, table, { assetsById: assets })!;
+        const second = resolveObservatoryObjectInteraction(map, table, {
+          assetsById: assets,
+          occupiedPoints: [first.point],
+        })!;
+        expect([first.action, second.action]).toEqual(['sit', 'sit']);
+        expect(second.direction).not.toBe(first.direction);
+        expect(second.point).not.toEqual(first.point);
       });
       it('completes a route through every walkthrough stop without teleporting', () => {
         const stops = createOfficeWalkthroughStops(map);
         expect(new Set(stops.map((stop) => stop.roomId)).size).toBe(map.rooms.length);
+        const visited = new Set(stops.map((stop) => stop.objectId));
+        for (const object of map.objects) {
+          if (
+            [
+              'project-board',
+              'pantry-counter',
+              'break-table',
+              'planning-surface',
+              'server-rack',
+              'presentation',
+            ].includes(object.runtime?.role ?? '')
+          )
+            expect(visited.has(object.id), object.id).toBe(true);
+        }
         expect(
           stops.filter(
             (stop) =>

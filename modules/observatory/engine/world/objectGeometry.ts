@@ -29,12 +29,27 @@ export function observatoryAssetPlacement(asset: ObservatoryAssetDefinition, til
     ...(crop ? { sourceCrop: crop, offsetPx: { x: -crop.x, y: -crop.y } } : {}),
     depth: surfaceDetail ? 26 : 18,
   };
-  if (asset?.tags?.includes('pantry-fixture')) {
+  const floorCovering = asset.tags?.includes('floor-covering');
+  const wallDisplay = asset.tags?.includes('wall-display');
+  if (floorCovering || wallDisplay || asset.tags?.includes('tabletop')) {
+    return {
+      blocksMovement: false,
+      size: {
+        width: Math.ceil(visible.width / tileSize),
+        height: Math.ceil(visible.height / tileSize),
+      },
+      render: { ...render, depth: floorCovering ? 2 : wallDisplay ? 12 : 26 },
+    };
+  }
+  if (asset.tags?.includes('pantry-fixture') || asset.tags?.includes('low-fixture')) {
     // Tall cabinet faces rise above their floor cell. Reserving their full image
     // height as floor depth closes the serving aisle when dropped from the palette.
     return {
       blocksMovement: true,
-      size: { width: asset.collision?.width ?? 1, height: asset.collision?.height ?? 1 },
+      size: {
+        width: asset.collision?.width ?? Math.ceil(visible.width / tileSize),
+        height: asset.collision?.height ?? 1,
+      },
       render: { ...render, offsetPx: { x: 0, y: tileSize - source.height } },
     };
   }

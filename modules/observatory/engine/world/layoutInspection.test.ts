@@ -19,6 +19,26 @@ describe('live layout checks', () => {
     expect(results.flatMap((result) => result.issues)).toEqual([]);
     expect(results.reduce((count, result) => count + result.workstations, 0)).toBe(20);
     expect(results.reduce((count, result) => count + result.reachableWorkstations, 0)).toBe(20);
+    expect(results.map((result) => result.seats)).toEqual([20, 21]);
+  });
+  it('reports overlapping meeting chairs even when the other side of the table is usable', () => {
+    const map = cloneObservatoryLayout(published as ObservatoryLayoutDocument).world.maps[1];
+    const chair = map.objects.find((object) => object.runtime?.role === 'meeting-seat')!;
+    map.objects.push({ ...chair, id: 'object:duplicate-seat' });
+    expect(inspectObservatoryMap(map, assets).issues).toContainEqual(
+      expect.objectContaining({ objectId: 'object:duplicate-seat', severity: 'warning' })
+    );
+  });
+  it('warns when a reachable chair is on the wrong side of its table', () => {
+    const map = cloneObservatoryLayout(published as ObservatoryLayoutDocument).world.maps[0];
+    const chair = map.objects.find((object) => object.runtime?.role === 'workstation-seat')!;
+    const table = map.objects.find((object) => object.id === chair.runtime?.targetObjectId)!;
+    chair.position.y = table.position.y + table.size!.height;
+    expect(inspectObservatoryMap(map, assets).issues).toContainEqual({
+      message: 'Place this downward-facing chair directly above its table.',
+      objectId: chair.id,
+      severity: 'warning',
+    });
   });
   it('reports an overlap and missing interaction target', () => {
     const map = cloneObservatoryLayout(published as ObservatoryLayoutDocument).world.maps[0];

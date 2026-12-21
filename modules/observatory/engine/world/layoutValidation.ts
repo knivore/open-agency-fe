@@ -203,6 +203,12 @@ function validateObjectRenderOptions(
   if (value.depth !== undefined && !isFiniteNumber(value.depth)) {
     pushIssue(issues, `${path}.depth`, 'must be a finite number when present');
   }
+  if (
+    value.seatInsetPx !== undefined &&
+    (!isFiniteNumber(value.seatInsetPx) || value.seatInsetPx < 0)
+  ) {
+    pushIssue(issues, `${path}.seatInsetPx`, 'must be a nonnegative pixel distance');
+  }
 
   if (value.offsetPx !== undefined) {
     validatePixelPoint(value.offsetPx, `${path}.offsetPx`, issues);

@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="96" height="96" viewBox="0 0 32 32" shape-rendering="crispEdges">
+  <title>Oak reference shelf with binders and archive drawers</title>
+  <path fill="#39394e" d="M0 0h32v5h-1v25h-2v2h-3v-2H6v2H3v-2H1V5H0z"/>
+  <path fill="#a16d54" d="M2 4h28v25H2z"/>
+  <path fill="#544553" d="M3 5h26v7H3zm0 9h26v7H3zm0 9h26v6H3z"/>
+  <path fill="#d9a473" d="M1 1h30v3H1zm2 11h26v1H3zm0 9h26v1H3zM4 24h11v4H4zm12 0h12v4H16z"/>
+  <path fill="#f6ce98" d="M1 1h30v1H1zm3 23h11v1H4zm12 0h12v1H16z"/>
+  <path fill="#3c394e" d="M8 25h3v1H8zm12 0h4v1h-4z"/>
+  <path fill="#ce8772" d="M4 6h2v6H4zm9 1h2v5h-2zm6 8h3v6h-3zM5 19h7v2H5z"/>
+  <path fill="#89af9a" d="M7 7h2v5H7zm4 0h1v5h-1zm5-1h3v6h-3zm-2 10h2v5h-2zm9-1h2v6h-2z"/>
+  <path fill="#8b98bf" d="M9 6h2v6H9zm12 4h6v2h-6zM4 17h7v2H4zm13-2h2v6h-2zm9 0h2v6h-2z"/>
+  <path fill="#efdcab" d="M4 7h2v1H4zm12 0h3v1h-3zm6 1h6v2h-6zM5 15h7v2H5zm14 1h3v1h-3zm4 0h2v1h-2zm3 0h2v1h-2z"/>
+</svg>

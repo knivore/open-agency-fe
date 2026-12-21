@@ -3,13 +3,17 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import ObservatoryRuntimeSurface from './ObservatoryRuntimeSurface';
 import publishedLayout from '../layouts/publishedLayout.json';
+import type { ObservatoryLayoutDocument } from '../engine/world/layoutTypes';
 import {
   OBSERVATORY_AGENT_VISUAL_STATE_EVENT,
   type ObservatoryAgentVisualStateEventDetail,
 } from '../engine/rendering/agentVisualState';
 
 vi.mock('next/dynamic', () => ({ default: () => () => null }));
-vi.mock('../components/ObservatoryGameCanvas', () => ({ default: () => null }));
+const renderCanvas = vi.hoisted(() =>
+  vi.fn<(props: { layout: ObservatoryLayoutDocument }) => null>(() => null)
+);
+vi.mock('../components/ObservatoryGameCanvas', () => ({ default: renderCanvas }));
 
 describe('Observatory builder background activity', () => {
   const frames: ObservatoryAgentVisualStateEventDetail[] = [];
@@ -20,6 +24,7 @@ describe('Observatory builder background activity', () => {
   beforeEach(() => {
     vi.useFakeTimers();
     frames.length = 0;
+    renderCanvas.mockClear();
     window.localStorage.clear();
     vi.stubGlobal(
       'fetch',
@@ -36,6 +41,30 @@ describe('Observatory builder background activity', () => {
     window.removeEventListener(OBSERVATORY_AGENT_VISUAL_STATE_EVENT, recordFrame);
     vi.useRealTimers();
     vi.unstubAllGlobals();
+  });
+
+  it('shares existing desks across workflows without overlaying duplicate furniture', async () => {
+    await act(async () => {
+      render(
+        <ObservatoryRuntimeSurface
+          mode="embed"
+          agents={Array.from({ length: 8 }, (_, index) => ({
+            id: `agent-${index}`,
+            name: `Agent ${index}`,
+          }))}
+          runs={[
+            { id: 'run', status: 'running', workflowId: 'shared' },
+            { id: 'run-other', status: 'running', workflowId: 'other' },
+          ]}
+        />
+      );
+    });
+    const map = renderCanvas.mock.calls.at(-1)![0].layout.world.maps[0];
+    expect(map.objects).toHaveLength(publishedLayout.world.maps[0].objects.length);
+    const targets = map.agents.map((agent) => agent.runtime?.targetObjectId);
+    expect(new Set(targets).size).toBe(8);
+    for (const id of targets)
+      expect(map.objects.find((object) => object.id === id)?.runtime?.role).toBe('workstation');
   });
 
   it('starts roaming on load without sample events claiming idle agents', async () => {

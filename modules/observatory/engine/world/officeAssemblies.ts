@@ -1,4 +1,9 @@
 import { getObservatoryFullModuleAssetRegistry } from '../assets/moduleFullAssetRegistry';
+import {
+  isObservatoryGridWalkable,
+  isObservatorySeat,
+  observatorySeatContact,
+} from '../rendering/agentBehaviorTargets';
 import { findObservatoryCollisionSafePlacement } from '../../generation/proceduralLayoutRules';
 import { cloneObservatoryLayout, type ObservatoryLayoutEditResult } from './layoutEditing';
 import type { ObservatoryLayoutDocument, ObservatoryMap, ObservatoryObject } from './layoutTypes';
@@ -19,7 +24,93 @@ export const officePresetOptions = [
 ] as const;
 export type OfficePresetId = (typeof officePresetOptions)[number]['id'];
 export type OfficePresetStyle = 'beige' | 'white';
+export type OfficeSeatSide = 'above' | 'below';
 const prefix = 'furniture:1-modern-office-singles-48x48:';
+// Hover previews and duplicate searches can test many placements per frame.
+// The asset pack is static for the lifetime of this module.
+let officeAssets: Map<string, ObservatoryAssetDefinition> | undefined;
+function getOfficeAssets() {
+  return (officeAssets ??= new Map(
+    getObservatoryFullModuleAssetRegistry().assets.map((asset) => [asset.id, asset])
+  ));
+}
+
+// These exports split along a horizontal seam. The cap overlaps the unfinished
+// top of the front, leaving the apron and both feet in the same floor cell.
+const cappedTables = [
+  ['modern-office-small-beige-desk-front', 'modern-office-small-beige-tabletop'],
+  ['modern-office-small-beige-platform-front', 'modern-office-small-beige-platform-side'],
+  ['modern-office-beige-table-square', 'modern-office-small-beige-platform'],
+  ['modern-office-small-gray-desk-front', 'modern-office-small-gray-platform'],
+  ['modern-office-small-tan-desk-front', 'modern-office-small-tan-platform'],
+  ['modern-office-small-white-desk-front', 'modern-office-small-white-platform'],
+  ['modern-office-low-wood-service-counter', 'modern-office-wood-drawer-cabinet-wide'],
+  ['modern-office-small-tan-service-desk', 'small-wood-table-top'],
+  ['modern-office-beige-platform-front', 'modern-office-small-beige-platform'],
+  ['modern-office-gray-platform-front', 'modern-office-small-gray-cabinet-front'],
+  ['modern-office-white-platform-front', 'modern-office-small-white-cabinet-front'],
+  ['modern-office-tan-platform-front', 'modern-office-small-tan-platform'],
+  // The two corner families have their open end on opposite sides.
+  ['modern-office-beige-platform-corner-tall', 'modern-office-small-beige-tabletop'],
+  ['modern-office-beige-platform-corner', 'modern-office-small-beige-platform'],
+  ['modern-office-gray-platform-corner', 'modern-office-small-gray-platform'],
+  ['modern-office-tan-platform-corner', 'modern-office-small-tan-platform'],
+  ['modern-office-white-platform-corner', 'modern-office-small-white-platform'],
+  ['modern-office-corner-beige-desk-front', 'modern-office-small-beige-tabletop', 48],
+  ['modern-office-corner-beige-table-front', 'modern-office-small-beige-platform', 48],
+  ['modern-office-corner-gray-desk-front', 'modern-office-small-gray-platform', 48],
+  ['modern-office-corner-tan-desk-front', 'modern-office-small-tan-platform', 48],
+  ['modern-office-corner-white-desk-front', 'modern-office-small-white-platform', 48],
+] as const;
+
+function cappedTableAssembly(
+  selected: ObservatoryAssetDefinition,
+  point: ObservatoryGridPoint,
+  assets: Map<string, ObservatoryAssetDefinition>,
+  tileSize: number
+): ObservatoryObject[] | null {
+  // A loose cap defaults to the first matching straight front.
+  const pair = cappedTables.find(
+    ([front, cap]) => selected.id === prefix + front || selected.id === prefix + cap
+  );
+  if (!pair) return null;
+  const front = assets.get(prefix + pair[0]);
+  const cap = assets.get(prefix + pair[1]);
+  if (!front?.sourceCrop || !cap?.sourceCrop) return null;
+  const base = observatoryAssetPlacement(front, tileSize);
+  const top = observatoryAssetPlacement(cap, tileSize);
+  // Service counters have a shorter front and a deep modular top. Expose just
+  // the top 27 pixels up to the apron so their legs remain visible.
+  const frontY = Math.max(0, 48 - front.sourceCrop.height);
+  const root = {
+    ...base,
+    id: 'preview:asset',
+    assetId: front.id,
+    position: point,
+    blocksMovement: true,
+    render: {
+      ...base.render,
+      offsetPx: { x: -front.sourceCrop.x, y: frontY - front.sourceCrop.y },
+    },
+  };
+  return [
+    root,
+    {
+      ...top,
+      id: root.id + ':top-finish',
+      assetId: cap.id,
+      position: { ...point },
+      blocksMovement: false,
+      render: {
+        ...top.render,
+        sourceCrop: { ...cap.sourceCrop, height: Math.min(27, cap.sourceCrop.height) },
+        offsetPx: { x: (pair[2] ?? 0) - cap.sourceCrop.x, y: -cap.sourceCrop.y },
+        depth: (base.render.depth ?? 18) + 0.01,
+      },
+      runtime: { role: 'surface-trim', targetObjectId: root.id },
+    },
+  ];
+}
 
 export function createOfficeAssetAssembly(
   asset: ObservatoryAssetDefinition,
@@ -27,6 +118,8 @@ export function createOfficeAssetAssembly(
   assets: Map<string, ObservatoryAssetDefinition>,
   tileSize = 48
 ): ObservatoryObject[] {
+  const table = cappedTableAssembly(asset, point, assets, tileSize);
+  if (table) return table;
   const object: ObservatoryObject = {
     ...observatoryAssetPlacement(asset, tileSize),
     id: 'preview:asset',
@@ -95,9 +188,10 @@ export function createOfficePreset(
   preset: OfficePresetId,
   style: OfficePresetStyle,
   point: ObservatoryGridPoint,
-  tileSize = 48
+  tileSize = 48,
+  seatSide: OfficeSeatSide = 'above'
 ): ObservatoryObject[] {
-  const assets = getObservatoryFullModuleAssetRegistry().assets;
+  const assets = getOfficeAssets();
   const parts: ObservatoryObject[] = [];
   const add = (
     name: string,
@@ -109,7 +203,8 @@ export function createOfficePreset(
     seat = false,
     scale = 1
   ) => {
-    const asset = assets.find((entry) => entry.id === prefix + name);
+    const assetId = name.startsWith('decor:') ? name : prefix + name;
+    const asset = assets.get(assetId);
     if (!asset) throw new Error(`Preset asset missing: ${name}`);
     const placement = observatoryAssetPlacement(asset, tileSize);
     const part: ObservatoryObject = {
@@ -117,6 +212,7 @@ export function createOfficePreset(
       id: `preset:part-${parts.length}`,
       assetId: asset.id,
       position: { x: point.x + dx, y: point.y + dy },
+      ...(seat ? { size: { width: 1, height: 1 } } : {}),
       blocksMovement: root,
       render: {
         ...placement.render,
@@ -128,36 +224,49 @@ export function createOfficePreset(
       },
       runtime: root
         ? { role: preset === 'meeting' ? 'planning-surface' : 'workstation' }
-        : { targetObjectId: 'preset:part-0', ...(seat ? { role: 'workstation-seat' } : {}) },
+        : {
+            targetObjectId: 'preset:part-0',
+            ...(seat ? { role: preset === 'meeting' ? 'meeting-seat' : 'workstation-seat' } : {}),
+          },
     };
     parts.push(
       scale === 1 ? part : { ...part, ...scaleObservatoryObject(part, asset, scale, tileSize) }
     );
   };
   if (preset === 'meeting') {
-    add('large-wood-table-vertical', 0, 0, 0, 0, true);
-    for (const y of [0, 1]) {
-      add('modern-office-gray-office-chair-side-right', -1, y, 6, y === 0 ? -18 : 0, false, true);
-      add('modern-office-gray-office-chair-side-left', 2, y, -24, y === 0 ? -18 : 0, false, true);
+    // Center the 66px top in its 96px footprint so both sets of chair feet
+    // land outside the table. The chair back rises above its walkable tile.
+    add('large-wood-table-vertical', 0, 0, 15, 0, true);
+    for (const y of [0, 2]) {
+      const top = y === 0 ? -24 : -48;
+      add('modern-office-gray-office-chair-side-right', -1, y, 21, top, false, true);
+      add('modern-office-gray-office-chair-side-left', 2, y, -9, top, false, true);
     }
-  } else if (preset === 'lab') {
-    add('modern-office-wide-gray-desk-front', 0, 0, 0, 0, true);
-    add('dual-monitor-workstation-wide', 0, 0, 0, -33);
-    add('modern-office-gray-office-chair-front', 0, 1, 24, 6, false, true);
   } else {
-    add(`modern-office-wide-${style}-desk-front`, 0, 0, 0, 0, true);
-    if (preset === 'desktop') {
-      add('blue-screen-monitor-front', 0, 0, 24, -18);
-      add('low-keyboard-dark', 0, 0, 30, 27, false, false, 0.75);
-    } else if (preset === 'laptop') add('compact-gray-laptop', 0, 0, 27, 3);
-    else add('dual-monitor-workstation-wide', 0, 0, 0, -33);
-    add('modern-office-gray-office-chair-front', 0, 1, 24, 6, false, true);
+    const finish = preset === 'lab' ? 'gray' : style;
+    add(`modern-office-wide-${finish}-desk-front`, 0, 0, 0, 0, true);
+    if (seatSide === 'below') {
+      if (preset === 'desktop') {
+        add('blue-screen-monitor-front', 0, 0, 24, -18);
+        add('low-keyboard-dark', 0, 0, 30, 27, false, false, 0.75);
+      } else if (preset === 'laptop') add('tower-terminal-front', 0, 0, 28, -9);
+      else add('dual-monitor-workstation-wide', 0, 0, 0, -33);
+      const rows = parts[0].size!.height;
+      add('decor:chair-rear', 0, rows, 24, 60 - rows * tileSize, false, true);
+    } else {
+      if (preset === 'desktop') {
+        add('decor:monitor-rear', 0, 0, 24, 12);
+        add('low-keyboard-dark', 0, 0, 30, 0, false, false, 0.75);
+      } else if (preset === 'laptop') add('decor:laptop-rear', 0, 0, 27, 3);
+      else add('decor:dual-monitor-rear', 0, 0, 6, 3);
+      // Tuck the casters under the desktop and leave the cushion exposed.
+      const inset = 15;
+      add('modern-office-gray-office-chair-back', 0, -1, 24, tileSize - 69 + inset, false, true);
+      const chair = parts[parts.length - 1];
+      chair.render = { ...chair.render, depth: 17, seatInsetPx: inset };
+    }
   }
-  const finish = completeOfficeDeskFront(
-    parts[0],
-    new Map(assets.map((asset) => [asset.id, asset])),
-    tileSize
-  );
+  const finish = completeOfficeDeskFront(parts[0], assets, tileSize);
   if (finish) parts.push(finish);
   return parts;
 }
@@ -222,6 +331,30 @@ export function assemblyPlacementIssue(
         return 'Furniture overlaps a wall, doorway, or another blocking object.';
     }
     occupied.push(object);
+  }
+  // A chair remains passable, so the blocking-rectangle check alone can miss
+  // a new desk covering someone else's chair or a new seat inside a wall.
+  const seats = occupied.filter(isObservatorySeat);
+  if (
+    seats.length &&
+    map.rooms.length &&
+    objects.some((o) => o.blocksMovement || isObservatorySeat(o))
+  ) {
+    const inserted = new Set(objects);
+    const assets = getOfficeAssets();
+    const proposed = { ...map, objects: occupied };
+    const contacts = new Set<string>();
+    for (const seat of seats) {
+      const point = observatorySeatContact(seat, assets).point;
+      const key = `${point.x},${point.y}`;
+      if (inserted.has(seat) && contacts.has(key)) return 'Two chairs cannot share a seat tile.';
+      contacts.add(key);
+      if (
+        (inserted.has(seat) || isObservatoryGridWalkable(map, point, assets)) &&
+        !isObservatoryGridWalkable(proposed, point, assets)
+      )
+        return 'Leave the chair tile clear of walls and furniture.';
+    }
   }
   return null;
 }

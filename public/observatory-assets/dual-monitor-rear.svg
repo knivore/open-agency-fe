@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="84" height="36" viewBox="0 0 28 12" shape-rendering="crispEdges">
+  <title>Two graphite monitors facing the keyboard at the far edge of the desk</title>
+  <path fill="#3a3a50" d="M8 0h10v3H8zm11 0h2v3h-2zM1 3h12v1h2V3h12v1h1v6H0V4h1zM5 10h4v1h2v1H3v-1h2zm14 0h4v1h2v1h-8v-1h2z"/>
+  <path fill="#9298b3" d="M9 1h8v1H9zm10 0h1v1h-1zM6 9h2v2H6zm14 0h2v2h-2z"/>
+  <path fill="#565972" d="M1 4h11v1h1v4H1zm15 0h11v5H15V5h1z"/>
+  <path fill="#777b9a" d="M1 4h11v1H1zm15 0h11v1H16zM5 6h4v3H5zm14 0h4v3h-4z"/>
+  <path fill="#3a3a50" d="M2 6h2v1H2zm8 0h2v1h-2zm6 0h2v1h-2zm8 0h2v1h-2zM6 7h2v2H6zm14 0h2v2h-2z"/>
+  <path fill="#71e1ca" d="M11 8h1v1h-1zm14 0h1v1h-1z"/>
+</svg>

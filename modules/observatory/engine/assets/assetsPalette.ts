@@ -357,7 +357,10 @@ function resolveA4WallPreviewRowOffset(setHeight: number) {
 function footprintForAsset(asset: ObservatoryAssetDefinition) {
   if (
     asset.source.kind === 'image' &&
-    (asset.sourceCrop || asset.previewCrop || asset.tags?.includes('pantry-fixture'))
+    (asset.sourceCrop ||
+      asset.previewCrop ||
+      asset.tags?.includes('pantry-fixture') ||
+      asset.tags?.includes('low-fixture'))
   ) {
     return observatoryAssetPlacement(asset).size;
   }
@@ -463,6 +466,7 @@ function roleForAsset(
 
   if (asset.category === 'floor') return 'decor';
   if (asset.category === 'wall') return 'partitions';
+  if (asset.tags?.includes('tabletop') && asset.tags.includes('monitor')) return 'screens';
   if (/(lamp|paper|handset|bottle|poster|whiteboard|chart)/.test(text)) return 'decor';
   if (/(workstation|computer|printer|laptop|keyboard|mouse|console)/.test(text))
     return 'workstations';

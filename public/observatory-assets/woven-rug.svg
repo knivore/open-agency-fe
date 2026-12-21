@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="192" height="144" viewBox="0 0 64 48" shape-rendering="crispEdges">
+  <title>Woven indigo rug with a diamond border</title>
+  <defs>
+    <pattern id="weave" width="8" height="8" patternUnits="userSpaceOnUse">
+      <path fill="#69677f" d="M0 0h8v8H0z"/>
+      <path fill="#78738a" d="M0 3h1v2H0zm1-1h1v1H1zm1-1h1v1H2zm1-1h2v1H3zm2 1h1v1H5zm1 1h1v1H6zm1 1h1v2H7zM6 5h1v1H6zM5 6h1v1H5zM3 7h2v1H3zM2 6h1v1H2zM1 5h1v1H1z"/>
+    </pattern>
+  </defs>
+  <path fill="url(#weave)" d="M0 0h64v48H0z"/>
+  <path fill="none" stroke="#4e4c69" stroke-width="2" d="M1 1h62v46H1z"/>
+  <path fill="none" stroke="#cda880" d="M2.5 2.5h59v43h-59zM4.5 4.5h55v39h-55z"/>
+  <path fill="#efd3a4" d="M3 3h3v3H3zm55 0h3v3h-3zM3 42h3v3H3zm55 0h3v3h-3z"/>
+</svg>

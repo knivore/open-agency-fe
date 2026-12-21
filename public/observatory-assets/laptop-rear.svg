@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="42" height="36" viewBox="0 0 14 12" shape-rendering="crispEdges">
+  <title>Open silver laptop with the keyboard on the far side</title>
+  <path fill="#3a3a50" d="M1 0h12v4h1v8H0V4h1z"/>
+  <path fill="#c0c9da" d="M2 1h10v3H2zM1 5h12v6H1z"/>
+  <path fill="#696d8a" d="M3 2h8v2H3zM6 1h2v1H6zM1 10h12v1H1z"/>
+  <path fill="#9298b3" d="M4 2h1v1H4zm2 0h1v1H6zm2 0h1v1H8zm2 0h1v1h-1zM5 3h4v1H5zM1 6h12v4H1z"/>
+  <path fill="#f1f3f9" d="M6 7h2v2H6zM1 5h11v1H1z"/>
+  <path fill="#71e1ca" d="M11 10h1v1h-1z"/>
+</svg>

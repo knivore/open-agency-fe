@@ -75,11 +75,36 @@ export function pickObservatoryObjectAdjacentWalkablePoint(
 }
 
 export interface ObservatoryObjectInteraction {
+  seatId?: string;
   point: { x: number; y: number };
   direction: ObservatoryCharacterDirection;
   action: ObservatoryCharacterActionName;
   offsetPx: { x: number; y: number };
   objectId: string;
+}
+
+export function isObservatorySeat(object: ObservatoryObject) {
+  const role = object.runtime?.role;
+  return role === 'workstation-seat' || role === 'meeting-seat' || role === 'visitor-seat';
+}
+
+// Export padding and the height of the backrest make sprite origins unreliable.
+// Navigation, seating and the builder checks all use the same foot contact.
+export function observatorySeatContact(
+  seat: ObservatoryObject,
+  assetsById?: Map<string, ObservatoryAssetDefinition>,
+  tile = 48
+) {
+  const visible = observatoryObjectVisibleBounds(seat, assetsById?.get(seat.assetId), tile);
+  const x = visible.x + visible.width / 2;
+  // The front casters may tuck under the table. Keep the path destination
+  // outside the desk even when the sprite overlaps its top edge.
+  const y = visible.y + visible.height - (seat.render?.seatInsetPx ?? 0);
+  const point = { x: Math.floor(x / tile), y: Math.floor((y - 1) / tile) };
+  return {
+    point,
+    offsetPx: { x: x - (point.x + 0.5) * tile, y: y - (point.y + 0.5) * tile },
+  };
 }
 
 export function resolveObservatoryObjectInteraction(
@@ -113,39 +138,33 @@ export function resolveObservatoryObjectInteraction(
     options.occupiedPoints?.some((other) => isSameGridPoint(point, other)) ||
     isFootPositionOccupied(point, offset, tile, options.occupiedFootPositions);
   const seats = map.objects.filter(
-    (candidate) =>
-      candidate.runtime?.targetObjectId === object.id &&
-      candidate.runtime.role === 'workstation-seat'
+    (candidate) => candidate.runtime?.targetObjectId === object.id && isObservatorySeat(candidate)
   );
+  // Clicking a chair should take that seat first. A busy chair can still fall
+  // back to a free seat at the same table, then to a standing position.
+  const requestedSeat = seats.findIndex((seat) => seat.id === requestedObject.id);
+  if (requestedSeat > 0) seats.unshift(...seats.splice(requestedSeat, 1));
   for (const seat of seats) {
-    const visible = observatoryObjectVisibleBounds(
-      seat,
-      options.assetsById?.get(seat.assetId),
-      tile
-    );
-    const centerX = visible.x + visible.width / 2;
-    const point = {
-      x: Math.floor(centerX / tile),
-      y: Math.floor((visible.y + visible.height - 1) / tile),
-    };
-    const offsetPx = {
-      x: Math.max(-tile / 2, Math.min(tile / 2, centerX - (point.x + 0.5) * tile)),
-      y: Math.max(
-        -tile / 2,
-        Math.min(tile / 2, visible.y + visible.height - (point.y + 0.5) * tile)
-      ),
-    };
+    const { point, offsetPx } = observatorySeatContact(seat, options.assetsById, tile);
     if (
       occupied(point, offsetPx) ||
       !pickWalkableCandidate(map, [point], options.assetsById, options.fromPoint)
     )
       continue;
-    const direction = directionTowardObject(point, bounds);
+    // At either end of a long table the center can be farther away vertically
+    // than horizontally. Side seats face the edge directly beside them.
+    const direction =
+      point.x < bounds.x
+        ? 'right'
+        : point.x >= bounds.x + bounds.width
+          ? 'left'
+          : directionTowardObject(point, bounds);
     return {
+      seatId: seat.id,
       point,
       direction,
-      // The tracked sheet has only left/right sitting poses. A north-facing desk
-      // uses its supported idle pose instead of silently showing a sideways sit.
+      // The tracked sheet only has side sitting poses. Preserve the direction
+      // toward the desk for agents facing up or down.
       action: direction === 'left' || direction === 'right' ? 'sit' : 'idle',
       offsetPx,
       objectId: object.id,
@@ -196,7 +215,8 @@ export function resolveObservatoryGridPath(
   map: ObservatoryMap,
   from: { x: number; y: number },
   to: { x: number; y: number },
-  assetsById?: Map<string, ObservatoryAssetDefinition>
+  assetsById?: Map<string, ObservatoryAssetDefinition>,
+  avoid: Array<{ x: number; y: number }> = []
 ) {
   if (from.x === to.x && from.y === to.y) {
     return [];
@@ -206,6 +226,26 @@ export function resolveObservatoryGridPath(
     return [];
   }
 
+  // Seats are valid destinations, but through traffic should use the aisles.
+  // Keep a fallback for narrow custom layouts or briefly occupied doorways.
+  const reserved = new Set(avoid.map(gridPointKey));
+  for (const seat of map.objects) {
+    if (isObservatorySeat(seat)) {
+      reserved.add(gridPointKey(observatorySeatContact(seat, assetsById).point));
+    }
+  }
+  reserved.delete(gridPointKey(to));
+  const path = findGridPath(map, from, to, assetsById, reserved);
+  return path.length || !reserved.size ? path : findGridPath(map, from, to, assetsById);
+}
+
+function findGridPath(
+  map: ObservatoryMap,
+  from: { x: number; y: number },
+  to: { x: number; y: number },
+  assetsById?: Map<string, ObservatoryAssetDefinition>,
+  reserved?: Set<string>
+) {
   const startKey = gridPointKey(from);
   const targetKey = gridPointKey(to);
   const queue = [from];
@@ -225,7 +265,11 @@ export function resolveObservatoryGridPath(
     for (const neighbor of getGridNeighbors(current)) {
       const neighborKey = gridPointKey(neighbor);
 
-      if (cameFrom.has(neighborKey) || !isObservatoryGridWalkable(map, neighbor, assetsById)) {
+      if (
+        cameFrom.has(neighborKey) ||
+        reserved?.has(neighborKey) ||
+        !isObservatoryGridWalkable(map, neighbor, assetsById)
+      ) {
         continue;
       }
 

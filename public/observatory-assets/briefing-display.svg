@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="144" height="78" viewBox="0 0 48 26" shape-rendering="crispEdges">
+  <title>Video conference display with a webcam and a shared slide</title>
+  <path fill="#36364d" d="M0 2h21V0h6v2h21v23H0z"/>
+  <path fill="#77768a" d="M1 3h46v1H1zm0 20h46v1H1z"/>
+  <path fill="#233857" d="M2 4h44v19H2z"/>
+  <path fill="#90d2c4" d="M23 1h2v1h-2zm19 22h2v1h-2z"/>
+  <path fill="#d4d7db" d="M3 5h27v15H3z"/>
+  <path fill="#566785" d="M5 7h15v1H5zm0 2h9v1H5zm0 9h23v1H5z"/>
+  <path fill="#6892b6" d="M6 15h3v3H6zm5-3h3v6h-3z"/>
+  <path fill="#619e92" d="M16 13h3v5h-3zm5-4h3v9h-3z"/>
+  <path fill="#e3a26a" d="M25 7h3v3h-3z"/>
+  <path fill="#698396" d="M31 5h14v7H31z"/>
+  <path fill="#8b81a8" d="M31 13h14v7H31z"/>
+  <path fill="#353c60" d="M36 6h4v4h-4zm-2 5h8v1h-8zm1 4h6v4h-6z"/>
+  <path fill="#e7b188" d="M36 7h4v2h-1v1h-2V9h-1zm0 9h4v2h-1v1h-2v-1h-1z"/>
+  <path fill="#a5d6c1" d="M35 10h6v1h1v1h-8v-1h1zM20 21h2v1h-2zm3 0h2v1h-2z"/>
+  <path fill="#dc8468" d="M35 19h6v1h-6zM26 21h2v1h-2z"/>
+</svg>

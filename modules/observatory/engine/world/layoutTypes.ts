@@ -77,6 +77,8 @@ export interface ObservatoryObject {
 }
 
 export interface ObservatoryObjectRenderOptions {
+  /** Part of an empty chair tucked under a desk, outside its walkable tile. */
+  seatInsetPx?: number;
   depth?: number;
   offsetPx?: {
     x: number;

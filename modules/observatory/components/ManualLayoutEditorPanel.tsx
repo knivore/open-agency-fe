@@ -60,10 +60,12 @@ import {
   placeOfficeAssembly,
   type OfficePresetId,
   type OfficePresetStyle,
+  type OfficeSeatSide,
 } from '../engine/world/officeAssemblies';
 import type { ObservatoryPlacementRequest } from '../engine/world/placementPreview';
 
 export interface ManualLayoutEditorPanelProps {
+  createDefaultLayout?: () => ObservatoryLayoutDocument;
   draftSaveStatus?: string;
   hasPlacementErrors?: boolean;
   mapId?: string;
@@ -93,6 +95,7 @@ export interface ManualLayoutEditorPanelProps {
 }
 
 export default function ManualLayoutEditorPanel({
+  createDefaultLayout,
   draftSaveStatus,
   hasPlacementErrors = false,
   mapId,
@@ -111,6 +114,7 @@ export default function ManualLayoutEditorPanel({
   const [assetSearch, setAssetSearch] = useState('');
   const [presetId, setPresetId] = useState<OfficePresetId>('desktop');
   const [presetStyle, setPresetStyle] = useState<OfficePresetStyle>('beige');
+  const [seatSide, setSeatSide] = useState<OfficeSeatSide>('above');
   // The builder opens on the default Observatory office, so start the large catalog
   // on office-fit assets while leaving the full 5k+ palette one filter change away.
   const [assetTheme, setAssetTheme] = useState<ObservatoryPaletteThemeId>('office');
@@ -764,6 +768,24 @@ export default function ManualLayoutEditorPanel({
     setSelectedRoomId('');
   };
 
+  const loadDefaultOffice = () => {
+    if (!createDefaultLayout) return;
+    const bundled = createDefaultLayout();
+    // Server saves shadow the bundled file. Stage the current pack in history
+    // without overwriting a custom office or deploying it to Runs.
+    const existing = layoutLibrary.find((entry) => entry.fileId === selectedManagedLayoutId);
+    if (!existing || existing.layout.metadata?.id !== bundled.metadata?.id)
+      setSelectedManagedLayoutId('');
+    setCanvasSelectionFromLoad();
+    setLastResult({
+      changed: true,
+      issues: [],
+      layout: bundled,
+      message: 'Loaded the bundled office on both floors. Undo restores your previous draft.',
+    });
+    startTransition(() => onLayoutChange(bundled));
+  };
+
   const exportLayout = () => {
     const result = exportObservatoryLayoutJson(currentManagedLayout());
 
@@ -861,6 +883,18 @@ export default function ManualLayoutEditorPanel({
               <option value="white">White</option>
             </NativeSelect>
           </label>
+          {presetId !== 'meeting' && (
+            <label className={styles.field}>
+              <span>Chair position</span>
+              <NativeSelect
+                value={seatSide}
+                onChange={(event) => setSeatSide(event.target.value as OfficeSeatSide)}
+              >
+                <option value="above">Above desk · facing down</option>
+                <option value="below">Below desk · facing up</option>
+              </NativeSelect>
+            </label>
+          )}
           <button
             type="button"
             className={styles.button}
@@ -871,6 +905,7 @@ export default function ManualLayoutEditorPanel({
                   kind: 'preset',
                   presetId,
                   style: presetStyle,
+                  seatSide,
                   label: officePresetOptions.find((option) => option.id === presetId)!.label,
                 });
                 return;
@@ -889,7 +924,13 @@ export default function ManualLayoutEditorPanel({
                   const result = placeOfficeAssembly(
                     layout,
                     map.id,
-                    createOfficePreset(presetId, presetStyle, { x, y }, layout.world.grid.tileSize),
+                    createOfficePreset(
+                      presetId,
+                      presetStyle,
+                      { x, y },
+                      layout.world.grid.tileSize,
+                      seatSide
+                    ),
                     selectedRoom.id
                   );
                   if (result.changed) {
@@ -1293,6 +1334,16 @@ export default function ManualLayoutEditorPanel({
               >
                 Load deployed
               </button>
+              {createDefaultLayout ? (
+                <button
+                  className={`${styles.button} ${styles.buttonSecondary}`}
+                  disabled={disabled || busy}
+                  onClick={loadDefaultOffice}
+                  type="button"
+                >
+                  Load bundled office
+                </button>
+              ) : null}
               <button
                 className={`${styles.button} ${styles.buttonDanger}`}
                 disabled={disabled || busy}

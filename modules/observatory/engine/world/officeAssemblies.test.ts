@@ -14,6 +14,7 @@ import {
 } from './officeAssemblies';
 import { getObservatoryFullModuleAssetRegistry } from '../assets/moduleFullAssetRegistry';
 import { observatoryObjectVisibleBounds } from './objectGeometry';
+import { resolveObservatoryObjectInteraction } from '../rendering/agentBehaviorTargets';
 
 function fixture() {
   const layout = cloneObservatoryLayout(published as ObservatoryLayoutDocument);
@@ -31,6 +32,19 @@ function fixture() {
   return layout;
 }
 describe('office assemblies', () => {
+  it('places the four meeting preset seats on distinct accessible tiles outside the tabletop', () => {
+    const map = fixture().world.maps[0];
+    const assets = new Map(getObservatoryFullModuleAssetRegistry().assets.map((a) => [a.id, a]));
+    map.objects = createOfficePreset('meeting', 'white', { x: 4, y: 4 });
+    const seats = map.objects.filter((part) => part.runtime?.role === 'meeting-seat');
+    expect(seats).toHaveLength(4);
+    for (const seat of seats) {
+      const target = resolveObservatoryObjectInteraction(map, seat, { assetsById: assets });
+      expect(target?.point).toEqual(seat.position);
+      expect(target?.direction).toBe(seat.position.x === 3 ? 'right' : 'left');
+      expect(target?.action).toBe('sit');
+    }
+  });
   it('completes a wide desk placed directly from the asset palette', () => {
     const assets = new Map(
       getObservatoryFullModuleAssetRegistry().assets.map((asset) => [asset.id, asset])
@@ -44,6 +58,47 @@ describe('office assemblies', () => {
     expect(parts[1].render?.sourceCrop?.width).toBe(48);
     expect(parts[1].render?.sourceCrop?.height).toBe(57);
     expect(placeOfficeAssembly(fixture(), 'map:level-1', parts, 'room').changed).toBe(true);
+  });
+  it.each([
+    ['modern-office-small-beige-desk-front', 'modern-office-small-beige-tabletop'],
+    ['modern-office-small-tan-desk-front', 'modern-office-small-tan-platform'],
+    ['modern-office-small-gray-desk-front', 'modern-office-small-gray-platform'],
+    ['modern-office-small-white-desk-front', 'modern-office-small-white-platform'],
+    ['modern-office-low-wood-service-counter', 'modern-office-wood-drawer-cabinet-wide'],
+    ['modern-office-small-tan-service-desk', 'small-wood-table-top'],
+  ])('joins either palette piece of %s within one row', (front, top) => {
+    const assets = new Map(getObservatoryFullModuleAssetRegistry().assets.map((a) => [a.id, a]));
+    const prefix = 'furniture:1-modern-office-singles-48x48:';
+    for (const name of [front, top]) {
+      const [base, cap] = createOfficeAssetAssembly(
+        assets.get(prefix + name)!,
+        { x: 4, y: 4 },
+        assets
+      );
+      expect(base.assetId).toBe(prefix + front);
+      expect(cap.assetId).toBe(prefix + top);
+      expect(cap.runtime).toEqual({ role: 'surface-trim', targetObjectId: base.id });
+      expect(cap.blocksMovement).toBe(false);
+      const body = observatoryObjectVisibleBounds(base, assets.get(base.assetId));
+      const edge = observatoryObjectVisibleBounds(cap, assets.get(cap.assetId));
+      expect(edge).toMatchObject({ x: body.x, y: 4 * 48, width: body.width });
+      expect(body.y + body.height).toBe(5 * 48);
+      expect(edge.y + edge.height).toBeLessThanOrEqual(4 * 48 + 27);
+    }
+  });
+  it.each([
+    ['modern-office-corner-white-desk-front', 48],
+    ['modern-office-white-platform-corner', 0],
+  ] as const)('closes the open end of %s', (name, offset) => {
+    const assets = new Map(getObservatoryFullModuleAssetRegistry().assets.map((a) => [a.id, a]));
+    const asset = assets.get('furniture:1-modern-office-singles-48x48:' + name)!;
+    const [, cap] = createOfficeAssetAssembly(asset, { x: 4, y: 4 }, assets);
+    expect(observatoryObjectVisibleBounds(cap, assets.get(cap.assetId))).toEqual({
+      x: 4 * 48 + offset,
+      y: 4 * 48,
+      width: 48,
+      height: 24,
+    });
   });
   it.each([
     ['modern-office-wide-beige-desk-front', 'modern-office-wide-beige-platform-with-drawer'],
@@ -88,11 +143,91 @@ describe('office assemblies', () => {
       const parts = result.layout.world.maps[0].objects;
       const assets = new Map(getObservatoryFullModuleAssetRegistry().assets.map((a) => [a.id, a]));
       const surface = observatoryObjectVisibleBounds(parts[0], assets.get(parts[0].assetId));
+      const seat = parts.find((o) => o.runtime?.role === 'workstation-seat')!;
+      const chair = observatoryObjectVisibleBounds(seat, assets.get(seat.assetId));
+      expect(chair.y + chair.height - seat.render!.seatInsetPx!).toBe(surface.y);
+      expect(chair.x + chair.width / 2).toBe(surface.x + surface.width / 2);
+      expect(
+        resolveObservatoryObjectInteraction(result.layout.world.maps[0], parts[0], {
+          assetsById: assets,
+        })
+      ).toMatchObject({
+        seatId: seat.id,
+        direction: 'down',
+        point: { x: 5, y: 3 },
+      });
       for (const part of parts.filter((o) => o.runtime?.targetObjectId && !o.runtime.role)) {
         const bounds = observatoryObjectVisibleBounds(part, assets.get(part.assetId));
         expect(bounds.y + bounds.height).toBeLessThanOrEqual(surface.y + 39);
       }
     }
+  });
+  it.each(['desktop', 'dual', 'lab', 'laptop'] as const)(
+    'faces the screen toward the lower chair for %s',
+    (id) => {
+      const layout = fixture();
+      const assets = new Map(getObservatoryFullModuleAssetRegistry().assets.map((a) => [a.id, a]));
+      const parts = createOfficePreset(id, 'white', { x: 4, y: 4 }, 48, 'below');
+      const result = placeOfficeAssembly(layout, layout.world.maps[0].id, parts, 'room');
+      expect(result.changed).toBe(true);
+      const map = result.layout.world.maps[0];
+      const seat = map.objects.find((o) => o.runtime?.role === 'workstation-seat')!;
+      expect(assets.get(seat.assetId)?.tags).toContain('north-facing');
+      expect(
+        map.objects.some((o) =>
+          /blue-screen-monitor|tower-terminal-front|dual-monitor-workstation-wide/.test(o.assetId)
+        )
+      ).toBe(true);
+      const chair = observatoryObjectVisibleBounds(seat, assets.get(seat.assetId));
+      const surface = observatoryObjectVisibleBounds(
+        map.objects[0],
+        assets.get(map.objects[0].assetId)
+      );
+      expect(chair.y - surface.y - surface.height).toBe(3);
+      expect(chair.x + chair.width / 2).toBe(surface.x + surface.width / 2);
+      expect(
+        resolveObservatoryObjectInteraction(map, map.objects[0], { assetsById: assets })
+      ).toMatchObject({
+        seatId: seat.id,
+        direction: 'up',
+        point: { x: 5, y: 6 },
+      });
+    }
+  );
+  it('reserves a clear approach for the chair above a new desk', () => {
+    const layout = fixture();
+    const map = layout.world.maps[0];
+    const place = (y: number) =>
+      placeOfficeAssembly(
+        layout,
+        map.id,
+        createOfficePreset('desktop', 'white', { x: 4, y }),
+        'room'
+      );
+    expect(place(2).changed).toBe(false);
+    expect(place(3).changed).toBe(true);
+    map.objects.push({
+      id: 'cabinet',
+      assetId: 'decor:reference-bookcase',
+      blocksMovement: true,
+      position: { x: 5, y: 3 },
+      size: { width: 2, height: 1 },
+      roomId: 'room',
+    });
+    expect(place(4).changed).toBe(false);
+  });
+
+  it('rejects a workstation if only the lower chair would cross the room wall', () => {
+    const layout = fixture();
+    const place = (y: number) =>
+      placeOfficeAssembly(
+        layout,
+        layout.world.maps[0].id,
+        createOfficePreset('desktop', 'white', { x: 4, y }, 48, 'below'),
+        'room'
+      );
+    expect(place(12).changed).toBe(true);
+    expect(place(13).changed).toBe(false);
   });
   it('moves all linked parts atomically and rolls back an invalid move', () => {
     const layout = fixture();

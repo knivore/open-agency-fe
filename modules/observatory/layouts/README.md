@@ -22,7 +22,7 @@ complete objects or their orientation, and a collision check alone does not esta
 | ----------------------- | ------------------------------------------------------------------------------------------------------------- | ----------------------------- |
 | Reception               | Warm floor and brick; intake counter, visitor chair, complete side table, tall plant and notices              | 1 work point + 1 visitor seat |
 | Common Work Area        | Beige and white rows of three desks, with matched chairs, varied computers, lamps, papers and drinks          | 6 work points                 |
-| Executive Work Room     | White corner desk with angled monitor and task lamp; companion laptop desk and white storage                  | 2 work points                 |
+| Executive Work Room     | White desk with monitor and task lamp, laptop desk, consultation table and bookcase                          | 2 work points                 |
 | Runtime Lab             | Blue finish, dual-monitor engineering desk, gray console, dark server racks and runtime displays              | 2 work points                 |
 | Pantry / Level 2 Pantry | Coffee machine, microwave and sink on one kitchenette; two-door fridge, water dispenser and dining set         | 2 dining seats each           |
 | Planning Lounge         | Warm tan floor, orange chairs, long wood table, wood sideboard, review papers and planning board              | 4 planning seats              |
@@ -32,8 +32,7 @@ complete objects or their orientation, and a collision check alone does not esta
 | Corridors               | Consistent neutral floor and clear circulation; second-floor rooms have openings onto the corridor            | No floor furniture            |
 
 Variety follows room purpose and desk groups. All 20 work points remain available. Small surface details reference
-their parent through `runtime.targetObjectId`, so they are associated with the furniture they belong to. The executive
-corner desk puts its monitor and keyboard on the lower horizontal surface, with its chair one row farther south.
+their parent through `runtime.targetObjectId`. Ten workstations have chairs above the desk and ten have chairs below it.
 Floor choices were checked on the rendered canvas: some legacy palette labels do not accurately describe the tile color.
 
 ### Sprite pairing and placement
@@ -43,12 +42,13 @@ Floor choices were checked on the rendered canvas: some legacy palette labels do
   sprite therefore aligns to `position`, while `size` reserves its usable grid footprint. Linked `surface-trim`
   parts may crop a smaller region within those alpha bounds to complete a matching desktop apron. Agent collision handling
   uses that explicit footprint for cropped objects and retains source-canvas collision offsets for older objects.
-- A wide desk front pairs with `blue-screen-monitor-front` and `low-keyboard-dark`, or with `compact-gray-laptop`.
-  `dual-monitor-workstation-wide` already contains a keyboard and peripherals; adding another keyboard duplicates them.
-  Equipment and chairs reference their surface through `runtime.targetObjectId`; work points use `runtime.role: workstation`.
-- North-facing chairs use the `office-chair-front` export below the desk; its artwork shows the outside of the
-  backrest. The legacy `back` export faces away from a desk placed above it. Planning seats use `chair-side-right`
-  on the left and `chair-side-left` on the right, with their seat cushions aligned to the tabletop.
+- The original rear-view monitor, laptop and dual-monitor SVGs face the chair. Only the single monitor
+  needs a separate keyboard. Equipment and chairs reference their surface through `runtime.targetObjectId`.
+  Work points use `runtime.role: workstation`.
+- South-facing chairs sit above their desks and north-facing chairs sit below. The builder checks the contact tile against direction tags.
+  Planning seats use `chair-side-right` on the left and `chair-side-left` on the right.
+- Small tables and service counters use a linked cap to close the top edge while leaving the legs visible.
+  Corner desks have a cap only on the raised arm. See the [assembly guide](../assets/furnitures/OFFICE_ASSEMBLY_GUIDE.md).
 - Wide desk fronts are complementary pieces, rather than finished desktops. `completeOfficeDeskFront` attaches
   the matching right apron and leg. Presets and the bundled layout use the same pairing and keep it in the editable setup.
 - `wide-beige-platform-with-drawer` is a table surface, not a sofa. Several `runtime-server-tower` variants look like
@@ -116,9 +116,9 @@ runtime events run only when requested, so demo room assignments cannot claim id
 Workstation interactions resolve small props back to their parent surface, prefer a reachable linked
 chair, avoid occupied destination tiles and overlapping visible foot positions, and face the desk.
 Fallback approaches share an edge with the surface so agents do not interact from a diagonal corner.
-The tracked character sheet has no north/south
-sitting poses, so north-facing workstations use the supported idle pose instead of a sideways sit.
-Character feet are anchored to their navigation tile; resting offsets align the sprite to its chair.
+The character sheet has seated poses for side views. At a desk the renderer crops
+the up or down idle frame to the head and shoulders and slides the chair toward the desk.
+The render offset resets when the agent leaves. Routing and reservations use the original contact tile.
 Unreachable interaction points return no target. Room changes cannot retain a target from another room.
 
 Regression checks cover every room pair on both floors, all 142 room-to-workstation routes, chair

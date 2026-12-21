@@ -444,11 +444,58 @@ function observedWallSheetPositions() {
   return positions;
 }
 
+function officeDecor(
+  name: string,
+  label: string,
+  width: number,
+  height: number,
+  ...tags: string[]
+): ObservatoryAssetDefinition {
+  return {
+    id: `decor:${name}`,
+    category: 'decor',
+    label,
+    source: { kind: 'image', uri: `/observatory-assets/${name}.svg` },
+    width,
+    height,
+    anchor: { x: 0, y: 0 },
+    semanticId: `decor:office:${name}`,
+    tags: ['open-agency', 'open-asset', ...tags],
+  };
+}
+
 export const observatoryModuleAssetRegistry: ObservatoryAssetRegistry = {
   registryVersion: OBSERVATORY_ASSET_REGISTRY_VERSION,
-  assetPackVersion: 'observatory-office-pack-v3',
+  assetPackVersion: 'observatory-office-pack-v6',
   assets: buildRuntimeCuratedAssets([
     ...observatoryRuntimeFurnitureAssets,
+    officeDecor('reading-sofa', 'Two-seat reading sofa', 96, 72, 'seating', 'low-fixture'),
+    officeDecor('reference-bookcase', 'Reference bookcase', 96, 96, 'storage', 'low-fixture'),
+    officeDecor('project-board', 'Project board', 144, 78, 'planning', 'wall-display'),
+    officeDecor('briefing-display', 'Video conference display', 144, 78, 'screen', 'wall-display'),
+    officeDecor('tea-service', 'Tea tray with two mugs', 42, 24, 'kitchen', 'tabletop'),
+    officeDecor(
+      'chair-rear',
+      'Graphite office chair facing up',
+      48,
+      60,
+      'seating',
+      'chair',
+      'north-facing'
+    ),
+    officeDecor('monitor-rear', 'Monitor facing up', 48, 27, 'monitor', 'tabletop', 'north-facing'),
+    officeDecor('laptop-rear', 'Laptop facing up', 42, 36, 'laptop', 'tabletop', 'north-facing'),
+    officeDecor(
+      'dual-monitor-rear',
+      'Dual monitors facing up with keyboard',
+      84,
+      36,
+      'monitor',
+      'tabletop',
+      'north-facing'
+    ),
+    officeDecor('woven-rug', 'Woven indigo rug', 192, 144, 'floor-covering'),
+    officeDecor('threshold-mat', 'Teal entry mat', 96, 48, 'floor-covering'),
     {
       id: 'decor:thinking-emote',
       category: 'decor',

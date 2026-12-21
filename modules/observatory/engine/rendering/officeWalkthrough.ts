@@ -3,6 +3,7 @@ import type { ObservatoryMap } from '../world/layoutTypes';
 import {
   pickObservatoryRoomRoamPoint,
   resolveObservatoryObjectInteraction,
+  type ObservatoryObjectInteraction,
 } from './agentBehaviorTargets';
 
 export interface OfficeWalkthroughProgress {
@@ -13,33 +14,49 @@ export interface OfficeWalkthroughProgress {
   agentId: string;
   point?: { x: number; y: number };
 }
+interface OfficeWalkthroughStop {
+  roomId: string;
+  objectId?: string;
+  label: string;
+}
+
+const walkthroughFixtures = new Map([
+  ['planning-surface', 'meeting table'],
+  ['break-table', 'break table'],
+  ['pantry-counter', 'coffee counter'],
+  ['visitor-desk', 'visitor sign-in'],
+  ['server-rack', 'server rack'],
+  ['repair-bench', 'repair bench'],
+  ['presentation', 'presentation display'],
+  ['project-board', 'project board'],
+]);
+
 export function createOfficeWalkthroughStops(map: ObservatoryMap) {
-  return map.rooms.flatMap((room) => {
-    const stations = map.objects.filter(
-      (object) => object.roomId === room.id && object.runtime?.role === 'workstation'
-    );
-    if (stations.length)
-      return stations.map((object, index) => ({
-        roomId: room.id,
-        objectId: object.id as string | undefined,
-        label: `${room.name} · workstation ${index + 1}`,
-      }));
-    const surface = map.objects.find(
-      (object) => object.roomId === room.id && object.runtime?.role === 'planning-surface'
-    );
-    return [{ roomId: room.id, objectId: surface?.id, label: room.name }];
+  return map.rooms.flatMap<OfficeWalkthroughStop>((room) => {
+    let station = 0;
+    const stops = map.objects.flatMap((object) => {
+      if (object.roomId !== room.id) return [];
+      const role = object.runtime?.role ?? '';
+      const fixture =
+        role === 'workstation' ? `workstation ${++station}` : walkthroughFixtures.get(role);
+      return fixture
+        ? [{ roomId: room.id, objectId: object.id, label: `${room.name} · ${fixture}` }]
+        : [];
+    });
+    // Corridors still get a waypoint even when they contain only floor markings.
+    return stops.length ? stops : [{ roomId: room.id, objectId: undefined, label: room.name }];
   });
 }
 
 export function resolveOfficeWalkthroughStop(
   map: ObservatoryMap,
-  stop: ReturnType<typeof createOfficeWalkthroughStops>[number],
+  stop: OfficeWalkthroughStop,
   from: { x: number; y: number },
   assets: Map<string, ObservatoryAssetDefinition>,
   tileSize: number,
   occupiedPoints: Array<{ x: number; y: number }> = [],
   occupiedFootPositions: Array<{ x: number; y: number }> = []
-) {
+): ObservatoryObjectInteraction | null {
   const object = map.objects.find((candidate) => candidate.id === stop.objectId);
   if (object)
     return resolveObservatoryObjectInteraction(map, object, {

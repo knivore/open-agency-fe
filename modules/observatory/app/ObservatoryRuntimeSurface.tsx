@@ -1,6 +1,7 @@
 'use client';
 
 import { inspectObservatoryMap } from '../engine/world/layoutInspection';
+import { observatoryLayoutContentKey } from '../engine/world/layoutContentKey';
 import {
   OBSERVATORY_DRAFT_LAYOUT_STORAGE_KEY,
   writeObservatoryLayoutToStorage,
@@ -249,6 +250,7 @@ export default function ObservatoryRuntimeSurface({
   const [sampleEventCursor, setSampleEventCursor] = useState(0);
   const [layoutHydrated, setLayoutHydrated] = useState(false);
   const [draftSaveStatus, setDraftSaveStatus] = useState('Loading draft…');
+  const [newerDeployment, setNewerDeployment] = useState<ObservatoryLayoutDocument | null>(null);
   const [showWalkability, setShowWalkability] = useState(false);
   const [inspectorTarget, setInspectorTarget] = useState<HTMLDivElement | null>(null);
   const [editWholeSetup, setEditWholeSetup] = useState(true);
@@ -425,7 +427,8 @@ export default function ObservatoryRuntimeSurface({
         pendingPlacement.presetId,
         pendingPlacement.style,
         placementPoint,
-        layout.world.grid.tileSize
+        layout.world.grid.tileSize,
+        pendingPlacement.seatSide
       );
     const asset = registryAssetsById.get(pendingPlacement.assetId);
     return asset
@@ -598,6 +601,16 @@ export default function ObservatoryRuntimeSurface({
         }
       }
       if (controller.signal.aborted) return;
+      // The auto-saved copy can outlive several deployments. A version alone
+      // cannot prove the copy is untouched, so keep it available through Undo.
+      if (
+        draft?.layout &&
+        draft.layout.world.id === deployed.world.id &&
+        (draft.layout.metadata?.version ?? 0) < (deployed.metadata?.version ?? 0) &&
+        observatoryLayoutContentKey(draft.layout) !== observatoryLayoutContentKey(deployed)
+      ) {
+        setNewerDeployment(deployed);
+      }
       replaceLayout(cloneObservatoryLayout(draft?.layout ?? deployed));
       setViewerLayoutIssues(issues);
       setViewerLayoutStatus('ready');
@@ -720,6 +733,8 @@ export default function ObservatoryRuntimeSurface({
 
   const updateLayout = (nextLayout: ObservatoryLayoutDocument) => {
     setLayout(cloneObservatoryLayout(nextLayout));
+    setPendingPlacement(null);
+    setPlacementPoint(null);
     setCanvasSelection(null);
     setCanvasWallEditRoom(null);
     setCanvasWallEditEnabled(false);
@@ -775,7 +790,8 @@ export default function ObservatoryRuntimeSurface({
               pendingPlacement.presetId,
               pendingPlacement.style,
               point,
-              layout.world.grid.tileSize
+              layout.world.grid.tileSize,
+              pendingPlacement.seatSide
             )
           : (() => {
               const asset = registryAssetsById.get(pendingPlacement.assetId);
@@ -1590,6 +1606,17 @@ export default function ObservatoryRuntimeSurface({
             Show walkable tiles
           </label>
           <span role="status">{draftSaveStatus}</span>
+          {newerDeployment &&
+          layout?.world.id === newerDeployment.world.id &&
+          (layout?.metadata?.version ?? 0) < (newerDeployment.metadata?.version ?? 0) ? (
+            <button
+              className={styles.button}
+              type="button"
+              onClick={() => updateLayout(newerDeployment)}
+            >
+              Load newer deployment · v{newerDeployment.metadata?.version}
+            </button>
+          ) : null}
           <button
             className={styles.button}
             type="button"
@@ -2021,11 +2048,11 @@ export default function ObservatoryRuntimeSurface({
               >
                 <summary>Layout checks · {layoutInspection.issues.length} alerts</summary>
                 <p>
-                  {layoutInspection.workstations} workstations · {layoutInspection.seats} seats ·{' '}
-                  {layoutInspection.reachableWorkstations} reachable
+                  {layoutInspection.reachableWorkstations} of {layoutInspection.workstations}{' '}
+                  workstations reachable · {layoutInspection.seats} chairs
                 </p>
                 {layoutInspection.issues.length === 0 ? (
-                  <p>No overlaps, blocked entrances, or unreachable workstations.</p>
+                  <p>Entrances are clear and all workstations and chairs are reachable.</p>
                 ) : (
                   layoutInspection.issues.map((issue, index) => (
                     <button
@@ -2060,6 +2087,7 @@ export default function ObservatoryRuntimeSurface({
             <div ref={setInspectorTarget} className={styles.inspectorHost} />
             {
               <ManualLayoutEditorPanel
+                createDefaultLayout={createRepoPublishedLayout}
                 disabled={paused || !layoutHydrated}
                 draftSaveStatus={draftSaveStatus}
                 hasPlacementErrors={Boolean(
@@ -2098,6 +2126,7 @@ export default function ObservatoryRuntimeSurface({
                 onOpenAssetPack={() => setAssetPackOpen(true)}
                 onLayoutChange={updateLayout}
                 onPublishedLayout={(publishedLayout) => {
+                  setNewerDeployment(null);
                   setLayout(cloneObservatoryLayout(publishedLayout));
                 }}
               />
@@ -3520,9 +3549,6 @@ const runtimeAgentAssetIds = [
 ];
 const reviewedFurnitureAssetIds = {
   agentLaptop: 'furniture:1-modern-office-singles-48x48:compact-gray-laptop',
-  executionChair: 'furniture:1-modern-office-singles-48x48:modern-office-gray-office-chair-front',
-  executionComputer:
-    'furniture:1-modern-office-singles-48x48:modern-office-compact-computer-terminal',
   planningWhiteboard: 'furniture:1-modern-office-singles-48x48:planning-whiteboard-chart',
   workstation: 'furniture:1-modern-office-singles-48x48:server-workbench-with-tools',
 } as const;
@@ -3962,16 +3988,20 @@ function applyRuntimeAgentsToLayout(
   const workflowRooms = assignWorkflowRooms(map, runtimeRuns);
   const agentCountsByWorkflowId = countAgentsByWorkflowId(agentsForLayout, runtimeRuns);
   const assignedAgentCounts = new Map<string, number>();
+  const occupiedDeskIds = new Set<string>();
   const assetsById = new Map(
     getObservatoryModuleAssetRegistry().assets.map((asset) => [asset.id, asset])
   );
 
+  // Reuse furnished floors. Deciding before adding the first temporary desk
+  // keeps later workflows on an empty overflow floor eligible for their own.
+  const needsFurniture = !map.objects.some((object) => object.runtime?.role === 'workstation');
   for (const [workflowId, room] of workflowRooms) {
     const context = runtimeContexts.find(
       (candidate) => (candidate.run.workflowId ?? `workflow:${candidate.run.id}`) === workflowId
     );
     attachWorkflowRoomRuntime(room, workflowId, context);
-    if (runtimeObjectOverlays) {
+    if (runtimeObjectOverlays && needsFurniture) {
       const requiredWorkstations = Math.max(1, agentCountsByWorkflowId.get(workflowId) ?? 1);
       ensureWorkflowRoomObjects(map, room, workflowId, requiredWorkstations, context);
     }
@@ -3988,7 +4018,14 @@ function applyRuntimeAgentsToLayout(
       const workflowAgentIndex = assignedAgentCounts.get(workflowId) ?? 0;
       assignedAgentCounts.set(workflowId, workflowAgentIndex + 1);
       const behavior = mapRunToAgentBehavior(runtimeRun);
-      const targetObject = findWorkflowTargetObject(map, workflowId, behavior, workflowAgentIndex);
+      const targetObject = findWorkflowTargetObject(
+        map,
+        workflowId,
+        behavior,
+        workflowAgentIndex,
+        occupiedDeskIds
+      );
+      if (targetObject?.runtime?.role === 'workstation') occupiedDeskIds.add(targetObject.id);
       const fallbackPoint = deriveRuntimeAgentPosition(workflowRoom, workflowAgentIndex);
       const targetPoint = targetObject
         ? (pickObjectAdjacentWalkablePoint(
@@ -4005,6 +4042,7 @@ function applyRuntimeAgentsToLayout(
         : targetPoint;
       const dynamicLaptopObject =
         runtimeObjectOverlays &&
+        !targetObject &&
         isWorkingBehavior(behavior) &&
         !isTerminalRunStatus(runtimeRun.status)
           ? ensureAgentLaptopObject(
@@ -4363,55 +4401,38 @@ function ensureWorkflowRoomObjects(
       continue;
     }
 
-    map.objects.push({
-      assetId: reviewedFurnitureAssetIds.executionComputer,
-      blocksMovement: true,
-      id: workstationId,
-      position: workstationPosition,
-      roomId: room.id,
-      runtime: {
-        behavior: 'executing',
-        description: `Execution workstation ${index + 1} for workflow ${workflowId}.`,
-        logs: createWorkflowLogPreview(runtimeContext),
-        recentEvents: createWorkflowEventPreview(runtimeContext),
-        runId: runtimeContext?.run.id,
-        workflowId,
-      },
-      size: { width: 2, height: 3 },
-    });
-
-    const chairId = `object:workflow-chair-${objectPrefix}-${index + 1}`;
-    const chairPosition = clampPointToRoom(
-      room,
-      {
-        x: workstationPosition.x,
-        y: workstationPosition.y + 3,
-      },
-      { width: 1, height: 1 }
-    );
-
-    if (!map.objects.some((object) => object.id === chairId)) {
-      map.objects.push({
-        assetId: reviewedFurnitureAssetIds.executionChair,
-        blocksMovement: false,
-        id: chairId,
-        position: chairPosition,
-        render: {
-          depth: 24,
-        },
+    // In an overflow room, reserve the same three rows as the builder preset.
+    // The first row holds the chair, followed by the desk and its apron.
+    const parts = createOfficePreset('laptop', 'white', {
+      x: workstationPosition.x,
+      y: workstationPosition.y + 1,
+    }).map((part, partIndex) => {
+      const seat = part.runtime?.role === 'workstation-seat';
+      const id = seat
+        ? `object:workflow-chair-${objectPrefix}-${index + 1}`
+        : partIndex === 0
+          ? workstationId
+          : `${workstationId}:part-${partIndex}`;
+      return {
+        ...part,
+        id,
         roomId: room.id,
         runtime: {
-          behavior: 'ambient',
-          description: `Seat for workstation ${index + 1} on workflow ${workflowId}.`,
-          logs: createWorkflowLogPreview(runtimeContext),
-          recentEvents: createWorkflowEventPreview(runtimeContext),
+          ...part.runtime,
+          ...(partIndex
+            ? { targetObjectId: workstationId }
+            : {
+                behavior: 'executing' as const,
+                description: `Execution workstation ${index + 1} for workflow ${workflowId}.`,
+                logs: createWorkflowLogPreview(runtimeContext),
+                recentEvents: createWorkflowEventPreview(runtimeContext),
+              }),
           runId: runtimeContext?.run.id,
-          targetObjectId: workstationId,
           workflowId,
         },
-        size: { width: 1, height: 1 },
-      });
-    }
+      };
+    });
+    if (!assemblyPlacementIssue(map, parts)) map.objects.push(...parts);
   }
 }
 
@@ -4438,7 +4459,8 @@ function findWorkflowTargetObject(
   behavior: NonNullable<
     ObservatoryLayoutDocument['world']['maps'][number]['agents'][number]['runtime']
   >['behavior'],
-  agentIndex: number
+  agentIndex: number,
+  occupiedDeskIds: ReadonlySet<string>
 ) {
   const desiredRoles =
     behavior === 'approval' || behavior === 'planning'
@@ -4446,6 +4468,20 @@ function findWorkflowTargetObject(
       : new Set<ObservatoryFurnitureBehaviorRole>(['computer', 'runtime']);
   const targetBehavior =
     behavior === 'approval' || behavior === 'planning' ? 'planning' : 'executing';
+  // Allocate the desk once, even if its monitor and keyboard both match.
+  if (targetBehavior === 'executing') {
+    const desks = map.objects.filter((object) => object.runtime?.role === 'workstation');
+    const assigned = desks.filter(
+      (desk) =>
+        desk.runtime?.workflowId === workflowId ||
+        map.rooms.some((room) => room.id === desk.roomId && room.runtime?.workflowId === workflowId)
+    );
+    // Agents in a second workflow can have the same per-workflow index.
+    // Exhaust unclaimed desks on the floor before sharing a target.
+    const available = (desk: (typeof desks)[number]) => !occupiedDeskIds.has(desk.id);
+    if (desks.length)
+      return assigned.find(available) ?? desks.find(available) ?? desks[agentIndex % desks.length];
+  }
   const objects = map.objects
     .filter((object) => {
       if (object.runtime?.workflowId === workflowId && object.runtime.behavior === targetBehavior) {
@@ -4652,7 +4688,14 @@ function createAmbientAgentVisualStates(
     return [];
   }
 
-  const movingAgentIndex = tick % map.agents.length;
+  // Only idle agents take roaming turns. On the collaboration floor the
+  // other three agents are assigned to workflows and never consume a turn.
+  const roamers = map.agents.filter(
+    (agent) => !agent.runtime?.behavior || agent.runtime.behavior === 'ambient'
+  );
+  const turns = Math.max(roamers.length, 1);
+  const movingAgent = roamers[tick % turns];
+  const round = Math.floor(tick / turns);
   const socialPlan = updateAmbientSocialState(map, tick, socialState);
 
   return map.agents.map((agent, index) => {
@@ -4665,12 +4708,14 @@ function createAmbientAgentVisualStates(
     const socialParticipant = socialPlan?.participantIds.has(agent.id) ?? false;
     const targetRoom = socialParticipant
       ? map.rooms.find((room) => room.id === socialPlan?.roomId)
-      : pickAgentAmbientRoom(map, agent, tick + index);
+      : pickAgentAmbientRoom(map, agent, round);
     const behavior = socialParticipant
       ? 'pause'
-      : pickAmbientBehaviorKind(agent.id, tick + index, Boolean(targetRoom));
+      : movingAgent === agent && targetRoom && round % 3 === 0
+        ? 'object'
+        : pickAmbientBehaviorKind(agent.id, tick + index, Boolean(targetRoom));
     const shouldMove =
-      (socialParticipant || (index === movingAgentIndex && shouldAmbientBehaviorMove(behavior))) &&
+      (socialParticipant || (agent === movingAgent && shouldAmbientBehaviorMove(behavior))) &&
       Boolean(targetRoom);
     const interactionObject =
       targetRoom && behavior === 'object'
@@ -5016,14 +5061,12 @@ function pickAgentAmbientRoom(
     ? map.rooms.find((candidate) => candidate.id === agent.roomId)
     : undefined;
   const ambientRooms = map.rooms.filter((room) => !room.runtime?.workflowId);
-
-  if (currentRoom && !currentRoom.runtime?.workflowId && seed % 4 !== 0) {
-    return currentRoom;
-  }
-
-  return (
-    ambientRooms[(hashString(`${agent.id}:${seed}`) + seed) % ambientRooms.length] ?? currentRoom
-  );
+  if (!ambientRooms.length) return currentRoom;
+  // Advance by turn, not by the agent's absolute tick. Otherwise an even
+  // number of agents and rooms can permanently pin an agent to the pantry.
+  const start = currentRoom ? ambientRooms.indexOf(currentRoom) : -1;
+  const offset = start >= 0 ? start + 1 : hashString(agent.id);
+  return ambientRooms[(offset + seed) % ambientRooms.length];
 }
 
 function pickAmbientBehaviorKind(
@@ -5793,7 +5836,7 @@ function pickInteractionAction(
 function classifyObjectBehaviorRole(assetId: string): ObservatoryFurnitureBehaviorRole {
   const normalized = assetId.toLowerCase();
 
-  if (/(coffee|water|pantry|bottle|fridge|kitchen)/.test(normalized)) {
+  if (/(coffee|water|pantry|bottle|fridge|kitchen|tea-service)/.test(normalized)) {
     return 'pantry';
   }
 
@@ -5806,7 +5849,9 @@ function classifyObjectBehaviorRole(assetId: string): ObservatoryFurnitureBehavi
   }
 
   if (
-    /(runtime-screens|screen|monitor|workstation|computer|laptop|keyboard|mouse)/.test(normalized)
+    /(runtime-screens|briefing-display|screen|monitor|workstation|computer|laptop|keyboard|mouse)/.test(
+      normalized
+    )
   ) {
     return 'computer';
   }
@@ -5891,7 +5936,7 @@ function classifyAmbientInteractionKind(
     return 'chair';
   }
 
-  if (/(whiteboard|chalkboard|planning|bulletin|chart|wall-map)/.test(text)) {
+  if (/(whiteboard|chalkboard|planning|bulletin|chart|wall-map|project-board)/.test(text)) {
     return 'whiteboard';
   }
 
@@ -5915,7 +5960,7 @@ function classifyAmbientInteractionKind(
     return 'server';
   }
 
-  if (/(tv|television|projector|wall-monitor|screen|dashboard)/.test(text)) {
+  if (/(tv|television|projector|wall-monitor|screen|dashboard|briefing-display)/.test(text)) {
     return 'tv';
   }
 

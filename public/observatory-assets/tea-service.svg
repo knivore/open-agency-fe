@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="42" height="24" viewBox="0 0 14 8" shape-rendering="crispEdges">
+  <title>Two mugs and a biscuit on a wooden tray</title>
+  <path fill="#433a4e" d="M0 2h14v6H0z"/>
+  <path fill="#b88163" d="M1 3h12v4H1z"/>
+  <path fill="#f6e8cc" d="M2 1h4v5H2zM1 2h1v2H1z"/>
+  <path fill="#97d5c0" d="M8 0h4v5H8zm4 1h1v2h-1z"/>
+  <path fill="#69473c" d="M3 1h2v1H3zm6-1h2v1H9z"/>
+  <path fill="#f6c673" d="M7 5h2v2H7z"/>
+</svg>

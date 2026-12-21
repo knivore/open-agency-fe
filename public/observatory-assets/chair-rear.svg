@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="48" height="60" viewBox="0 0 16 20" shape-rendering="crispEdges">
+  <title>Graphite office chair facing away, with an adjustable backrest</title>
+  <path fill="#3a3a50" opacity=".24" d="M1 15h14v4H1z"/>
+  <path fill="#3a3a50" d="M3 0h10v1h1v3h2v7h-2v3h-1v2h-3v1h4v3h-3v-2H9v2H7v-2H5v2H2v-3h4v-1H3v-2H2v-3H0V4h2V1h1z"/>
+  <path fill="#565972" d="M3 1h10v5H3zM1 5h2v5H1zm12 0h2v5h-2zM7 15h2v3H7zM3 17h3v1H3zm7 0h3v1h-3z"/>
+  <path fill="#797d98" d="M4 1h8v1H4zM1 5h1v4H1zm13 0h1v4h-1z"/>
+  <path fill="#3a3a50" d="M3 4h10v1h1v9H2V5h1z"/>
+  <path fill="#686b88" d="M4 5h8v1h1v7h-1v1H4v-1H3V6h1z"/>
+  <path fill="#8588a5" d="M4 5h8v1H4zM3 6h1v2H3zm9 0h1v2h-1z"/>
+  <path fill="#565972" d="M4 8h8v4h-1v1H5v-1H4z"/>
+  <path fill="#46465e" d="M4 11h8v1H4zm2 1h4v3H6z"/>
+  <path fill="#3a3a50" d="M6 10h4v2H6zm1 2h2v3H7z"/>
+  <path fill="#9298b3" d="M7 10h2v1H7zm0 3h1v2H7z"/>
+</svg>

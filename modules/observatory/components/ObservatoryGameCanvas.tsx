@@ -814,52 +814,54 @@ export default function ObservatoryGameCanvas({
         ) : null}
         {placementPreview && cameraView ? (
           <div className={styles.placementLayer} aria-hidden="true">
-            {placementPreview.objects.map((object) => {
-              const asset = getObservatoryFullModuleAssetRegistry().assets.find(
-                (candidate) => candidate.id === object.assetId
-              );
-              if (!asset) return null;
-              const bounds = observatoryObjectVisibleBounds(
-                object,
-                asset,
-                layout?.world.grid.tileSize
-              );
-              const source = observatoryAssetSourceSize(asset);
-              const size = object.render?.sizePx ?? source;
-              const crop = object.render?.sourceCrop;
-              return (
-                <div
-                  key={object.id}
-                  style={{
-                    position: 'absolute',
-                    left: (bounds.x - (cameraView.viewX ?? cameraView.scrollX)) * cameraView.zoom,
-                    top: (bounds.y - (cameraView.viewY ?? cameraView.scrollY)) * cameraView.zoom,
-                    width: bounds.width * cameraView.zoom,
-                    height: bounds.height * cameraView.zoom,
-                    overflow: 'hidden',
-                    outline: `2px solid ${placementPreview.valid ? '#16a34a' : '#dc2626'}`,
-                    background: placementPreview.valid ? '#22c55e22' : '#ef444433',
-                    opacity: 0.75,
-                  }}
-                >
-                  {/* Native crops are previewed with the same source scale as Phaser. */}
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img
-                    alt=""
-                    src={asset.source.uri}
-                    draggable={false}
+            {[...placementPreview.objects]
+              .sort((a, b) => (a.render?.depth ?? 18) - (b.render?.depth ?? 18))
+              .map((object) => {
+                const asset = getObservatoryFullModuleAssetRegistry().assets.find(
+                  (candidate) => candidate.id === object.assetId
+                );
+                if (!asset) return null;
+                const bounds = observatoryObjectVisibleBounds(
+                  object,
+                  asset,
+                  layout?.world.grid.tileSize
+                );
+                const source = observatoryAssetSourceSize(asset);
+                const size = object.render?.sizePx ?? source;
+                const crop = object.render?.sourceCrop;
+                return (
+                  <div
+                    key={object.id}
                     style={{
                       position: 'absolute',
-                      maxWidth: 'none',
-                      width: size.width * cameraView.zoom,
-                      height: size.height * cameraView.zoom,
-                      left: ((-(crop?.x ?? 0) * size.width) / source.width) * cameraView.zoom,
-                      top: ((-(crop?.y ?? 0) * size.height) / source.height) * cameraView.zoom,
+                      left: (bounds.x - (cameraView.viewX ?? cameraView.scrollX)) * cameraView.zoom,
+                      top: (bounds.y - (cameraView.viewY ?? cameraView.scrollY)) * cameraView.zoom,
+                      width: bounds.width * cameraView.zoom,
+                      height: bounds.height * cameraView.zoom,
+                      overflow: 'hidden',
+                      outline: `2px solid ${placementPreview.valid ? '#16a34a' : '#dc2626'}`,
+                      background: placementPreview.valid ? '#22c55e22' : '#ef444433',
+                      opacity: 0.75,
                     }}
-                  />
-                </div>
-              );
-            })}
+                  >
+                    {/* Native crops are previewed with the same source scale as Phaser. */}
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img
+                      alt=""
+                      src={asset.source.uri}
+                      draggable={false}
+                      style={{
+                        position: 'absolute',
+                        maxWidth: 'none',
+                        width: size.width * cameraView.zoom,
+                        height: size.height * cameraView.zoom,
+                        left: ((-(crop?.x ?? 0) * size.width) / source.width) * cameraView.zoom,
+                        top: ((-(crop?.y ?? 0) * size.height) / source.height) * cameraView.zoom,
+                      }}
+                    />
+                  </div>
+                );
+              })}
           </div>
         ) : null}
         <div ref={containerRef} className={styles.viewport} style={viewportStyle} />
@@ -1524,8 +1526,8 @@ export default function ObservatoryGameCanvas({
           </button>
           <p role="status" aria-label="Movement test progress">
             {walkthroughProgress
-              ? `${walkthroughProgress.status === 'interacting' ? 'Using workstation / visiting room' : walkthroughProgress.status}: ${walkthroughProgress.label} · ${walkthroughProgress.completed}/${walkthroughProgress.total} stops`
-              : 'Preview an agent walking through every room and workstation on this floor.'}
+              ? `${walkthroughProgress.status === 'interacting' ? 'Visiting' : walkthroughProgress.status} · ${walkthroughProgress.label} · ${walkthroughProgress.completed}/${walkthroughProgress.total} stops`
+              : 'Watch an agent visit every room, workstation, meeting table and coffee counter on this floor.'}
           </p>
           {walkthroughVisits.length ? (
             <details>

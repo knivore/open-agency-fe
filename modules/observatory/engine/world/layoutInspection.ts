@@ -1,8 +1,9 @@
 import type { ObservatoryAssetDefinition } from '../assets/assetRegistry';
 import {
   isObservatoryGridWalkable,
+  isObservatorySeat,
   objectCollisionGridRect,
-  resolveObservatoryObjectInteraction,
+  observatorySeatContact,
 } from '../rendering/agentBehaviorTargets';
 import { pointInGridRect } from './grid';
 import type { ObservatoryMap } from './layoutTypes';
@@ -120,6 +121,7 @@ export function inspectObservatoryMap(
     if (component.size > reachable.size) reachable = component;
   }
   const workstations = map.objects.filter((object) => object.runtime?.role === 'workstation');
+  const seats = map.objects.filter(isObservatorySeat);
   const disconnected = walkable.filter((point) => !reachable.has(key(point)));
   for (const room of map.rooms) {
     const count = disconnected.filter((point) => pointInGridRect(point, room.bounds)).length;
@@ -130,31 +132,50 @@ export function inspectObservatoryMap(
         severity: 'warning',
       });
   }
+  // Check each contact directly. Resolving a busy or blocked chair can select
+  // a different chair or a standing position and mask a broken arrangement.
+  const seatTiles = new Set<string>();
+  for (const seat of seats) {
+    const contact = observatorySeatContact(seat, assets, tileSize).point;
+    const tile = key(contact);
+    const table = bounds.get(seat.runtime?.targetObjectId ?? '');
+    const tags = assets.get(seat.assetId)?.tags;
+    // Use the actual contact tile, since a padded chair's origin can be a
+    // full cell away from the spot used by the pathfinder.
+    if (table) {
+      const above =
+        contact.y === table.y - 1 && contact.x >= table.x && contact.x < table.x + table.width;
+      const below =
+        contact.y === table.y + table.height &&
+        contact.x >= table.x &&
+        contact.x < table.x + table.width;
+      const alongside = contact.y >= table.y && contact.y < table.y + table.height;
+      const guidance =
+        tags?.includes('south-facing') && !above
+          ? 'Place this downward-facing chair directly above its table.'
+          : tags?.includes('north-facing') && !below
+            ? 'Place this upward-facing chair directly below its table.'
+            : seat.assetId.endsWith('chair-side-left') &&
+                !(alongside && contact.x === table.x + table.width)
+              ? 'Place this left-facing chair to the right of its table.'
+              : seat.assetId.endsWith('chair-side-right') &&
+                  !(alongside && contact.x === table.x - 1)
+                ? 'Place this right-facing chair to the left of its table.'
+                : undefined;
+      if (guidance) issues.push({ message: guidance, objectId: seat.id, severity: 'warning' });
+    }
+    if (!reachable.has(tile) || seatTiles.has(tile))
+      issues.push({
+        message: seatTiles.has(tile)
+          ? 'Two chairs share the same interaction tile.'
+          : 'Chair cannot be reached from the main aisle network.',
+        objectId: seat.id,
+        severity: 'warning',
+      });
+    seatTiles.add(tile);
+  }
   let reachableWorkstations = 0;
   for (const object of workstations) {
-    const interaction = resolveObservatoryObjectInteraction(map, object, {
-      assetsById: assets,
-      tileSize,
-    });
-    const seat = map.objects.find(
-      (candidate) =>
-        candidate.runtime?.targetObjectId === object.id &&
-        candidate.runtime.role === 'workstation-seat'
-    );
-    if (seat && interaction) {
-      const visible = observatoryObjectVisibleBounds(seat, assets.get(seat.assetId), tileSize);
-      const footX = (interaction.point.x + 0.5) * tileSize + interaction.offsetPx.x;
-      const footY = (interaction.point.y + 0.5) * tileSize + interaction.offsetPx.y;
-      if (
-        Math.abs(footX - visible.x - visible.width / 2) > 1 ||
-        Math.abs(footY - visible.y - visible.height) > 1
-      )
-        issues.push({
-          message: 'Workstation chair is outside its usable interaction area.',
-          objectId: seat.id,
-          severity: 'warning',
-        });
-    }
     const rect = objectCollisionGridRect(object, assets);
     const accessible = walkable.some(
       (point) =>
@@ -180,6 +201,6 @@ export function inspectObservatoryMap(
     disconnected,
     reachableWorkstations,
     workstations: workstations.length,
-    seats: map.objects.filter((object) => object.runtime?.role === 'workstation-seat').length,
+    seats: seats.length,
   };
 }
