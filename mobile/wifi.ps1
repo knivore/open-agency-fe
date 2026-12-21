@@ -79,6 +79,13 @@ if ($Action -eq 'install') {
     Copy-Item -LiteralPath "$PSScriptRoot\android\settings.gradle" -Destination $project
     Copy-Item -LiteralPath "$PSScriptRoot\android\app\build.gradle" -Destination "$project\app"
     Copy-Item -LiteralPath "$PSScriptRoot\android\app\src" -Destination "$project\app" -Recurse
+    # Package the same local variable fonts and licenses as the web app for offline screens.
+    $main = "$project\app\src\main"
+    $fonts = "$PSScriptRoot\..\app\fonts"
+    New-Item -ItemType Directory -Force -Path "$main\res\font", "$main\assets" | Out-Null
+    Copy-Item -LiteralPath "$fonts\Manrope.ttf" -Destination "$main\res\font\manrope.ttf"
+    Copy-Item -LiteralPath "$fonts\PublicSans.ttf" -Destination "$main\res\font\public_sans.ttf"
+    Copy-Item -LiteralPath "$fonts\Manrope-OFL.txt", "$fonts\PublicSans-OFL.txt" -Destination "$main\assets"
     $options = @('-p', $project, ':app:assembleDebug', ':app:lintDebug')
     if ($Offline) { $options += '--offline' }
     & gradle.bat @options

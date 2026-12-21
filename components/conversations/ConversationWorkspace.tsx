@@ -27,7 +27,6 @@ import {useSession} from 'next-auth/react';
 import {useMutation, useQuery, useQueryClient} from '@tanstack/react-query';
 import {
   AlertTriangle,
-  AudioLines,
   Archive,
   Bot,
   Braces,
@@ -59,7 +58,6 @@ import {
   formatAssistantMarkdownText,
 } from '@/components/conversations/AssistantMarkdown';
 import AssistantContextMenu from '@/components/conversations/AssistantContextMenu';
-import {PhonePairingDialog} from '@/components/conversations/PhonePairingDialog';
 import {ApprovalReceiptsDialog} from '@/components/conversations/ApprovalReceiptsDialog';
 import {useVoicePreferences} from '@/lib/voicePreferences';
 import {LearnWakePhrase, VoiceInput, WakePronunciation} from './VoiceInput';
@@ -67,6 +65,7 @@ import type {InterfaceMode} from '@/lib/userPreferences';
 import voiceStyles from './voice.module.css';
 import {VoiceCompanion, type CompanionControls} from './VoiceCompanion';
 import {consoleRoutes, spokenDestination, type VoiceRoute} from './VoiceConsole';
+import {PagePicker, useVoiceWindows, VoiceWindows} from './VoiceWindows';
 import {VoiceHome, type VoiceControlPhase, type VoiceLink} from '@/components/conversations/VoiceHome';
 import {useConversationVoice} from '@/components/conversations/useConversationVoice';
 import RunBrowserPanel from '@/components/runs/components/RunBrowserPanel';
@@ -956,7 +955,7 @@ function ApprovalSourceBadge({approval}: { approval: ApprovalRequest }) {
   }
   return (
     <div className="mt-2 flex flex-wrap items-center gap-2 text-xs text-slate-500">
-      <Badge variant="outline" className="border-sky-200 bg-sky-50 text-sky-700">
+      <Badge variant="outline" className="border-border bg-accent text-primary">
         Source: {source.label}
       </Badge>
       {source.providers.map((provider) => (
@@ -1400,7 +1399,7 @@ function messageTypeLabel(message: ConversationMessage, assistantLabel: string) 
 
 function messageShellClasses(message: ConversationMessage) {
   if (message.role === 'user') {
-    return 'agency-gradient ml-auto border border-primary-500 text-white shadow-sm shadow-primary/20';
+    return 'ml-auto rounded-br-sm bg-accent text-accent-foreground';
   }
   if (message.role === 'assistant') {
     if (message.message_type === 'approval_request') {
@@ -1409,60 +1408,23 @@ function messageShellClasses(message: ConversationMessage) {
     if (message.message_type === 'approval_result') {
       return 'border border-emerald-200 bg-emerald-50 text-emerald-950 shadow-sm dark:border-emerald-500/30 dark:bg-emerald-500/10 dark:text-emerald-100 dark:shadow-none';
     }
-    return 'border border-border bg-card text-card-foreground';
+    return 'text-foreground';
   }
   if (message.message_type === 'execution_completed') {
     return 'mx-auto border border-emerald-200 bg-emerald-50 text-emerald-950 dark:border-emerald-500/30 dark:bg-emerald-500/10 dark:text-emerald-100';
   }
   if (message.message_type === 'execution_started') {
-    return 'mx-auto border border-sky-200 bg-sky-50 text-sky-950 dark:border-sky-500/30 dark:bg-sky-500/10 dark:text-sky-100';
+    return 'mx-auto border border-border bg-accent text-primary dark:border-sky-500/30 dark:bg-sky-500/10 dark:text-sky-100';
   }
-  if (message.role === 'system') {
-    return 'mx-auto border border-slate-200 bg-slate-100 text-slate-800 dark:border-slate-700/80 dark:bg-[linear-gradient(180deg,rgba(28,37,55,0.96)_0%,rgba(20,28,44,0.98)_100%)] dark:text-slate-100';
-  }
-  return 'mx-auto border border-slate-200 bg-slate-100 text-slate-800 dark:border-white/10 dark:bg-white/5 dark:text-slate-200';
+  return 'mx-auto bg-muted text-foreground';
 }
 
 function metadataToneClasses(message: ConversationMessage) {
-  if (message.role === 'user') {
-    return 'text-primary-50';
-  }
-  if (message.message_type === 'approval_request') {
-    return 'text-amber-700 dark:text-amber-200';
-  }
-  if (message.message_type === 'approval_result') {
-    return 'text-emerald-700 dark:text-emerald-200';
-  }
-  if (message.message_type === 'execution_started') {
-    return 'text-sky-700 dark:text-sky-200';
-  }
-  if (message.message_type === 'execution_completed') {
-    return 'text-emerald-700 dark:text-emerald-200';
-  }
-  return 'text-slate-500 dark:text-slate-300';
+  return message.role === 'assistant' ? 'text-primary' : 'text-foreground';
 }
 
 function transcriptWidthClasses(message: ConversationMessage) {
   return message.role === 'system' ? 'max-w-xl' : 'max-w-3xl';
-}
-
-function messageBodyToneClasses(message: ConversationMessage) {
-  if (message.message_type === 'approval_result') {
-    return 'text-slate-900 dark:text-emerald-50';
-  }
-  if (message.role === 'system') {
-    return 'text-slate-800 dark:text-slate-50';
-  }
-  if (message.message_type === 'approval_request') {
-    return 'text-slate-900 dark:text-amber-50';
-  }
-  if (message.message_type === 'execution_started') {
-    return 'text-slate-900 dark:text-cyan-50';
-  }
-  if (message.message_type === 'execution_completed') {
-    return 'text-slate-900 dark:text-emerald-50';
-  }
-  return 'text-inherit';
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -3437,18 +3399,10 @@ function AssistantEmptyState({
   return (
     <div
       className="mx-auto flex h-full max-w-3xl flex-col items-center justify-start px-4 py-8 text-center md:justify-center md:py-10">
-      <div className="relative">
-        <div
-          className="flex h-14 w-14 items-center justify-center rounded-2xl bg-primary-600 text-white shadow-md shadow-primary/20">
-          <Bot className="h-7 w-7"/>
-        </div>
-        <span
-          className="absolute -right-1 -top-1 h-4 w-4 rounded-full border-2 border-white bg-emerald-400"/>
-      </div>
-      <h2 className="mt-5 text-2xl font-semibold text-slate-950 dark:text-slate-100">
+      <h2 className="agency-display text-[1.85rem] text-foreground sm:text-[2.125rem]">
         {coding ? 'What should we work on in this repo?' : contextLabel ? `What should we do with ${contextLabel}?` : 'What should we work on?'}
       </h2>
-      <p className="mt-2 max-w-xl text-sm leading-6 text-slate-500 dark:text-slate-400">
+      <p className="mt-2 max-w-xl text-sm leading-6 text-muted-foreground">
         {coding
           ? `${mainAgentName} can inspect the repo, make a focused change, and verify it. Commands go through review.`
           : contextLabel
@@ -3460,21 +3414,21 @@ function AssistantEmptyState({
           <button
             key={suggestion.id}
             type="button"
-            className="group flex min-h-16 items-center gap-3 rounded-xl border border-slate-200 bg-white px-4 py-3 text-left text-sm font-medium leading-5 text-slate-700 shadow-sm shadow-primary/5 transition hover:border-primary-300 hover:bg-primary-50 hover:text-primary-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-400 dark:border-white/10 dark:bg-white/4 dark:text-slate-200 dark:shadow-none dark:hover:border-cyan-400/20 dark:hover:bg-white/8 dark:hover:text-slate-100"
+            className="group flex min-h-16 items-center gap-3 rounded-(--agency-radius-control) border border-border bg-card px-4 py-3 text-left text-sm font-medium leading-5 text-foreground transition hover:border-primary hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             onClick={() => onSelectPrompt(suggestion.prompt)}
             aria-label={`Use suggestion: ${suggestion.label}`}
           >
             <span
-              className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-primary-50 text-primary-700 dark:bg-violet-400/10 dark:text-violet-200">
+              className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-accent text-primary">
               <Sparkles className="size-4" aria-hidden="true"/>
             </span>
             <span className="min-w-0 flex-1">
-              <span className="block font-semibold text-slate-900 dark:text-slate-100">
+              <span className="block font-semibold text-foreground">
                 {suggestion.label}
               </span>
               {suggestion.prompt !== suggestion.label ? (
                 <span
-                  className="mt-0.5 block text-xs font-normal leading-5 text-slate-500 dark:text-slate-400">
+                  className="mt-0.5 block text-xs font-normal leading-5 text-muted-foreground">
                   {suggestion.prompt}
                 </span>
               ) : null}
@@ -4087,12 +4041,12 @@ function ConversationActivityPanel({
         )}
 
         {hasDraft ? (
-          <div className="rounded-xl border border-sky-100 bg-sky-50 px-3 py-2">
-            <div className="mb-1 text-xs font-semibold uppercase tracking-[0.16em] text-sky-700">
+          <div className="rounded-xl border border-border bg-accent px-3 py-2">
+            <div className="mb-1 text-xs font-semibold uppercase tracking-[0.16em] text-primary">
               Draft response
             </div>
             <div
-              className="max-w-none wrap-break-word whitespace-pre-wrap text-sky-950"
+              className="max-w-none wrap-break-word whitespace-pre-wrap text-primary"
               style={{tabSize: 8}}
             >
               <AssistantMarkdown>{activity.draftText}</AssistantMarkdown>
@@ -4385,7 +4339,7 @@ function ChannelTargetDialog({
               className={[
                 'flex h-11 items-center justify-center gap-2 rounded-lg border px-3 text-sm font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/20 disabled:cursor-default',
                 isSelected
-                  ? 'border-primary-300 bg-primary-50 text-primary-800 shadow-sm shadow-primary/10'
+                  ? 'border-border bg-accent text-accent-foreground shadow-sm shadow-primary/10'
                   : 'border-slate-200 bg-white text-slate-600 hover:border-primary-200 hover:bg-slate-50 hover:text-slate-950',
               ].join(' ')}
             >
@@ -4535,7 +4489,8 @@ export default function ConversationWorkspace({
     ? trainingProfile.profile : undefined;
   const advancedVoice = voiceFirst && interfaceMode === 'advanced';
   const [drawerOpen, setDrawerOpen] = useState(false);
-  const [voicePreview,setVoicePreview] = useState<VoiceRoute>();
+  const desktop = useVoiceWindows(voiceFirst && !companion, voiceRoutes, mainAgentName);
+  const focusedPage = desktop.current?.route;
   const [visible, setVisible] = useState(true);
   const [voiceTranscriptOpen, setVoiceTranscriptOpen] = useState(false);
   const [historySearch, setHistorySearch] = useState('');
@@ -4551,15 +4506,7 @@ export default function ConversationWorkspace({
     string | null
   >(null);
   const hasVoiceDrawer = voiceFirst && interfaceMode !== 'basic';
-  const transcriptVisible = companion ? companion.expanded : hasVoiceDrawer ? drawerOpen : voiceTranscriptOpen;
-  const {mic, live, meters, listenNow, wakeTest, startWakeTest, cancelWakeTest, wakeTraining, startWakeTraining, cancelWakeTraining,
-    transcriptPreview, toggleLive, playback, muted: sessionMuted, captureError, playbackError, toggleRecording, cancelVoice,
-    discardRecording, clearVoiceErrors, preparePlayback, play, playOnClick, stopPlayback, toggleMute} = useConversationVoice(voiceSettings.microphoneId, voiceSettings.spoken);
-  const muted = sessionMuted || (voiceFirst && !voiceSettings.spoken);
-  const companionCollapsed = companion?.expanded === false;
-  useEffect(() => {
-    if (companionCollapsed) cancelWakeTraining();
-  }, [companionCollapsed, cancelWakeTraining]);
+  const transcriptVisible = companion ? companion.expanded && !historyOpen : hasVoiceDrawer ? drawerOpen : voiceTranscriptOpen;
   const [voiceFile, setVoiceFile] = useState<File | null>(null);
   const [voiceSubmitting, setVoiceSubmitting] = useState(false);
   const [voiceRetry, setVoiceRetry] = useState<VoiceUpload | null>(null);
@@ -4570,14 +4517,25 @@ export default function ConversationWorkspace({
     conversationId: string; messageId: string; live: boolean; acceptedAt: number;
   } | null>(null);
   const [voiceApprovalRun, setVoiceApprovalRun] = useState<(PendingAsyncTurn & {approvalId: string}) | null>(null);
+  const [workflowReviews, setWorkflowReviews] = useState<{
+    origin: string; ids: string[]; runs: Record<string, unknown>;
+  } | null>(null);
   const voiceSubmissionTokenRef = useRef(0);
   const voiceUploadActiveRef = useRef(false);
-  const queuedLiveRecordingsRef = useRef<{file: File; pageContext?: JsonObject}[]>([]);
+  const queuedLiveRecordingsRef = useRef<{file: File; pageContext?: JsonObject; screenedTarget?: string | null; recordingId?: string}[]>([]);
   // The recording callback lives as long as the microphone. Keep its route
   // current without tearing down the stream on navigation.
   const pageSnapshot = useRef<JsonObject | undefined>(undefined);
   useEffect(() => {
     const page = contextMetadata?.().page_context;
+    if (voiceFirst && !companion && (voiceRoutes.length || focusedPage)) {
+      pageSnapshot.current = {
+        pathname: focusedPage?.path ?? '/assistant', surface: 'voice', title: focusedPage?.name ?? 'Voice',
+        description: 'The browser handles explicit requests to open, close, move, resize or tile local page windows on receipt. No external browser tool is needed for these commands.',
+        summary: {openWindows: desktop.windows.map(w => w.route.name), availablePages: desktop.routes.map(r => r.name)},
+      };
+      return;
+    }
     if (!isRecord(page) || typeof page.pathname !== 'string') {
       pageSnapshot.current = undefined;
       return;
@@ -4586,7 +4544,7 @@ export default function ConversationWorkspace({
     // of the voice receipt. Only send the current workspace and selection.
     const {pathname, surface, title, selection, entities} = page;
     pageSnapshot.current = {pathname, surface, title, selection, entities};
-  }, [contextMetadata]);
+  }, [contextMetadata, voiceFirst, companion, focusedPage, desktop.windows, desktop.routes, voiceRoutes.length]);
   const liveVoiceTurnIdsRef = useRef(new Set<string>());
   const spokenVoiceItemsRef = useRef(new Set<string>());
   const playingVoiceProgressRef = useRef(false);
@@ -4636,7 +4594,18 @@ export default function ConversationWorkspace({
   const pendingVoiceReview = voiceTurnMessages.find((message) =>
     message.role === 'assistant' && message.message_type === 'approval_request' &&
     message.approval_request_id && approvals[message.approval_request_id]?.status === 'pending');
-  const voiceReviewOriginId = pendingVoiceReview && voiceReplyOriginId === latestUserTurn?.id
+  // Only monitor a workflow started by the current voice session. A new
+  // request must never inherit a pending Stop target from an earlier run.
+  const workflowVoiceOrigin = activeVoiceOriginId && activeVoiceOriginId === latestUserTurn?.id &&
+    voiceTurnMessages.some(message => message.message_type === 'execution_started' && message.execution_id &&
+      !voiceTurnMessages.some(done => done.message_type === 'execution_completed' && done.execution_id === message.execution_id)) &&
+    !voiceTurnMessages.some(message => message.id.startsWith('turn-stop:'))
+    ? activeVoiceOriginId : undefined;
+  const pendingReviewIds = workflowReviews && workflowReviews.origin === workflowVoiceOrigin ? workflowReviews.ids : null;
+  const reviewRunId = pendingReviewIds?.length ? workflowReviews?.runs[pendingReviewIds[0]] : null;
+  const reviewHref = typeof reviewRunId === 'string' && /^[\w-]+$/.test(reviewRunId)
+    ? `/runs/${encodeURIComponent(reviewRunId)}` : '/runs';
+  const voiceReviewOriginId = (pendingVoiceReview || pendingReviewIds?.length) && voiceReplyOriginId === latestUserTurn?.id
     ? voiceReplyOriginId : undefined;
   const voiceReply = voiceTurnMessages.find((message) =>
       message.role === 'system' && message.message_type === 'execution_completed' && message.plain_text?.trim()) ??
@@ -4670,6 +4639,19 @@ export default function ConversationWorkspace({
     !voiceTurnMessages.some((message) => message.id.startsWith('turn-stop:') && message.role === 'system')
     ? voiceApprovalRun : null;
   const managedTurn = pendingMainAgentTurn ?? voiceApprovalTurn;
+  // Screen against the same turn that would receive a spoken Stop.
+  const voiceTarget = managedTurn?.originMessageId ?? voiceReviewOriginId;
+  const {live, meters, listenNow, wakeTest, startWakeTest, cancelWakeTest, wakeTraining, startWakeTraining, cancelWakeTraining,
+    transcriptPreview, toggleLive, playback, muted: sessionMuted, captureError, playbackError, cancelVoice,
+    clearVoiceErrors, preparePlayback, play, playOnClick, stopPlayback, stopClosedReview, toggleMute} = useConversationVoice(
+      voiceSettings.microphoneId, voiceSettings.spoken,
+      voiceTarget && conversation ? {conversationId: conversation.id, messageId: voiceTarget} : undefined,
+    );
+  const muted = sessionMuted || (voiceFirst && !voiceSettings.spoken);
+  const companionCollapsed = companion?.expanded === false;
+  useEffect(() => {
+    if (companionCollapsed) cancelWakeTraining();
+  }, [companionCollapsed, cancelWakeTraining]);
   const voiceProgressSince = voiceApprovalTurn?.startedAt ??
     (pendingMainAgentTurn && voiceOrigin && pendingMainAgentTurn.originMessageId === voiceOrigin.messageId
       ? voiceOrigin.acceptedAt : null);
@@ -4825,6 +4807,12 @@ export default function ConversationWorkspace({
 
   const latestMessageId = messages.at(-1)?.id;
   useEffect(() => {
+    // Touch users should be able to read the chat before opening the keyboard.
+    if (companion?.expanded && !historyOpen && window.matchMedia?.('(pointer: fine)').matches) {
+      messageInputRef.current?.focus({preventScroll:true});
+    }
+  }, [companion?.expanded, historyOpen]);
+  useEffect(() => {
     // Scroll only the transcript. Moving the entire page would hide the ring.
     const log = transcriptRef.current;
     if (voiceFirst && transcriptVisible && log) log.scrollTop = log.scrollHeight;
@@ -4871,7 +4859,11 @@ export default function ConversationWorkspace({
   }, [messages]);
 
   useEffect(() => {
-    if (mic !== 'idle' || live === 'speaking' || voiceSubmitting || liveFollowupCount > 0) return;
+    stopClosedReview(pendingReviewIds ?? []);
+  }, [pendingReviewIds, stopClosedReview]);
+
+  useEffect(() => {
+    if (live === 'speaking' || voiceSubmitting || liveFollowupCount > 0) return;
     const canPlay = voiceOrigin && !muted && (!voiceOrigin.live || live === 'listening' || live === 'standby');
     // A saved reply is available on demand after reopening. Only a turn
     // recorded by this session can start automatic playback.
@@ -4880,7 +4872,18 @@ export default function ConversationWorkspace({
       spokenVoiceItemsRef.current.add(voiceReply.id);
       if (canPlay) {
         playingVoiceProgressRef.current = false;
-        void play(voiceReply.conversation_id, voiceReply.id);
+        void play(voiceReply.conversation_id, voiceReply.id, undefined, activeVoiceOriginId);
+        return;
+      }
+    }
+    // Child reviews share one voice origin. Use each review's own ID for
+    // deduplication, including when the stream reconnects during playback.
+    if (workflowVoiceOrigin && canPlay && playback === 'idle') {
+      const id = pendingReviewIds?.find(item => !spokenVoiceItemsRef.current.has(`review:${item}`));
+      if (id) {
+        spokenVoiceItemsRef.current.add(`review:${id}`);
+        playingVoiceProgressRef.current = false;
+        void play(voiceOrigin.conversationId, workflowVoiceOrigin, {workflowApprovalId: id});
         return;
       }
     }
@@ -4917,8 +4920,8 @@ export default function ConversationWorkspace({
     spokenVoiceItemsRef.current.add(key);
     playingVoiceProgressRef.current = true;
     void play(voiceOrigin.conversationId, voiceOrigin.messageId, progress);
-  }, [activeVoiceOriginId, live, liveFollowupCount, mic, muted, pendingTurnInterrupted, play, playback, runningVoiceTool,
-    spokenWorkflowOutcomes, stopPlayback,
+  }, [activeVoiceOriginId, live, liveFollowupCount, muted, pendingTurnInterrupted, play, playback, runningVoiceTool,
+    spokenWorkflowOutcomes, stopPlayback, workflowVoiceOrigin, pendingReviewIds,
     voiceApprovalTurn, voiceOrigin, voiceProgressAge, voiceProgressSince, voiceReply, voiceSubmitting]);
 
   useEffect(() => {
@@ -4953,6 +4956,7 @@ export default function ConversationWorkspace({
     liveVoiceTurnIdsRef.current = new Set();
     setVoiceFile(null);
     setVoiceOrigin(null);
+    setWorkflowReviews(null);
     setVoiceApprovalRun(null);
     cancelVoice();
   }, [cancelVoice, clearQueuedLiveRecordings]);
@@ -5269,6 +5273,23 @@ export default function ConversationWorkspace({
     };
 
     const attachStreamListeners = (stream: EventSource) => {
+      if (workflowVoiceOrigin) {
+        stream.addEventListener('voice.workflow_reviews', event => {
+          if (cancelled || streamRef.current !== stream) return;
+          try {
+            const review = JSON.parse((event as MessageEvent<string>).data);
+            if (review?.origin_message_id === workflowVoiceOrigin && Array.isArray(review.approval_ids) &&
+                review.approval_ids.every((id: unknown) => typeof id === 'string' && id.length > 0)) {
+              setWorkflowReviews({
+                origin: workflowVoiceOrigin, ids: review.approval_ids,
+                runs: isRecord(review.review_runs) ? review.review_runs : {},
+              });
+            }
+          } catch {
+            // An incomplete frame gives no evidence of a pending review.
+          }
+        });
+      }
       stream.onmessage = (event) => {
         try {
           const payload = conversationsApi.parseStreamEvent(event.data);
@@ -5326,7 +5347,7 @@ export default function ConversationWorkspace({
       }
 
       const stream = new EventSource(
-        conversationsApi.getStreamUrl(conversation.id, latestMessageIdRef.current)
+        conversationsApi.getStreamUrl(conversation.id, latestMessageIdRef.current, workflowVoiceOrigin)
       );
       streamRef.current = stream;
       attachStreamListeners(stream);
@@ -5365,7 +5386,7 @@ export default function ConversationWorkspace({
       streamRef.current?.close();
       streamRef.current = null;
     };
-  }, [applyStreamEvent, conversation?.id, refreshConversationApprovals]);
+  }, [applyStreamEvent, conversation?.id, refreshConversationApprovals, workflowVoiceOrigin]);
 
   async function ensureConversation(isCurrent?: () => boolean) {
     if (conversation) {
@@ -5646,7 +5667,8 @@ export default function ConversationWorkspace({
     }
   }
 
-  async function submitVoice(file: File, viaLive = false, retry?: VoiceUpload, pageContext?: JsonObject) {
+  async function submitVoice(file: File, viaLive = false, retry?: VoiceUpload, pageContext?: JsonObject,
+    screenedTarget?: string | null, previewId?: string) {
     if (voiceUploadActiveRef.current) {
       setError('The last utterance is still being transcribed. Please repeat this one in a moment.');
       return;
@@ -5656,7 +5678,9 @@ export default function ConversationWorkspace({
     const liveVoiceTurnIds = liveVoiceTurnIdsRef.current;
     const isCurrent = () => voiceSubmissionTokenRef.current === token;
     // A review ends the reply stream, but the spoken request still owns that pending action.
-    const stopTarget = viaLive ? managedTurn?.originMessageId ?? voiceReviewOriginId : undefined;
+    // A screened request keeps its original target through the queue. A null
+    // target means the speaker was answering a completed turn with no active job.
+    const stopTarget = screenedTarget !== undefined ? screenedTarget ?? undefined : viaLive ? voiceTarget : undefined;
     let upload = retry;
     setError(null);
     stopPlayback();
@@ -5665,7 +5689,8 @@ export default function ConversationWorkspace({
       if (!upload) {
         const target = await ensureConversation(isCurrent);
         if (!isCurrent()) return;
-        const recordingId = Array.from(crypto.getRandomValues(new Uint8Array(16)),
+        // Reuse the server's recognition of this exact clip across the queue and any upload retry.
+        const recordingId = previewId ?? Array.from(crypto.getRandomValues(new Uint8Array(16)),
           (byte) => byte.toString(16).padStart(2, '0')).join('');
         upload = {file, conversationId: target.id, recordingId, stopTarget, viaLive, pageContext};
       }
@@ -5687,14 +5712,17 @@ export default function ConversationWorkspace({
       setVoiceFile(null);
       if (upload.viaLive && liveVoiceTurnIdsRef.current === liveVoiceTurnIds) {
         liveVoiceTurnIds.add(`turn:${response.message.id}`);
-        if (voiceFirst && interfaceMode !== 'basic' && !response.stopped_turn_id) {
+        if (voiceFirst && !response.stopped_turn_id && response.message.role === 'user') {
           const catalog = queryClient.getQueryData<Awaited<ReturnType<typeof workflowsApi.listWorkflows>>>(
             queryKeys.backendWorkflowList()
           );
-          const intent = spokenDestination(response.message.plain_text ?? '',
-            consoleRoutes(voiceRoutes, advancedVoice), catalog?.items);
-          setVoicePreview(intent?.open || companion ? undefined : intent?.route);
-          if (intent && (intent.open || companion)) router.push(intent.route.path);
+          const text = response.message.plain_text ?? '';
+          if (companion && interfaceMode !== 'basic') {
+            const intent = spokenDestination(text, consoleRoutes(voiceRoutes, advancedVoice), catalog?.items);
+            if (intent) router.push(intent.route.path);
+          } else {
+            desktop.latest.current(text, catalog?.items);
+          }
         }
       }
       setVoiceOrigin({conversationId, messageId: response.message.id, live: upload.viaLive, acceptedAt: Date.now()});
@@ -5745,13 +5773,13 @@ export default function ConversationWorkspace({
     }
   }
 
-  function queueLiveRecording(file: File) {
+  function queueLiveRecording(file: File, screenedTarget?: string | null, recordingId?: string) {
     const queue = queuedLiveRecordingsRef.current;
     if (queue.length >= MAX_QUEUED_LIVE_RECORDINGS) {
       setLiveQueueFull(true);
       return;
     }
-    queue.push({file, pageContext: pageSnapshot.current});
+    queue.push({file, pageContext: pageSnapshot.current, screenedTarget, recordingId});
     setLiveFollowupCount(queue.length);
     setLiveQueueFull(false);
     setLiveRecordingError(null);
@@ -5771,15 +5799,9 @@ export default function ConversationWorkspace({
       if (queuedLiveRecordingsRef.current[0] !== next || voiceUploadActiveRef.current) return;
       queue.shift();
       setLiveFollowupCount(queue.length);
-      void submitVoice(next.file, true, undefined, next.pageContext);
+      void submitVoice(next.file, true, undefined, next.pageContext, next.screenedTarget, next.recordingId);
     });
   });
-
-  function handleVoiceInput() {
-    if (live !== 'off' || voiceSubmitting || voiceRetry || pendingMainAgentTurn) return;
-    setError(null);
-    void toggleRecording((file) => void submitVoice(file));
-  }
 
   // Only restore microphone access after opt-in and while this page is visible.
   // A failed attempt waits for a gesture instead of retrying on every render.
@@ -5790,20 +5812,13 @@ export default function ConversationWorkspace({
     return () => document.removeEventListener('visibilitychange', visibility);
   }, []);
   const {always, enabled, seconds, interrupt} = voiceSettings;
-  // A dormant Workspace companion may restore chat, but only an explicit Enable voice
-  // action or a session carried from Assistant may arm capture on this page.
-  const [voiceRequested, setVoiceRequested] = useState(false);
-  const canStartVoice = !companion?.manualOnly || voiceRequested;
+  // Workspace chat may carry an existing voice session, but cannot start one on a direct visit.
+  const canStartVoice = !companion?.manualOnly;
   const readyForVoice = voiceFirst && visible && Boolean(user?.id && mainAgentId && !mainAgentLookupError);
-  // Manual chat capture has no wake gate. Close it before entering voice,
-  // even if the user has never enabled hands-free mode.
-  useEffect(() => {
-    if (!voiceFirst) return cancelVoice;
-  }, [voiceFirst, cancelVoice]);
   const autoStart = useRef<() => void>(() => {});
   useEffect(() => {
     autoStart.current = () => {
-      if (!document.hidden && !voiceRetry && mic === 'idle') startHandsFree();
+      if (!document.hidden && !voiceRetry) startHandsFree();
     };
   });
   useEffect(() => {
@@ -5820,22 +5835,13 @@ export default function ConversationWorkspace({
   }
 
   function handleLiveVoiceToggle() {
+    if (!voiceFirst) return;
     setError(null);
     setLiveRecordingError(null);
     if (live !== 'off') clearQueuedLiveRecordings();
-    if (voiceFirst) {
-      if (live !== 'off') updateVoice({enabled: false});
-      else if (!canStartVoice) {
-        companion?.onVoiceRequest?.();
-        setVoiceRequested(true);
-        if (!enabled) updateVoice({enabled: true});
-      }
-      else if (!enabled) updateVoice({enabled: true});
-      else startHandsFree();
-      return;
-    }
-    liveVoiceTurnIdsRef.current = new Set();
-    void toggleLive(queueLiveRecording, conversation?.id);
+    if (live !== 'off') updateVoice({enabled: false});
+    else if (!enabled) updateVoice({enabled: true});
+    else startHandsFree();
   }
 
   function openVoiceText() {
@@ -5879,7 +5885,7 @@ export default function ConversationWorkspace({
 
   async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (voiceSubmitting || mic !== 'idle') return;
+    if (voiceSubmitting) return;
     if (voiceFile) {
       if (!pendingMainAgentTurn) {
         setLiveRecordingError(null);
@@ -5900,6 +5906,12 @@ export default function ConversationWorkspace({
     setError(null);
     setInput('');
     clearSelectedDocument();
+
+    if (!documentToUpload && !selectedGoalSummary && desktop.accept(trimmed,
+      queryClient.getQueryData<Awaited<ReturnType<typeof workflowsApi.listWorkflows>>>(queryKeys.backendWorkflowList())?.items)) {
+      setVoiceTextOpen(false);
+      return;
+    }
 
     startTransition(() => {
       void (async () => {
@@ -6102,16 +6114,16 @@ export default function ConversationWorkspace({
 
   const historyPanel = (
     <div
-      className={`relative flex h-full min-h-0 flex-col border-slate-200 bg-white transition-opacity duration-300 dark:border-white/10 dark:bg-slate-950/60 ${
-        desktopHistoryOpen ? 'opacity-100' : 'opacity-0'
+      className={`relative flex h-full min-h-0 flex-col border-border bg-card transition-opacity duration-300 ${
+        companion || desktopHistoryOpen ? 'opacity-100' : 'md:opacity-0'
       }`}
     >
-      <TooltipProvider delayDuration={150}>
+      {!companion && <TooltipProvider delayDuration={150}>
         <Tooltip>
           <TooltipTrigger asChild>
             <button
               type="button"
-              className={`absolute top-1/2 right-0 z-10 hidden h-10 w-6 -translate-y-1/2 translate-x-1/2 items-center justify-center rounded-r-full border border-slate-200 bg-white text-slate-500 shadow-sm transition-all duration-300 hover:text-slate-900 dark:border-cyan-400/15 dark:bg-slate-950/95 dark:text-slate-500 dark:shadow-none dark:hover:bg-slate-900 dark:hover:text-slate-100 md:flex ${
+              className={`absolute top-1/2 right-0 z-10 hidden h-10 w-6 -translate-y-1/2 translate-x-1/2 items-center justify-center rounded-r-full border border-border bg-card text-muted-foreground shadow-sm transition-all duration-300 hover:text-foreground dark:shadow-none md:flex ${
                 desktopHistoryOpen
                   ? 'pointer-events-auto opacity-100'
                   : 'pointer-events-none opacity-0'
@@ -6125,14 +6137,14 @@ export default function ConversationWorkspace({
           </TooltipTrigger>
           <TooltipContent>Minimize history sidebar</TooltipContent>
         </Tooltip>
-      </TooltipProvider>
-      <div className="border-b border-slate-200 px-4 py-4 dark:border-cyan-400/10 dark:bg-white/2">
+      </TooltipProvider>}
+      <div className="border-b border-border px-4 py-4">
         <div className="flex items-center justify-between gap-3">
           <div>
-            <p className="text-sm font-semibold text-slate-900 dark:text-slate-100">
+            <p className="text-sm font-semibold text-foreground">
               Conversation history
             </p>
-            <p className="mt-1 text-xs text-slate-500 dark:text-slate-500">
+            <p className="mt-1 text-xs text-muted-foreground">
               Recent threads and agent context
             </p>
           </div>
@@ -6140,7 +6152,7 @@ export default function ConversationWorkspace({
             type="button"
             variant="outline"
             size="sm"
-            className="dark:border-cyan-400/15 dark:bg-slate-950/70 dark:text-slate-200 dark:hover:bg-slate-900 dark:hover:text-slate-100"
+            className="dark:border-border"
             aria-label="New conversation"
             onClick={handleNewConversation}
           >
@@ -6151,16 +6163,16 @@ export default function ConversationWorkspace({
       </div>
       <div className="min-h-0 flex-1 overflow-y-auto p-3">
         {conversationsQuery.isLoading ? (
-          <p className="px-2 text-sm text-slate-500 dark:text-slate-400">Loading history...</p>
+          <p className="px-2 text-sm text-muted-foreground">Loading history...</p>
         ) : conversationsQuery.isError ? (
           <p className="px-2 text-sm text-red-600">Conversation history could not be loaded.</p>
         ) : visibleConversationItems.length === 0 ? (
-          <p className="px-2 text-sm text-slate-500 dark:text-slate-400">
+          <p className="px-2 text-sm text-muted-foreground">
             {historySearch ? 'No conversations match this search.' : 'No saved conversations yet.'}
           </p>
         ) : (
           <div
-            className="overflow-hidden rounded-xl border border-slate-200 bg-white dark:border-white/10 dark:bg-slate-950/30">
+            className="overflow-hidden rounded-xl border border-border bg-card">
             {visibleConversationItems.map((item) => {
               const isActive = item.id === conversation?.id;
               return (
@@ -6168,28 +6180,28 @@ export default function ConversationWorkspace({
                   key={item.id}
                   type="button"
                   aria-label={conversationDisplayTitle(item)}
-                  className={`w-full border-b border-slate-200 px-3 py-3 text-left transition last:border-b-0 dark:border-white/10 ${
+                  className={`w-full border-b border-border px-3 py-3 text-left transition last:border-b-0 ${
                     isActive
-                      ? 'bg-primary-50 shadow-[inset_3px_0_0_var(--color-primary-500)] dark:bg-primary-500/10'
-                      : 'bg-white hover:bg-slate-50 dark:bg-transparent dark:hover:bg-white/5'
+                      ? 'bg-accent font-semibold'
+                      : 'bg-card hover:bg-muted dark:bg-transparent'
                   }`}
                   onClick={() => void handleOpenConversation(item.id)}
                 >
                   <div className="flex items-start justify-between gap-3">
                     <p
-                      className="line-clamp-2 text-sm font-medium text-slate-900 dark:text-slate-100">
+                      className="line-clamp-2 text-sm font-medium text-foreground">
                       {conversationDisplayTitle(item)}
                     </p>
                     {isActive ? (
                       <Badge
                         variant="outline"
-                        className="dark:border-cyan-400/25 dark:bg-cyan-400/10 dark:text-cyan-100"
+                        className="dark:border-border"
                       >
                         Open
                       </Badge>
                     ) : null}
                   </div>
-                  <p className="mt-2 text-xs text-slate-500 dark:text-slate-400">
+                  <p className="mt-2 text-xs text-muted-foreground">
                     {formatConversationTimestamp(item.updated_at)}
                   </p>
                 </button>
@@ -6201,8 +6213,7 @@ export default function ConversationWorkspace({
     </div>
   );
 
-  const voiceStatus = mic === 'opening' ? 'Opening microphone…' : mic === 'recording' ? 'Recording…'
-    : live === 'opening' ? 'Starting live voice…' : live === 'speaking' ? 'Hearing you…'
+  const voiceStatus = live === 'opening' ? 'Starting live voice…' : live === 'speaking' ? 'Hearing you…'
     : liveFollowupCount > 0 && (voiceRetry || voiceSubmitting)
       ? `${liveFollowupCount === 1 ? 'Follow-up queued.' : `${liveFollowupCount} follow-ups queued.`}${
         voiceRetry ? ' Retry the previous recording to continue.' : ''}`
@@ -6218,8 +6229,8 @@ export default function ConversationWorkspace({
     : live === 'standby' ? 'Standby' : live === 'listening' ? 'Listening…' : '';
   // Live capture and reply playback report independently. Hearing the user
   // takes precedence if they speak while an assistant reply is playing.
-  const voicePhase: VoiceControlPhase = mic === 'opening' || live === 'opening' ? 'opening'
-    : mic === 'recording' || live === 'speaking' ? 'hearing'
+  const voicePhase: VoiceControlPhase = live === 'opening' ? 'opening'
+    : live === 'speaking' ? 'hearing'
     : playback === 'playing' ? 'speaking'
     : voiceSubmitting || playback === 'loading' || (managedTurn && !voiceRetry) ? 'working'
     : live === 'standby' ? 'standby' : live === 'listening' ? 'listening' : 'idle';
@@ -6257,7 +6268,7 @@ export default function ConversationWorkspace({
   if (approvalItems.some(item => item.status === 'pending')) {
     voiceLinks.unshift({label: 'Review', title: 'Approvals', href: '#voice-approvals'});
   }
-  const voiceInputDisabled = mic !== 'idle' || !['idle', 'standby', 'listening'].includes(voicePhase);
+  const voiceInputDisabled = !['idle', 'standby', 'listening'].includes(voicePhase);
   const trainingActive = wakeTraining !== null && wakeTraining !== 'timedOut';
   function closeVoiceOptions() {
     cancelWakeTest();
@@ -6286,13 +6297,12 @@ export default function ConversationWorkspace({
           meters={meters}
           links={voiceLinks.slice(0,2)}
           routes={voiceRoutes}
-          model={mainProfile.data?.default_model_profile_id}
-          preview={voicePreview}
+          onOpenPage={route=>desktop.dispatch({type:'open', routes:[route]})}
           approvals={approvalItems.filter(item=>item.status==='pending').length}
           question={latestUserTurn?.plain_text?.trim()}
           answer={captionReply?.plain_text?.trim()}
           active={live !== 'off'}
-          disabled={!readyForVoice || mic !== 'idle' || (live === 'off' && Boolean(voiceRetry))}
+          disabled={!readyForVoice || (live === 'off' && Boolean(voiceRetry))}
           phase={voicePhase}
           status={voiceStatus || 'Microphone off'}
           transcriptPreview={transcriptPreview}
@@ -6306,12 +6316,8 @@ export default function ConversationWorkspace({
           onToggleText={() => voiceTextOpen ? setVoiceTextOpen(false) : openVoiceText()}
           onToggleTranscript={() => hasVoiceDrawer ? setDrawerOpen(open => !open) : setVoiceTranscriptOpen(open => !open)}
         >
+          <PagePicker desktop={desktop} />
           {voiceInput}
-          <PhonePairingDialog
-            getConversationId={async () => (await ensureConversation()).id}
-            disabled={live !== 'off' || voiceSubmitting || isPending}
-            compact
-          />
           {user?.id ? (
             <ApprovalReceiptsDialog ownerId={user.id} conversation={conversation} messages={messages} />
           ) : null}
@@ -6329,37 +6335,37 @@ export default function ConversationWorkspace({
       ) : <div
         className={
           isPopup
-            ? 'border-b border-primary-100 bg-white px-5 py-4 dark:border-white/10 dark:bg-slate-950'
-            : 'border-b border-primary-100 bg-white/95 px-5 py-4 shadow-sm shadow-primary/5 backdrop-blur dark:border-white/10 dark:bg-slate-950/95 dark:shadow-none'
+            ? 'border-b border-border bg-card px-5 py-4'
+            : 'border-b border-border bg-card px-5 py-4 shadow-sm shadow-primary/5 backdrop-blur dark:shadow-none'
         }
       >
-        <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
+        <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
           <div className="flex min-w-0 items-center gap-3">
             <div
-              className="relative flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-primary-600 text-white shadow-md shadow-primary/20">
+              className="relative flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-accent text-primary">
               <Bot className="h-6 w-6"/>
               <span
                 className="absolute -right-0.5 -top-0.5 h-3.5 w-3.5 rounded-full border-2 border-white bg-emerald-400"/>
             </div>
             <div className="min-w-0">
               <div className="flex flex-wrap items-center gap-2">
-                <h1 className="truncate text-xl font-semibold text-slate-950 dark:text-slate-100">
+                <h1 className="agency-display truncate text-2xl text-foreground">
                   {mainAgentName} Chat
                 </h1>
                 <Badge
                   variant="outline"
-                  className="border-emerald-200 bg-emerald-50 text-emerald-700"
+                  className="border-(--agency-success-border) bg-(--agency-success-bg) text-(--agency-success-text)"
                 >
                   Online
                 </Badge>
               </div>
               <p className="sr-only">Chat with {mainAgentName}.</p>
               <div
-                className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-slate-500 dark:text-slate-400">
+                className="mt-1 hidden flex-wrap items-center gap-x-2 gap-y-1 text-sm text-muted-foreground sm:flex">
                 <span className="max-w-xs truncate">
                   {mainAgentRole || 'Conversational orchestrator'}
                 </span>
-                <span className="hidden text-slate-300 sm:inline">/</span>
+                <span className="hidden text-muted-foreground sm:inline">/</span>
                 <span className="max-w-88 truncate">
                   {conversation ? conversationDisplayTitle(conversation) : 'New conversation'}
                 </span>
@@ -6369,7 +6375,7 @@ export default function ConversationWorkspace({
               </div>
               {isPopup && currentAssistantPageTarget ? (
                 <div className="mt-2 flex flex-wrap items-center gap-2">
-                  <Badge variant="outline" className="border-sky-200 bg-sky-50 text-sky-700">
+                  <Badge variant="outline" className="border-border bg-accent text-primary">
                     Context: {currentAssistantPageTarget.label}
                   </Badge>
                 </div>
@@ -6399,7 +6405,6 @@ export default function ConversationWorkspace({
                       onCompact={() => setCompactPanelOpen(true)}
                     />
                   ) : null}
-                  {conversation ? <PhonePairingDialog key={conversation.id} conversationId={conversation.id} /> : null}
                   <Button
                     type="button"
                     variant="outline"
@@ -6443,7 +6448,7 @@ export default function ConversationWorkspace({
           </div>
         </div>
         {!isPopup && historyOpen ? (
-          <div className="mt-4 border-t border-primary-100 pt-4 md:hidden">{historyPanel}</div>
+          <div className="mt-4 h-[38dvh] border-t border-border pt-4 md:hidden">{historyPanel}</div>
         ) : null}
       </div>}
 
@@ -6506,18 +6511,26 @@ export default function ConversationWorkspace({
   const transcript = (
       <div
         ref={transcriptRef}
-        hidden={voiceFirst && (!transcriptVisible || messages.length === 0)}
+        hidden={voiceFirst && (!transcriptVisible || (!companion && messages.length === 0))}
         role={voiceFirst ? 'region' : undefined}
         aria-label={voiceFirst ? 'Conversation transcript' : undefined}
         className={
           voiceFirst
             ? voiceStyles.log + ' mx-auto w-full max-w-3xl px-4 py-5 sm:px-6'
             : isPopup
-            ? 'min-h-0 flex-1 overflow-y-auto bg-white px-4 py-6 dark:bg-slate-950'
-            : 'flex-1 overflow-y-auto bg-slate-50/70 px-4 py-6 dark:bg-slate-950/45'
+            ? 'min-h-0 flex-1 overflow-y-auto bg-card px-4 py-6'
+            : 'flex-1 overflow-y-auto bg-background px-4 py-6'
         }
       >
-        {messages.length === 0 ? (
+        {messages.length === 0 && companion ? (
+          <div className="grid h-full content-center gap-3">
+            <h2 className="agency-display text-xl">How can I help?</h2>
+            {visiblePromptSuggestions.slice(0, 3).map(suggestion => (
+              <Button key={suggestion.id} variant="outline" className="h-auto min-h-11 justify-start whitespace-normal text-left"
+                onClick={() => selectPromptSuggestion(suggestion.prompt)}>{suggestion.label}</Button>
+            ))}
+          </div>
+        ) : messages.length === 0 ? (
           <AssistantEmptyState
             mainAgentName={mainAgentName}
             coding={Boolean(codingProject)}
@@ -6550,14 +6563,14 @@ export default function ConversationWorkspace({
                   >
                     <div
                       className={[
-                        'w-full rounded-2xl px-4 py-2.5',
+                        'min-w-0 rounded-2xl px-4 py-2.5',
                         transcriptWidthClasses(message),
                         messageShellClasses(message),
-                        index === messages.length - 1 ? 'ring-1 ring-slate-200/70' : '',
+                        message.role === 'user' ? 'w-fit' : 'w-full',
                       ].join(' ')}
                     >
                       <div
-                        className={`mb-1.5 flex items-center justify-between gap-3 text-[10px] font-semibold uppercase tracking-[0.16em] ${metadataToneClasses(message)}`}
+                        className={`mb-1.5 flex items-center justify-between gap-3 text-xs font-semibold ${metadataToneClasses(message)}`}
                       >
                         <span>{messageTypeLabel(message, mainAgentName)}</span>
                         <span>{formatTimestamp(message.created_at)}</span>
@@ -6565,28 +6578,16 @@ export default function ConversationWorkspace({
                       {personaAttribution ? (
                         <Badge
                           variant="outline"
-                          className="mb-2 border-primary-200 bg-primary-50 text-primary-800"
+                          className="mb-2 border-border bg-accent text-accent-foreground"
                         >
                           {personaAttribution}
                         </Badge>
-                      ) : null}
-                      {message.role === 'assistant' ? (
-                        <div
-                          className={[
-                            'mb-2 h-px w-full',
-                            message.message_type === 'approval_result'
-                              ? 'bg-linear-to-r from-emerald-300 via-emerald-200/70 to-transparent dark:from-emerald-300/90 dark:via-emerald-200/55'
-                              : message.message_type === 'approval_request'
-                                ? 'bg-linear-to-r from-amber-300 via-amber-200/70 to-transparent dark:from-amber-300/90 dark:via-amber-200/55'
-                                : 'bg-linear-to-r from-sky-200 via-primary-200/60 to-transparent dark:from-cyan-300/70 dark:via-violet-300/35',
-                          ].join(' ')}
-                        />
                       ) : null}
                       <div
                         data-testid="message-body"
                         className={[
                           'max-w-none wrap-break-word whitespace-pre-wrap',
-                          messageBodyToneClasses(message),
+                          'text-base leading-relaxed text-inherit',
                         ].join(' ')}
                         style={{tabSize: 8}}
                       >
@@ -6695,14 +6696,14 @@ export default function ConversationWorkspace({
                     'w-full max-w-[min(82%,48rem)] rounded-2xl px-4 py-3 text-sm shadow-sm',
                     pendingTurnInterrupted || pendingIsStale
                       ? 'border border-amber-200 bg-amber-50 text-amber-950'
-                      : 'border border-sky-100 bg-sky-50 text-sky-900',
+                      : 'border border-border bg-accent text-primary',
                   ].join(' ')}
                 >
                   <div className="flex items-start gap-3">
                     {pendingTurnInterrupted || pendingIsStale ? (
                       <AlertTriangle className="mt-0.5 h-4 w-4 text-amber-600"/>
                     ) : (
-                      <LoaderCircle className="mt-0.5 h-4 w-4 animate-spin text-sky-600"/>
+                      <LoaderCircle className="mt-0.5 h-4 w-4 animate-spin text-primary"/>
                     )}
                     <div className="min-w-0 flex-1">
                       <div className="flex flex-wrap items-center gap-2">
@@ -6718,7 +6719,7 @@ export default function ConversationWorkspace({
                           'mt-1 text-xs leading-5',
                           pendingTurnInterrupted || pendingIsStale
                             ? 'text-amber-800'
-                            : 'text-sky-700',
+                            : 'text-primary',
                         ].join(' ')}
                       >
                         {pendingMainAgentTurn.providerLabel ? (
@@ -6755,7 +6756,7 @@ export default function ConversationWorkspace({
                             type="button"
                             variant="outline"
                             size="sm"
-                            className="relative z-10 border-amber-300 bg-white text-amber-900 hover:bg-amber-100"
+                            className="relative z-10 border-amber-300 bg-card text-amber-900 hover:bg-amber-100"
                             onClick={handleEndPendingTurn}
                           >
                             Stop turn
@@ -6788,18 +6789,18 @@ export default function ConversationWorkspace({
           voiceFirst
             ? 'mx-auto w-full max-w-3xl px-4 pt-3 sm:px-6'
             : isPopup
-            ? 'border-t border-primary-100 bg-white px-4 py-3 dark:border-white/10 dark:bg-slate-950'
-            : 'border-t border-primary-100 bg-white/95 px-4 py-3 shadow-sm shadow-primary/5 backdrop-blur dark:border-white/10 dark:bg-slate-950/95 dark:shadow-none'
+            ? 'border-t border-border bg-card px-4 py-3'
+            : 'border-t border-border bg-card px-4 py-3 shadow-sm shadow-primary/5 backdrop-blur dark:shadow-none'
         }
       >
         <div className="mx-auto max-w-4xl">
           {isPopup && messages.length > 0 && contextualPromptSuggestions.length > 0 ? (
             <div
-              className="mb-3 flex flex-col gap-2 rounded-xl border border-sky-100 bg-sky-50/80 px-3 py-2.5 dark:border-cyan-400/15 dark:bg-cyan-400/5 sm:flex-row sm:items-center"
+              className="mb-3 flex flex-col gap-2 rounded-xl border border-border bg-accent px-3 py-2.5 sm:flex-row sm:items-center"
               aria-label="Context suggestions"
             >
               <div
-                className="flex shrink-0 items-center gap-2 text-xs font-semibold text-sky-800 dark:text-cyan-200">
+                className="flex shrink-0 items-center gap-2 text-xs font-semibold text-primary">
                 <Sparkles className="h-3.5 w-3.5" aria-hidden="true"/>
                 Suggested here
               </div>
@@ -6808,7 +6809,7 @@ export default function ConversationWorkspace({
                   <button
                     key={suggestion.id}
                     type="button"
-                    className="rounded-full border border-sky-200 bg-white px-2.5 py-1 text-xs font-medium text-sky-800 transition hover:border-sky-300 hover:bg-sky-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400 dark:border-cyan-300/20 dark:bg-slate-950/70 dark:text-cyan-100 dark:hover:bg-cyan-300/10"
+                    className="rounded-full border border-sky-200 bg-card px-2.5 py-1 text-xs font-medium text-primary transition hover:border-sky-300 hover:bg-sky-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400 dark:hover:bg-cyan-300/10"
                     onClick={() => selectPromptSuggestion(suggestion.prompt)}
                     aria-label={`Use suggestion: ${suggestion.label}`}
                     title={suggestion.prompt}
@@ -6839,7 +6840,7 @@ export default function ConversationWorkspace({
                   type="button"
                   variant="outline"
                   size="sm"
-                  className="gap-2 border-amber-300 bg-white text-amber-900 hover:bg-amber-100"
+                  className="gap-2 border-amber-300 bg-card text-amber-900 hover:bg-amber-100"
                   disabled={checkingPendingTurn}
                   onClick={() => void checkPendingAsyncTurnNow()}
                 >
@@ -6856,7 +6857,7 @@ export default function ConversationWorkspace({
                   type="button"
                   variant="outline"
                   size="sm"
-                  className="border-amber-300 bg-white text-amber-900 hover:bg-amber-100"
+                  className="border-amber-300 bg-card text-amber-900 hover:bg-amber-100"
                   onClick={handleEndPendingTurn}
                 >
                   Stop turn
@@ -6866,7 +6867,7 @@ export default function ConversationWorkspace({
                     type="button"
                     variant="outline"
                     size="sm"
-                    className="border-amber-300 bg-white text-amber-900 hover:bg-amber-100"
+                    className="border-amber-300 bg-card text-amber-900 hover:bg-amber-100"
                     disabled={stoppingPendingTurn || voiceSubmitting ||
                       Boolean(input.trim() || voiceRetry || voiceFile || selectedDocument)}
                     onClick={() => {
@@ -6883,13 +6884,13 @@ export default function ConversationWorkspace({
           {selectedGoalSummary ? (
             <div
               className="mb-3 flex flex-wrap items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs text-emerald-800">
-              <Badge variant="outline" className="border-emerald-300 bg-white/80 text-emerald-700">
+              <Badge variant="outline" className="border-emerald-300 bg-card/80 text-emerald-700">
                 Goal
               </Badge>
               <span className="min-w-0 max-w-full truncate font-medium">
                 {selectedGoalSummary.goal.objective}
               </span>
-              <Badge variant="outline" className="border-emerald-200 bg-white/70 text-emerald-700">
+              <Badge variant="outline" className="border-emerald-200 bg-card/70 text-emerald-700">
                 {selectedGoalSummary.autonomy}
               </Badge>
               <span className="shrink-0 text-emerald-600">
@@ -6915,9 +6916,9 @@ export default function ConversationWorkspace({
           ) : null}
           {!voiceFirst && personaAutocompleteOptions.length > 0 ? (
             <div
-              className="mb-3 rounded-xl border border-primary-100 bg-white p-2 shadow-sm shadow-primary/5 dark:border-white/10 dark:bg-white/5 dark:shadow-none">
+              className="mb-3 rounded-xl border border-border bg-card p-2 shadow-sm shadow-primary/5 dark:shadow-none">
               <div
-                className="mb-1 px-1 text-xs font-semibold uppercase tracking-[0.16em] text-slate-500">
+                className="mb-1 px-1 text-xs font-semibold uppercase tracking-[0.16em] text-muted-foreground">
                 Match persona
               </div>
               <div className="flex flex-wrap gap-2">
@@ -6925,7 +6926,7 @@ export default function ConversationWorkspace({
                   <button
                     key={persona.id}
                     type="button"
-                    className="rounded-lg border border-primary-100 bg-primary-50 px-3 py-1.5 text-sm font-medium text-primary-900 transition hover:border-primary-300 hover:bg-primary-100"
+                    className="rounded-lg border border-border bg-primary-50 px-3 py-1.5 text-sm font-medium text-primary-900 transition hover:border-primary-300 hover:bg-primary-100"
                     onClick={() => selectPersonaMention(persona)}
                   >
                     Use @{persona.slug}
@@ -6936,12 +6937,12 @@ export default function ConversationWorkspace({
           ) : null}
           {selectedDocument ? (
             <div
-              className="mb-3 flex flex-wrap items-center gap-2 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-700">
-              <FileText className="h-4 w-4 shrink-0 text-slate-500"/>
-              <span className="min-w-0 truncate font-medium text-slate-900">
+              className="mb-3 flex flex-wrap items-center gap-2 rounded-xl border border-border bg-muted px-3 py-2 text-sm text-foreground">
+              <FileText className="h-4 w-4 shrink-0 text-muted-foreground"/>
+              <span className="min-w-0 truncate font-medium text-foreground">
                 {selectedDocument.name}
               </span>
-              <span className="shrink-0 text-slate-500">
+              <span className="shrink-0 text-muted-foreground">
                 {formatFileSize(selectedDocument.size)}
               </span>
               <div className="flex flex-wrap gap-1">
@@ -6951,8 +6952,8 @@ export default function ConversationWorkspace({
                     type="button"
                     className={`rounded-full border px-2 py-0.5 text-xs font-medium transition ${
                       selectedDocumentMode === mode.value
-                        ? 'border-primary-300 bg-primary-50 text-primary-800'
-                        : 'border-slate-200 bg-white text-slate-600 hover:border-primary-200'
+                        ? 'border-border bg-accent text-accent-foreground'
+                        : 'border-border bg-card text-muted-foreground hover:border-primary-200'
                     }`}
                     onClick={() => setSelectedDocumentMode(mode.value)}
                     title={mode.label}
@@ -6967,7 +6968,7 @@ export default function ConversationWorkspace({
                   <TooltipTrigger asChild>
                     <button
                       type="button"
-                      className="ml-auto rounded-full p-1 text-slate-500 hover:bg-slate-200 hover:text-slate-900"
+                      className="ml-auto rounded-full p-1 text-muted-foreground hover:bg-slate-200 hover:text-foreground"
                       onClick={clearSelectedDocument}
                       aria-label="Remove selected document"
                       title="Remove document"
@@ -7005,22 +7006,11 @@ export default function ConversationWorkspace({
               </Button>
             </div>
           ) : null}
-          {!voiceFirst && (mic !== 'idle' || live !== 'off' || voiceSubmitting || voiceOrigin || voiceReply || playback !== 'idle' || muted) ? (
-            <div className={`mb-2 flex flex-wrap items-center gap-2 text-sm text-muted-foreground ${voiceFirst ? 'justify-center' : ''}`}>
-              {!voiceFirst ? <span role="status">{voiceStatus}</span> : null}
-              {!voiceFirst && transcriptPreview && (
-                <p className="w-full leading-6" aria-label="Live transcript preview">{transcriptPreview}</p>
-              )}
-              {liveQueueFull ? (
-                <span role="alert">The voice queue was full. Repeat your last recording when a slot is available.</span>
-              ) : null}
-              {mic !== 'idle' ? (
-                <Button type="button" variant="ghost" size="sm" onClick={discardRecording}>
-                  Cancel recording
-                </Button>
-              ) : null}
+          {!voiceFirst && (voiceSubmitting || voiceOrigin || voiceReply || playback !== 'idle' || muted) ? (
+            <div className="mb-2 flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
+              <span role="status">{voiceStatus}</span>
               {voiceReply || playback !== 'idle' ? (
-                <Button type="button" variant="ghost" size="sm" className={voiceFirst ? 'min-h-11' : undefined}
+                <Button type="button" variant="ghost" size="sm"
                         onClick={playback === 'idle' && voiceReply
                           ? () => playSavedVoiceMessage(voiceReply)
                           : stopPlayback}>
@@ -7028,7 +7018,7 @@ export default function ConversationWorkspace({
                 </Button>
               ) : null}
               {spellButton}
-              <Button type="button" variant="ghost" size="sm" onClick={toggleMute} className={voiceFirst ? 'min-h-11' : undefined}>
+              <Button type="button" variant="ghost" size="sm" onClick={toggleMute}>
                 {muted ? 'Unmute voice replies' : 'Mute voice replies'}
               </Button>
             </div>
@@ -7059,14 +7049,14 @@ export default function ConversationWorkspace({
                 aria-label={`Message ${mainAgentName}`}
                 onChange={(event) => setInput(event.target.value)}
               />
-              <Button type="submit" className="min-h-11 shrink-0" disabled={isPending || voiceSubmitting || mic !== 'idle' ||
+              <Button type="submit" className="min-h-11 shrink-0" disabled={isPending || voiceSubmitting ||
                 (voiceFile ? Boolean(pendingMainAgentTurn) : !input.trim() && !selectedDocument)}>
                 <SendHorizontal className="size-4" aria-hidden="true" /> Send
               </Button>
             </div>
           ) : null}
           {!voiceFirst ? <div
-            className="flex items-center gap-2 rounded-2xl border border-primary-100 bg-white px-2 py-2 shadow-sm shadow-primary/5 focus-within:border-primary-300 focus-within:ring-2 focus-within:ring-primary/10 dark:border-white/10 dark:bg-slate-950 dark:shadow-none dark:focus-within:border-cyan-400/24">
+            className="flex items-center gap-2 rounded-2xl border border-border bg-card px-2 py-2 shadow-sm shadow-primary/5 focus-within:border-primary-300 focus-within:ring-2 focus-within:ring-primary/10 dark:shadow-none">
             <Input
               ref={documentInputRef}
               type="file"
@@ -7091,42 +7081,7 @@ export default function ConversationWorkspace({
                     type="button"
                     variant="outline"
                     className="h-10 w-10 shrink-0 rounded-xl p-0"
-                    disabled={isPending || live !== 'off' || voiceSubmitting || Boolean(voiceRetry) ||
-                      mic === 'opening' || Boolean(pendingMainAgentTurn)}
-                    onClick={handleVoiceInput}
-                    aria-label={mic === 'recording' ? 'Send recording' : 'Record voice message'}
-                    title={mic === 'recording' ? 'Send recording' : 'Record voice message'}
-                  >
-                    <Mic className={`h-4 w-4 ${mic === 'recording' ? 'text-primary-600' : ''}`}/>
-                  </Button>
-                </TooltipTrigger>
-                <TooltipContent>
-                  {mic === 'recording' ? 'Send recording' : 'Record voice message'}
-                </TooltipContent>
-              </Tooltip>
-              <Tooltip>
-                <TooltipTrigger asChild>
-                  <Button
-                    type="button"
-                    variant="outline"
-                    className="h-10 w-10 shrink-0 rounded-xl p-0"
-                    disabled={mic !== 'idle' || (live === 'off' && Boolean(voiceRetry))}
-                    onClick={handleLiveVoiceToggle}
-                    aria-label={live === 'off' ? 'Start live voice' : 'End live voice'}
-                    aria-pressed={live !== 'off'}
-                  >
-                    <AudioLines className={`h-4 w-4 ${live !== 'off' ? 'text-primary-600' : ''}`}/>
-                  </Button>
-                </TooltipTrigger>
-                <TooltipContent>{live === 'off' ? 'Start live voice' : 'End live voice'}</TooltipContent>
-              </Tooltip>
-              <Tooltip>
-                <TooltipTrigger asChild>
-                  <Button
-                    type="button"
-                    variant="outline"
-                    className="h-10 w-10 shrink-0 rounded-xl p-0"
-                    disabled={isPending || live !== 'off' || voiceSubmitting || Boolean(voiceRetry) || mic !== 'idle'}
+                    disabled={isPending || live !== 'off' || voiceSubmitting || Boolean(voiceRetry)}
                     onClick={() => documentInputRef.current?.click()}
                     aria-label="Attach document or audio"
                     title="Attach document or audio"
@@ -7139,17 +7094,17 @@ export default function ConversationWorkspace({
             </TooltipProvider>
             <div className="flex min-w-0 flex-1 items-center gap-2 px-1">
               <MessageSquareText
-                className="hidden h-4 w-4 shrink-0 text-slate-400 dark:text-slate-500 sm:block"/>
+                className="hidden h-4 w-4 shrink-0 text-muted-foreground sm:block"/>
               <div className="relative min-w-0 flex-1">
                 <div
                   aria-hidden="true"
-                  className="pointer-events-none absolute inset-x-1 top-1/2 z-0 min-w-0 -translate-y-1/2 overflow-hidden whitespace-pre text-sm text-slate-900 dark:text-slate-100"
+                  className="pointer-events-none absolute inset-x-1 top-1/2 z-0 min-w-0 -translate-y-1/2 overflow-hidden whitespace-pre text-base text-foreground"
                 >
                   {renderMentionHighlights(input, invokablePersonas, selectedGoalSummary)}
                 </div>
                 <Input
                   ref={messageInputRef}
-                  className="relative z-10 min-w-0 w-full border-0 bg-transparent px-1 py-2 text-sm text-transparent caret-slate-900 outline-none placeholder:text-slate-400 selection:bg-primary/20 dark:caret-slate-100 dark:placeholder:text-slate-500"
+                  className="relative z-10 min-w-0 w-full border-0 bg-transparent px-1 py-2 text-base text-transparent caret-foreground outline-none placeholder:text-muted-foreground selection:bg-primary/20 dark:bg-transparent! dark:text-transparent!"
                   value={input}
                   placeholder={`Message ${mainAgentName}`}
                   aria-label={`Message ${mainAgentName}`}
@@ -7160,8 +7115,8 @@ export default function ConversationWorkspace({
             <Button
               type="submit"
               aria-label={isPending ? (selectedDocument ? 'Uploading' : 'Sending') : 'Send'}
-              className="h-10 shrink-0 rounded-xl px-3 text-white sm:px-4"
-              disabled={isPending || voiceSubmitting || mic !== 'idle' ||
+              className="h-10 shrink-0 rounded-xl px-3 sm:px-4"
+              disabled={isPending || voiceSubmitting ||
                 (voiceFile ? Boolean(pendingMainAgentTurn) : input.trim().length === 0 && !selectedDocument)}
             >
               <SendHorizontal className="h-4 w-4 sm:mr-2"/>
@@ -7195,12 +7150,19 @@ export default function ConversationWorkspace({
 
   const conversationShell = voiceFirst ? (
     <>
-      <div className={voiceStyles.main}>
+      <div className={voiceStyles.main} ref={node=>{node?.toggleAttribute('inert', !!desktop.current);}}>
       {conversationHeader}
       {!(hasVoiceDrawer && drawerOpen) && composer}
       <div id="voice-approvals">{approvalPanel}</div>
       <div aria-live="polite" className="mx-auto w-full max-w-3xl px-4 sm:px-6">
-        {approvalResultText ? (
+        {pendingReviewIds?.length ? (
+          <section aria-label="Workflow review" className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border bg-card px-4 py-3 text-sm text-card-foreground">
+            <p className="font-semibold">Workflow step needs approval</p>
+            <Button asChild size="sm">
+              <Link href={reviewHref} target="_blank" rel="noopener noreferrer">Review workflow step</Link>
+            </Button>
+          </section>
+        ) : approvalResultText && captionReply?.message_type !== 'execution_completed' ? (
           <section aria-label="Approval result" className="mt-4 rounded-xl border bg-card px-4 py-3 text-sm text-card-foreground">
             <p className="mb-1 font-semibold">Approval result</p>
             <AssistantMarkdown>{approvalResultText}</AssistantMarkdown>
@@ -7210,7 +7172,7 @@ export default function ConversationWorkspace({
       {!hasVoiceDrawer && transcript}
       </div>
       {hasVoiceDrawer && drawerOpen && (
-        <aside className={voiceStyles.drawer} aria-label="Transcript">
+        <aside className={voiceStyles.drawer} aria-label="Transcript" ref={node=>{node?.toggleAttribute('inert', !!desktop.current);}}>
           <h2>Transcript<Button variant="ghost" size="icon" aria-label="Close transcript" onClick={() => setDrawerOpen(false)}><X/></Button></h2>
           {transcript}
           {!messages.length && <p className="flex-1 px-6 py-5 text-muted-foreground">Your conversation will appear here.</p>}
@@ -7235,23 +7197,26 @@ export default function ConversationWorkspace({
     return (
       <VoiceCompanion controls={companion} agent={mainAgentName} intermediate={interfaceMode==='intermediate'}
         phase={voicePhase} caption={miniCaption || undefined} meters={meters} active={live!=='off'}
+        historyOpen={historyOpen} onToggleHistory={() => setHistoryOpen(open => !open)}
         disabled={!readyForVoice || (live==='off' && Boolean(voiceRetry))}
         context={currentAssistantPageTarget?.label} onToggle={handleLiveVoiceToggle} onListenNow={listenNow}>
-        {(live !== 'off' || captureError) && <details className="text-sm text-cyan-100"
+        {(live !== 'off' || captureError) && <details className="text-sm text-foreground"
           onToggle={event => { if (!event.currentTarget.open) closeVoiceOptions(); }}>
           <summary className="cursor-pointer">Voice options</summary>
           {voiceInput}
         </details>}
-        {transcript}
-        {approvalPanel}
-        {composer}
+        {historyOpen ? <div className="min-h-0 flex-1">{historyPanel}</div> : <>
+          {transcript}
+          {approvalPanel}
+          {composer}
+        </>}
       </VoiceCompanion>
     );
   }
 
   if (isPopup) {
     return (
-      <div className="flex h-full min-h-0 flex-col bg-white dark:bg-slate-950">
+      <div className="flex h-full min-h-0 flex-col bg-card">
         {conversationShell}
       </div>
     );
@@ -7270,16 +7235,19 @@ export default function ConversationWorkspace({
       {voiceFirst ? (
         <div className={voiceStyles.workspace}>
           {conversationShell}
+          <VoiceWindows desktop={desktop} agent={mainAgentName} phase={voicePhase} meters={meters}
+            disabled={!readyForVoice || (live === 'off' && Boolean(voiceRetry))}
+            toggle={handleLiveVoiceToggle} listen={listenNow}/>
         </div>
       ) : <div
-        className={`flex min-h-0 overflow-hidden rounded-xl border border-border bg-card ${
+        className={`flex min-h-0 overflow-hidden bg-background ${
           codingProject
             ? 'h-[max(28rem,calc(100dvh-14rem))]'
-            : 'h-[calc(100dvh-7.5rem)] md:h-[calc(100dvh-8.5rem)]'
+            : 'h-full'
         }`}>
         <aside
           className={`relative hidden shrink-0 overflow-visible border-r border-border bg-card transition-[width,border-color] duration-300 ease-out md:block ${
-            desktopHistoryOpen ? 'w-80' : 'w-0 border-r-transparent'
+            desktopHistoryOpen ? 'w-64' : 'w-0 border-r-transparent'
           }`}
           aria-hidden={!desktopHistoryOpen}
         >
@@ -7296,7 +7264,7 @@ export default function ConversationWorkspace({
             <TooltipTrigger asChild>
               <button
                 type="button"
-                className={`hidden self-center rounded-r-full border border-primary-100 bg-white px-1.5 py-3 text-slate-500 shadow-sm shadow-primary/5 transition-all duration-300 hover:text-primary-900 dark:border-white/10 dark:bg-slate-950 dark:text-slate-400 dark:shadow-none dark:hover:text-slate-100 md:block ${
+                className={`hidden self-center rounded-r-full border border-border bg-card px-1.5 py-3 text-muted-foreground shadow-sm shadow-primary/5 transition-all duration-300 hover:text-primary-900 dark:shadow-none md:block ${
                   desktopHistoryOpen
                     ? 'pointer-events-none -ml-6 opacity-0'
                     : 'pointer-events-auto ml-0 opacity-100'

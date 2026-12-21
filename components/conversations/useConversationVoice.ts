@@ -3,12 +3,11 @@
 import {useCallback, useEffect, useRef, useState} from 'react';
 import {conversationsApi} from '@/lib/api/backend/conversations';
 import {isApiError} from '@/lib/api/errors';
-import type {ConversationVoiceProgress} from '@/types/conversations';
+import type {ConversationSpeechMode} from '@/types/conversations';
 import {liveVoicePcm, liveVoiceRecording} from './liveVoiceRecording';
 import {streamPcmSpeech} from './streamPcmSpeech';
 import {localWake, type WakeTrainingUpdate} from './wake/localWake';
 
-const MAX_AUDIO_BYTES = 10 * 1024 * 1024;
 const MIC_DENIED = 'Microphone access was denied. Enable it for this site or type your message.';
 const MIC_DISCONNECTED = 'The microphone disconnected. Try again or continue in chat.';
 
@@ -50,12 +49,13 @@ function playWakeCue(context: AudioContext) {
 type CaptureEvent =
   | {type: 'wake-audio'; frame: Float32Array; level: number}
   | {type: 'standby'}
-  | {type: 'speech-started'}
+  | {type: 'speech-started'; duringPlayback?: boolean}
   | {type: 'utterance-too-long'}
   | {type: 'preview' | 'utterance'; audio: Int16Array; sampleRate: number};
 
-export function useConversationVoice(microphoneId = '', spokenReplies = true) {
-  const [mic, setMic] = useState<'idle' | 'opening' | 'recording'>('idle');
+type VoiceContext = {conversationId: string; messageId: string; originId?: string; workflowApprovalId?: string};
+
+export function useConversationVoice(microphoneId = '', spokenReplies = true, working?: VoiceContext) {
   const [live, setLive] = useState<'off' | 'opening' | 'standby' | 'listening' | 'speaking'>('off');
   const [transcriptPreview, setTranscriptPreview] = useState<string | null>(null);
   const [playback, setPlayback] = useState<'idle' | 'loading' | 'playing'>('idle');
@@ -63,11 +63,12 @@ export function useConversationVoice(microphoneId = '', spokenReplies = true) {
   const audibleWake = useRef(spokenReplies && !muted);
   const [captureError, setCaptureError] = useState<string | null>(null);
   const [playbackError, setPlaybackError] = useState<string | null>(null);
-  const captureToken = useRef(0);
-  const recorder = useRef<MediaRecorder | null>(null);
   const audioContext = useRef<AudioContext | null>(null);
   const sources = useRef(new Set<AudioBufferSourceNode>());
   const speechRequest = useRef<AbortController | null>(null);
+  const output = useRef<VoiceContext | null>(null);
+  const pending = useRef(working);
+  useEffect(() => { pending.current = working; }, [working]);
   const liveSession = useRef<{
     close: () => void;
     playback: (active: boolean) => void;
@@ -112,16 +113,6 @@ export function useConversationVoice(microphoneId = '', spokenReplies = true) {
     cancelWakeTraining();
   }, [cancelWakeTest, cancelWakeTraining]);
 
-  const releaseCapture = useCallback(() => {
-    captureToken.current += 1;
-    const current = recorder.current;
-    recorder.current = null;
-    if (current) {
-      if (current.state !== 'inactive') current.stop();
-      releaseMicrophone(current.stream);
-    }
-  }, []);
-
   const clearSpeechSources = useCallback(() => {
     for (const source of sources.current) {
       source.onended = null;
@@ -132,6 +123,7 @@ export function useConversationVoice(microphoneId = '', spokenReplies = true) {
   }, []);
 
   const releasePlayback = useCallback(() => {
+    output.current = null;
     speechRequest.current?.abort();
     speechRequest.current = null;
     clearSpeechSources();
@@ -139,11 +131,10 @@ export function useConversationVoice(microphoneId = '', spokenReplies = true) {
 
   useEffect(() => () => {
     endLiveSession();
-    releaseCapture();
     releasePlayback();
     void audioContext.current?.close().catch(() => {});
     audioContext.current = null;
-  }, [endLiveSession, releaseCapture, releasePlayback]);
+  }, [endLiveSession, releasePlayback]);
 
   function preparePlayback() {
     try {
@@ -162,6 +153,12 @@ export function useConversationVoice(microphoneId = '', spokenReplies = true) {
     setPlayback('idle');
   }, [releasePlayback]);
 
+  // A closed review should silence only its own cue, never a newer answer or replay.
+  const stopClosedReview = useCallback((pendingIds: string[]) => {
+    const id = output.current?.workflowApprovalId;
+    if (id && !pendingIds.includes(id)) stopPlayback();
+  }, [stopPlayback]);
+
   const clearVoiceErrors = useCallback(() => {
     setCaptureError(null);
     setPlaybackError(null);
@@ -169,16 +166,17 @@ export function useConversationVoice(microphoneId = '', spokenReplies = true) {
 
   const cancelVoice = useCallback(() => {
     endLiveSession();
-    releaseCapture();
     stopPlayback();
-    setMic('idle');
     setLive('off');
     setTranscriptPreview(null);
     clearVoiceErrors();
-  }, [clearVoiceErrors, endLiveSession, releaseCapture, stopPlayback]);
+  }, [clearVoiceErrors, endLiveSession, stopPlayback]);
 
-  async function toggleLive(onLiveRecording: (file: File) => void, conversationId?: string,
-                            options?: {wakeName?: string; pronunciation?: string; learnedWake?: string; seconds: number; interrupt: boolean}) {
+  async function toggleLive(
+    onLiveRecording: (file: File, screenedTarget?: string | null, recordingId?: string) => void,
+    conversationId: string | undefined,
+    options: {wakeName?: string; pronunciation?: string; learnedWake?: string; seconds: number; interrupt: boolean},
+  ) {
     if (liveSession.current) {
       endLiveSession();
       stopPlayback();
@@ -187,7 +185,6 @@ export function useConversationVoice(microphoneId = '', spokenReplies = true) {
       setCaptureError(null);
       return;
     }
-    if (mic !== 'idle') return;
     if (!navigator.mediaDevices?.getUserMedia || typeof AudioWorkletNode === 'undefined') {
       setCaptureError('Live voice needs a secure connection and browser audio support. You can type instead.');
       return;
@@ -199,10 +196,13 @@ export function useConversationVoice(microphoneId = '', spokenReplies = true) {
     setLive('opening');
     let context: AudioContext | undefined;
     let detector: ReturnType<typeof localWake> | undefined;
-    let standby = Boolean(options?.wakeName);
+    let standby = Boolean(options.wakeName);
     let stream: MediaStream | undefined;
     let capture: AudioWorkletNode | undefined;
     let previewRequest: AbortController | null = null;
+    let overlap: VoiceContext | null | undefined;
+    let wakeTarget: VoiceContext | null | undefined;
+    let screening: AbortController | null = null;
     let previewAvailable = true;
     const abortPreview = () => {
       previewRequest?.abort();
@@ -231,15 +231,20 @@ export function useConversationVoice(microphoneId = '', spokenReplies = true) {
         cancelWakeTest();
         cancelWakeTraining();
         standby = false;
+        // The detector consumes the name locally. Keep the original context
+        // even if the reply finishes before the first word of the question.
+        wakeTarget = manual ? undefined
+          : sources.current.size || speechRequest.current ? output.current : pending.current;
         meters.current.wakeLevel = undefined;
         capture.port.postMessage({type: 'wake', manual});
         setLive('listening');
         if (audibleWake.current && context?.state === 'running') playWakeCue(context);
       },
       playback(active: boolean) {
-        if (options) capture?.port.postMessage({type: 'playback', active, interrupt: options.interrupt});
+        capture?.port.postMessage({type: 'playback', active, interrupt: options.interrupt});
       },
       close() {
+        screening?.abort();
         detector?.close();
         meters.current.wakeLevel = undefined;
         meters.current.input = undefined;
@@ -270,7 +275,7 @@ export function useConversationVoice(microphoneId = '', spokenReplies = true) {
       }).then((media) => {
         if (liveSession.current === session) {
           stream = media;
-          if (options) void conversationsApi.prepareLiveVoice(conversationId).catch(() => {});
+          void conversationsApi.prepareLiveVoice(conversationId).catch(() => {});
         } else releaseMicrophone(media);
         return media;
       });
@@ -285,7 +290,7 @@ export function useConversationVoice(microphoneId = '', spokenReplies = true) {
         }
       }, 4000);
       void resumed.then(() => clearTimeout(resumeTimeout), () => clearTimeout(resumeTimeout));
-      if (options?.wakeName) {
+      if (options.wakeName) {
         detector = localWake(options.wakeName, session.wake, failWake, options.pronunciation, options.learnedWake);
       }
       await Promise.all([microphone, resumed, context.audioWorklet.addModule('/agency/voice-capture.js').catch(() => {
@@ -295,7 +300,7 @@ export function useConversationVoice(microphoneId = '', spokenReplies = true) {
       if (liveSession.current !== session || !stream) return;
       capture = new AudioWorkletNode(context, 'agency-voice-capture', {
         channelCount: 1, channelCountMode: 'explicit', numberOfOutputs: 0,
-        processorOptions: {wakeSeconds: standby ? options?.seconds : 0},
+        processorOptions: {wakeSeconds: standby ? options.seconds : 0},
       });
       const failSession = () => {
         if (liveSession.current !== session) return;
@@ -310,6 +315,7 @@ export function useConversationVoice(microphoneId = '', spokenReplies = true) {
         if (liveSession.current !== session) return;
         if (data.type === 'standby') {
           standby = true;
+          wakeTarget = undefined;
           detector?.reset();
           clearPreview();
           setLive('standby');
@@ -325,6 +331,7 @@ export function useConversationVoice(microphoneId = '', spokenReplies = true) {
         // A stale worklet must never turn wake mode into open submission.
         if (standby) return;
         if (data.type === 'preview') {
+          if (overlap !== undefined) return;
           if (!previewAvailable || previewRequest || data.sampleRate !== 16000) return;
           const request = new AbortController();
           previewRequest = request;
@@ -342,17 +349,61 @@ export function useConversationVoice(microphoneId = '', spokenReplies = true) {
         }
         clearPreview();
         if (data.type === 'speech-started') {
-          stopPlayback();
+          // Detecting speech alone says nothing about whom it is addressed to.
+          // Remember the exact output even if playback ends before the pause.
+          screening?.abort();
+          // null marks speech from a playback that was manually dismissed
+          // before the worklet confirmed it. Never submit that clip unfiltered.
+          overlap = wakeTarget ?? (data.duringPlayback || sources.current.size || speechRequest.current
+            ? output.current : pending.current);
+          if (overlap !== undefined) return;
           setCaptureError(null);
           setLive('speaking');
           return;
         }
         setLive('listening');
+        // Consume the cue once, including a discarded or overlong utterance.
+        const woke = Boolean(wakeTarget);
+        wakeTarget = undefined;
         if (data.type === 'utterance-too-long') {
+          if (overlap !== undefined) { overlap = undefined; return; }
           setCaptureError('That live request was too long. Pause, then try a shorter request, or end live voice and record it.');
           return;
         }
-        onLiveRecording(liveVoiceRecording(data.audio, data.sampleRate));
+        const target = overlap;
+        overlap = undefined;
+        if (target === null) return;
+        if (!target) {
+          onLiveRecording(liveVoiceRecording(data.audio, data.sampleRate));
+          return;
+        }
+        if (data.sampleRate !== 16000 || (!options.interrupt && target === output.current)) return;
+        const request = new AbortController();
+        screening = request;
+        const audio = new Blob([liveVoicePcm(data.audio)], {type: 'application/octet-stream'});
+        void conversationsApi.previewLiveSpeech(audio, request.signal, target.conversationId, target.messageId, woke)
+          .then(result => {
+            if (request.signal.aborted || liveSession.current !== session) return;
+            const current = pending.current;
+            // An automatic answer may replace its receipt while classification
+            // is in flight. A replay or an unrelated turn must never inherit it.
+            const origin = target.originId ?? target.messageId;
+            const sameWork = current?.conversationId === target.conversationId && current.messageId === origin;
+            const playing = output.current;
+            const sameAnswer = playing?.conversationId === target.conversationId && playing.originId === origin;
+            if (target !== playing && !sameAnswer && (!sameWork || sources.current.size || speechRequest.current)) return;
+            if (result?.decision === 'quiet' || result?.decision === 'stop' || result?.decision === 'request') {
+              stopPlayback();
+              if (result.decision !== 'quiet') {
+                onLiveRecording(liveVoiceRecording(data.audio, data.sampleRate),
+                  sameWork || result.decision === 'stop' ? origin : null,
+                  // A verified Stop correction can also carry a single-use transcript.
+                  result.recording_id);
+              }
+            }
+          }).catch(() => {
+            // A busy or unavailable preview must not submit ambient speech as a new turn.
+          }).finally(() => { if (screening === request) screening = null; });
       };
       const source = context.createMediaStreamSource(stream);
       if (context.createAnalyser) {
@@ -371,97 +422,11 @@ export function useConversationVoice(microphoneId = '', spokenReplies = true) {
     }
   }
 
-  function discardRecording() {
-    releaseCapture();
-    setMic('idle');
-  }
-
-  async function toggleRecording(onRecording: (file: File) => void) {
-    if (recorder.current) {
-      if (recorder.current.state === 'recording') recorder.current.stop();
-      return;
-    }
-    if (mic === 'opening') return;
-
-    stopPlayback();
-    preparePlayback();
-    clearVoiceErrors();
-    if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === 'undefined') {
-      setCaptureError('Microphone recording needs browser support and a secure connection. You can attach audio or type instead.');
-      return;
-    }
-    setMic('opening');
-    const token = ++captureToken.current;
-    let stream: MediaStream | undefined;
-    try {
-      stream = await navigator.mediaDevices.getUserMedia({audio: microphoneId ? {deviceId: {exact: microphoneId}} : true});
-      if (captureToken.current !== token) {
-        releaseMicrophone(stream);
-        return;
-      }
-      const current = new MediaRecorder(stream);
-      const chunks: Blob[] = [];
-      let totalBytes = 0;
-      recorder.current = current;
-      const trackEnded = () => {
-        if (recorder.current !== current) return;
-        // Do not submit an unfinished command when the device disappears.
-        releaseCapture();
-        setMic('idle');
-        setCaptureError(MIC_DISCONNECTED);
-      };
-      stream.getTracks().forEach((track) => track.addEventListener('ended', trackEnded, {once: true}));
-      current.ondataavailable = (event) => {
-        if (recorder.current !== current || !event.data.size) return;
-        totalBytes += event.data.size;
-        if (totalBytes > MAX_AUDIO_BYTES) {
-          releaseCapture();
-          setMic('idle');
-          setCaptureError('This recording exceeded 10 MiB. Record a shorter message.');
-          return;
-        }
-        chunks.push(event.data);
-      };
-      current.onerror = () => {
-        if (recorder.current !== current) return;
-        releaseCapture();
-        setMic('idle');
-        setCaptureError('Recording ended unexpectedly. Try recording again or type your message.');
-      };
-      current.onstop = () => {
-        if (recorder.current !== current) return;
-        const disconnected = current.stream.getAudioTracks().every((track) => track.readyState === 'ended');
-        recorder.current = null;
-        releaseMicrophone(current.stream);
-        setMic('idle');
-        if (disconnected) {
-          setCaptureError(MIC_DISCONNECTED);
-          return;
-        }
-        if (!chunks.length) {
-          setCaptureError('No audio was captured. Try recording again or type your message.');
-          return;
-        }
-        const extension = current.mimeType.includes('mp4') ? 'm4a'
-          : current.mimeType.includes('ogg') ? 'ogg'
-          : current.mimeType.includes('wav') ? 'wav' : 'webm';
-        onRecording(new File(chunks, `recording.${extension}`, {type: current.mimeType}));
-      };
-      current.start(1000);
-      setMic('recording');
-    } catch (error) {
-      if (stream) releaseMicrophone(stream);
-      if (captureToken.current !== token) return;
-      recorder.current = null;
-      setMic('idle');
-      setCaptureError(error instanceof DOMException && error.name === 'NotAllowedError'
-        ? MIC_DENIED : 'Could not open the microphone. Check your input device, attach audio, or type your message.');
-    }
-  }
-
-  const play = useCallback(async (conversationId: string, messageId: string, mode?: ConversationVoiceProgress | 'spell') => {
+  const play = useCallback(async (conversationId: string, messageId: string, mode?: ConversationSpeechMode, originId?: string) => {
     const progress = mode && mode !== 'spell';
     releasePlayback();
+    output.current = {conversationId, messageId, originId: progress ? messageId : originId,
+      workflowApprovalId: typeof mode === 'object' ? mode.workflowApprovalId : undefined};
     if (!progress) setPlaybackError(null);
     const request = new AbortController();
     speechRequest.current = request;
@@ -573,8 +538,8 @@ export function useConversationVoice(microphoneId = '', spokenReplies = true) {
     });
   }
 
-  return {mic, live, meters, listenNow: () => liveSession.current?.wake(true), wakeTest, startWakeTest, cancelWakeTest,
+  return {live, meters, listenNow: () => liveSession.current?.wake(true), wakeTest, startWakeTest, cancelWakeTest,
     wakeTraining, startWakeTraining, cancelWakeTraining,
-    transcriptPreview, toggleLive, playback, muted, captureError, playbackError, toggleRecording, cancelVoice,
-    discardRecording, clearVoiceErrors, preparePlayback, play, playOnClick, stopPlayback, toggleMute};
+    transcriptPreview, toggleLive, playback, muted, captureError, playbackError, cancelVoice,
+    clearVoiceErrors, preparePlayback, play, playOnClick, stopPlayback, stopClosedReview, toggleMute};
 }

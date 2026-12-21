@@ -33,7 +33,7 @@ vi.mock('@tanstack/react-query', () => ({
 }));
 
 vi.mock('@/app/providers', () => ({
-  useAgencyTheme: () => ({ theme: 'light', toggleTheme: vi.fn() }),
+  useOptionalAgencyTheme: () => ({ theme: 'light', setTheme: vi.fn() }),
 }));
 
 vi.mock('@/lib/userPreferences', async (importOriginal) => ({
@@ -73,7 +73,6 @@ vi.mock('@/components/conversations/ConversationWorkspace', () => ({
       Assistant conversation
       {companion?.expanded && (
         <>
-          <button onClick={companion.onVoiceRequest}>Enable voice</button>
           <button onClick={() => companion.setExpanded(false)}>Collapse assistant</button>
         </>
       )}
@@ -230,19 +229,40 @@ describe('AppShell accessibility', () => {
     }
   );
 
-  it('scopes the fullscreen header to Voice without replacing the conversation', () => {
-    navigation.pathname = '/assistant';
-    render(<AppShell>{null}</AppShell>);
-    const session = screen.getByText('Assistant conversation');
-    const header = screen.getByRole('banner');
-    const voiceHeader = '[data-voice-home] [data-assistant-header]';
-    expect(header.matches(voiceHeader)).toBe(true);
-    fireEvent.click(screen.getByRole('button', { name: 'Chat' }));
-    expect(header.matches(voiceHeader)).toBe(false);
-    fireEvent.click(screen.getByRole('button', { name: 'Voice' }));
-    expect(header.matches(voiceHeader)).toBe(true);
-    expect(screen.getByText('Assistant conversation')).toBe(session);
-  });
+  it.each(['basic', 'intermediate', 'advanced'] as const)(
+    'shows only Voice on Assistant and opens chat in place in the %s workspace',
+    (mode) => {
+      interfacePreference.mode = mode;
+      navigation.pathname = '/assistant';
+      const { rerender } = render(<AppShell>{null}</AppShell>);
+      const session = screen.getByText('Assistant conversation');
+      const header = screen.getByRole('banner');
+      const voiceHeader = '[data-voice-home] [data-assistant-header]';
+      expect(header.matches(voiceHeader)).toBe(true);
+      expect(within(header).queryByRole('button', { name: /^(Voice|Chat)$/ })).toBeNull();
+      navigation.pathname = '/workspace';
+      rerender(
+        <AppShell>
+          <h1>My workspace</h1>
+        </AppShell>
+      );
+      const nav = screen.getByRole('navigation', { name: 'Workspace navigation' });
+      expect(within(nav).queryByRole('link', { name: 'Coding' })).toBeNull();
+      expect(within(nav).queryByRole('link', { name: 'Voice' })).toBeNull();
+      expect(
+        within(screen.getByRole('banner')).getByRole('link', { name: 'Voice' })
+      ).toHaveAttribute('href', '/assistant');
+      expect(
+        within(screen.getByRole('banner')).queryByRole('button', { name: /assistant|chat/i })
+      ).toBeNull();
+      act(() => requestAssistantOpen());
+      expect(screen.getByRole('heading', { name: 'My workspace' })).toBeVisible();
+      expect(session).toHaveAttribute('data-expanded', 'true');
+      fireEvent.click(screen.getByRole('button', { name: 'Collapse assistant' }));
+      expect(session).toHaveAttribute('data-expanded', 'false');
+      expect(screen.getByText('Assistant conversation')).toBe(session);
+    }
+  );
 
   it('does not let a background Assistant tab replace the selected home', () => {
     document.cookie = 'agency.home=workspace; Path=/';
@@ -265,8 +285,8 @@ describe('AppShell accessibility', () => {
         <h1>Smart Home</h1>
       </AppShell>
     );
-    const rail = screen.getByRole('region', { name: 'Build destinations' });
-    expect(within(rail).getByRole('link', { name: 'Smart Home' })).toHaveAttribute(
+    const rail = screen.getByRole('navigation', { name: 'Workspace navigation' });
+    expect(within(rail).getByRole('link', { name: 'Devices' })).toHaveAttribute(
       'aria-current',
       'page'
     );
@@ -291,11 +311,21 @@ describe('AppShell accessibility', () => {
     expect(
       within(drawer).queryByRole('link', { name: 'Physical Devices' })
     ).not.toBeInTheDocument();
-    expect(within(drawer).getByRole('link', { name: 'Customize Observatory' })).toHaveAttribute(
+    expect(within(drawer).queryByRole('link', { name: 'Customize Observatory' })).toBeNull();
+    expect(within(drawer).queryByRole('link', { name: 'Profile' })).toBeNull();
+    expect(within(drawer).queryByRole('link', { name: 'Behavior profiles' })).toBeNull();
+    expect(within(drawer).getByRole('link', { name: 'Module Manager' })).toHaveAttribute(
       'href',
-      '/observatory/builder'
+      '/module-manager'
     );
-    expect(within(drawer).getByRole('button', { name: 'Switch to dark mode' })).toBeInTheDocument();
+    expect(within(drawer).getByRole('link', { name: 'Documentation' })).toHaveAttribute(
+      'href',
+      '/docs'
+    );
+    const appearance = within(drawer).getByRole('group', { name: 'Appearance' });
+    expect(within(appearance).getAllByRole('button')).toHaveLength(2);
+    expect(within(appearance).getByRole('button', { name: 'Light', pressed: true })).toBeVisible();
+    expect(within(appearance).getByRole('button', { name: 'Dark', pressed: false })).toBeVisible();
   });
 
   it('provides a keyboard skip target and a labelled focus-trapped mobile navigation dialog', async () => {
@@ -374,13 +404,15 @@ describe('AppShell accessibility', () => {
     expect(screen.getByText('/integrations/smart-home')).toBeVisible();
   });
 
-  it('keeps voice controls available after explicitly starting a hidden launcher', () => {
+  it('keeps a carried voice session reachable even with a hidden launcher', () => {
     interfacePreference.hidden = true;
     localStorage.setItem('agency:voice:v1:dev-user', '{"enabled":true}');
     try {
-      render(<AppShell>{null}</AppShell>);
+      navigation.pathname = '/assistant';
+      const { rerender } = render(<AppShell>{null}</AppShell>);
+      navigation.pathname = '/workspace';
+      rerender(<AppShell>{null}</AppShell>);
       act(() => requestAssistantOpen());
-      fireEvent.click(screen.getByRole('button', { name: 'Enable voice' }));
       fireEvent.click(screen.getByRole('button', { name: 'Collapse assistant' }));
       expect(screen.getByText('Assistant conversation')).toHaveAttribute('data-expanded', 'false');
       expect(screen.getByText('Assistant conversation')).toHaveAttribute('data-manual', 'false');

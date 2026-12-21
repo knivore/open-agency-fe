@@ -2078,16 +2078,13 @@ function supportedCategoryTheme(categoryId: string): SupportedCategoryTheme {
 }
 
 function isEmbeddingModelProfile(profile?: ModelProfileDefinition) {
-  if (!profile) {
-    return false;
+  // Deployment aliases and descriptions can change without changing capabilities.
+  const parameters = profile?.parameters;
+  if (typeof parameters?.supports_embeddings === 'boolean') {
+    return parameters.supports_embeddings;
   }
-  const haystack = `${profile.name} ${profile.model} ${profile.description ?? ''}`.toLowerCase();
-  return (
-    haystack.includes('embed') ||
-    haystack.includes('nomic') ||
-    haystack.includes('mxbai') ||
-    profile.parameters?.embedding_dimensions !== undefined
-  );
+  const dimensions = parameters?.embedding_dimensions;
+  return typeof dimensions === 'number' && Number.isInteger(dimensions) && dimensions > 0;
 }
 
 function LlmPresetSummary({ preset }: { preset: IntegrationProvider }) {
@@ -6757,7 +6754,7 @@ function IntegrationsWorkspaceContent({ mode = 'full' }: { mode?: 'full' | 'oper
       <Tabs value={primaryTab} onValueChange={changeWorkspaceTab} className="flex flex-col gap-5">
         <TabsList
           aria-label="Integration workspace"
-          className="h-auto w-full justify-start gap-3 overflow-x-auto rounded-none border-0 border-b bg-transparent p-0"
+          className="h-auto w-full flex-wrap justify-start gap-x-1 gap-y-0 rounded-none border-0 border-b bg-transparent p-0 sm:gap-x-3"
         >
           {[
             { id: 'overview', label: 'Overview' },

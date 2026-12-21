@@ -17,7 +17,7 @@ export function LearnWakePhrase({ name, learned, available, training, onStart, o
 }) {
   const recording = training !== null && training !== 'timedOut';
   return (
-    <div className="w-72 max-w-full p-2 text-cyan-50">
+    <div className="w-72 max-w-full p-2 text-foreground">
       <div className="flex flex-wrap items-center gap-2">
         {recording ? (
           <Button type="button" size="sm" variant="ghost" onClick={onCancel}>Cancel training</Button>
@@ -30,7 +30,10 @@ export function LearnWakePhrase({ name, learned, available, training, onStart, o
           </>
         )}
       </div>
-      <p role="status" className="mt-1 text-xs leading-5 text-cyan-100/80">
+      {recording && <div className="my-3 flex gap-2" aria-hidden>
+        {[0,1,2].map(i => <span key={i} className={i < training.count ? 'h-2 flex-1 rounded bg-primary' : 'h-2 flex-1 rounded bg-muted'}/>)}
+      </div>}
+      <p role="status" className="mt-1 text-xs leading-5 text-muted-foreground">
         {training === 'timedOut' ? 'Training timed out. Try again when you’re ready to speak.' : recording
           ? `${training.retry ? 'Try that example again. ' : ''}Say “Hey ${name}” and pause. Example ${training.count + 1} of 3.`
           : learned ? 'Your pronunciation is learned on this device.'
@@ -55,14 +58,14 @@ export function WakePronunciation({ name, value, disabled, onSave, test, onTest,
   const spelling = draft.trim().replace(/^hey[ ,]+/i, '').trim();
   const invalid = Boolean(spelling && (!/^[a-z0-9 '-]+$/i.test(spelling) || !/[a-z0-9]/i.test(spelling)));
   return (
-    <div className="w-72 max-w-full p-2 text-cyan-50">
-      <FormField label="Name pronunciation" htmlFor={id} className="[&_label]:text-cyan-100"
+    <div className="w-72 max-w-full p-2 text-foreground">
+      <FormField label="Name pronunciation" htmlFor={id} className="[&_label]:text-foreground"
         error={invalid ? 'Use English letters, numbers, spaces or hyphens.' : undefined}>
         <Input id={id} value={draft} placeholder={name} disabled={disabled} maxLength={48}
-          autoComplete="off" spellCheck={false} className="bg-slate-900 text-cyan-50"
+          autoComplete="off" spellCheck={false} className="bg-card text-foreground"
           onChange={(event) => setDraft(event.target.value)} />
       </FormField>
-      <p className="mt-1 text-xs leading-5 text-cyan-100/80">
+      <p className="mt-1 text-xs leading-5 text-muted-foreground">
         Spell the name as you say it, without “Hey”. Try “Jar viss” for Jarvis. This device also keeps the original pronunciation.
       </p>
       <div className="mt-2 flex gap-2">
@@ -72,7 +75,7 @@ export function WakePronunciation({ name, value, disabled, onSave, test, onTest,
           onClick={() => onSave('')}>Reset</Button>}
       </div>
       {test && (
-        <div className="mt-3 border-t border-white/15 pt-2">
+        <div className="mt-3 border-t border-border pt-2">
           <div className="flex flex-wrap items-center gap-2">
             <Button type="button" size="sm" variant="ghost" disabled={test === 'listening'} onClick={onTest}>
               {test === 'heard' || test === 'missed' ? 'Test again' : 'Test wake phrase'}
@@ -81,7 +84,7 @@ export function WakePronunciation({ name, value, disabled, onSave, test, onTest,
               <Button type="button" size="sm" variant="ghost" onClick={onCancelTest}>Cancel test</Button>
             )}
           </div>
-          <p role="status" className="mt-1 text-xs leading-5 text-cyan-100/80">
+          <p role="status" className="mt-1 text-xs leading-5 text-muted-foreground">
             {test === 'listening' && <>Say “Hey {name}” as you normally would. This test stays on your device.</>}
             {test === 'heard' && 'Wake phrase recognized.'}
             {test === 'missed' && 'Wake phrase missed. Try again or train your pronunciation.'}
@@ -146,9 +149,9 @@ export function VoiceInput({
   const system = inputs.find((input) => input.deviceId === 'default');
   return (
     <div className="w-72 max-w-full p-2">
-      <FormField label="Microphone" htmlFor={id} className="[&_label]:text-cyan-100">
+      <FormField label="Microphone" htmlFor={id} className="[&_label]:text-foreground">
         <NativeSelect id={id} value={value} disabled={disabled}
-          className="bg-slate-900 text-cyan-50"
+          className="bg-card text-foreground"
           onChange={(event) => onChange(event.target.value)}>
           <option value="">{system?.label || 'System default'}</option>
           {missing && <option value={value} disabled>Saved microphone unavailable</option>}
@@ -158,7 +161,7 @@ export function VoiceInput({
         </NativeSelect>
       </FormField>
       {active && (
-        <label className="mt-2 flex items-center gap-3 text-xs text-cyan-100">
+        <label className="mt-2 flex items-center gap-3 text-xs text-foreground">
           Input level
           <meter ref={level} min={0} max={60} className="min-w-0 flex-1" />
         </label>

@@ -477,6 +477,9 @@ export default function LocalSetupPage() {
             <p className="mt-4 text-base leading-7 text-muted-foreground">
               Create an administrator account, connect a model, and name your main agent.
             </p>
+            <Link href="/docs/installation" className="mt-2 inline-block font-medium text-primary underline">
+              Read the installation guide
+            </Link>
           </div>
 
           <div className="mt-8 grid gap-3 md:grid-cols-3">

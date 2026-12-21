@@ -79,21 +79,36 @@ it('keeps pre-click audio out of a manual wake and restores standby', () => {
   expect(types()).toContain('standby');
 });
 
-it('keeps playback out of wake detection and respects disabled interruptions', () => {
+it('keeps standby wake detection local during playback and respects disabled interruptions', () => {
   const {frames, types, event} = createCapture(10);
   event({type: 'playback', active: true, interrupt: true});
   frames(300, 0.3);
-  expect(types()).toEqual([]);
+  expect(types()).toHaveLength(300);
+  expect(new Set(types())).toEqual(new Set(['wake-audio']));
   event({type: 'playback', active: false, interrupt: true});
   frames(1);
-  expect(types()).toEqual(['wake-audio']);
+  expect(types().slice(300)).toEqual(['wake-audio']);
   event({type: 'wake'});
   event({type: 'playback', active: true, interrupt: false});
   frames(300, 0.3);
   event({type: 'playback', active: false, interrupt: false});
   frames(5, 0.3);
   frames(18);
-  expect(types()).toEqual(['wake-audio', 'speech-started', 'utterance']);
+  expect(types().slice(300)).toEqual(['wake-audio', 'speech-started', 'utterance']);
+});
+
+it('remembers speech that starts on the last syllable without screening the next turn', () => {
+  const {frames, messages, event} = createCapture();
+  event({type: 'playback', active: true, interrupt: true});
+  frames(2, 0.2);
+  event({type: 'playback', active: false, interrupt: true});
+  frames(4, 0.2);
+  frames(18);
+  frames(5, 0.2);
+  expect(messages.filter(m => m.type === 'speech-started')).toEqual([
+    {type: 'speech-started', duringPlayback: true},
+    {type: 'speech-started', duringPlayback: false},
+  ]);
 });
 
 it('preserves speech onset, sends one turn after a pause, and continues listening', () => {

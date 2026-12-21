@@ -14,7 +14,7 @@ import type {
   ConversationMessage,
   ConversationPostMessageResponse,
   ConversationStreamEvent,
-  ConversationVoiceProgress,
+  ConversationSpeechMode,
   MainAgent,
 } from '@/types/conversations';
 import type {CrudListResponse} from '@/types/api';
@@ -62,12 +62,6 @@ function toMainAgentContract(agent: AgentDefinition): MainAgent {
 }
 
 export const conversationsApi = {
-  createVoicePairing(conversationId: string) {
-    return agencyApiClient.post<{code: string; device_id: string; expires_at: string}>(
-      backendRoutes.conversations.voicePairing(conversationId),
-      {name: 'Phone companion'},
-    );
-  },
   listConversations() {
     return agencyApiClient.get<CrudListResponse<Conversation>>(backendRoutes.conversations.list());
   },
@@ -212,14 +206,19 @@ export const conversationsApi = {
     return agencyApiClient.post<void>(backendRoutes.conversations.voicePrepare(), undefined,
       {query: {conversation_id: conversationId}});
   },
-  previewLiveSpeech(pcm: Blob, signal: AbortSignal, conversationId?: string) {
-    return agencyApiClient.post<{text: string} | null>(
-      backendRoutes.conversations.voicePreview(), pcm, {signal, query: {conversation_id: conversationId}},
+  previewLiveSpeech(pcm: Blob, signal: AbortSignal, conversationId?: string, overlapMessageId?: string, woke = false) {
+    return agencyApiClient.post<{text?: string; decision?: 'ignore' | 'quiet' | 'stop' | 'request'; recording_id?: string} | null>(
+      backendRoutes.conversations.voicePreview(), pcm,
+      {signal, query: {
+        conversation_id: conversationId,
+        ...(overlapMessageId && {overlap_message_id: overlapMessageId, wake_detected: woke || undefined}),
+      }},
     );
   },
   async getMessageSpeech(conversationId: string, messageId: string, signal: AbortSignal,
-    mode?: ConversationVoiceProgress | 'spell', format: 'pcm' | 'file' = 'pcm') {
-    const purpose = mode === 'spell' ? {spell: true} : {progress: mode};
+    mode?: ConversationSpeechMode, format: 'pcm' | 'file' = 'pcm') {
+    const purpose = typeof mode === 'object' ? {workflow_approval_id: mode.workflowApprovalId}
+      : mode === 'spell' ? {spell: true} : {progress: mode};
     const response = await agencyApiClient.get<Response>(
       `${backendRoutes.conversations.messages(conversationId)}/${encodePathSegment(messageId)}/speech`,
       {responseType: 'raw', signal, query: {format, ...purpose, verify_completion: format === 'pcm' || undefined},
@@ -282,7 +281,7 @@ export const conversationsApi = {
       timeoutMs: CONVERSATION_LLM_REQUEST_TIMEOUT_MS,
     });
   },
-  getStreamUrl(conversationId: string, after?: string) {
+  getStreamUrl(conversationId: string, after?: string, voiceOrigin?: string) {
     const url = new URL(
       `/api/conversations/${encodePathSegment(conversationId)}/stream`,
       typeof window === 'undefined' ? 'http://localhost' : window.location.origin
@@ -290,6 +289,7 @@ export const conversationsApi = {
     if (after) {
       url.searchParams.set('after', after);
     }
+    if (voiceOrigin) url.searchParams.set('voice_origin', voiceOrigin);
     return `${url.pathname}${url.search}`;
   },
   parseStreamEvent(data: string) {

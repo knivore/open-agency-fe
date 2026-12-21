@@ -37,7 +37,9 @@ export default async function proxy(req: NextRequest) {
     return NextResponse.next();
   }
 
-  const isPublicRoute = publicRoutes.includes(nextUrl.pathname);
+  // Only the documentation namespace is public. Backend and lookalike paths still require a session.
+  const isPublicRoute = publicRoutes.includes(nextUrl.pathname) ||
+    nextUrl.pathname === '/docs' || nextUrl.pathname.startsWith('/docs/');
   // Initial setup is deliberately independent from Auth.js. A fresh install
   // cannot have a session until this route creates its first administrator.
   if (isPublicRoute) {

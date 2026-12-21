@@ -2,7 +2,8 @@
 
 ## Scope
 
-This guide is for running the frontend in `..` against the backend in `/Users/kehchinleong/Documents/Personal/Agency/agency`.
+This guide covers running `open-agency-fe` with the sibling backend in `../open-agency`.
+Start with the [installation guide](http://localhost:3000/docs/installation) for a local stack.
 
 Local development assumptions:
 

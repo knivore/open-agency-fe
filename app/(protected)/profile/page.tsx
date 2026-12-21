@@ -44,6 +44,7 @@ import {
 import PageHeader, { WorkspaceSectionNav } from '@/components/app-shell/PageHeader';
 import { FieldFeedback, FormField, FormSection } from '@/components/app-shell/FormSection';
 import OpenVoiceSettingsCard from '@/components/profile/OpenVoiceSettingsCard';
+import AppearancePicker from '@/components/theme/AppearancePicker';
 import VoicePreferences from '@/components/profile/VoicePreferences';
 import LocalSignInSettingsCard from '@/components/profile/LocalSignInSettingsCard';
 import PersonalProfileSettingsCard from '@/components/profile/PersonalProfileSettingsCard';
@@ -797,6 +798,7 @@ export default function ProfilePage() {
               </div>
             </CardHeader>
             <CardContent className="flex flex-col gap-3 pt-5 sm:pt-6">
+              <AppearancePicker />
               {interfaceMode === 'advanced' && user?.id && <VoicePreferences userId={user.id} />}
               <FormSection
                 title="Main Agent launcher"

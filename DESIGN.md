@@ -2,29 +2,29 @@
 name: Open Agency Workspace
 description: A capability-first workspace with a persistent conversation and a dedicated voice view.
 colors:
-  primary: hsl(138 52.08% 18.82%)
+  primary: hsl(207 52% 28%)
   primary-foreground: hsl(0 0% 100%)
-  agency-primary-hover: '#0c361c'
-  agency-masthead-bg: '#182c21'
+  agency-primary-hover: '#1d3b54'
+  agency-masthead-bg: '#172b40'
   agency-masthead-text: '#ffffff'
-  agency-masthead-selected: '#375440'
-  background: hsl(35 66.67% 96.47%)
-  foreground: hsl(120 8.7% 9.02%)
-  card: hsl(30 100% 98.04%)
-  card-foreground: hsl(120 8.7% 9.02%)
-  muted: hsl(34.29 38.89% 92.94%)
-  muted-foreground: hsl(36 8.02% 36.67%)
-  accent: hsl(75.43 45.45% 84.9%)
-  accent-foreground: hsl(120 8.7% 9.02%)
-  border: hsl(33.33 34.18% 84.51%)
-  input: hsl(35 15.79% 70.2%)
-  ring: hsl(143.68 41.3% 36.08%)
-  agency-shell-bg: '#fcf7f0'
-  agency-shell-text: '#151915'
-  agency-shell-muted: '#655f56'
-  agency-shell-border: '#e5d9ca'
-  agency-surface-subtle: '#f4eee6'
-  agency-active-bg: '#e1eac7'
+  agency-masthead-selected: '#294d70'
+  background: hsl(210 38% 96%)
+  foreground: hsl(207 24% 13%)
+  card: hsl(210 40% 99%)
+  card-foreground: hsl(207 24% 13%)
+  muted: hsl(210 24% 92%)
+  muted-foreground: hsl(207 12% 36%)
+  accent: hsl(207 45% 90%)
+  accent-foreground: hsl(207 24% 13%)
+  border: hsl(210 22% 84%)
+  input: hsl(210 15% 66%)
+  ring: hsl(207 44% 46%)
+  agency-shell-bg: '#f1f5f9'
+  agency-shell-text: '#192229'
+  agency-shell-muted: '#515d67'
+  agency-shell-border: '#cdd6df'
+  agency-surface-subtle: '#e6ebef'
+  agency-active-bg: '#dae7f1'
   agency-success-bg: '#e2f4e9'
   agency-success-text: '#166346'
   agency-warning-bg: '#fff0ce'
@@ -33,29 +33,29 @@ colors:
   agency-danger-text: '#9f3439'
   destructive: hsl(357.2 50.71% 41.37%)
   destructive-foreground: hsl(0 0% 100%)
-  dark-primary: hsl(121.36 44% 80.39%)
-  dark-primary-foreground: hsl(140 46.88% 12.55%)
-  dark-agency-primary-hover: '#ceefc6'
-  dark-agency-masthead-bg: '#182c21'
+  dark-primary: hsl(207 78% 79%)
+  dark-primary-foreground: hsl(213 54% 12%)
+  dark-agency-primary-hover: '#bfdff8'
+  dark-agency-masthead-bg: '#172b40'
   dark-agency-masthead-text: '#ffffff'
-  dark-agency-masthead-selected: '#375440'
-  dark-background: hsl(165 7.69% 10.2%)
-  dark-foreground: hsl(42 55.56% 96.47%)
-  dark-card: hsl(144 7.04% 13.92%)
-  dark-card-foreground: hsl(42 55.56% 96.47%)
-  dark-muted: hsl(140 6.82% 17.25%)
-  dark-muted-foreground: hsl(126.67 6.57% 73.14%)
-  dark-accent: hsl(138.62 20.86% 27.25%)
-  dark-accent-foreground: hsl(42 55.56% 96.47%)
-  dark-border: hsl(150 7.94% 24.71%)
-  dark-input: hsl(144.71 7.98% 41.76%)
-  dark-ring: hsl(126.55 40.15% 73.14%)
-  dark-agency-shell-bg: '#181c1b'
-  dark-agency-shell-text: '#fbf8f1'
-  dark-agency-shell-muted: '#b6bfb7'
-  dark-agency-shell-border: '#3a443f'
-  dark-agency-surface-subtle: '#292f2b'
-  dark-agency-active-bg: '#375440'
+  dark-agency-masthead-selected: '#294d70'
+  dark-background: hsl(215 39% 10%)
+  dark-foreground: hsl(210 40% 96%)
+  dark-card: hsl(214 32% 14%)
+  dark-card-foreground: hsl(210 40% 96%)
+  dark-muted: hsl(214 26% 19%)
+  dark-muted-foreground: hsl(211 22% 76%)
+  dark-accent: hsl(210 39% 26%)
+  dark-accent-foreground: hsl(210 40% 96%)
+  dark-border: hsl(213 23% 27%)
+  dark-input: hsl(211 20% 47%)
+  dark-ring: hsl(207 78% 79%)
+  dark-agency-shell-bg: '#101823'
+  dark-agency-shell-text: '#f1f5f9'
+  dark-agency-shell-muted: '#b4c1cf'
+  dark-agency-shell-border: '#354355'
+  dark-agency-surface-subtle: '#242f3d'
+  dark-agency-active-bg: '#28425c'
   dark-agency-success-bg: '#253d34'
   dark-agency-success-text: '#a4e6bc'
   dark-agency-warning-bg: '#473b28'
@@ -66,29 +66,29 @@ colors:
   dark-destructive-foreground: hsl(355 50% 14.12%)
 typography:
   headline:
-    fontFamily: var(--agency-display), Georgia, 'Times New Roman', serif
+    fontFamily: var(--agency-display), 'Manrope', sans-serif
     fontSize: 2rem
-    fontWeight: 700
+    fontWeight: 630
     lineHeight: 1.14
-    letterSpacing: '-0.028em'
+    letterSpacing: '-0.035em'
   headline-compact:
-    fontFamily: var(--agency-display), Georgia, 'Times New Roman', serif
+    fontFamily: var(--agency-display), 'Manrope', sans-serif
     fontSize: 1.85rem
-    fontWeight: 700
+    fontWeight: 630
     lineHeight: 1.14
-    letterSpacing: '-0.028em'
+    letterSpacing: '-0.035em'
   headline-wide:
-    fontFamily: var(--agency-display), Georgia, 'Times New Roman', serif
-    fontSize: 2.85rem
-    fontWeight: 700
+    fontFamily: var(--agency-display), 'Manrope', sans-serif
+    fontSize: 2.125rem
+    fontWeight: 630
     lineHeight: 1.14
-    letterSpacing: '-0.028em'
+    letterSpacing: '-0.035em'
   title:
-    fontFamily: var(--agency-display), Georgia, 'Times New Roman', serif
+    fontFamily: var(--agency-display), 'Manrope', sans-serif
     fontSize: 1.35rem
-    fontWeight: 700
+    fontWeight: 630
     lineHeight: 1.14
-    letterSpacing: '-0.028em'
+    letterSpacing: '-0.035em'
   body:
     fontFamily: var(--font-agency), 'Public Sans', ui-sans-serif, system-ui, sans-serif
     fontSize: 0.875rem
@@ -291,19 +291,19 @@ Use app/globals.css for runtime values. The frontmatter records both themes, and
 
 ## Colors
 
-Use warm ivory and forest green in light mode, charcoal and sage in dark mode. The primary token identifies actions, focus, and selection. Pair it with primary-foreground for filled controls. Use the agency-shell variables for navigation and the card and muted tokens for surfaces. Keep the cyan voice visualization distinct in Assistant and the floating conversation.
+Light mode pairs mist surfaces with Ocean blue. Dark mode pairs deep navy with pale blue. Voice and Workspace share the same primary, accent and surface roles. The waveform uses the primary scale and a lighter blue. Appearance has two choices in mobile navigation and Profile.
 
-Success, warning, and danger pair a state background with legible text. Always include a state label, icon, or evidence. Existing graph, chat, and AppState feature colors remain specialized exceptions. Shared form feedback uses semantic danger and success text.
+Success, warning, and danger pair a state background with legible text. Always include a state label, icon, or evidence. Existing graph and AppState feature colors remain specialized exceptions. Shared form feedback uses semantic danger and success text.
 
 Theme selection follows saved agency-theme preference, then system preference. Preserve both the root dark class and data-agency-theme attribute.
 
 ## Typography
 
-Georgia gives page, section, and dialog titles their hierarchy. Use the agency-display class for these roles. Use Public Sans for navigation, controls, and body copy. Public Sans is self-hosted with next/font/local from app/fonts/PublicSans.ttf (100–900, swap). Retain its OFL license. Use the established headline, title, body, label, and caption roles. PageHeader handles responsive headline sizing, CardTitle supplies heading semantics, and evidence/code views keep their platform monospace stack. Prefer readable wrapping over truncating consequential text.
+Manrope at weight 630 sets the wordmark, agent name, page, section and dialog headings. Use agency-display for this role. Public Sans sets navigation, controls and conversation text. Both variable fonts are served locally from app/fonts with their OFL licenses. Code and evidence retain the platform monospace stack.
 
 ## Layout
 
-AppShell owns the Workspace and Assistant switch, global search, and the Build, Operate, Knowledge, and Workspace groups. The desktop sidebar remembers its expanded or compact state. Basic surfaces everyday workflows, runs, approvals, and account controls. Intermediate adds agent configuration, goals, and integrations. Advanced exposes the full set of available destinations. Search and recent links follow the same filters. Capability availability and permissions stay with the feature services.
+AppShell owns the Workspace and Voice switch, global search, and the Build, Operate, Knowledge, System and Help groups. Chat opens over the current page. The avatar menu holds personal settings and the Observatory builder. The desktop sidebar remembers its expanded or compact state. Basic surfaces everyday workflows, runs and approvals. Intermediate adds agent configuration, goals and integrations. Advanced exposes all available destinations. Capability availability and permissions stay with the feature services.
 
 Keep the same conversation mounted when changing pages. A direct Workspace visit requires an explicit voice request before microphone capture. Keep a live conversation accessible even when the idle launcher is hidden.
 

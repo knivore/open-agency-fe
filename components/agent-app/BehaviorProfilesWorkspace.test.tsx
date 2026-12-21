@@ -543,7 +543,9 @@ describe('BehaviorProfilesWorkspace', () => {
     });
     expect(screen.getByLabelText('Base URL')).toHaveValue('http://host.docker.internal:11434');
     fireEvent.change(screen.getByLabelText('Preset name'), {target: {value: 'Ollama Main'}});
-    fireEvent.change(screen.getByLabelText('Model'), {target: {value: 'llama3:8b'}});
+    expect(screen.getByLabelText('Model custom value')).toHaveValue('');
+    expect(screen.queryByRole('option', {name: /Llama 3 8B/})).not.toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText('Model custom value'), {target: {value: 'studio/relabeled:v2'}});
     fireEvent.click(screen.getByRole('button', {name: 'Add model'}));
 
     await waitFor(() => {
@@ -562,7 +564,7 @@ describe('BehaviorProfilesWorkspace', () => {
       name: 'Ollama Main',
       description: null,
       provider: 'ollama-local',
-      model: 'llama3:8b',
+      model: 'studio/relabeled:v2',
       base_url: 'http://host.docker.internal:11434',
       api_key_ref: null,
       temperature: null,

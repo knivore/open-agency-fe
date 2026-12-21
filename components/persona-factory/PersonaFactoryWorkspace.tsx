@@ -3980,7 +3980,7 @@ function LifecycleStep({
           className={cn(
             'flex h-7 w-7 items-center justify-center rounded-full text-xs font-semibold',
             isDone && 'bg-success-600 text-white',
-            isActive && 'bg-primary-600 text-white',
+            isActive && 'bg-primary text-primary-foreground',
             status === 'locked' && 'bg-slate-200 text-slate-700'
           )}
         >

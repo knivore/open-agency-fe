@@ -5,7 +5,7 @@ import { cva, type VariantProps } from 'class-variance-authority';
 import { cn } from '@/lib/utils';
 
 const buttonVariants = cva(
-  'inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-(--agency-radius-control) text-sm font-medium ring-offset-background transition-[background-color,border-color,color,box-shadow,transform] duration-(--agency-motion-fast) focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-0 disabled:pointer-events-none disabled:opacity-50 [&>svg]:m-0 [&>svg]:shrink-0 [&>svg:not([class*=size-]):not([class*=h-])]:size-4',
+  'inline-flex pointer-coarse:min-h-11 items-center justify-center gap-2 whitespace-nowrap rounded-(--agency-radius-control) text-sm font-medium ring-offset-background transition-[background-color,border-color,color,box-shadow,transform] duration-(--agency-motion-fast) focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-0 disabled:pointer-events-none disabled:opacity-50 [&>svg]:m-0 [&>svg]:shrink-0 [&>svg:not([class*=size-]):not([class*=h-])]:size-[18px]',
   {
     variants: {
       variant: {
@@ -22,7 +22,7 @@ const buttonVariants = cva(
         default: 'h-10 px-4 py-2',
         sm: 'h-9 px-3',
         lg: 'h-11 px-6',
-        icon: 'size-10',
+        icon: 'size-10 pointer-coarse:min-w-11',
       },
     },
     defaultVariants: {

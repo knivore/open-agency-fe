@@ -31,7 +31,7 @@ public final class WorkspaceActivity extends Activity {
     @Override protected void onCreate(Bundle state) {
         super.onCreate(state);
         root = new FrameLayout(this);
-        root.setBackgroundColor(Color.rgb(24,44,33));
+        root.setBackgroundResource(R.color.workspace_surface);
         setContentView(root);
         if (Build.VERSION.SDK_INT >= 35) {
             root.setOnApplyWindowInsetsListener((view, insets) -> {
@@ -171,7 +171,6 @@ public final class WorkspaceActivity extends Activity {
         TextView label = new TextView(this);
         label.setText(text);
         label.setGravity(Gravity.CENTER);
-        label.setTextColor(Color.rgb(249,247,239));
         label.setTextSize(size);
         label.setPadding(0,18,0,18);
         return label;
@@ -187,7 +186,12 @@ public final class WorkspaceActivity extends Activity {
             layout.setPadding(space,space,space,space);
             layout.setGravity(Gravity.CENTER);
             layout.setOrientation(LinearLayout.VERTICAL);
-            layout.addView(label("Open Agency",32));
+            TextView title = label("Open Agency",28);
+            title.setTypeface(getResources().getFont(R.font.manrope));
+            title.setFontVariationSettings("'wght' 630");
+            title.setLetterSpacing(-0.035f);
+            title.setTextColor(getColor(R.color.workspace_primary));
+            layout.addView(title);
             layout.addView(label(message,17));
             EditText address = new EditText(this);
             address.setHint("Laptop Wi-Fi address");
@@ -198,6 +202,8 @@ public final class WorkspaceActivity extends Activity {
             Button retry = new Button(this);
             retry.setText(R.string.reconnect);
             retry.setAllCaps(false);
+            retry.setBackgroundTintList(getColorStateList(R.color.workspace_primary));
+            retry.setTextColor(getColor(R.color.workspace_on_primary));
             retry.setOnClickListener(v -> {
                 String next = address.getText().toString().trim();
                 if (!android.util.Patterns.IP_ADDRESS.matcher(next).matches()

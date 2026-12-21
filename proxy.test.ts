@@ -24,7 +24,7 @@ describe('proxy auth redirects', () => {
     global.fetch = fetchMock;
 
     try {
-      const paths = ['/setup', '/backend/setup/status', '/backend/auth/bootstrap'];
+      const paths = ['/setup', '/backend/setup/status', '/backend/auth/bootstrap', '/docs', '/docs/installation'];
 
       for (const path of paths) {
         const request = new NextRequest(`http://localhost:3000${path}`);
@@ -36,6 +36,21 @@ describe('proxy auth redirects', () => {
       expect(fetchMock).not.toHaveBeenCalled();
     } finally {
       global.fetch = originalFetch;
+    }
+  });
+
+  it.each(['/docs-private', '/backend/docs', '/api/docs'])('keeps %s protected', async (path) => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(Response.json({user: null})));
+    try {
+      const response = await proxy(new NextRequest('http://localhost:3000' + path));
+      if (path === '/docs-private') {
+        expect(response.status).toBe(307);
+        expect(new URL(response.headers.get('location')!).pathname).toBe('/login');
+      } else {
+        expect(response.status).toBe(401);
+      }
+    } finally {
+      vi.unstubAllGlobals();
     }
   });
 

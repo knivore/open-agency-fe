@@ -1,5 +1,5 @@
-import {currentUserHeaders} from '@/lib/api/backend/identity';
-import {getAgencyApiBaseUrl} from '@/lib/api/config';
+import { currentUserHeaders, localCredentialHeaders } from '@/lib/api/backend/identity';
+import { getAgencyApiBaseUrl } from '@/lib/api/config';
 import {
   getAuthenticatedUser,
   getInternalApiKey,
@@ -31,20 +31,46 @@ async function proxy(request: Request, context: RouteContext) {
     return unauthorizedResponse();
   }
 
-  // The backend identity bridge creates the user on first use. Do this before
-  // forwarding normal API calls so a fresh local/dev session is immediately usable.
-  await syncCurrentBackendUser(user);
-
-  const {path} = await context.params;
+  const { path } = await context.params;
   if (!path.length) {
-    return Response.json({message: 'Backend path is required.'}, {status: 400});
+    return Response.json({ message: 'Backend path is required.' }, { status: 400 });
   }
 
+  // Modules require the backend-issued session itself. Never forward a caller's
+  // Authorization header or fall back to an identity assertion for these routes.
+  const modules = path[0] === 'modules';
+  if (modules) {
+    const key = /^[a-z][a-z0-9_]{0,22}$/;
+    const valid =
+      (path.length === 1 && ['GET', 'POST'].includes(request.method)) ||
+      (path.length === 2 && request.method === 'POST' && path[1] === 'preview') ||
+      (path.length === 2 && ['PATCH', 'DELETE'].includes(request.method) && key.test(path[1])) ||
+      (path.length === 3 && request.method === 'POST' && path[1] === 'local' && key.test(path[2]));
+    if (!valid) return Response.json({ message: 'Unknown module operation.' }, { status: 404 });
+    if (user.authMode !== 'dev' || !user.accessToken?.startsWith('agt_')) {
+      return Response.json(
+        { message: 'Module Manager requires an Open Agency administrator session.' },
+        { status: 403 }
+      );
+    }
+    if (
+      request.headers.get('sec-fetch-site') === 'cross-site' ||
+      (['PATCH', 'POST'].includes(request.method) &&
+        request.headers.get('content-type')?.split(';')[0] !== 'application/json')
+    ) {
+      return Response.json({ message: 'Invalid module request.' }, { status: 403 });
+    }
+  } else {
+    // The identity bridge creates the user on first use for regular API calls.
+    await syncCurrentBackendUser(user);
+  }
   const backendBaseUrl = getAgencyApiBaseUrl().replace(/\/+$/, '');
   const upstreamUrl = new URL(`${backendBaseUrl}/${path.join('/')}`);
   upstreamUrl.search = new URL(request.url).search;
 
-  const headers = new Headers(currentUserHeaders(user, getInternalApiKey()));
+  const headers = new Headers(
+    modules ? localCredentialHeaders(user) : currentUserHeaders(user, getInternalApiKey())
+  );
   for (const name of FORWARDED_REQUEST_HEADERS) {
     const value = request.headers.get(name);
     if (value) {
@@ -56,7 +82,10 @@ async function proxy(request: Request, context: RouteContext) {
     method: request.method,
     headers,
     redirect: 'manual',
-    signal: path.at(-1) === 'speech' || path.join('/') === 'conversations/voice/preview' ? request.signal : undefined,
+    signal:
+      path.at(-1) === 'speech' || path.join('/') === 'conversations/voice/preview'
+        ? request.signal
+        : undefined,
   };
   if (!['GET', 'HEAD'].includes(request.method)) {
     init.body = await request.arrayBuffer();
@@ -69,7 +98,8 @@ async function proxy(request: Request, context: RouteContext) {
       responseHeaders.set(name, value);
     }
   });
-  return new Response(upstream.body, {status: upstream.status, headers: responseHeaders});
+  if (modules) responseHeaders.set('cache-control', 'private, no-store');
+  return new Response(upstream.body, { status: upstream.status, headers: responseHeaders });
 }
 
 export const GET = proxy;

@@ -2,6 +2,11 @@
 
 Frontend companion for the [`open-agency`](https://github.com/knivore/open-agency) backend.
 
+Open [the public documentation](http://localhost:3000/docs) without signing in. Before startup,
+read [Installation](content/docs/installation.md) directly from this repository. The handbook is
+stored in `content/docs`. Register each guide in `catalog.ts`, start its sections at level two
+and run `npm test -- content/docs/catalog.test.ts proxy.test.ts` to check links and route access.
+
 The public product name is **Open Agency**. The repository names are `open-agency` and
 `open-agency-fe`. Existing `AGENCY_*` environment variables and `x-agency-*` headers remain stable compatibility
 identifiers shared with the backend.
@@ -53,19 +58,12 @@ account and browser across all three interfaces.
 After `npm ci`, `npm run dev` and `npm run build` generate the same-origin worker and model in
 `public/agency/wake`. Deploy that folder with the other public assets. The detector uses English
 pronunciations and approximates unfamiliar names. No per-name training is required.
-For the paired browser, run `npm run voice:assets -- ../open-agency/.agency/voice-wake` from this
-repository and pair again after renaming the Main Agent.
 
 ### Phone access
 
 For the full Workspace and Assistant on Android, follow the [Wi-Fi app instructions](mobile/README.md).
 On Windows, connect the phone over USB for initial pairing and run `.\mobile\wifi.ps1 install`
 from this repository. After pairing, the Windows Open Agency launcher starts and stops the gateway automatically.
-
-For voice only, keep the local services bound to loopback. The companion relay on port 8092
-serves a smaller phone interface. Follow the backend's [private HTTPS setup](../open-agency/docs/runbook.md#connect-a-phone-to-the-companion-over-private-https)
-and open `/voice-companion` on that private address. Choose **Voice options → Pair phone** on the
-computer to issue a single-use code. A paired device is scoped to one conversation.
 
 For the full responsive workspace, use a separate trusted HTTPS address for the frontend on port 3000.
 A phone's `localhost` refers to the phone. A plain HTTP address on Wi-Fi will not provide browser

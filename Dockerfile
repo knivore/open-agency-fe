@@ -52,6 +52,8 @@ RUN addgroup --system --gid 1001 nodejs
 RUN adduser --system --uid 1001 nextjs
 
 COPY --from=builder /app/public ./public
+# The handbook reads the reviewed Markdown files at request time.
+COPY --from=builder /app/content/docs/*.md ./content/docs/
 
 # Set the correct permission for prerender cache
 RUN mkdir .next

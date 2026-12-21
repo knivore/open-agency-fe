@@ -1,0 +1,6 @@
+<resources>
+    <color name="workspace_surface">#101823</color>
+    <color name="workspace_primary">#A0CEF3</color>
+    <color name="workspace_on_primary">#0E1D2F</color>
+    <style name="DeviceTheme" parent="android:style/Theme.Material.NoActionBar"/>
+</resources>

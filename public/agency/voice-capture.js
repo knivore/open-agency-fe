@@ -31,8 +31,9 @@ class AgencyVoiceCapture extends AudioWorkletProcessor {
         if (data.manual) this.offset = 0;
       } else if (data.type === 'playback') {
         this.playing = data.active;
-        // A delayed reply or a replay in standby must never wake itself.
-        this.blockInput = data.active && (this.standby || !data.interrupt);
+        // Standby still feeds only the on-device wake detector. During an
+        // active conversation the host screens overlap before submitting it.
+        this.blockInput = data.active && !data.interrupt;
         if (!this.standby) this.remaining = this.timeout;
       }
     };
@@ -82,12 +83,15 @@ class AgencyVoiceCapture extends AudioWorkletProcessor {
       this.preRoll.push(frame);
       if (this.preRoll.length > 8) this.preRoll.shift();
       this.loud = loud ? this.loud + 1 : 0;
+      // Playback may end during the three frames needed to confirm speech.
+      // Retain the overlap only for this uninterrupted run of loud frames.
+      this.duringPlayback = loud && (this.playing || (this.loud > 1 && this.duringPlayback));
       if (!loud) this.noise = this.noise * 0.98 + level * 0.02;
       if (this.loud >= 3) {
         this.frames = this.preRoll;
         this.preRoll = [];
         this.quiet = 0;
-        this.port.postMessage({type: 'speech-started'});
+        this.port.postMessage({type: 'speech-started', duringPlayback: this.duringPlayback});
       }
       return;
     }

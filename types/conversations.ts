@@ -286,6 +286,7 @@ export type ConversationActivityStatus =
   | 'cancelled';
 
 export type ConversationVoiceProgress = 'received' | 'waiting' | 'tool';
+export type ConversationSpeechMode = ConversationVoiceProgress | 'spell' | {workflowApprovalId: string};
 
 export type ConversationActivityVisibility = 'user' | 'debug' | 'internal';
 

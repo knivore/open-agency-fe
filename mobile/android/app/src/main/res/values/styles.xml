@@ -1,10 +1,18 @@
 <resources>
     <string name="reconnect">Reconnect</string>
-    <style name="AppTheme" parent="android:style/Theme.Material.NoActionBar">
-        <item name="android:windowBackground">#182C21</item>
-        <item name="android:colorAccent">#B7E3BE</item>
-        <item name="android:fontFamily">sans</item>
-        <item name="android:navigationBarColor">#182C21</item>
-        <item name="android:statusBarColor">#182C21</item>
+    <!-- The connection screen precedes the WebView and follows the phone's appearance. -->
+    <color name="workspace_surface">#F1F5F9</color>
+    <color name="workspace_primary">#224B6D</color>
+    <color name="workspace_on_primary">#FFFFFF</color>
+    <style name="DeviceTheme" parent="android:style/Theme.Material.Light.NoActionBar">
+        <item name="android:windowLightStatusBar">true</item>
+        <item name="android:windowLightNavigationBar">true</item>
+    </style>
+    <style name="AppTheme" parent="DeviceTheme">
+        <item name="android:windowBackground">@color/workspace_surface</item>
+        <item name="android:colorAccent">@color/workspace_primary</item>
+        <item name="android:fontFamily">@font/public_sans</item>
+        <item name="android:navigationBarColor">@color/workspace_surface</item>
+        <item name="android:statusBarColor">@color/workspace_surface</item>
     </style>
 </resources>

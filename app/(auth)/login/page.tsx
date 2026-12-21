@@ -9,6 +9,7 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import { AlertCircle, LoaderCircle, Moon, Sun } from 'lucide-react';
 
 import { useAgencyTheme } from '@/app/providers';
+import workspaceTerraces from '@/public/images/workspace-terraces.webp';
 import { Alert, AlertDescription, AlertTitle } from '@/components/library/shadcn/alert';
 import { Button } from '@/components/library/shadcn/button';
 import { Input } from '@/components/library/shadcn/input';
@@ -61,7 +62,7 @@ function BrandPanel() {
       </div>
       <div className="absolute inset-x-0 bottom-0 h-[36%]">
         <Image
-          src="/images/workspace-terraces.webp"
+          src={workspaceTerraces}
           fill
           priority
           alt=""
@@ -130,7 +131,10 @@ export default function Login() {
       <BrandPanel />
       <section className="relative flex min-h-dvh items-center justify-center overflow-y-auto px-5 py-20 sm:px-10 lg:px-12">
         <div className="absolute right-5 top-5 sm:right-8 sm:top-8">
-          <ThemeToggle />
+          <div className="flex items-center gap-4">
+            <Link href="/docs" className="text-sm font-medium hover:underline">Documentation</Link>
+            <ThemeToggle />
+          </div>
         </div>
 
         <div className="w-full max-w-[430px]">

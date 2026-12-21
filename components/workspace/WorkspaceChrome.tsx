@@ -1,6 +1,7 @@
-import { useEffect, useRef, useState, type ReactNode, type Ref } from 'react';
+import AgencyMark from '@/components/app-shell/AgencyMark';
+import { useEffect, useRef, useState, type Ref } from 'react';
 import Link from 'next/link';
-import { Bell, House, Menu, PanelLeftClose, PanelLeftOpen, Settings } from 'lucide-react';
+import { Bell, House, Menu, PanelLeftClose, PanelLeftOpen } from 'lucide-react';
 import CommandPalette, { type CommandPaletteRoute } from '@/components/app-shell/CommandPalette';
 import { InterfaceModeMenu } from '@/components/app-shell/InterfaceModeMenu';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/library/shadcn/popover';
@@ -25,7 +26,16 @@ const home = {
   description: 'Overview, runs and reviews',
 };
 const shortcuts = ['/workflows', '/agents', '/runs', '/goals', '/memory-graph', '/integrations'];
-const everyday = ['/coding', '/workflows', '/runs', monitorPath, '/profile', '/help/faq', '/assistant'];
+const everyday = [
+  '/workflows',
+  '/runs',
+  monitorPath,
+  '/profile',
+  '/help/faq',
+  '/assistant',
+  '/module-manager',
+  '/docs',
+];
 const productivity = [
   ...everyday,
   '/agents',
@@ -46,6 +56,19 @@ export function workspaceSections(sections: WorkspaceSection[], mode: InterfaceM
       items: section.items.filter((item) => mode === 'advanced' || paths.includes(item.path)),
     }))
     .filter((group) => group.items.length);
+}
+
+export function ViewSwitcher({ voice = false }: { voice?: boolean }) {
+  return (
+    <nav className={styles.views} aria-label="Home view">
+      <Link href="/workspace" aria-current={!voice ? 'page' : undefined}>
+        Workspace
+      </Link>
+      <Link href="/assistant" aria-current={voice ? 'page' : undefined}>
+        Voice
+      </Link>
+    </nav>
+  );
 }
 
 function Notifications({ home }: { home: boolean }) {
@@ -156,13 +179,26 @@ export function WorkspaceNavigation({
     observer.observe(nav);
     return () => observer.disconnect();
   }, [current, compact, groups]);
-  const routes = groups.flatMap((group) => group.items);
+  // Voice lives in the header, device setup under Devices and account pages
+  // under the avatar. Keep all of them discoverable by search and speech.
+  const sections = groups
+    .filter((group) => group.title !== 'Account')
+    .map((group) => ({
+      ...group,
+      items: group.items.filter(
+        (item) =>
+          !['/assistant', '/integrations/smart-home', '/operations/physical-devices'].includes(
+            item.path
+          )
+      ),
+    }));
+  const routes = sections.flatMap((group) => group.items);
   const pinned = shortcuts
     .map((path) => routes.find((item) => item.path === path))
     .filter((item): item is CommandPaletteRoute => !!item);
   // Keep a deep-linked destination visible even when it is outside the pinned set.
   const active = routes.find((item) => item.path === current);
-  if (active && !pinned.includes(active) && active.path !== '/assistant') pinned.push(active);
+  if (active && !pinned.includes(active)) pinned.push(active);
   return (
     <TooltipProvider delayDuration={150}>
       <nav
@@ -173,7 +209,7 @@ export function WorkspaceNavigation({
         <NavLink item={home} current={current} compact={compact} onNavigate={onNavigate} />
         {compact
           ? pinned.map((item) => <NavLink key={item.path} item={item} current={current} compact />)
-          : groups.map((group) => (
+          : sections.map((group) => (
               <section key={group.title} aria-label={group.title + ' destinations'}>
                 <h2>{group.title}</h2>
                 {group.items.map((item) => (
@@ -192,7 +228,6 @@ export function WorkspaceChrome({
   current,
   mode,
   onChange,
-  theme,
   menuRef,
   openMobile,
 }: {
@@ -201,7 +236,6 @@ export function WorkspaceChrome({
   current?: string;
   mode: InterfaceMode;
   onChange: (mode: InterfaceMode) => void;
-  theme: ReactNode;
   menuRef: Ref<HTMLButtonElement>;
   openMobile: () => void;
 }) {
@@ -209,7 +243,6 @@ export function WorkspaceChrome({
     preferences: { sidebarCollapsed },
     setSidebarCollapsed,
   } = useAgencyUserPreferences();
-  const [settings, setSettings] = useState(false);
   const compact = Boolean(sidebarCollapsed);
   const expandLabel = compact ? 'Expand sidebar' : 'Collapse sidebar';
   const Toggle = compact ? PanelLeftOpen : PanelLeftClose;
@@ -220,6 +253,7 @@ export function WorkspaceChrome({
         <div className={styles.railHead}>
           {!compact && (
             <Link className={styles.brand} href="/workspace">
+              <AgencyMark />
               Open Agency
             </Link>
           )}
@@ -234,28 +268,7 @@ export function WorkspaceChrome({
         </div>
         <WorkspaceNavigation groups={groups} current={current} compact={compact} />
         <div className={styles.railFoot}>
-          <Popover open={settings} onOpenChange={setSettings}>
-            <PopoverTrigger asChild>
-              <button aria-label="Workspace settings" title="Workspace settings">
-                <Settings />
-                {!compact && <span>Settings</span>}
-              </button>
-            </PopoverTrigger>
-            <PopoverContent side="top" align="start" className="grid w-72 gap-4">
-              <h2 className="agency-display text-xl">Workspace settings</h2>
-              <div className="flex items-center justify-between gap-2 text-sm">
-                Interface <InterfaceModeMenu mode={mode} onChange={onChange} />
-              </div>
-              <div className="flex items-center justify-between text-sm">Appearance {theme}</div>
-              <Link
-                href="/profile"
-                className="border-t pt-3 text-sm font-semibold text-primary hover:underline"
-                onClick={() => setSettings(false)}
-              >
-                Profile and preferences
-              </Link>
-            </PopoverContent>
-          </Popover>
+          {!compact && <InterfaceModeMenu mode={mode} onChange={onChange} />}
           <div className={styles.avatar}>
             <UserAvatar rail />
           </div>
@@ -272,15 +285,11 @@ export function WorkspaceChrome({
         </button>
         {compact && (
           <Link className={styles.brand} href="/workspace">
+            <AgencyMark />
             Open Agency
           </Link>
         )}
-        <nav aria-label="Home view">
-          <Link href="/workspace" aria-current="true">
-            Workspace
-          </Link>
-          <Link href="/assistant">Assistant</Link>
-        </nav>
+        <ViewSwitcher />
         <div className={styles.search}>
           <CommandPalette workspace routes={routes} showRecent={showRecent} />
         </div>

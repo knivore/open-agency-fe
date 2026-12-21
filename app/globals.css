@@ -6,53 +6,56 @@
 @layer base {
   :root {
     color-scheme: light;
-    --agency-display: Georgia, 'Times New Roman', serif;
-    --background: 35 66.67% 96.47%;
-    --foreground: 120 8.7% 9.02%;
-    --card: 30 100% 98.04%;
+    --agency-wave: hsl(var(--primary-500));
+    --agency-wave-light: hsl(185 52% 64%);
+    --agency-display: var(--font-manrope), 'Manrope', var(--font-agency), sans-serif;
+    --agency-display-weight: 630;
+    --background: 210 38% 96%;
+    --foreground: 207 24% 13%;
+    --card: 210 40% 99%;
     --card-foreground: var(--foreground);
-    --popover: 40 100% 98.82%;
+    --popover: 210 40% 99%;
     --popover-foreground: var(--foreground);
 
-    /* Forest and sage identify navigation, selection and primary actions. */
-    --primary-50: 84 41.67% 95.29%;
-    --primary-100: 75.43 45.45% 84.9%;
-    --primary-200: 87.14 38.89% 78.82%;
-    --primary-300: 101.11 32.93% 67.84%;
-    --primary-400: 115.08 27.35% 56.27%;
-    --primary-500: 125.29 30.36% 43.92%;
-    --primary-600: 127.5 39.51% 31.76%;
-    --primary-700: 138 52.08% 18.82%;
-    --primary-800: 139.5 51.28% 15.29%;
-    --primary-900: 140 46.88% 12.55%;
-    --primary-950: 137.14 51.22% 8.04%;
+    /* Ocean blue and mist identify navigation, selection and primary actions. */
+    --primary-50: 207 44% 96%;
+    --primary-100: 207 45% 90%;
+    --primary-200: 207 43% 80%;
+    --primary-300: 207 44% 70%;
+    --primary-400: 207 43% 58%;
+    --primary-500: 207 44% 46%;
+    --primary-600: 207 49% 37%;
+    --primary-700: 207 52% 28%;
+    --primary-800: 207 49% 22%;
+    --primary-900: 207 44% 16%;
+    --primary-950: 207 42% 10%;
     --primary-foreground: 0 0% 100%;
 
-    --secondary-50: 37.5 44.44% 96.47%;
-    --secondary-100: 34.29 38.89% 92.94%;
-    --secondary-200: 33.33 34.18% 84.51%;
-    --secondary-300: 34.74 14.5% 74.31%;
-    --secondary-400: 33.33 7.69% 54.12%;
-    --secondary-500: 35.29 8.21% 40.59%;
-    --secondary-600: 36 8.67% 33.92%;
-    --secondary-700: 45 6.15% 25.49%;
-    --secondary-800: 96 5.15% 19.02%;
-    --secondary-900: 100 8.57% 13.73%;
-    --secondary-950: 120 8.7% 9.02%;
+    --secondary-50: 210 38% 96%;
+    --secondary-100: 210 24% 92%;
+    --secondary-200: 210 22% 84%;
+    --secondary-300: 210 15% 66%;
+    --secondary-400: 210 11% 53%;
+    --secondary-500: 210 11% 41%;
+    --secondary-600: 207 12% 36%;
+    --secondary-700: 207 15% 27%;
+    --secondary-800: 207 18% 22%;
+    --secondary-900: 207 22% 17%;
+    --secondary-950: 207 24% 13%;
     --secondary-foreground: var(--foreground);
 
     /* Neutral Colors */
-    --neutral-950: 120 8.7% 9.02%;
-    --neutral-900: 100 8.57% 13.73%;
-    --neutral-800: 96 5.15% 19.02%;
-    --neutral-700: 45 6.15% 25.49%;
-    --neutral-600: 36 8.67% 33.92%;
-    --neutral-500: 35.29 8.21% 40.59%;
-    --neutral-400: 33.33 7.69% 54.12%;
-    --neutral-300: 34.74 14.5% 74.31%;
-    --neutral-200: 33.33 34.18% 84.51%;
-    --neutral-100: 34.29 38.89% 92.94%;
-    --neutral-50: 37.5 44.44% 96.47%;
+    --neutral-950: 207 24% 13%;
+    --neutral-900: 207 22% 17%;
+    --neutral-800: 207 18% 22%;
+    --neutral-700: 207 15% 27%;
+    --neutral-600: 207 12% 36%;
+    --neutral-500: 210 11% 41%;
+    --neutral-400: 210 11% 53%;
+    --neutral-300: 210 15% 66%;
+    --neutral-200: 210 22% 84%;
+    --neutral-100: 210 24% 92%;
+    --neutral-50: 210 38% 96%;
     --neutral-0: 0 0% 100%; /* hsla(0, 0%, 100%, 1) */
 
     /* Success Colors */
@@ -94,8 +97,8 @@
     --destructive-900: 0 85% 31%; /* hsla(0, 85%, 31%, 1) */
     --destructive-950: 0 84% 15%; /* hsla(0, 84%, 15%, 1) */
 
-    --primary: 138 52.08% 18.82%;
-    --primary-hover: 142.86 63.64% 12.94%;
+    --primary: 207 52% 28%;
+    --primary-hover: 207 49% 22%;
     --primary-subtle: hsl(var(--accent));
     --activity: #166346;
     --activity-foreground: #166346;
@@ -105,9 +108,9 @@
     --surface-elevated: hsl(var(--popover));
     --surface-hover: hsl(var(--muted));
     --border-subtle: hsl(var(--border));
-    --muted: 34.29 38.89% 92.94%;
-    --muted-foreground: 36 8.02% 36.67%;
-    --accent: 75.43 45.45% 84.9%;
+    --muted: 210 24% 92%;
+    --muted-foreground: 207 12% 36%;
+    --accent: 207 45% 90%;
     --accent-foreground: var(--foreground);
     --success: #166346;
     --success-subtle: #e2f4e9;
@@ -116,9 +119,9 @@
     --destructive: 357.2 50.71% 41.37%;
     --destructive-subtle: #ffe8e6;
     --destructive-foreground: 0 0% 100%;
-    --border: 33.33 34.18% 84.51%;
-    --input: 35 15.79% 70.2%;
-    --ring: 143.68 41.3% 36.08%;
+    --border: 210 22% 84%;
+    --input: 210 15% 66%;
+    --ring: 207 44% 46%;
     --chart-1: var(--primary);
     --chart-2: 42.86 11.23% 36.67%;
     --chart-3: 142 65% 34%;
@@ -161,8 +164,8 @@
     --agency-control-border: hsl(var(--input));
     --agency-control-text: hsl(var(--foreground));
     --agency-outline-shadow: none;
-    --agency-elevation-1: 0 5px 16px #54361708;
-    --agency-elevation-2: 0 14px 40px #372b1b1f;
+    --agency-elevation-1: 0 5px 16px #142d4908;
+    --agency-elevation-2: 0 14px 40px #142d491f;
     --agency-radius-control: 0.68rem;
     --agency-radius-panel: 1.1rem;
     --agency-motion-fast: 140ms;
@@ -183,24 +186,24 @@
     --agency-footer-text: hsl(var(--muted-foreground));
     --secondary: var(--muted);
     --agency-primary-hover: hsl(var(--primary-hover));
-    --agency-masthead-bg: #182c21;
+    --agency-masthead-bg: #172b40;
     --agency-masthead-text: #ffffff;
-    --agency-masthead-selected: #375440;
+    --agency-masthead-selected: #294d70;
   }
 
   .dark,
   [data-agency-theme='dark'] {
     color-scheme: dark;
-    --background: 165 7.69% 10.2%;
-    --foreground: 42 55.56% 96.47%;
-    --card: 144 7.04% 13.92%;
+    --background: 215 39% 10%;
+    --foreground: 210 40% 96%;
+    --card: 214 32% 14%;
     --card-foreground: var(--foreground);
-    --popover: 145.71 8.86% 15.49%;
+    --popover: 213 29% 17%;
     --popover-foreground: var(--foreground);
-    --primary: 121.36 44% 80.39%;
-    --primary-hover: 108.29 56.16% 85.69%;
+    --primary: 207 78% 79%;
+    --primary-hover: 206 80% 86%;
     --primary-subtle: hsl(var(--accent));
-    --primary-foreground: 140 46.88% 12.55%;
+    --primary-foreground: 213 54% 12%;
     --activity: #a4e6bc;
     --activity-foreground: #a4e6bc;
     --activity-subtle: #253d34;
@@ -209,9 +212,9 @@
     --surface-elevated: hsl(var(--popover));
     --surface-hover: hsl(var(--muted));
     --border-subtle: hsl(var(--border));
-    --muted: 140 6.82% 17.25%;
-    --muted-foreground: 126.67 6.57% 73.14%;
-    --accent: 138.62 20.86% 27.25%;
+    --muted: 214 26% 19%;
+    --muted-foreground: 211 22% 76%;
+    --accent: 210 39% 26%;
     --accent-foreground: var(--foreground);
     --success: #a4e6bc;
     --success-subtle: #253d34;
@@ -219,25 +222,25 @@
     --warning-subtle: #473b28;
     --destructive: 357.43 100% 86.27%;
     --destructive-subtle: #492e3b;
-    --border: 150 7.94% 24.71%;
-    --input: 144.71 7.98% 41.76%;
-    --ring: 126.55 40.15% 73.14%;
+    --border: 213 23% 27%;
+    --input: 211 20% 47%;
+    --ring: 207 78% 79%;
     --chart-1: var(--primary);
     --chart-2: 83.08 10.4% 75.49%;
     --chart-3: 142 65% 58%;
     --chart-4: 44 96% 66%;
     --chart-5: 0 82% 70%;
-    --neutral-50: 165 7.69% 10.2%;
-    --neutral-100: 144 7.04% 13.92%;
-    --neutral-200: 150 7.94% 24.71%;
-    --neutral-300: 152 8.38% 35.1%;
-    --neutral-400: 140 6.33% 53.53%;
-    --neutral-500: 130 6.98% 66.27%;
-    --neutral-600: 126.67 6.57% 73.14%;
-    --neutral-700: 141.82 11.11% 80.59%;
-    --neutral-800: 105 12.12% 87.06%;
-    --neutral-900: 77.14 25.93% 94.71%;
-    --neutral-950: 42 55.56% 96.47%;
+    --neutral-50: 215 39% 10%;
+    --neutral-100: 214 32% 14%;
+    --neutral-200: 213 23% 27%;
+    --neutral-300: 213 20% 35%;
+    --neutral-400: 211 14% 55%;
+    --neutral-500: 211 17% 67%;
+    --neutral-600: 211 22% 76%;
+    --neutral-700: 210 21% 83%;
+    --neutral-800: 210 28% 88%;
+    --neutral-900: 210 35% 93%;
+    --neutral-950: 210 40% 96%;
     --agency-human: hsl(var(--primary));
     --agency-agent: hsl(var(--primary));
     --agency-memory: hsl(var(--primary));
@@ -294,24 +297,24 @@
     --secondary-foreground: var(--foreground);
     --destructive-foreground: 355 50% 14.12%;
     --agency-primary-hover: hsl(var(--primary-hover));
-    --agency-masthead-bg: #182c21;
+    --agency-masthead-bg: #172b40;
     --agency-masthead-text: #ffffff;
-    --agency-masthead-selected: #375440;
+    --agency-masthead-selected: #294d70;
     --agent-running: #a4e6bc;
     --workflow-running: #a4e6bc;
     --tool-running: #a4e6bc;
     --graph-running: #a4e6bc;
-    --primary-50: 84 41.67% 95.29%;
-    --primary-100: 75.43 45.45% 84.9%;
-    --primary-200: 87.14 38.89% 78.82%;
-    --primary-300: 101.11 32.93% 67.84%;
-    --primary-400: 115.08 27.35% 56.27%;
-    --primary-500: 124 35.29% 66.67%;
-    --primary-600: 121.36 44% 80.39%;
-    --primary-700: 121.36 44% 80.39%;
-    --primary-800: 108.29 56.16% 85.69%;
-    --primary-900: 140 46.88% 12.55%;
-    --primary-950: 137.14 51.22% 8.04%;
+    --primary-50: 207 44% 96%;
+    --primary-100: 207 45% 90%;
+    --primary-200: 207 43% 80%;
+    --primary-300: 207 44% 70%;
+    --primary-400: 207 43% 58%;
+    --primary-500: 207 55% 68%;
+    --primary-600: 207 78% 79%;
+    --primary-700: 207 78% 79%;
+    --primary-800: 206 80% 86%;
+    --primary-900: 207 44% 16%;
+    --primary-950: 207 42% 10%;
   }
 }
 
@@ -366,8 +369,8 @@
 
   .agency-display {
     font-family: var(--agency-display);
-    font-weight: 700;
-    letter-spacing: -0.028em;
+    font-weight: var(--agency-display-weight);
+    letter-spacing: -0.035em;
     line-height: 1.14;
   }
 
@@ -1147,8 +1150,10 @@
     text-wrap: balance;
   }
 
-  .agency-gradient {
+  .agency-gradient,
+  .agency-gradient.text-white {
     background-color: hsl(var(--primary));
+    color: hsl(var(--primary-foreground));
   }
 
   .agency-card {
@@ -1339,7 +1344,7 @@
   [data-agency-theme='dark'] [data-testid='message-body'] strong,
   [data-agency-theme='dark'] [data-testid='message-body'] em,
   [data-agency-theme='dark'] [data-testid='message-body'] code {
-    color: #f8f7f4 !important;
+    color: var(--agency-shell-text) !important;
   }
 }
 
@@ -1384,10 +1389,28 @@
   }
 }
 
-/* Voice workspace shell */
-[data-voice-home] {background:#02090e;color:#f6fcff;--agency-control-bg:transparent;--agency-control-text:#bef6ff;--agency-control-bg-hover:#10313c;--agency-control-border:#31636d;--agency-shell-text:#f2fbff}
-[data-voice-home] header {background:#02090e;color:#f6fcff;border-bottom:1px solid #19424c;box-shadow:none}
-[data-voice-home] main {background:#02090e}
+svg.agency-mark {
+  width: 28px;
+  height: 28px;
+  flex: none;
+  color: hsl(var(--primary));
+}
+[data-assistant-header] {
+  justify-content: space-between;
+  gap: 6px;
+  height: 70px;
+  padding: 0 clamp(12px, 2vw, 30px);
+  color: var(--agency-shell-text);
+}
+.voice-brand {
+  align-items: center;
+  gap: 10px;
+  font: var(--agency-display-weight) 22px var(--agency-display);
+  letter-spacing: -.035em;
+}
+@media (max-width: 639px) {
+  [data-assistant-header] {height:64px; padding-inline:6px}
+}
 /* Browser fullscreen (F11) can leave document.fullscreenElement unset. */
 @media (min-width: 1024px) and (display-mode: fullscreen) {
   [data-voice-home] {
@@ -1427,20 +1450,4 @@
       --voice-header-motion: 0s;
     }
   }
-}
-[data-voice-home] .voice-brand {font-size:clamp(16px,2.2vw,28px);letter-spacing:-.045em;font-weight:600;white-space:nowrap}
-[data-voice-home] nav[aria-label='Assistant shortcuts'] {background:#02090e;border-color:#19424c;color:#b7d8e4}
-[data-voice-home] nav[aria-label='Assistant shortcuts'] a {color:#bad6df}
-[data-voice-home] nav[aria-label='Assistant shortcuts'] a:hover {background:#10313c;color:#8ff5fc}
-.voice-tabs {display:flex;gap:6px;margin-inline:auto}
-.voice-tabs button {font-size:16px;color:#b5d9e0; border-radius:0}
-.voice-tabs button[aria-pressed=true] {color:white;border-bottom:2px solid #74f2ff}
-.voice-tabs button:hover {background:#10313c;color:white}
-@media(min-width:850px) {
-  header:has(.voice-tabs) {position:relative}
-  .voice-tabs {position:absolute;left:50%;transform:translateX(-50%)}
-}
-@media(max-width:710px) {
-  [data-voice-home] header,header:has(.voice-tabs) {flex-wrap:wrap;padding:6px 10px;gap:4px}
-  .voice-tabs {order:3;flex-basis:100%;justify-content:center}
 }

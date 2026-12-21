@@ -277,12 +277,17 @@ export function FaqPage() {
         title="Frequently asked questions"
         description="Essential answers for setting up this Open Agency install, running workflows, and understanding what happened."
         actions={
+          <>
+          <Button variant="outline" asChild>
+            <Link href="/docs">Documentation</Link>
+          </Button>
           <Button asChild>
             <Link href="/assistant">
               <BotMessageSquare data-icon="inline-start" />
               Ask Assistant
             </Link>
           </Button>
+          </>
         }
       />
 

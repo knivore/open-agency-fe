@@ -17,7 +17,7 @@ export const NativeSelect = React.forwardRef<
   <select
     ref={ref}
     className={cn(
-      'h-10 w-full min-w-0 rounded-(--agency-radius-control) border border-input bg-(--agency-input-bg) px-3 py-2 text-sm text-foreground outline-none transition-colors duration-(--agency-motion-fast) hover:border-primary/70 focus-visible:border-primary focus-visible:ring-2 focus-visible:ring-ring/25 disabled:cursor-not-allowed disabled:bg-muted disabled:opacity-70 aria-invalid:border-destructive aria-invalid:ring-destructive/20',
+      'h-10 w-full min-w-0 rounded-(--agency-radius-control) pointer-coarse:min-h-11 pointer-coarse:text-base border border-input bg-(--agency-input-bg) px-3 py-2 text-sm text-foreground outline-none transition-colors duration-(--agency-motion-fast) hover:border-primary/70 focus-visible:border-primary focus-visible:ring-2 focus-visible:ring-ring/25 disabled:cursor-not-allowed disabled:bg-muted disabled:opacity-70 aria-invalid:border-destructive aria-invalid:ring-destructive/20',
       className
     )}
     style={{ boxShadow: 'var(--agency-input-shadow)', ...style }}
@@ -37,7 +37,7 @@ const SelectTrigger = React.forwardRef<
   <SelectPrimitive.Trigger
     ref={ref}
     className={cn(
-      'flex h-10 w-full items-center justify-between rounded-(--agency-radius-control) border border-input bg-(--agency-input-bg) px-3 py-2 text-sm text-foreground ring-offset-background transition-colors duration-(--agency-motion-fast) placeholder:text-muted-foreground hover:border-primary/70 focus:border-primary focus:outline-none focus:ring-2 focus:ring-ring/25 focus:ring-offset-0 disabled:cursor-not-allowed disabled:bg-muted disabled:opacity-70 [&>span]:line-clamp-1',
+      'flex h-10 w-full items-center justify-between rounded-(--agency-radius-control) pointer-coarse:min-h-11 pointer-coarse:text-base border border-input bg-(--agency-input-bg) px-3 py-2 text-sm text-foreground ring-offset-background transition-colors duration-(--agency-motion-fast) placeholder:text-muted-foreground hover:border-primary/70 focus:border-primary focus:outline-none focus:ring-2 focus:ring-ring/25 focus:ring-offset-0 disabled:cursor-not-allowed disabled:bg-muted disabled:opacity-70 [&>span]:line-clamp-1',
       className
     )}
     style={{ boxShadow: 'var(--agency-input-shadow)' }}

@@ -6,7 +6,7 @@ The frontend now has a centralized backend route registry and service layer unde
 
 ## Detected Backend Route Groups
 
-Based on `agency/app/api/routes/*`, the backend currently exposes these route groups:
+The following groups are examples from `open-agency/app/api/routes`. Check the running development schema for the complete contract.
 
 - health
 - agents
@@ -26,7 +26,7 @@ Based on `agency/app/api/routes/*`, the backend currently exposes these route gr
 - workflow-scoped execution runtime routes
 - canonical execution artifact/HITL/storage routes
 
-No app-centric auth route group was detected during inspection.
+The backend also provides setup and authentication routes, including `GET /setup/status` and `POST /auth/bootstrap`.
 
 ## Frontend Service Modules
 
@@ -90,7 +90,7 @@ This keeps backend route strings centralized while moving frontend route ownersh
 
 ## Known Gaps And Unknown Schemas
 
-- No backend auth routes were found, so no `authApi` module was added.
+- Keep the frontend Auth.js session distinct from backend API tokens. See [Permissions](http://localhost:3000/docs/permissions).
 - Some canonical response shapes are inferred from backend code and local frontend types rather than generated OpenAPI types.
 - `/integrations/categories` now has a frontend contract target, but the backend may still be serving no route or a temporary array-only response during rollout.
 - `/executions/{id}/events` and some observability payloads remain loosely typed because the event schema was not fully standardized in the frontend yet.

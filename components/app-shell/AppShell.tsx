@@ -4,6 +4,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import {
+  AudioLines,
   Activity,
   Layers,
   Sparkle,
@@ -13,18 +14,15 @@ import {
   Database,
   CircleHelp,
   CircleUserRound,
-  Code2,
-  LayoutDashboard,
+  BookOpen,
+  Package,
   Menu,
-  MessagesSquare,
-  Moon,
   Plug,
   Radar,
   RadioTower,
   Router,
   SlidersHorizontal,
   Stethoscope,
-  Sun,
   TabletSmartphone,
   Target,
   UserRoundCog,
@@ -33,7 +31,8 @@ import {
 import { useQuery } from '@tanstack/react-query';
 import { useSession } from 'next-auth/react';
 
-import { useAgencyTheme } from '@/app/providers';
+import AgencyMark from './AgencyMark';
+import AppearancePicker from '@/components/theme/AppearancePicker';
 import {
   AssistantPageContextProvider,
   useAssistantPageContextMetadata,
@@ -56,6 +55,7 @@ import { cn } from '@/lib/utils';
 
 import {
   WorkspaceChrome,
+  ViewSwitcher,
   WorkspaceNavigation,
   workspaceSections,
 } from '@/components/workspace/WorkspaceChrome';
@@ -86,12 +86,6 @@ const navSections: NavSection[] = [
     title: 'Build',
     description: 'Configure agents, workflows, models, and capabilities',
     items: [
-      {
-        name: 'Coding',
-        path: '/coding',
-        icon: Code2,
-        description: 'Work on local repositories with the main agent',
-      },
       {
         name: 'Workflows',
         path: '/workflows',
@@ -167,10 +161,10 @@ const navSections: NavSection[] = [
         description: 'Review findings, approvals, and repository gates',
       },
       {
-        name: 'Assistant',
+        name: 'Voice',
         path: '/assistant',
-        icon: MessagesSquare,
-        description: 'Work with the Main Agent',
+        icon: AudioLines,
+        description: 'Open the voice view for your main agent',
       },
       {
         name: 'Devices',
@@ -178,13 +172,6 @@ const navSections: NavSection[] = [
         icon: TabletSmartphone,
         description: 'Operate Smart Home and physical devices',
         requiresDeviceOperations: true,
-      },
-      {
-        name: 'Diagnostics',
-        path: '/operations/diagnostics',
-        icon: Stethoscope,
-        description: 'Inspect system health and observability',
-        requiresDiagnosticsOptIn: true,
       },
     ],
   },
@@ -199,7 +186,7 @@ const navSections: NavSection[] = [
         description: 'Explore operations and knowledge relationships',
       },
       {
-        name: 'Memory Ops',
+        name: 'Memory',
         path: '/operations/memory',
         icon: BrainCircuit,
         description: 'Inspect memory, provenance, and controls',
@@ -207,26 +194,14 @@ const navSections: NavSection[] = [
     ],
   },
   {
-    title: 'Workspace',
-    description: 'Manage your workspace and find guidance',
+    title: 'System',
+    description: 'Manage modules and inspect the local runtime',
     items: [
       {
-        name: 'Profile',
-        path: '/profile',
-        icon: CircleUserRound,
-        description: 'Manage identity, session, and API tokens',
-      },
-      {
-        name: 'FAQ',
-        path: '/help/faq',
-        icon: CircleHelp,
-        description: 'Find answers and setup guidance',
-      },
-      {
-        name: 'Customize Observatory',
-        path: '/observatory/builder',
-        icon: SlidersHorizontal,
-        description: 'Edit the Observatory layout',
+        name: 'Module Manager',
+        path: '/module-manager',
+        icon: Package,
+        description: 'Review modules and manage tool permissions',
       },
       {
         name: 'Runtime',
@@ -235,10 +210,47 @@ const navSections: NavSection[] = [
         description: 'Inspect runtime adapters',
       },
       {
-        name: 'Behavior profiles',
-        path: '/behavior-profiles',
-        icon: UserRoundCog,
-        description: 'Configure reusable model behavior',
+        name: 'Diagnostics',
+        path: '/operations/diagnostics',
+        icon: Stethoscope,
+        description: 'Inspect system health and observability',
+        requiresDiagnosticsOptIn: true,
+      },
+    ],
+  },
+  {
+    title: 'Help',
+    description: 'Find documentation and support',
+    items: [
+      {
+        name: 'Documentation',
+        path: '/docs',
+        icon: BookOpen,
+        description: 'Read the Open Agency handbook',
+      },
+      {
+        name: 'FAQ',
+        path: '/help/faq',
+        icon: CircleHelp,
+        description: 'Find answers and setup guidance',
+      },
+    ],
+  },
+  {
+    title: 'Account',
+    description: 'User menu destinations',
+    items: [
+      {
+        name: 'Profile',
+        path: '/profile',
+        icon: CircleUserRound,
+        description: 'Manage identity, session, and API tokens',
+      },
+      {
+        name: 'Customize Observatory',
+        path: '/observatory/builder',
+        icon: SlidersHorizontal,
+        description: 'Edit the Observatory layout',
       },
     ],
   },
@@ -296,39 +308,6 @@ function currentDestination(sections: NavSection[], pathname: string) {
     .sort((left, right) => right.path.length - left.path.length)[0];
 }
 
-function ThemeToggleButton() {
-  const { theme, toggleTheme } = useAgencyTheme();
-  const isDark = theme === 'dark';
-  const label = isDark ? 'Switch to light mode' : 'Switch to dark mode';
-
-  return (
-    <button
-      type="button"
-      onClick={toggleTheme}
-      aria-label={label}
-      title={label}
-      className="group inline-flex h-9 items-center rounded-full border border-(--agency-control-border) bg-(--agency-control-bg) p-0.5 shadow-(--agency-outline-shadow) outline-none focus-visible:ring-2 focus-visible:ring-ring"
-    >
-      <span
-        className={cn(
-          'inline-flex size-7 items-center justify-center rounded-full transition-colors',
-          !isDark && 'bg-background text-primary shadow-sm'
-        )}
-      >
-        <Sun className="size-4 stroke-[1.75]" />
-      </span>
-      <span
-        className={cn(
-          'inline-flex size-7 items-center justify-center rounded-full transition-colors',
-          isDark && 'bg-accent text-foreground shadow-sm'
-        )}
-      >
-        <Moon className="size-4 stroke-[1.75]" />
-      </span>
-    </button>
-  );
-}
-
 type ShellProps = { children: React.ReactNode };
 
 function AppShellChrome({ children }: ShellProps) {
@@ -341,7 +320,6 @@ function AppShellChrome({ children }: ShellProps) {
     preferences: { interfaceMode, assistantLauncherMode, assistantLauncherIcon, sidebarCollapsed },
     setInterfaceMode,
   } = useAgencyUserPreferences();
-  const advanced = interfaceMode === 'advanced';
   const assistantHome = pathname === '/assistant';
   const workspaceHome = pathname === '/workspace';
   useEffect(() => {
@@ -352,23 +330,27 @@ function AppShellChrome({ children }: ShellProps) {
       (workspaceHome ? 'workspace' : 'assistant') +
       '; Path=/; Max-Age=31536000; SameSite=Lax';
   }, [workspaceHome, assistantHome]);
-  const [showChat, setShowChat] = useState(false);
-  const voiceHome = assistantHome && !(advanced && showChat);
   const available = useVisibleNavSections(interfaceMode !== 'basic');
   const groups = useMemo(
     () => workspaceSections(available, interfaceMode),
     [available, interfaceMode]
   );
-  const destination = currentDestination(available, pathname);
-  const current = workspaceHome ? '/workspace' : destination?.path;
+  const destination = currentDestination(
+    available,
+    pathname === '/behavior-profiles' ? '/models' : pathname
+  );
+  const current = workspaceHome
+    ? '/workspace'
+    : destination?.requiresPhysicalDevices || destination?.requiresSmartHome
+      ? '/operations/devices'
+      : destination?.path;
   const commandPaletteRoutes = useMemo(() => groups.flatMap((group) => group.items), [groups]);
   const { data: session } = useSession();
   const user = session?.user;
   const { settings: voiceSettings } = useVoicePreferences(user?.id);
   const [voiceOwner, setVoiceOwner] = useState<string>();
-  // Only carry a session opened in Assistant or explicitly enabled in the dock. A direct link
-  // to a workspace must never start the microphone on its own.
-  const nextOwner = voiceHome ? user?.id : undefined;
+  // Entering Workspace directly or opening its chat must never start capture.
+  const nextOwner = assistantHome ? user?.id : undefined;
   if ((assistantHome || user?.id !== voiceOwner) && voiceOwner !== nextOwner) {
     setVoiceOwner(nextOwner);
   }
@@ -400,18 +382,18 @@ function AppShellChrome({ children }: ShellProps) {
   }, [assistantHome]);
 
   useEffect(() => {
-    if (!destination) return;
+    if (!destination || assistantHome) return;
     rememberWorkspaceItem({
       path: pathname,
       label: destination.name,
       description:
         pathname === destination.path ? destination.description : 'Open ' + destination.name,
     });
-  }, [destination, pathname]);
+  }, [assistantHome, destination, pathname]);
 
   return (
     <div
-      data-voice-home={voiceHome || undefined}
+      data-voice-home={assistantHome || undefined}
       className="h-dvh overflow-hidden bg-(--agency-shell-bg) text-(--agency-shell-text)"
     >
       <a
@@ -453,9 +435,11 @@ function AppShellChrome({ children }: ShellProps) {
             current={current}
             onNavigate={() => setMobileOpen(false)}
           />
-          <div className="flex shrink-0 items-center justify-between gap-2 border-t p-4">
+          <div className="border-t px-4 pt-3">
+            <AppearancePicker />
+          </div>
+          <div className="flex shrink-0 items-center justify-between gap-2 p-4">
             <InterfaceModeMenu mode={interfaceMode} onChange={setInterfaceMode} />
-            <ThemeToggleButton />
             <div
               onClick={(event) => {
                 if ((event.target as Element).closest('a')) setMobileOpen(false);
@@ -474,56 +458,27 @@ function AppShellChrome({ children }: ShellProps) {
         {assistantHome ? (
           <header
             data-assistant-header=""
-            className={cn(
-              'flex min-h-16 shrink-0 items-center gap-3 px-4 sm:px-6 lg:px-8',
-              advanced ? 'agency-masthead lg:min-h-[76px] lg:gap-7' : 'border-b bg-background'
-            )}
+            className="flex shrink-0 items-center border-b bg-background"
           >
-            {advanced && (
-              <Button
-                ref={mobileMenuRef}
-                aria-label="Open navigation menu"
-                variant="ghost"
-                size="icon"
-                onClick={() => setMobileOpen(true)}
-              >
-                <Menu />
-              </Button>
-            )}
-            <Link href="/assistant" className="voice-brand font-semibold">
+            <Button
+              ref={mobileMenuRef}
+              aria-label="Open navigation menu"
+              variant="ghost"
+              size="icon"
+              className="lg:hidden"
+              onClick={() => setMobileOpen(true)}
+            >
+              <Menu />
+            </Button>
+            <Link href="/workspace" className="voice-brand hidden lg:flex">
+              <AgencyMark />
               Open Agency
             </Link>
-            <Link
-              href="/workspace"
-              aria-label="Workspace"
-              title="Workspace"
-              className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-current/25 px-2 text-sm hover:bg-current/10 sm:px-3"
-            >
-              <LayoutDashboard size={18} />
-              <span className="hidden md:inline">Workspace</span>
-            </Link>
-            {advanced && (
-              <div className="voice-tabs" aria-label="Assistant view" role="group">
-                {['Voice', 'Chat'].map((label, index) => (
-                  <Button
-                    key={label}
-                    variant="ghost"
-                    aria-pressed={index === Number(showChat)}
-                    onClick={() => setShowChat(index === 1)}
-                  >
-                    {label}
-                  </Button>
-                ))}
+            <ViewSwitcher voice />
+            <div className="flex shrink-0 items-center gap-2">
+              <div className="hidden sm:block">
+                <InterfaceModeMenu mode={interfaceMode} onChange={setInterfaceMode} />
               </div>
-            )}
-            <div className="ml-auto flex shrink-0 items-center gap-2 sm:gap-3">
-              <InterfaceModeMenu
-                mode={interfaceMode}
-                onChange={(mode) => {
-                  setShowChat(false);
-                  setInterfaceMode(mode);
-                }}
-              />
               <div title={user?.name || 'Your profile'}>
                 <UserAvatar />
               </div>
@@ -538,12 +493,12 @@ function AppShellChrome({ children }: ShellProps) {
               const item = currentDestination(navSections, target);
               return (
                 target === '/workspace' ||
-                commandPaletteRoutes.some((route) => route.path === item?.path)
+                (target !== '/assistant' &&
+                  commandPaletteRoutes.some((route) => route.path === item?.path))
               );
             }}
             mode={interfaceMode}
             onChange={setInterfaceMode}
-            theme={<ThemeToggleButton />}
             menuRef={mobileMenuRef}
             openMobile={() => setMobileOpen(true)}
           />
@@ -558,8 +513,8 @@ function AppShellChrome({ children }: ShellProps) {
         >
           <div
             className={
-              voiceHome
-                ? 'grid min-h-full'
+              assistantHome
+                ? 'grid h-full min-h-full'
                 : cn(workspaceStyles.content, !workspaceHome && workspaceStyles.feature)
             }
           >
@@ -568,7 +523,7 @@ function AppShellChrome({ children }: ShellProps) {
               <ConversationWorkspace
                 key={user?.id}
                 interfaceMode={interfaceMode}
-                voiceFirst={voiceHome || floating}
+                voiceFirst
                 voiceRoutes={commandPaletteRoutes}
                 contextMetadata={floating ? getAssistantContextMetadata : undefined}
                 companion={
@@ -578,7 +533,6 @@ function AppShellChrome({ children }: ShellProps) {
                         placement: assistantLauncherMode,
                         icon: assistantLauncherIcon,
                         manualOnly: !carryingVoice,
-                        onVoiceRequest: () => setVoiceOwner(user?.id),
                         expanded: assistantOpen,
                         setExpanded: setAssistantOpen,
                         dismiss: () => {
@@ -598,10 +552,30 @@ function AppShellChrome({ children }: ShellProps) {
   );
 }
 
-export default function AppShell({ children }: ShellProps) {
+export default function AppShell({
+  children,
+  embedded = false,
+}: ShellProps & { embedded?: boolean }) {
+  const pathname = usePathname();
+  const { data: session } = useSession();
+  // Docs share this layout to preserve the running assistant between routes.
+  // The proxy also allows public handbook visits before initial setup.
+  if (!session?.user && isNavItemActive(pathname, '/docs')) return children;
+
   return (
     <AssistantPageContextProvider>
-      <AppShellChrome>{children}</AppShellChrome>
+      {embedded ? (
+        <div
+          className={cn(workspaceStyles.shell, 'h-dvh overflow-auto')}
+          style={{ paddingLeft: 0 }}
+        >
+          <main id="main-content" className={cn(workspaceStyles.content, workspaceStyles.feature)}>
+            {children}
+          </main>
+        </div>
+      ) : (
+        <AppShellChrome>{children}</AppShellChrome>
+      )}
     </AssistantPageContextProvider>
   );
 }

@@ -136,6 +136,17 @@ function ThemeProvider({ children }: { children: ReactNode }) {
   const theme = themeOverride ?? (isHydrated ? readPreferredTheme() : 'light');
 
   useEffect(() => {
+    // A profile change in a page window should recolor the parent and its siblings.
+    const sync = (event: StorageEvent) => {
+      if (event.key === themeStorageKey && (event.newValue === 'dark' || event.newValue === 'light')) {
+        setThemeOverride(event.newValue);
+      }
+    };
+    window.addEventListener('storage', sync);
+    return () => window.removeEventListener('storage', sync);
+  }, []);
+
+  useEffect(() => {
     if (!isHydrated) {
       return;
     }

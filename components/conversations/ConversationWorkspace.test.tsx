@@ -463,7 +463,8 @@ describe('ConversationWorkspace', () => {
     });
     expect(screen.getByText('Conversation files')).toBeInTheDocument();
     expect(screen.getByRole('button', {name: 'Files'})).toBeInTheDocument();
-    expect(screen.getByRole('button', {name: 'Record voice message'})).toBeInTheDocument();
+    expect(screen.queryByRole('button', {name: 'Record voice message'})).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', {name: 'Start live voice'})).not.toBeInTheDocument();
     expect(screen.getByRole('button', {name: 'Attach document or audio'})).toBeInTheDocument();
     await waitFor(() => {
       expect(MockEventSource.instances).toHaveLength(1);
@@ -481,7 +482,7 @@ describe('ConversationWorkspace', () => {
     });
 
     expect(MockEventSource.instances).toHaveLength(2);
-    expect(conversationsApi.getStreamUrl).toHaveBeenLastCalledWith('conversation-1', 'message-2');
+    expect(conversationsApi.getStreamUrl).toHaveBeenLastCalledWith('conversation-1', 'message-2', undefined);
 
     await act(async () => {
       MockEventSource.instances[1].open();
@@ -2313,6 +2314,8 @@ describe('ConversationWorkspace', () => {
   });
 
   function mockLiveVoiceInput() {
+    // Existing queued-turn cases represent intentional requests while a turn runs.
+    conversationsApi.previewLiveSpeech.mockResolvedValue({decision: 'request'});
     localStorage.setItem('agency:voice:v1:dev-user', '{"always":true}');
     let wakeWorker: {onmessage?: (event: MessageEvent) => void};
     const signal = (type: string, payload = {}) =>
@@ -2325,7 +2328,7 @@ describe('ConversationWorkspace', () => {
       terminate = vi.fn();
     });
     const tracks = [{addEventListener: vi.fn(), stop: vi.fn()}];
-    const sources: {onended: (() => void) | null}[] = [];
+    const sources: {onended: (() => void) | null; stop: () => void}[] = [];
     const cueStart = vi.fn();
     vi.stubGlobal('navigator', {...navigator, userAgent: navigator.userAgent, mediaDevices: {
       getUserMedia: vi.fn().mockResolvedValue({getTracks: () => tracks}),
@@ -2356,9 +2359,9 @@ describe('ConversationWorkspace', () => {
     function startSpeech() {
       act(() => port.onmessage?.(new MessageEvent('message', {data: {type: 'speech-started'}})));
     }
-    function speak(sample: number) {
+    function speak(sample: number, duringPlayback = false) {
       act(() => {
-        port.onmessage?.(new MessageEvent('message', {data: {type: 'speech-started'}}));
+        port.onmessage?.(new MessageEvent('message', {data: {type: 'speech-started', duringPlayback}}));
         port.onmessage?.(new MessageEvent('message', {data: {
           type: 'utterance', audio: new Int16Array([sample]), sampleRate: 16000,
         }}));
@@ -2369,26 +2372,25 @@ describe('ConversationWorkspace', () => {
         type: 'preview', audio: new Int16Array([1]), sampleRate: 16000,
       }})));
     }
-    return {tracks, port, startSpeech, speak, preview, configure, cueStart, wake: () => act(() => signal('wake')),
+    return {tracks, port, startSpeech, speak, preview, configure, cueStart, sources, wake: () => act(() => signal('wake')),
       training: (payload: object) => act(() => signal('training', payload)),
       finishPlayback: () => act(() => sources.at(-1)?.onended?.())};
   }
 
-  it('waits for an explicit voice request on a direct Workspace visit, even with a saved wake name', async () => {
+  it('opens Workspace chat without starting voice, even with a saved wake name', async () => {
     mockLiveVoiceInput();
     localStorage.setItem('agency:voice:v1:dev-user', '{"enabled":true}');
-    const onVoiceRequest = vi.fn();
     renderConversationWorkspace({voiceFirst:true, interfaceMode:'advanced', companion:{
-      expanded:true, setExpanded:vi.fn(), dismiss:vi.fn(), workspace:true, manualOnly:true, onVoiceRequest,
+      expanded:true, setExpanded:vi.fn(), dismiss:vi.fn(), workspace:true, manualOnly:true,
     }});
-    const start = await screen.findByRole('button',{name:'Enable voice'});
-    await waitFor(()=>expect(start).toBeEnabled());
+    expect(await screen.findByRole('textbox',{name:'Message Main'})).toBeVisible();
+    expect(screen.getByRole('link',{name:'Open Voice'})).toHaveAttribute('href','/assistant');
+    expect(screen.queryByRole('button',{name:'Enable voice'})).toBeNull();
+    fireEvent.click(screen.getByRole('button',{name:'Conversation history'}));
+    expect(screen.getByRole('button',{name:'New conversation'})).toBeVisible();
+    fireEvent.click(screen.getByRole('button',{name:'Back to chat'}));
+    expect(screen.getByRole('textbox',{name:'Message Main'})).toBeVisible();
     expect(navigator.mediaDevices.getUserMedia).not.toHaveBeenCalled();
-    fireEvent.click(start);
-    expect(onVoiceRequest).toHaveBeenCalledOnce();
-    await waitFor(()=>expect(navigator.mediaDevices.getUserMedia).toHaveBeenCalledOnce());
-    fireEvent.click(await screen.findByRole('button',{name:'Turn voice off'}));
-    await screen.findByRole('button',{name:'Enable voice'});
   });
 
   it('keeps the same microphone and attaches the visible workflow to a floating voice turn', async () => {
@@ -2420,6 +2422,27 @@ describe('ConversationWorkspace', () => {
     await waitFor(()=>expect(conversationsApi.postAudioMessage).toHaveBeenCalledWith('conversation-1',
       expect.any(File),expect.objectContaining({pageContext:page})));
     rerender(renderView(false));
+    expect(navigator.mediaDevices.getUserMedia).toHaveBeenCalledOnce();
+    expect(tracks[0].stop).not.toHaveBeenCalled();
+  });
+
+  it('opens and closes the observatory from fresh speech without restarting the microphone', async () => {
+    const {tracks, speak, wake} = mockLiveVoiceInput();
+    localStorage.setItem('agency:voice:v1:dev-user', '{"enabled":true}');
+    const receipt = (id:string, text:string) => ({
+      message:{id,conversation_id:'conversation-1',role:'user',message_type:'user_text',
+        plain_text:text,metadata:{input_modality:'voice'},created_at:'2026-05-06T00:00:04Z'},
+      stream_url:'/stream',
+    });
+    conversationsApi.postAudioMessage.mockResolvedValueOnce(receipt('open-page','Show me the Observatory page.'))
+      .mockResolvedValueOnce(receipt('close-page','Close this window.'));
+    renderConversationWorkspace({voiceFirst:true,interfaceMode:'basic'});
+    await screen.findByText('Say “Hey Main”');
+    wake();
+    speak(3);
+    expect(await screen.findByTitle('Observatory')).toHaveAttribute('src','/observatory/embed');
+    speak(4);
+    await waitFor(()=>expect(screen.queryByTitle('Observatory')).toBeNull());
     expect(navigator.mediaDevices.getUserMedia).toHaveBeenCalledOnce();
     expect(tracks[0].stop).not.toHaveBeenCalled();
   });
@@ -2625,6 +2648,134 @@ describe('ConversationWorkspace', () => {
     expect(tracks[0].stop).toHaveBeenCalledOnce();
   });
 
+  it.each(['playing', 'ended'])('uses the local wake once when a replay is %s', async state => {
+    const {speak, wake, sources, finishPlayback} = mockLiveVoiceInput();
+    localStorage.setItem('agency:voice:v1:dev-user', '{"enabled":true}');
+    const {origin} = earlierVoiceWorkflow;
+    conversationsApi.listMessages.mockResolvedValue({items: [origin, {
+      ...origin, id: 'replay', role: 'assistant', message_type: 'assistant_text',
+      plain_text: 'The train leaves on Friday.', metadata: {turn_id: 'turn:' + origin.id},
+      created_at: '2026-05-06T00:00:05Z',
+    }]});
+    conversationsApi.getMessageSpeech.mockImplementation(async () => speechFile());
+    conversationsApi.previewLiveSpeech.mockResolvedValue({decision: 'ignore'});
+    renderConversationWorkspace({voiceFirst: true});
+    await screen.findByText('Say “Hey Main”');
+    fireEvent.click(screen.getByLabelText('Voice options'));
+    fireEvent.click(await screen.findByRole('button', {name: 'Play reply'}));
+    await screen.findByText('Speaking…');
+    const source = sources.at(-1)!;
+    wake();
+    if (state === 'ended') finishPlayback();
+    speak(1);
+    await waitFor(() => expect(conversationsApi.previewLiveSpeech).toHaveBeenCalledWith(
+      expect.any(Blob), expect.any(AbortSignal), 'conversation-1', 'replay', true));
+    if (state === 'playing') {
+      speak(2);
+      expect(conversationsApi.previewLiveSpeech.mock.calls.at(-1)?.[4]).toBeFalsy();
+    }
+    expect(source.stop).not.toHaveBeenCalled();
+    expect(conversationsApi.postAudioMessage).not.toHaveBeenCalled();
+  });
+
+  it('screens speech confirmed just after playback ends and accepts the next ordinary turn', async () => {
+    const {speak, finishPlayback} = mockLiveVoiceInput();
+    const {origin, queued} = earlierVoiceWorkflow;
+    conversationsApi.getMessageSpeech.mockImplementation(async () => speechFile());
+    conversationsApi.postAudioMessage.mockResolvedValue({message: origin, assistant_message: queued});
+    renderConversationWorkspace({voiceFirst: true});
+    fireEvent.click(await screen.findByRole('button', {name: 'Start live voice'}));
+    await screen.findByText('Listening…');
+    speak(1);
+    await screen.findByText('Speaking…');
+    finishPlayback();
+    await screen.findByText('Listening…');
+    conversationsApi.previewLiveSpeech.mockResolvedValueOnce({decision: 'ignore'});
+    speak(2, true);
+    await waitFor(() => expect(conversationsApi.previewLiveSpeech).toHaveBeenCalledWith(
+      expect.any(Blob), expect.any(AbortSignal), origin.conversation_id, queued.id, false));
+    expect(conversationsApi.postAudioMessage).toHaveBeenCalledOnce();
+    speak(3);
+    await waitFor(() => expect(conversationsApi.postAudioMessage).toHaveBeenCalledTimes(2));
+    expect(conversationsApi.previewLiveSpeech).toHaveBeenCalledOnce();
+  });
+
+  it.each(['quiet', 'stop'])('keeps a delayed %s scoped to the task that just finished', async decision => {
+    const {speak, sources} = mockLiveVoiceInput();
+    const origin = {...earlierVoiceWorkflow.origin, metadata: {input_modality: 'voice', voice_dispatch_status: 'started'}};
+    conversationsApi.postAudioMessage.mockResolvedValue({message: origin, stream_url: '/stream'});
+    conversationsApi.getMessageSpeech.mockImplementation(async () => speechFile());
+    renderConversationWorkspace({voiceFirst: true});
+    await waitFor(() => expect(MockEventSource.instances).toHaveLength(1));
+    fireEvent.click(screen.getByRole('button', {name: 'Start live voice'}));
+    await screen.findByText('Listening…');
+    speak(1);
+    await screen.findByText('Working. Say “stop” to stop the turn.');
+    let finish!: (value: {decision: string}) => void;
+    conversationsApi.previewLiveSpeech.mockImplementationOnce(() => new Promise(resolve => { finish = resolve; }));
+    speak(2);
+    const reply = {...origin, id: 'finished', role: 'assistant', message_type: 'assistant_text',
+      plain_text: 'Your schedule is clear.', metadata: {turn_id: `turn:${origin.id}`}, created_at: '2026-05-06T00:00:05Z'};
+    await act(async () => MockEventSource.instances.at(-1)?.emit('message.created', {
+      id: 'finished-event', conversation_id: origin.conversation_id,
+      event_type: 'message.created', occurred_at: reply.created_at, message: reply,
+    }));
+    await screen.findByText('Speaking…');
+    const speaker = sources.at(-1)!;
+    expect(speaker.stop).not.toHaveBeenCalled();
+    await act(async () => finish({decision}));
+    expect(speaker.stop).toHaveBeenCalledOnce();
+    if (decision === 'quiet') expect(conversationsApi.postAudioMessage).toHaveBeenCalledOnce();
+    else expect(conversationsApi.postAudioMessage).toHaveBeenLastCalledWith(
+      origin.conversation_id, expect.any(File), expect.objectContaining({stopTarget: origin.id}));
+  });
+
+  it.each(['ignore', 'quiet', 'request', 'stop', 'late', 'unavailable'])(
+    'keeps audio playing while checking overlapping speech (%s)', async decision => {
+      const {speak, sources} = mockLiveVoiceInput();
+      const {origin, queued} = earlierVoiceWorkflow;
+      conversationsApi.getMessageSpeech.mockImplementation(async () => speechFile());
+      conversationsApi.postAudioMessage.mockResolvedValue({message: origin, assistant_message: queued});
+      renderConversationWorkspace({voiceFirst: true});
+      await screen.findAllByText('Initial assistant reply');
+      fireEvent.click(screen.getByRole('button', {name: 'Start live voice'}));
+      await screen.findByText('Listening…');
+      speak(1);
+      await screen.findByText('Speaking…');
+      const source = sources.at(-1)!;
+      let finish!: (value: {decision: string; recording_id?: string} | null) => void;
+      conversationsApi.previewLiveSpeech.mockImplementationOnce(() => new Promise(resolve => { finish = resolve; }));
+      speak(2);
+      expect(conversationsApi.previewLiveSpeech).toHaveBeenCalledWith(
+        expect.any(Blob), expect.any(AbortSignal), origin.conversation_id, queued.id, false);
+      expect(source.stop).not.toHaveBeenCalled();
+      expect(conversationsApi.postAudioMessage).toHaveBeenCalledOnce();
+      expect(screen.getByText('Speaking…')).toBeInTheDocument();
+      if (decision === 'late') {
+        fireEvent.click(screen.getByRole('button', {name: 'End live voice'}));
+        expect(conversationsApi.previewLiveSpeech.mock.calls.at(-1)?.[1].aborted).toBe(true);
+      }
+      const recordingId = '0123456789abcdef0123456789abcdef';
+      await act(async () => finish(decision === 'unavailable' ? null : {
+        decision: decision === 'late' ? 'request' : decision, recording_id: recordingId,
+      }));
+      if (decision === 'ignore' || decision === 'unavailable') {
+        expect(source.stop).not.toHaveBeenCalled();
+        expect(screen.getByText('Speaking…')).toBeInTheDocument();
+      } else {
+        expect(source.stop).toHaveBeenCalledOnce();
+      }
+      const submit = decision === 'request' || decision === 'stop';
+      expect(conversationsApi.postAudioMessage).toHaveBeenCalledTimes(submit ? 2 : 1);
+      if (submit) {
+        expect(conversationsApi.postAudioMessage).toHaveBeenLastCalledWith(
+          origin.conversation_id, expect.any(File), expect.objectContaining({
+            recordingId, ...(decision === 'stop' && {stopTarget: origin.id}),
+          }));
+      }
+    },
+  );
+
   it('shows live preview text and discards late preview results when capture ends', async () => {
     const {preview, speak} = mockLiveVoiceInput();
     let finishPreview!: (value: {text: string}) => void;
@@ -2792,21 +2943,24 @@ describe('ConversationWorkspace', () => {
       conversationsApi.postAudioMessage.mockResolvedValueOnce({message: newer, stream_url: '/stream'});
     }
     conversationsApi.getMessageSpeech.mockImplementation(async () => speechFile());
-    renderConversationWorkspace();
-    await (session === 'reopened' ? screen.findByText(reply.plain_text) : screen.findByText('Initial assistant reply'));
+    renderConversationWorkspace({voiceFirst: true});
+    await screen.findAllByText(session === 'reopened' ? reply.plain_text : 'Initial assistant reply');
+    fireEvent.click(screen.getByLabelText('Voice options'));
+    fireEvent.click(screen.getByRole('button', {name: 'View transcript'}));
+    const transcript = within(screen.getByRole('region', {name: 'Conversation transcript'}));
     fireEvent.click(screen.getByRole('button', {name: 'Start live voice'}));
     if (session === 'current') {
       await screen.findByText('Listening…');
       speak(10);
-      await screen.findByText(older.plain_text);
+      await transcript.findByText(older.plain_text);
       speak(11);
-      await screen.findByText(newer.plain_text);
+      await transcript.findByText(newer.plain_text);
       expect(screen.getAllByRole('button', {name: 'Stop this turn'})).toHaveLength(2);
       await act(async () => MockEventSource.instances.at(-1)?.emit('message.created', {
         id: 'short-follow-up-event', conversation_id: older.conversation_id, event_type: 'message.created',
         occurred_at: reply.created_at, message: reply,
       }));
-      await screen.findByText(reply.plain_text);
+      await transcript.findByText(reply.plain_text);
     }
     const stopOlder = await screen.findByRole('button', {name: 'Stop this turn'});
     if (session === 'current') {
@@ -2816,6 +2970,10 @@ describe('ConversationWorkspace', () => {
     } else {
       conversationsApi.postAudioMessage.mockResolvedValueOnce({
         message: {...older, id: 'spoken-stop', plain_text: 'Stop.', created_at: '2026-05-06T00:00:07Z'},
+        assistant_message: {
+          ...reply, id: 'spoken-stop-receipt', plain_text: 'Stop requested.', created_at: '2026-05-06T00:00:08Z',
+          metadata: {turn_id: 'turn:spoken-stop', stopped_turn_id: `turn:${older.id}`},
+        },
         stopped_turn_id: `turn:${older.id}`,
       });
       await screen.findByText('Working. Say “stop” to stop the turn.');
@@ -2824,7 +2982,7 @@ describe('ConversationWorkspace', () => {
         older.conversation_id, expect.any(File), expect.objectContaining({stopTarget: older.id, allowFollowup: true})));
     }
     await waitFor(() => expect(screen.queryByRole('button', {name: 'Stop this turn'})).toBeNull());
-    expect(screen.getByText(reply.plain_text)).toBeInTheDocument();
+    expect(transcript.getByText(reply.plain_text)).toBeInTheDocument();
   });
 
   const earlierVoiceWorkflow = {
@@ -2845,6 +3003,53 @@ describe('ConversationWorkspace', () => {
     },
   };
 
+  it('plays each delegated review once and drops closed and stale cues', async () => {
+    const {speak, finishPlayback, sources} = mockLiveVoiceInput();
+    const {origin, queued, completed} = earlierVoiceWorkflow;
+    conversationsApi.getMessageSpeech.mockImplementation(async () => speechFile());
+    conversationsApi.postAudioMessage.mockResolvedValueOnce({message: origin, assistant_message: queued});
+    renderConversationWorkspace({voiceFirst: true});
+    await screen.findAllByText('Initial assistant reply');
+    fireEvent.click(screen.getByRole('button', {name: 'Start live voice'}));
+    await screen.findByText('Listening…');
+    fireEvent.click(screen.getByLabelText('Voice options'));
+    speak(10);
+    await screen.findByRole('button', {name: 'Stop playback'});
+    expect(conversationsApi.getStreamUrl).toHaveBeenLastCalledWith(origin.conversation_id, queued.id, origin.id);
+    const stream = MockEventSource.instances.at(-1)!;
+    const announce = (ids: string[], id = origin.id) => stream.emit('voice.workflow_reviews', {
+      origin_message_id: id, approval_ids: ids, review_runs: {first: 'child-1', second: 'child-2'},
+    });
+    await act(async () => announce(['old'], 'someone-else'));
+    const review = () => screen.queryByRole('link', {name: 'Review workflow step'});
+    expect(review()).toBeNull();
+    await act(async () => announce(['first']));
+    expect(review()).toHaveAttribute('href', '/runs/child-1');
+    expect(conversationsApi.getMessageSpeech).toHaveBeenCalledTimes(1);
+    finishPlayback();
+    await waitFor(() => expect(conversationsApi.getMessageSpeech).toHaveBeenLastCalledWith(
+      origin.conversation_id, origin.id, expect.any(AbortSignal), {workflowApprovalId: 'first'}));
+    await screen.findByRole('button', {name: 'Stop playback'});
+    const first = sources.at(-1)!;
+    await act(async () => announce(['first']));
+    expect(first.stop).not.toHaveBeenCalled();
+    await act(async () => announce(['second']));
+    expect(review()).toHaveAttribute('href', '/runs/child-2');
+    expect(first.stop).toHaveBeenCalledOnce();
+    await waitFor(() => expect(conversationsApi.getMessageSpeech).toHaveBeenLastCalledWith(
+      origin.conversation_id, origin.id, expect.any(AbortSignal), {workflowApprovalId: 'second'}));
+    await act(async () => stream.emit('message.created', {
+      id: 'done', conversation_id: origin.conversation_id, event_type: 'message.created',
+      occurred_at: completed.created_at, message: completed,
+    }));
+    expect(stream.closed).toBe(true);
+    await act(async () => announce(['stale']));
+    expect(review()).toBeNull();
+    expect(conversationsApi.getMessageSpeech).toHaveBeenCalledTimes(4);
+    expect(conversationsApi.getMessageSpeech).toHaveBeenLastCalledWith(
+      origin.conversation_id, completed.id, expect.any(AbortSignal));
+  });
+
   it('speaks an earlier live workflow outcome once the newer reply finishes', async () => {
     const {speak, finishPlayback} = mockLiveVoiceInput();
     const {origin, queued, completed} = earlierVoiceWorkflow;
@@ -2856,17 +3061,19 @@ describe('ConversationWorkspace', () => {
     conversationsApi.getMessageSpeech.mockImplementation(async () => speechFile());
     conversationsApi.postAudioMessage.mockResolvedValueOnce({message: origin, assistant_message: queued});
     conversationsApi.postAudioMessage.mockResolvedValueOnce({message: newer, assistant_message: reply});
-    renderConversationWorkspace();
+    renderConversationWorkspace({voiceFirst: true});
 
-    await screen.findByText('Initial assistant reply');
+    await screen.findAllByText('Initial assistant reply');
     fireEvent.click(screen.getByRole('button', {name: 'Start live voice'}));
     await screen.findByText('Listening…');
+    fireEvent.click(screen.getByLabelText('Voice options'));
     speak(10);
     await screen.findByRole('button', {name: 'Stop playback'});
     expect(conversationsApi.getMessageSpeech).toHaveBeenLastCalledWith(origin.conversation_id, queued.id, expect.any(AbortSignal));
     finishPlayback();
     speak(11);
-    await screen.findByText(reply.plain_text);
+    await waitFor(() => expect(conversationsApi.getMessageSpeech)
+      .toHaveBeenLastCalledWith(origin.conversation_id, reply.id, expect.any(AbortSignal)));
     await screen.findByRole('button', {name: 'Stop playback'});
     expect(conversationsApi.getMessageSpeech).toHaveBeenLastCalledWith(origin.conversation_id, reply.id, expect.any(AbortSignal));
 
@@ -2933,9 +3140,9 @@ describe('ConversationWorkspace', () => {
     conversationsApi.postAudioMessage.mockResolvedValueOnce({
       message: {...prior, id: 'new-stop', plain_text: 'Stop'}, stopped_turn_id: 'turn:saved-origin',
     });
-    renderConversationWorkspace();
+    renderConversationWorkspace({voiceFirst: true});
 
-    await screen.findByText(prior.plain_text);
+    await screen.findAllByText(prior.plain_text);
     fireEvent.click(screen.getByRole('button', {name: 'Start live voice'}));
     await screen.findByText('Review pending. Say “stop” to cancel it.');
     expect(conversationsApi.getMessageSpeech).not.toHaveBeenCalled();
@@ -2969,8 +3176,8 @@ describe('ConversationWorkspace', () => {
 
     const {tracks, speak} = mockLiveVoiceInput();
 
-    renderConversationWorkspace();
-    await screen.findByText('Initial assistant reply');
+    renderConversationWorkspace({voiceFirst: true});
+    await screen.findAllByText('Initial assistant reply');
     fireEvent.click(screen.getByRole('button', {name: 'Start live voice'}));
     await screen.findByText('Listening…');
     speak(10);
@@ -2993,9 +3200,10 @@ describe('ConversationWorkspace', () => {
     } else {
       await act(async () => acknowledge(accepted));
     }
-    await screen.findByText('First live request');
+    await screen.findAllByText('First live request');
     if (action !== 'discard') {
-      await screen.findByText('Read only Oak');
+      await waitFor(() => expect(conversationsApi.postAudioMessage)
+        .toHaveBeenCalledTimes(action === 'retry' ? 3 : 2));
       const uploads = conversationsApi.postAudioMessage.mock.calls;
       expect(uploads).toHaveLength(action === 'retry' ? 3 : 2);
       const [firstUpload] = uploads;
@@ -3026,8 +3234,8 @@ describe('ConversationWorkspace', () => {
     conversationsApi.postAudioMessage.mockImplementationOnce(() => new Promise((resolve) => { acceptFirst = resolve; }));
     for (const receipt of receipts.slice(1)) conversationsApi.postAudioMessage.mockResolvedValueOnce(receipt);
 
-    renderConversationWorkspace();
-    await screen.findByText('Initial assistant reply');
+    renderConversationWorkspace({voiceFirst: true});
+    await screen.findAllByText('Initial assistant reply');
     fireEvent.click(screen.getByRole('button', {name: 'Start live voice'}));
     await screen.findByText('Listening…');
     speak(10);
@@ -3038,10 +3246,10 @@ describe('ConversationWorkspace', () => {
     expect(conversationsApi.postAudioMessage).toHaveBeenCalledTimes(1);
 
     await act(async () => acceptFirst(receipts[0]));
-    await screen.findByText('Third follow-up');
+    await screen.findAllByText('Third follow-up');
     expect(conversationsApi.postAudioMessage).toHaveBeenCalledTimes(4);
     speak(15);
-    await screen.findByText('Repeated request');
+    await waitFor(() => expect(conversationsApi.postAudioMessage).toHaveBeenCalledTimes(5));
     expect(screen.queryByText(/The voice queue was full/)).toBeNull();
     const uploads = conversationsApi.postAudioMessage.mock.calls;
     await act(async () => {
@@ -3081,8 +3289,8 @@ describe('ConversationWorkspace', () => {
     });
     conversationsApi.getMessageSpeech.mockImplementation(async () => speechFile());
 
-    renderConversationWorkspace();
-    await screen.findByText('Initial assistant reply');
+    renderConversationWorkspace({voiceFirst: true});
+    await screen.findAllByText('Initial assistant reply');
     fireEvent.click(screen.getByRole('button', {name: 'Start live voice'}));
     await screen.findByText('Listening…');
     speak(10);
@@ -3090,7 +3298,8 @@ describe('ConversationWorkspace', () => {
     speak(11);
     await screen.findByText('Follow-up queued.');
     await act(async () => rejectRecording(new ApiError({status: 422, code: 'VOICE_NO_SPEECH', message: failure})));
-    await screen.findByText(answer.plain_text);
+    await waitFor(() => expect(conversationsApi.getMessageSpeech).toHaveBeenCalledExactlyOnceWith(
+      origin.conversation_id, answer.id, expect.any(AbortSignal)));
     expect(screen.getByRole('alert')).toHaveTextContent(`${failure} Repeat that request or type it.`);
     expect(conversationsApi.postAudioMessage).toHaveBeenCalledTimes(2);
     expect(conversationsApi.getMessageSpeech).toHaveBeenCalledExactlyOnceWith(
@@ -3098,7 +3307,7 @@ describe('ConversationWorkspace', () => {
 
     finishPlayback();
     speak(12);
-    await screen.findByText('Say red apple');
+    await waitFor(() => expect(conversationsApi.postAudioMessage).toHaveBeenCalledTimes(3));
     expect(screen.queryByText(/No speech was detected/)).toBeNull();
     expect(conversationsApi.postAudioMessage).toHaveBeenCalledTimes(3);
   });

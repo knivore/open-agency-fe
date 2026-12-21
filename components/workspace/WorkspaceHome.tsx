@@ -171,6 +171,24 @@ function Dashboard({ storageKey }: { storageKey: string }) {
   const widgets: Record<Widget, ReactNode> = {
     overview: (
       <>
+        <div aria-hidden className={styles.landscape}>
+          <svg viewBox="0 0 660 166" preserveAspectRatio="none" stroke="currentColor" fill="none">
+            {Array.from({ length: 28 }, (_, i) => (
+              <path
+                key={i}
+                opacity={0.25 + i * 0.009}
+                d={`M240 180 Q325 ${172 - i} 403 ${121 + i * 2} T550 ${110 + i * 2.6} T710 ${60 + i * 3}`}
+              />
+            ))}
+            {Array.from({ length: 22 }, (_, i) => (
+              <path
+                key={i}
+                opacity=".42"
+                d={`M330 190 Q420 ${100 + i * 5} 490 ${110 + i * 3} T670 ${62 + i * 5}`}
+              />
+            ))}
+          </svg>
+        </div>
         <h2>{part} overview</h2>
         <p>
           {date.toLocaleDateString('en-GB', {
@@ -279,7 +297,9 @@ function Dashboard({ storageKey }: { storageKey: string }) {
                   </time>
                   <Link
                     href={
-                      s.workflow_id ? '/workflows/' + encodeURIComponent(s.workflow_id) : '/workflows'
+                      s.workflow_id
+                        ? '/workflows/' + encodeURIComponent(s.workflow_id)
+                        : '/workflows'
                     }
                   >
                     {s.name || name(s.workflow_id || 'Scheduled workflow')}

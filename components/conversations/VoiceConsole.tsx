@@ -1,7 +1,18 @@
-import { useEffect, useState, type ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import Link from 'next/link';
 import { useQuery } from '@tanstack/react-query';
-import { ArrowUpRight, ChevronRight, X } from 'lucide-react';
+import {
+  ArrowUpRight,
+  ChevronRight,
+  History,
+  Inbox,
+  Layers,
+  Activity,
+  Sparkle,
+  Puzzle,
+  PanelRight,
+  X,
+} from 'lucide-react';
 import { runsApi } from '@/lib/api/backend/runs';
 import { workflowsApi } from '@/lib/api/backend/workflows';
 import { queryKeys } from '@/lib/react-query/queryKeys';
@@ -45,7 +56,9 @@ export function spokenDestination(
   routes: VoiceRoute[],
   workflows: { id: string; name?: string | null }[] = []
 ) {
-  const match = /^(?:please )?(open|show)(?: me)? (?:the )?(.+?)(?: page)?[.!?]*$/i.exec(text.trim());
+  const match = /^(?:please )?(open|show)(?: me)? (?:the )?(.+?)(?: page)?[.!?]*$/i.exec(
+    text.trim()
+  );
   if (!match) return;
   const route = routes.find((item) => item.name.toLowerCase() === match[2].toLowerCase());
   const open = match[1].toLowerCase() === 'open';
@@ -68,35 +81,24 @@ export function spokenDestination(
   }
 }
 
-function LocalTime() {
-  const [now, setNow] = useState(() => new Date());
-  useEffect(() => {
-    const timer = setInterval(() => setNow(new Date()), 10000);
-    return () => clearInterval(timer);
-  }, []);
-  return (
-    <div className={styles.time}>
-      <time suppressHydrationWarning>
-        {now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
-      </time>
-      <span suppressHydrationWarning>
-        {now.toLocaleDateString([], { weekday: 'short', day: 'numeric', month: 'short' })}
-      </span>
-    </div>
-  );
-}
+const shortcutIcons: Record<string, typeof Activity> = {
+  '/workflows': Layers,
+  '/runs': Activity,
+  '/operations/main-agent-monitor': Inbox,
+  '/agents': Sparkle,
+  '/integrations': Puzzle,
+};
 
 export function VoiceConsole({
   advanced,
   agent,
-  model,
-  active,
-  always,
+  question,
+  answer,
   phase,
   links,
   routes,
   approvals,
-  preview,
+  onOpenPage,
   ring,
   children,
   transcriptOpen,
@@ -104,30 +106,26 @@ export function VoiceConsole({
 }: {
   advanced: boolean;
   agent: string;
-  model?: string | null;
-  active: boolean;
-  always: boolean;
+  question?: string;
+  answer?: string;
   phase: VoiceControlPhase;
   links: VoiceLink[];
   routes: VoiceRoute[];
   approvals: number;
-  preview?: VoiceRoute;
+  onOpenPage?: (route: VoiceRoute) => void;
   ring: ReactNode;
   children: ReactNode;
   transcriptOpen: boolean;
   onTranscript: () => void;
 }) {
-  const [selected, setSelected] = useState(preview);
-  const [previousPreview, setPreviousPreview] = useState(preview);
-  if (preview !== previousPreview) {
-    setPreviousPreview(preview);
-    setSelected(preview);
-  }
+  const [contextOpen, setContextOpen] = useState(true);
+  const [selected, setSelected] = useState<VoiceRoute>();
   const [dismissed, setDismissed] = useState<string>();
 
   const runs = useQuery({
     queryKey: [...queryKeys.backendAgentRuns(), 'voice-active'],
     queryFn: () => runsApi.listActiveRuns(),
+    enabled: advanced || selected?.path === '/runs',
     refetchInterval: 20000,
     staleTime: 12000,
     retry: false,
@@ -169,63 +167,47 @@ export function VoiceConsole({
     <div
       className={styles.console}
       data-level={advanced ? 'advanced' : 'intermediate'}
+      onClickCapture={(event) => {
+        if (!onOpenPage || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+        const link = (event.target as Element).closest('a');
+        const path = link?.getAttribute('href');
+        if (!link || !path || !path.startsWith('/')) return;
+        const parent = routes.find(route => route.path === path ||
+          (['/runs', '/workflows'].includes(route.path) && path.startsWith(route.path + '/')));
+        if (!parent) return;
+        event.preventDefault();
+        onOpenPage(path === parent.path ? parent : {...parent, path, name: link.textContent?.trim() || parent.name});
+        close();
+      }}
       onKeyDown={(e) => {
         if (e.key === 'Escape' && expanded) close();
       }}
     >
       <div className={styles.left}>
-        <div className={styles.system}>
-          <h2>Voice system</h2>
-          <dl>
-            <dt>Input</dt>
-            <dd>
-              {phase === 'opening'
-                ? 'Starting'
-                : active
-                  ? phase === 'standby'
-                    ? 'Standby'
-                    : 'Live'
-                  : 'Off'}
-            </dd>
-            <dt>Wake word</dt>
-            <dd title={agent}>{always ? 'Always listen' : 'Hey ' + agent}</dd>
-            {advanced && model && (
-              <>
-                <dt>Model</dt>
-                <dd title={model}>{model}</dd>
-              </>
-            )}
-          </dl>
-        </div>
+        <h2>Shortcuts</h2>
         <nav aria-label="Voice workspace" className={styles.menu}>
-          {menu.map((route) => (
-            <div
-              key={route.path}
-              data-selected={
-                focusedPath === route.path || focusedPath?.startsWith(route.path + '/') || undefined
-              }
-            >
-              <button
-                type="button"
-                aria-expanded={focus?.path === route.path}
-                onClick={() => {
-                  if (focus?.path === route.path) close();
-                  else {
-                    setSelected(route);
-                  }
-                }}
-              >
-                {route.name}
-              </button>
-              <Link href={route.path} aria-label={'Open ' + route.name}>
-                <ChevronRight size={16} />
-              </Link>
-            </div>
-          ))}
+          {menu
+            .filter((route) => shortcutIcons[route.path])
+            .map((route) => {
+              const Icon = shortcutIcons[route.path];
+              return (
+                <button
+                  type="button"
+                  key={route.path}
+                  aria-expanded={focusedPath === route.path}
+                  onClick={() => (focus?.path === route.path ? close() : setSelected(route))}
+                >
+                  <Icon size={18} aria-hidden />
+                  {route.name}
+                  {route.name === 'Approvals' && approvals > 0 && (
+                    <span aria-hidden>{approvals}</span>
+                  )}
+                </button>
+              );
+            })}
         </nav>
       </div>
       <div className={styles.center}>
-        <div className={styles.identity}>{agent}</div>
         <div className={styles.core}>
           {ring}
           {expanded && (
@@ -259,48 +241,92 @@ export function VoiceConsole({
         <div className={styles.words}>{children}</div>
       </div>
       <div className={styles.right}>
-        <LocalTime />
-        <section className={styles.activity}>
-          <h2>Live activity</h2>
+        {advanced && (
           <button
+            className={styles.toggle}
             type="button"
-            onClick={() => {
-              setSelected(menu.find((route) => route.path === '/runs'));
-            }}
+            aria-label={contextOpen ? 'Hide task panel' : 'Show task panel'}
+            aria-expanded={contextOpen}
+            onClick={() => setContextOpen(!contextOpen)}
           >
-            <span>Active runs</span>
-            <b>{runs.data ? activeRuns.length : '—'}</b>
+            <PanelRight size={18} />
           </button>
-          <Link href={approvals ? '#voice-approvals' : '/operations/main-agent-monitor'}>
-            <span>Chat approvals</span>
-            <b>{approvals}</b>
-          </Link>
-          {advanced && (
-            <Link href="/workflows">
-              <span>Workflows</span>
-              <b>{workflows.data?.items.length ?? '—'}</b>
-            </Link>
-          )}
-          {activeRuns.slice(0, advanced ? 4 : 2).map((run) => (
-            <Link className={styles.run} href={'/runs/' + encodeURIComponent(run.id)} key={run.id}>
-              <span>{names.get(run.workflowId ?? '') || run.workflowId || run.id}</span>
-              <small>{run.status.replaceAll('_', ' ')}</small>
-            </Link>
-          ))}
-          {links.map((link) => (
-            <Link key={link.href} className={styles.run} href={link.href}>
-              <span>{link.title}</span>
-              <ArrowUpRight size={15} />
-            </Link>
-          ))}
-        </section>
+        )}
+        {advanced && contextOpen ? (
+          <section className={styles.activity}>
+            <h2>Current activity</h2>
+            {approvals > 0 && (
+              <a href="#voice-approvals" className={styles.review}>
+                Review {approvals} pending {approvals === 1 ? 'request' : 'requests'}{' '}
+                <ChevronRight size={16} />
+              </a>
+            )}
+            {links
+              .filter((link) => link.href.startsWith('/'))
+              .map((link) => (
+                <Link key={link.href} href={link.href}>
+                  {link.title}
+                  <ArrowUpRight size={16} />
+                </Link>
+              ))}
+            {menu.some((route) => route.path === '/runs') && (
+              <>
+                <Link href="/runs">
+                  Active runs <b>{runs.data ? activeRuns.length : '—'}</b>
+                </Link>
+                {runs.isError && <p>Run history unavailable.</p>}
+                {activeRuns.slice(0, 3).map((run) => (
+                  <Link
+                    className={styles.run}
+                    href={'/runs/' + encodeURIComponent(run.id)}
+                    key={run.id}
+                  >
+                    <span>{names.get(run.workflowId ?? '') || run.workflowId || run.id}</span>
+                    <small>{run.status.replaceAll('_', ' ')}</small>
+                  </Link>
+                ))}
+              </>
+            )}
+            {menu.some((route) => route.path === '/workflows') && (
+              <Link href="/workflows">
+                Workflows <b>{workflows.data?.items.length ?? '—'}</b>
+              </Link>
+            )}
+          </section>
+        ) : (
+          !advanced && (
+            <section className={styles.exchange}>
+              <h2>Latest exchange</h2>
+              {question && (
+                <div>
+                  <small>You</small>
+                  <p>{question}</p>
+                </div>
+              )}
+              {answer && (
+                <div>
+                  <small>{agent}</small>
+                  <p>{answer}</p>
+                </div>
+              )}
+              {!question && !answer && <p>Your conversation will appear here.</p>}
+              {links.map((link) => (
+                <Link key={link.href} href={link.href}>
+                  {link.title}
+                  <ArrowUpRight size={16} />
+                </Link>
+              ))}
+            </section>
+          )
+        )}
         <button
           type="button"
           className={styles.transcript}
           aria-expanded={transcriptOpen}
           onClick={onTranscript}
         >
-          {transcriptOpen ? 'Close transcript' : 'Transcript'} <ChevronRight size={16} />
+          <History size={16} />
+          {transcriptOpen ? 'Close transcript' : 'Transcript'}
         </button>
       </div>
     </div>

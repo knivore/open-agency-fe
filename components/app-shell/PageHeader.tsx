@@ -82,7 +82,7 @@ export default function PageHeader({
           <h1
             className={cn(
               'agency-display break-words text-(--agency-shell-text)',
-              compact ? 'text-[1.85rem] sm:text-[2.15rem]' : 'text-[clamp(2rem,3vw,2.85rem)]'
+              compact ? 'text-[1.7rem] sm:text-[1.9rem]' : 'text-[1.85rem] sm:text-[2.125rem]'
             )}
           >
             {title}

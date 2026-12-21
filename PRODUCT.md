@@ -53,7 +53,7 @@ configuration changes, real results, or new capabilities.
 
 ## Interface direction
 
-Use grouped sidebar navigation, serif titles, and Public Sans controls. Support
-ivory and forest green in light mode and charcoal and sage in dark mode.
+Use grouped sidebar navigation, Manrope titles, and Public Sans controls. Support
+mist and Ocean blue in light mode and deep navy and pale blue in dark mode.
 Basic, Intermediate, and Advanced adjust how many tools are visible within
 the same Workspace. Keep the last selected home and the user's theme.

@@ -37,7 +37,7 @@ export default function VoicePreferences({ userId }: { userId: string }) {
               'Always listen without a wake word',
               'When hands-free voice is enabled, nearby speech can be sent for transcription and treated as a request.',
             ],
-            ['interrupt', 'Allow voice interruptions', 'Speak during a reply to interrupt it.'],
+            ['interrupt', 'Allow voice interruptions', 'Keep listening while speaking. Agency checks overlapping speech locally before interrupting the reply.'],
             ['spoken', 'Speak replies aloud', 'Read replies to your voice requests automatically.'],
           ] as const
         ).map(([key, title, description]) => (

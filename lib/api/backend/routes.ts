@@ -3,6 +3,12 @@ import { encodePathSegment } from '@/lib/api/path';
 export const backendRoutes = {
   root: () => '/',
   capabilities: () => '/capabilities',
+  modules: {
+    catalog: () => '/modules',
+    preview: () => '/modules/preview',
+    local: (key: string) => `/modules/local/${encodePathSegment(key)}`,
+    byId: (key: string) => `/modules/${encodePathSegment(key)}`,
+  },
   health: {
     root: () => '/health',
     db: () => '/health/db',
@@ -44,8 +50,6 @@ export const backendRoutes = {
       `/conversations/${encodePathSegment(conversationId)}/stream`,
     voicePreview: () => '/conversations/voice/preview',
     voicePrepare: () => '/conversations/voice/prepare',
-    voicePairing: (conversationId: string) =>
-      `/conversations/${encodePathSegment(conversationId)}/voice/pairing`,
     approvalRequests: (conversationId: string) =>
       `/conversations/${encodePathSegment(conversationId)}/approval-requests`,
     approveApprovalRequest: (approvalRequestId: string) =>

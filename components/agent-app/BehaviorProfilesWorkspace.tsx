@@ -343,12 +343,9 @@ const PROVIDER_PRESETS: Record<ProviderFamily, ProviderPreset> = {
     providerType: 'ollama',
     defaultName: 'Ollama Local',
     defaultBaseUrl: 'http://host.docker.internal:11434',
-    modelHint: 'llama3:8b',
-    modelOptions: [
-      { id: 'llama3:8b', name: 'Llama 3 8B' },
-      { id: 'qwen3:30b', name: 'Qwen3 30B' },
-      { id: 'deepseek-r1:14b', name: 'DeepSeek R1 14B' },
-    ],
+    // Tags are local to each server. A new connection has no inventory yet.
+    modelHint: '',
+    modelOptions: [],
     requiresApiKey: false,
   },
   openai_compatible: {
@@ -1378,7 +1375,7 @@ function FallbackModelFields({
         </div>
       ) : strategy === 'auto' ? (
         <p className="text-xs text-neutral-500 dark:text-slate-400">
-          Auto chooses up to two provider defaults and keeps model capabilities from this preset.
+          Auto checks installed models on the same local Ollama server. For other providers, choose Manual to set backups.
         </p>
       ) : (
         <p className="text-xs text-neutral-500 dark:text-slate-400">
@@ -2158,7 +2155,7 @@ function ProviderConnectionCard({
             <div className="flex gap-2">
               <Button
                 type="button"
-                className="agency-gradient text-white hover:brightness-105"
+                variant="default"
                 disabled={isPending || !form.name.trim()}
                 onClick={handleSave}
               >
@@ -2533,7 +2530,7 @@ function CreateLlmModelDialog({
     <>
       <Button
         type="button"
-        className="agency-gradient text-white hover:brightness-105"
+        variant="default"
         onClick={() => setIsOpen(true)}
       >
         Add Model
@@ -3624,7 +3621,7 @@ export default function BehaviorProfilesWorkspace() {
               <div>
                 <h2
                   id="llm-connections-heading"
-                  className="text-xl font-semibold text-neutral-950 dark:text-slate-50"
+                  className="agency-display text-[1.35rem] text-foreground"
                 >
                   LLM connections
                 </h2>
@@ -3690,7 +3687,7 @@ export default function BehaviorProfilesWorkspace() {
               <div>
                 <h2
                   id="model-presets-heading"
-                  className="text-xl font-semibold text-neutral-950 dark:text-slate-50"
+                  className="agency-display text-[1.35rem] text-foreground"
                 >
                   Model presets
                 </h2>

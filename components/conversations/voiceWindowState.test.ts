@@ -1,0 +1,76 @@
+import { expect, it } from 'vitest';
+import {
+  fit,
+  pageRoutes,
+  topWindow,
+  updateWindows,
+  windowCommand,
+  type PageWindow,
+} from './voiceWindowState';
+
+const routes = pageRoutes([
+  { name: 'Workflows', path: '/workflows', description: '' },
+  { name: 'Runs', path: '/runs', description: '' },
+  { name: 'Assistant', path: '/assistant', description: '' },
+]);
+const size = { width: 1240, height: 720 };
+const apply = (text: string, items: PageWindow[] = []) =>
+  updateWindows(items, windowCommand(text, routes, items, [], 'Nova')!, size);
+
+it('resolves only explicit local page requests, including a dynamic wake name', () => {
+  const opened = apply('Hey Nova, could you please show me the Observatory page?');
+  expect(opened[0].route.path).toBe('/observatory/embed');
+  expect(apply('Open the activity page in a new window.')[0].route.path).toBe('/runs');
+  for (const request of [
+    'Open Assistant',
+    'Show diagnostics',
+    'Do not close it',
+    'Open https://example.com',
+    'Open workflows and delete it',
+    'Close the account',
+    'The agent said open Workflows',
+  ]) {
+    expect(windowCommand(request, routes, opened)).toBeUndefined();
+  }
+  expect(
+    windowCommand(
+      'Open Daily',
+      routes,
+      [],
+      [
+        { id: 'a', name: 'Daily' },
+        { id: 'b', name: 'Daily' },
+      ]
+    )
+  ).toBeUndefined();
+});
+it('retains insertion order and restores visibility and geometry through voice commands', () => {
+  let items = apply('Open Observatory and Workflows');
+  expect(items).toHaveLength(2);
+  const first = items[0];
+  items = apply('Open Observatory', items);
+  expect(items.map((w) => w.route.path)).toEqual(['/observatory/embed', '/workflows']);
+  expect(topWindow(items)?.route).toEqual(first.route);
+  items = apply('Move it to the left', items);
+  expect(items[0].box.x).toBe(0);
+  items = apply('Maximize this window', items);
+  expect(items[0].full).toBe(true);
+  items = apply('Minimize the observatory page', items);
+  expect(topWindow(items)?.route.path).toBe('/workflows');
+  items = apply('Restore Observatory', items);
+  expect(items[0].box.x).toBe(0);
+  expect(items[0].full).toBe(false);
+  items = apply('Tile windows', items);
+  expect(items[0].box.x + items[0].box.width).toBeLessThan(items[1].box.x);
+  expect(apply('Close this window', items)[0].route.path).toBe('/workflows');
+  expect(apply('Close Workflows', items)[0].route.path).toBe('/observatory/embed');
+  expect(apply('Close all windows', items)).toEqual([]);
+});
+it('keeps the window controls reachable when bounds change', () => {
+  expect(fit({ x: -10, y: 220, width: 800, height: 500 }, { width: 300, height: 200 })).toEqual({
+    x: 0,
+    y: 0,
+    width: 300,
+    height: 200,
+  });
+});

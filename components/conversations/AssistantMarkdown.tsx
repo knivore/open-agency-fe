@@ -114,7 +114,7 @@ export function AssistantMarkdown({ children }: { children: string }) {
   return (
     // Preserve authored whitespace in paragraphs and code, without expanding
     // structural Markdown separators into extra blank lines between list items.
-    <div className="space-y-1 whitespace-normal text-[15px] leading-6">
+    <div className="space-y-1 whitespace-normal text-base leading-6">
       <ReactMarkdown
         remarkPlugins={[preserveAssistantTabs]}
         components={assistantMarkdownComponents}

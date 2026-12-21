@@ -37,6 +37,34 @@ export function VoiceRing({
       phase === 'standby' || phase === 'listening' || phase === 'hearing' || phase === 'working';
     const still = phase === 'idle' || phase === 'standby';
     let reacting = false;
+    let ink = '',
+      wave = '',
+      light = '';
+    // Cache the contour paths at each size. Only the spectrum and pulse depend
+    // on audio, so standby does not need to sample thousands of points per frame.
+    let contours: Path2D[] = [];
+    function makeContours() {
+      const count = compact ? 6 : 25;
+      return Array.from({ length: count }, (_, index) => {
+        const path = new Path2D();
+        const blend = index / (count - 1);
+        const steps = compact ? 90 : 275;
+        for (let i = 0; i < steps; i++) {
+          const a = (i * tau) / steps;
+          const radius =
+            184 +
+            19 * blend +
+            (still ? 0.52 : 1) *
+              (19 * Math.sin(4 * a + 3 * blend) +
+                10 * Math.sin(7 * a - 4 * blend) +
+                8 * Math.cos(3 * a + 2 * blend) +
+                4 * Math.sin(11 * a + blend));
+          path.lineTo(radius * Math.cos(a), radius * Math.sin(a));
+        }
+        path.closePath();
+        return path;
+      });
+    }
     function draw(time: number) {
       if (!ctx || !node) return;
       if (!reduced.matches || monitor) frame = requestAnimationFrame(draw);
@@ -47,8 +75,7 @@ export function VoiceRing({
       const size = node.width;
       ctx.setTransform(size / 600, 0, 0, size / 600, size / 2, size / 2);
       ctx.clearRect(-300, -300, 600, 600);
-      const cyan = '#83f6ff';
-      const dim = '#2b7c91';
+
       const arc = (radius: number, width: number, color: string, start = 0, end = tau) => {
         ctx.beginPath();
         ctx.strokeStyle = color;
@@ -80,117 +107,88 @@ export function VoiceRing({
         const next = (bins[i] / 255) * (speaking ? 1 : strength);
         levels[i] += (next - levels[i]) * (next > levels[i] ? 0.65 : 0.18);
       }
-      const breath = (Math.sin(t * 1.55) + 1) * 0.5;
-      ctx.globalAlpha = still ? Math.min(1, 0.62 + breath * 0.23 + strength * 0.6) : 1;
-      const angle = t * (phase === 'working' || phase === 'opening' ? 1.4 : 0.095);
-      const r = advanced ? 137 : 191;
-      const halo = ctx.createRadialGradient(0, 0, r - 58, 0, 0, r + 55);
-      halo.addColorStop(0, '#00bfff00');
-      halo.addColorStop(0.51, advanced ? '#009fc752' : '#009fc72a');
-      halo.addColorStop(1, '#00bfff00');
-      ctx.fillStyle = halo;
-      ctx.fillRect(-260, -260, 520, 520);
-      ctx.shadowColor = reacting ? '#26ffd4' : '#14eaff';
-      ctx.shadowBlur = size / 65;
-      // Keep the ring legible at companion size, where a desktop stroke is subpixel.
-      if (compact) {
-        ctx.shadowBlur = size / 12;
-        arc(r, 72, '#06d6c36b');
+      const pulse = reduced.matches ? 0 : speaking ? Math.max(...levels) : strength;
+      const angle = t * (phase === 'working' || phase === 'opening' ? 1.2 : 0.075);
+      ctx.globalAlpha = 0.28;
+      arc(259, compact ? 9 : 1.5, ink);
+      ctx.globalAlpha = 0.85;
+      for (let i = 0; i < 2; i++) {
+        const a = angle + i * Math.PI - 1.1;
+        arc(249, compact ? 10 : 3.5, ink, a, a + 0.66);
+        arc(249, compact ? 10 : 3.5, ink, a + 0.78, a + 1.22);
       }
-      const pulse = reduced.matches ? Number(reacting) : strength;
-      arc(
-        r,
-        (compact ? 18 : advanced ? 2.6 : 2) + pulse * (compact ? 28 : 4),
-        reacting ? '#63ffdc' : compact ? '#47ffee' : '#b7fcff'
-      );
-      ctx.shadowBlur = 0;
-      // Mirror the voice bands across the dial. Higher notes lift the two
-      // brightest clusters, and louder sounds extend the surrounding ticks.
-      const inputBar = (a: number, base: number, span: number) => {
-        if (!reacting || reduced.matches) return;
-        const position = (1 - Math.sin(a)) * 0.5;
-        const distance = (position - (0.2 + pitch * 0.6)) * 7;
-        const peak = 1 / (1 + distance * distance);
-        const band = levels[Math.round(position * 90)];
-        const height = span * Math.min(1, strength * (0.24 + peak * 0.74) + band * 0.56);
-        tick(a, base, height, peak > 0.7 ? '#c4fff1' : '#4affce', compact ? 8 : 3.2);
-      };
-      if (advanced) {
-        // Nested scales move at different speeds. Only the inner spokes
-        // follow audio so the navigation around the ring stays legible.
-        const glow = ctx.createRadialGradient(0, 0, 0, 0, 0, 140);
-        glow.addColorStop(0, '#24788d78');
-        glow.addColorStop(1, '#13374908');
-        ctx.fillStyle = glow;
-        ctx.fillRect(-140, -140, 280, 280);
-        for (const radius of [106, 114, 153, 174, 202, 238, 264, 273])
-          arc(radius, 1, radius === 114 ? '#74dce8' : dim);
-        for (let i = 0; i < 8; i++) {
-          const a = angle * 0.45 + (i * tau) / 8;
-          arc(260, 5, i % 3 ? '#3db9d3' : '#91eaff', a + 0.04, a + 0.6);
-          arc(233, 2, '#51909c', -a, -a + 0.42);
-          arc(200, 4, i % 2 ? cyan : '#3c7b90', -a + 0.03, -a + 0.65);
-          arc(165, 2, cyan, a + 0.18, a + 0.59);
-          ctx.save();
-          ctx.rotate(a + 0.11);
-          ctx.fillStyle = '#bffbff';
-          ctx.beginPath();
-          ctx.moveTo(212, 0);
-          ctx.lineTo(224, -5);
-          ctx.lineTo(224, 5);
-          ctx.fill();
-          ctx.restore();
-        }
+      if (!compact) {
         for (let i = 0; i < 180; i++) {
-          const a = (i * tau) / 180;
-          tick(a, 278, i % 5 ? 5 : 12, i % 5 ? dim : cyan, 1.2);
-          tick(
-            a,
-            119,
-            5 + 4 * breath + (speaking ? levels[Math.round(Math.abs(Math.sin(a)) * 83)] * 30 : 0),
-            '#a5e3ef',
-            1.6
-          );
-          inputBar(a, 119, 41);
-          tick(a - angle * 0.25, 182, i % 5 ? 3 : 10, i % 5 ? dim : '#d6fcff', i % 5 ? 1 : 3);
-          if (i % 3 === 0) tick(a, 243, i % 9 ? 4 : 9, i % 9 ? dim : cyan, 2.5);
+          const major = i % 15 === 0;
+          ctx.globalAlpha = major ? 0.85 : i % 5 === 0 ? 0.6 : 0.34;
+          tick((i * tau) / 180, 271, major ? 18 : i % 5 === 0 ? 11 : 6, ink, major ? 3 : 1.6);
         }
-        if (speaking || phase === 'hearing') {
-          for (let i = -40; i <= 40; i++) {
-            const amplitude = 2 + levels[Math.abs(i) * 2] * 39 * (1 - Math.abs(i) / 45);
-            ctx.fillStyle = cyan;
-            ctx.fillRect(i * 2.85 - 1, -amplitude, 1.8, amplitude * 2);
-          }
-        }
-      } else {
-        for (let i = 0; i < 4; i++) {
-          const a = (i * tau) / 4 + angle;
-          arc(217, 8, i % 2 ? '#4dd9e7' : cyan, a + 0.03, a + 0.52);
-          arc(217, 3, dim, a + 0.52, a + 0.78);
-        }
-        for (let i = 0; i < 160; i++) {
-          const a = (i * tau) / 160;
-          const length =
-            5 +
-            4 * breath +
-            (speaking ? levels[Math.round(85 * Math.abs(Math.sin(a * 2)))] * 43 : 0);
-          tick(a, 241, length, i % 4 ? '#72dce9' : '#c6ffff', 1.6);
-          inputBar(a, 241, 50);
+        ctx.globalAlpha = 0.3;
+        arc(132, 1, ink);
+        if (advanced) {
+          ctx.setLineDash([2, 6]);
+          arc(234, 1.4, ink);
+          arc(122, 1.4, ink);
+          ctx.setLineDash([]);
         }
       }
+      ctx.save();
+      const scale = 1 + 0.055 * pulse + (still ? 0 : 0.012 * Math.sin(2 * t));
+      ctx.scale(scale, scale);
+      ctx.rotate(0.075 * Math.sin(t * 0.65));
+      ctx.globalAlpha = compact ? 0.88 : 0.58;
+      ctx.lineWidth = compact ? 8 : 1.8;
+      contours.forEach((path, i) => {
+        const blend = i / contours.length;
+        ctx.strokeStyle = blend < 0.33 ? ink : blend < 0.68 ? wave : light;
+        ctx.stroke(path);
+      });
+      ctx.restore();
+      // Mirror pitch around the dial. A stronger input brings the two peaks
+      // forward even before the wake detector accepts the name.
+      if (!compact) {
+        ctx.lineCap = 'round';
+        for (let i = 0; i < 216; i++) {
+          const a = (i * tau) / 216;
+          const pos = (1 - Math.sin(a)) * 0.5;
+          const peak = 1 / (1 + Math.pow((pos - (0.2 + pitch * 0.6)) * 7, 2));
+          const band = levels[Math.round(pos * 90)];
+          const energy = reduced.matches ? 0 : band * 0.7 + strength * (0.25 + 0.7 * peak);
+          const height =
+            4 +
+            (still ? 0.4 : 1) *
+              (7 + 16 * Math.pow(Math.sin(3 * a + 0.83), 4)) *
+              (0.5 + Math.pow(Math.sin(13 * a) * Math.cos(33 * a), 2));
+          ctx.globalAlpha = Math.min(1, 0.45 + height / 60 + energy);
+          tick(a, 141, height + energy * 50, ink, 2.7);
+        }
+        ctx.lineCap = 'butt';
+      }
+      ctx.globalAlpha = 1;
     }
     function resize() {
       if (!node) return;
       cancelAnimationFrame(frame);
       compact = !advanced && node.clientWidth <= 60;
+      const style = getComputedStyle(node);
+      ink = style.color;
+      wave = style.getPropertyValue('--agency-wave').trim();
+      light = style.getPropertyValue('--agency-wave-light').trim();
+      contours = makeContours();
       node.width = node.height = Math.round(node.clientWidth * Math.min(devicePixelRatio, 2));
       draw(0);
     }
     const observer = new ResizeObserver(resize);
     observer.observe(node);
+    // Canvas pixels do not inherit CSS updates when appearance changes.
+    const appearance = new MutationObserver(resize);
+    appearance.observe(document.documentElement, {
+      attributeFilter: ['data-agency-theme'],
+    });
     reduced.addEventListener('change', resize);
     resize();
     return () => {
+      appearance.disconnect();
       observer.disconnect();
       cancelAnimationFrame(frame);
       reduced.removeEventListener('change', resize);

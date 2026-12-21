@@ -1,6 +1,6 @@
-import { type ReactNode, type Ref, useRef } from 'react';
+import { type ReactNode, type Ref, useRef, useEffect, useState } from 'react';
 import { VoiceConsole, type VoiceRoute } from './VoiceConsole';
-import { Ellipsis } from 'lucide-react';
+import { AudioLines, Ellipsis, History, MessageSquare, Maximize, Minimize } from 'lucide-react';
 import { Button } from '@/components/library/shadcn/button';
 import type { InterfaceMode } from '@/lib/userPreferences';
 import { VoiceRing, type VoiceMeters } from './VoiceRing';
@@ -11,12 +11,49 @@ const labels = {
   standby: 'Standby',
   opening: 'Starting',
   listening: 'Listening',
-  hearing: 'Hearing you',
-  working: 'Thinking',
+  hearing: 'Listening',
+  working: 'Working',
   speaking: 'Speaking',
 };
 export type VoiceControlPhase = keyof typeof labels;
 export type VoiceLink = { label: string; title: string; href: string };
+
+function FullScreenControl() {
+  const [full, setFull] = useState(false);
+  const [available, setAvailable] = useState(false);
+  const [error, setError] = useState(false);
+  useEffect(() => {
+    const sync = () => setFull(Boolean(document.fullscreenElement));
+    setAvailable(document.fullscreenEnabled);
+    sync();
+    document.addEventListener('fullscreenchange', sync);
+    return () => document.removeEventListener('fullscreenchange', sync);
+  }, []);
+  if (!available) return null;
+  return (
+    <div className={styles.fullscreen}>
+      <Button
+        type="button"
+        size="icon"
+        variant="ghost"
+        aria-label={full ? 'Exit full screen' : 'Full screen'}
+        onClick={async () => {
+          try {
+            setError(false);
+            // Fullscreen the root so navigation and portalled menus stay reachable.
+            if (full) await document.exitFullscreen();
+            else await document.documentElement.requestFullscreen();
+          } catch {
+            setError(true);
+          }
+        }}
+      >
+        {full ? <Minimize /> : <Maximize />}
+      </Button>
+      {error && <span role="alert">Full screen unavailable</span>}
+    </div>
+  );
+}
 
 export function VoiceHome({
   mode,
@@ -24,9 +61,8 @@ export function VoiceHome({
   always,
   meters,
   routes = [],
-  model,
   approvals = 0,
-  preview,
+  onOpenPage,
   links,
   question,
   answer,
@@ -53,8 +89,7 @@ export function VoiceHome({
   links: VoiceLink[];
   routes?: VoiceRoute[];
   approvals?: number;
-  model?: string | null;
-  preview?: VoiceRoute;
+  onOpenPage?: (route: VoiceRoute) => void;
   question?: string;
   answer?: string;
   active: boolean;
@@ -82,9 +117,13 @@ export function VoiceHome({
   const caption =
     transcriptPreview ||
     (standby ? `Say “Hey ${agent}”` : showAnswer ? answer : phase === 'hearing' ? '' : question);
-  const showStatus = !['Microphone off', 'Listening…', 'Hearing you…', 'Speaking…', 'Standby'].includes(
-    status
-  );
+  const showStatus = ![
+    'Microphone off',
+    'Listening…',
+    'Hearing you…',
+    'Speaking…',
+    'Standby',
+  ].includes(status);
   const ring = (
     <div className={styles.orbit}>
       <button
@@ -100,7 +139,16 @@ export function VoiceHome({
         <span data-voice-phase={phase}>
           <VoiceRing phase={phase} advanced={advanced} meters={meters} />
           <span className={styles.label}>
-            {standby ? (mode === 'basic' ? agent : 'Standby') : labels[phase]}
+            <AudioLines aria-hidden />
+            <strong
+              title={agent}
+              style={{
+                fontSize: Math.max(4.2, Math.min(11.6, 72 / Array.from(agent).length)) + 'cqw',
+              }}
+            >
+              {agent}
+            </strong>
+            <span>{approvals && phase === 'working' ? 'Needs approval' : labels[phase]}</span>
           </span>
         </span>
       </button>
@@ -108,10 +156,7 @@ export function VoiceHome({
   );
   const words = (
     <>
-      {mode === 'intermediate' && showAnswer && question && (
-        <p className={styles.question}>{question}</p>
-      )}
-      {caption && (
+      {caption && (mode !== 'intermediate' || standby || !showAnswer) && (
         <p
           className={styles.caption}
           aria-label={transcriptPreview ? 'Live transcript preview' : undefined}
@@ -121,8 +166,9 @@ export function VoiceHome({
       )}
       {standby && (
         <div className={styles.standbyControls}>
-          <p>Then ask your question.</p>
-          <Button variant="ghost" disabled={disabled} onClick={onListenNow}>Listen now</Button>
+          <Button variant="ghost" disabled={disabled} onClick={onListenNow}>
+            Listen now
+          </Button>
         </div>
       )}
       {phase === 'listening' && !showAnswer && !transcriptPreview && (
@@ -133,7 +179,6 @@ export function VoiceHome({
           {always
             ? 'Always listen is on. Nearby speech can become a request.'
             : `Say “Hey\u00a0${agent}” after setup. Standby audio stays on this device.`}
-          {mode !== 'basic' && ' Voice stays active across pages in this tab.'}
         </p>
       )}
       <p role="status" className={showStatus ? styles.hint : 'sr-only'}>
@@ -144,6 +189,7 @@ export function VoiceHome({
   return (
     <section className={styles.stage} data-mode={mode}>
       <h1 className="sr-only">How can I help?</h1>
+      <FullScreenControl />
       <details
         className={styles.options}
         ref={menu}
@@ -170,6 +216,7 @@ export function VoiceHome({
                 onToggleText();
               }}
             >
+              <MessageSquare aria-hidden />
               {textOpen ? 'Hide message input' : 'Type a message'}
             </Button>
           )}
@@ -182,6 +229,7 @@ export function VoiceHome({
                 onToggleTranscript();
               }}
             >
+              <History aria-hidden />
               {transcriptOpen ? 'Hide transcript' : 'View transcript'}
             </Button>
           ) : null}
@@ -198,14 +246,13 @@ export function VoiceHome({
           {...{
             advanced,
             agent,
-            model,
-            active,
-            always,
+            question,
+            answer,
             phase,
             links,
             routes,
             approvals,
-            preview,
+            onOpenPage,
             ring,
             transcriptOpen,
           }}
