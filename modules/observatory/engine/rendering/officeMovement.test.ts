@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import published from '../../layouts/publishedLayout.json';
 import { getObservatoryFullModuleAssetRegistry } from '../assets/moduleFullAssetRegistry';
 import { cloneObservatoryLayout } from '../world/layoutEditing';
+import { inspectObservatoryMap } from '../world/layoutInspection';
 import type { ObservatoryMap, ObservatoryLayoutDocument } from '../world/layoutTypes';
 import { pointInGridRect } from '../world/grid';
 import { observatoryObjectVisibleBounds } from '../world/objectGeometry';
@@ -41,6 +42,42 @@ describe('furnished office movement', () => {
   });
   for (const map of maps) {
     describe(map.name, () => {
+      it('keeps the aisles connected even when all chairs are occupied', () => {
+        expect(inspectObservatoryMap(map, assets).issues).toEqual([]);
+        // The pathfinder may cross an empty chair as a fallback. Reserve the actual
+        // foot contacts to catch layouts that depend on someone leaving a seat.
+        const occupied = map.objects.map((object) => {
+          if (!isObservatorySeat(object)) return object;
+          return {
+            ...object,
+            position: observatorySeatContact(object, assets).point,
+            blocksMovement: true,
+          };
+        });
+        expect(inspectObservatoryMap({ ...map, objects: occupied }, assets).disconnected).toEqual(
+          []
+        );
+      });
+
+      it('can approach every floor fixture from the corridor', () => {
+        const hall = map.rooms.find((room) => room.name.includes('Corridor'))!;
+        const from = pickObservatoryRoomRoamPoint(map, hall, { assetsById: assets })!;
+        const seats = map.objects.filter(isObservatorySeat);
+        const occupied = seats.map((seat) => observatorySeatContact(seat, assets).point);
+        for (const fixture of map.objects.filter((object) => object.blocksMovement)) {
+          // A printer or fridge needs its own standing spot, even at a full table.
+          const hasSeat = seats.some((seat) => seat.runtime?.targetObjectId === fixture.id);
+          const target = resolveObservatoryObjectInteraction(map, fixture, {
+            assetsById: assets,
+            fromPoint: from,
+            occupiedPoints: hasSeat ? [] : occupied,
+          });
+          expect(target, fixture.id).not.toBeNull();
+          const path = resolveObservatoryGridPath(map, from, target!.point, assets);
+          expect(path.at(-1) ?? from, fixture.id).toEqual(target!.point);
+        }
+      });
+
       for (const room of map.rooms) {
         it(`routes from ${room.name} to every room and workstation`, () => {
           const start = pickObservatoryRoomRoamPoint(map, room, {

@@ -18,18 +18,19 @@ The default library entry and published layout contain the same two-floor office
 Furniture choices and pairings are checked from the visible artwork. Legacy filenames do not reliably describe
 complete objects or their orientation, and a collision check alone does not establish visual correctness.
 
-| Room                    | Furniture grouping                                                                                            | Work points / seats           |
-| ----------------------- | ------------------------------------------------------------------------------------------------------------- | ----------------------------- |
-| Reception               | Warm floor and brick; intake counter, visitor chair, complete side table, tall plant and notices              | 1 work point + 1 visitor seat |
-| Common Work Area        | Beige and white rows of three desks, with matched chairs, varied computers, lamps, papers and drinks          | 6 work points                 |
-| Executive Work Room     | White desk with monitor and task lamp, laptop desk, consultation table and bookcase                          | 2 work points                 |
-| Runtime Lab             | Blue finish, dual-monitor engineering desk, gray console, dark server racks and runtime displays              | 2 work points                 |
-| Pantry / Level 2 Pantry | Coffee machine, microwave and sink on one kitchenette; two-door fridge, water dispenser and dining set         | 2 dining seats each           |
-| Planning Lounge         | Warm tan floor, orange chairs, long wood table, wood sideboard, review papers and planning board              | 4 planning seats              |
-| Medium Meeting          | One complete conference table with three inward-facing chairs on each side, papers and wood storage          | 6 meeting seats               |
-| Small Meeting A / B     | Green/tan planning room and gray/white review room; paired computer desks, differentiated storage and notices | 2 work points each            |
-| Runtime War Room        | Gray execution consoles and white incident-review desks, runtime wall, phone and control-server rack          | 5 work points                 |
-| Corridors               | Consistent neutral floor and clear circulation; second-floor rooms have openings onto the corridor            | No floor furniture            |
+| Room | Furniture grouping | Work points and chairs |
+| --- | --- | --- |
+| Reception | Phone counter, sign-in desk and a waiting area with flowers and a sofa | 1 workstation and 1 visitor chair |
+| Common Work Area | Two computer bays with shared files, a reference shelf, printer and accessible project board | 6 workstations |
+| Executive Work Room | Paired desks, framed landscape, reading light, storage and a consultation table | 2 workstations and 2 meeting chairs |
+| Runtime Lab | Monitoring consoles and racks, a diagnostic stand, repair bench and print station | 2 workstations |
+| Both pantries | Cupboards over a fitted sink, microwave and coffee machine, fridge, water cooler, snacks and tea table | 2 dining chairs per room |
+| Planning Lounge | Task light, sideboard, boards, review table, bookcase and sofa | 4 meeting chairs |
+| Medium Meeting | Presentation display, projection equipment, long table, refreshments and two seating areas | 6 meeting chairs |
+| Small Meeting A | Planning board, paired desks and a separate table for reviewing printouts | 2 workstations and 2 meeting chairs |
+| Small Meeting B | Video display, two consoles, lounge lighting, sofa and tea service | 2 workstations |
+| Runtime War Room | Telemetry displays, incident review desk group, printer, server rack and handoff table | 5 workstations and 2 meeting chairs |
+| West Connector and both corridors | Flat runners and doorway mats mark routes without reserving any walking tiles | Clear for through traffic |
 
 Variety follows room purpose and desk groups. All 20 work points remain available. Small surface details reference
 their parent through `runtime.targetObjectId`. Ten workstations have chairs above the desk and ten have chairs below it.
@@ -56,14 +57,16 @@ Floor choices were checked on the rendered canvas: some legacy palette labels do
   `computer-mouse-*` artwork resembles angled desk lamps. Modular surface panels require matching edges and are not
   standalone desks. Do not scatter these fragments as complete room props.
 - The kitchenette and refrigerator are original Open Agency pixel SVGs in `public/observatory-assets`, registered
-  with the office pack v2. The kitchenette includes its appliances and cupboards as a coherent unit. Their one-row
+  with the office pack. The kitchenette includes its appliances and cupboards as a coherent unit. Their one-row
   floor footprint is separate from the vertical cabinet artwork, keeping the pantry entrance and serving aisle open.
 - Runtime screens, coffee, kitchen and server SVGs use Phaser's SVG loader with explicit dimensions before WebGL upload.
   Keep scaled display sizes proportional to avoid distorted fixtures.
 
-The published-layout checks cover both floors: blocking overlaps, visible room containment, paired work points,
-valid target IDs, portable library parity, and an actual walkable path from the corridor to every work point.
-
+The bundled layout (v12) has 20 workstations and 41 chairs across both floors. The office pack (v7)
+adds wall cupboards, clocks, flowers and corridor runners. The reading lamp and mountain print use original SVGs.
+The layout tests check blocking footprints, visible bounds, chair facing and the saved library copy.
+Movement tests visit every walkthrough stop, approach each floor fixture from the corridor and
+check that the remaining aisles stay connected with every chair occupied.
 
 ## Builder workflow and saved layouts
 

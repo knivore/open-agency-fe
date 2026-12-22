@@ -450,10 +450,17 @@ describe('observatory pixel repo published layout', () => {
       expect(objects.map((object) => object.assetId)).toEqual(
         expect.arrayContaining([
           'decor:pantry-kitchenette',
+          'decor:pantry-hutch',
           'decor:pantry-fridge',
           furniture('office-water-cooler'),
         ])
       );
+      const counter = objects.find((object) => object.assetId === 'decor:pantry-kitchenette')!;
+      const hutch = objects.find((object) => object.assetId === 'decor:pantry-hutch')!;
+      expect(hutch.runtime?.targetObjectId).toBe(counter.id);
+      expect(hutch.position.x).toBe(counter.position.x);
+      expect(hutch.size?.width).toBe(counter.size?.width);
+      expect(hutch.position.y).toBeLessThan(counter.position.y);
       expect(objects.filter((object) => object.runtime?.role === 'visitor-seat')).toHaveLength(2);
       expect(
         objects.some(

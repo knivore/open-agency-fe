@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="84" height="54" viewBox="0 0 84 54" shape-rendering="crispEdges" role="img" aria-labelledby="title">
+  <title id="title">Framed mountain sunset</title>
+  <path fill="#3d394c" d="M0 0h84v54H0z"/>
+  <path fill="#b17b55" d="M3 3h78v48H3z"/>
+  <path fill="#eee1bb" d="M6 6h72v42H6z"/>
+  <path fill="#d8806e" d="M9 9h66v36H9z"/>
+  <path fill="#ffb373" d="M9 21h66v18H9z"/>
+  <path fill="#ffe599" d="M51 15h12v3h3v9h-3v3H51v-3h-3v-9h3z"/>
+  <path fill="#977887" d="M9 33h6v-3h6v-3h6v-3h6v-3h6v3h6v3h6v3h6v3h18v12H9z"/>
+  <path fill="#53777a" d="M9 24h9v3h6v3h6v3h6v3h12v-3h9v-3h9v-3h9v18H9z"/>
+  <path fill="#354861" d="M9 33h9v3h9v3h12v3h9v-3h12v-3h9v-3h6v12H9z"/>
+</svg>

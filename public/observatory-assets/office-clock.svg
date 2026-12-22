@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="36" height="36" viewBox="0 0 36 36" shape-rendering="crispEdges" role="img" aria-labelledby="title">
+  <title id="title">Round wall clock</title>
+  <path fill="#39394e" d="M9 0h18v3h6v6h3v18h-3v6h-6v3H9v-3H3v-6H0V9h3V3h6z"/>
+  <path fill="#f6eddb" d="M9 3h18v3h3v3h3v18h-3v3h-3v3H9v-3H6v-3H3V9h3V6h3z"/>
+  <path fill="#9c8977" d="M16 3h4v4h-4zm0 26h4v4h-4zM3 16h4v4H3zm26 0h4v4h-4z"/>
+  <path fill="#464357" d="M16 9h4v7h7v4H16z"/>
+  <path fill="#df7255" d="M13 19h4v4h-4zm-3 3h4v4h-4z"/>
+</svg>

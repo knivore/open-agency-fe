@@ -466,9 +466,22 @@ function officeDecor(
 
 export const observatoryModuleAssetRegistry: ObservatoryAssetRegistry = {
   registryVersion: OBSERVATORY_ASSET_REGISTRY_VERSION,
-  assetPackVersion: 'observatory-office-pack-v6',
+  assetPackVersion: 'observatory-office-pack-v7',
   assets: buildRuntimeCuratedAssets([
     ...observatoryRuntimeFurnitureAssets,
+    officeDecor(
+      'pantry-hutch',
+      'Pantry cupboards and cup shelf',
+      144,
+      36,
+      'kitchen',
+      'wall-display'
+    ),
+    officeDecor('office-clock', 'Round wall clock', 36, 36, 'clock', 'wall-display'),
+    officeDecor('hill-print', 'Framed mountain sunset', 84, 54, 'art', 'wall-display'),
+    officeDecor('daisies', 'Daisies in a blue vase', 36, 42, 'plant', 'tabletop'),
+    officeDecor('reading-lamp', 'Brass reading lamp', 42, 99, 'lighting', 'low-fixture'),
+    officeDecor('hall-runner', 'Teal corridor runner', 192, 48, 'floor-covering'),
     officeDecor('reading-sofa', 'Two-seat reading sofa', 96, 72, 'seating', 'low-fixture'),
     officeDecor('reference-bookcase', 'Reference bookcase', 96, 96, 'storage', 'low-fixture'),
     officeDecor('project-board', 'Project board', 144, 78, 'planning', 'wall-display'),

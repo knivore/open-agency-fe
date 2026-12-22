@@ -2,13 +2,13 @@
   "metadata": {
     "id": "layout:observatory-default",
     "name": "Default Observatory Agency Office",
-    "notes": "Two floors with 20 workstations, a visitor lounge, engineering and incident response bays, planning and video meeting rooms, two kitchens and clear routes to every table.",
-    "publishedAt": "2026-12-21T03:11:01.945Z",
+    "notes": "Two floors with 20 workstations, a reception lounge, engineering and incident response bays, planning and presentation spaces, stocked pantries and marked circulation routes.",
+    "publishedAt": "2026-12-22T08:08:44.069Z",
     "publishedBy": "local-builder",
     "status": "published",
-    "version": 11,
+    "version": 12,
     "createdAt": "2026-05-11T15:52:31.880Z",
-    "updatedAt": "2026-12-21T03:11:01.945Z"
+    "updatedAt": "2026-12-22T08:08:44.069Z"
   },
   "schemaVersion": 1,
   "world": {
@@ -1151,27 +1151,27 @@
           },
           {
             "id": "object:level-1-executive-welcome",
-            "assetId": "decor:threshold-mat",
+            "assetId": "decor:hall-runner",
             "roomId": "room:level-1-corridor",
             "position": {
-              "x": 14,
+              "x": 13,
               "y": 12
             },
             "size": {
-              "width": 2,
+              "width": 4,
               "height": 1
             },
             "blocksMovement": false,
             "render": {
+              "depth": 2,
               "sizePx": {
-                "width": 96,
+                "width": 192,
                 "height": 48
               },
               "offsetPx": {
                 "x": 0,
                 "y": 0
-              },
-              "depth": 2
+              }
             },
             "runtime": {
               "role": "floor-covering"
@@ -1207,27 +1207,27 @@
           },
           {
             "id": "object:level-1-west-lab",
-            "assetId": "decor:threshold-mat",
+            "assetId": "decor:hall-runner",
             "roomId": "room:level-1-west-corridor",
             "position": {
-              "x": 2,
+              "x": 1,
               "y": 10
             },
             "size": {
-              "width": 2,
+              "width": 4,
               "height": 1
             },
             "blocksMovement": false,
             "render": {
+              "depth": 2,
               "sizePx": {
-                "width": 96,
+                "width": 192,
                 "height": 48
               },
               "offsetPx": {
                 "x": 0,
                 "y": 0
-              },
-              "depth": 2
+              }
             },
             "runtime": {
               "role": "floor-covering"
@@ -1305,7 +1305,7 @@
             "render": {
               "depth": 18,
               "offsetPx": {
-                "x": -30,
+                "x": -21,
                 "y": -84
               },
               "sizePx": {
@@ -1340,7 +1340,7 @@
             "render": {
               "depth": 26,
               "offsetPx": {
-                "x": 9,
+                "x": 18,
                 "y": -114
               },
               "sizePx": {
@@ -1374,7 +1374,7 @@
             "render": {
               "depth": 17,
               "offsetPx": {
-                "x": 9,
+                "x": 18,
                 "y": -75
               },
               "sizePx": {
@@ -2224,7 +2224,7 @@
             "assetId": "furniture:1-modern-office-singles-48x48:modern-office-framed-task-poster-blue",
             "roomId": "room:level-1-common-work",
             "position": {
-              "x": 15,
+              "x": 16,
               "y": 0
             },
             "size": {
@@ -2352,7 +2352,7 @@
             "roomId": "room:level-1-common-work",
             "position": {
               "x": 18,
-              "y": 7
+              "y": 8
             },
             "size": {
               "width": 1,
@@ -2419,7 +2419,7 @@
               "depth": 18,
               "offsetPx": {
                 "x": 3,
-                "y": 0
+                "y": 21
               },
               "sizePx": {
                 "width": 96,
@@ -3042,7 +3042,7 @@
                 "y": 96
               },
               "offsetPx": {
-                "x": -30,
+                "x": -18,
                 "y": -84
               }
             }
@@ -3158,7 +3158,7 @@
             "roomId": "room:level-1-planning-lounge",
             "position": {
               "x": 25,
-              "y": 14
+              "y": 15
             },
             "size": {
               "width": 1,
@@ -3169,7 +3169,7 @@
               "depth": 24,
               "offsetPx": {
                 "x": -15,
-                "y": -87
+                "y": -129
               },
               "sizePx": {
                 "width": 96,
@@ -3726,7 +3726,7 @@
                 "y": 99
               },
               "offsetPx": {
-                "x": 6,
+                "x": 18,
                 "y": -46.5
               }
             },
@@ -4399,7 +4399,7 @@
           },
           {
             "id": "object:level-1-reception-mags",
-            "assetId": "furniture:1-modern-office-singles-48x48:paper-stack-angled",
+            "assetId": "decor:daisies",
             "roomId": "room:level-1-reception",
             "position": {
               "x": 3,
@@ -4413,18 +4413,12 @@
             "render": {
               "depth": 27,
               "sizePx": {
-                "width": 43.2,
-                "height": 64.8
-              },
-              "sourceCrop": {
-                "height": 45,
-                "width": 48,
-                "x": 0,
-                "y": 99
+                "width": 28.8,
+                "height": 33.6
               },
               "offsetPx": {
-                "x": 12,
-                "y": -41.55
+                "x": 9,
+                "y": -17
               }
             },
             "runtime": {
@@ -4450,8 +4444,8 @@
                 "height": 65
               },
               "offsetPx": {
-                "x": 36,
-                "y": 3
+                "x": 21,
+                "y": 4
               },
               "depth": 12
             },
@@ -4490,7 +4484,7 @@
           },
           {
             "id": "object:level-1-pantry-herbs",
-            "assetId": "furniture:1-modern-office-singles-48x48:modern-office-small-office-plant",
+            "assetId": "furniture:1-modern-office-singles-48x48:modern-office-tall-office-plant",
             "roomId": "room:level-1-pantry",
             "position": {
               "x": 25,
@@ -4502,20 +4496,20 @@
             },
             "blocksMovement": true,
             "render": {
-              "depth": 22,
-              "offsetPx": {
-                "x": 0,
-                "y": -66
-              },
+              "depth": 18,
               "sizePx": {
-                "width": 96,
-                "height": 144
+                "width": 91.2,
+                "height": 136.8
+              },
+              "offsetPx": {
+                "x": 1.2,
+                "y": -60.3
               },
               "sourceCrop": {
-                "height": 54,
+                "height": 84,
                 "width": 48,
                 "x": 0,
-                "y": 60
+                "y": 30
               }
             }
           },
@@ -4963,7 +4957,7 @@
                 "height": 144
               },
               "offsetPx": {
-                "x": -30,
+                "x": -21,
                 "y": -102
               }
             },
@@ -5033,7 +5027,7 @@
                 "height": 144
               },
               "offsetPx": {
-                "x": -30,
+                "x": -18,
                 "y": -102
               }
             },
@@ -5145,6 +5139,649 @@
             "runtime": {
               "role": "surface-trim",
               "targetObjectId": "object:level-1-executive-consult-table"
+            }
+          },
+          {
+            "id": "object:level-1-reception-clock",
+            "assetId": "decor:office-clock",
+            "roomId": "room:level-1-reception",
+            "position": {
+              "x": 5,
+              "y": 0
+            },
+            "size": {
+              "width": 1,
+              "height": 1
+            },
+            "blocksMovement": false,
+            "render": {
+              "depth": 12,
+              "sizePx": {
+                "width": 36,
+                "height": 36
+              },
+              "offsetPx": {
+                "x": 6,
+                "y": 23
+              }
+            }
+          },
+          {
+            "id": "object:level-1-common-work-shift-clock",
+            "assetId": "decor:office-clock",
+            "roomId": "room:level-1-common-work",
+            "position": {
+              "x": 8,
+              "y": 0
+            },
+            "size": {
+              "width": 1,
+              "height": 1
+            },
+            "blocksMovement": false,
+            "render": {
+              "depth": 12,
+              "sizePx": {
+                "width": 28.8,
+                "height": 28.8
+              },
+              "offsetPx": {
+                "x": 9.6,
+                "y": 36
+              }
+            }
+          },
+          {
+            "id": "object:level-1-common-work-pinboard",
+            "assetId": "furniture:1-modern-office-singles-48x48:emoji-reaction-board",
+            "roomId": "room:level-1-common-work",
+            "position": {
+              "x": 17,
+              "y": 0
+            },
+            "size": {
+              "width": 2,
+              "height": 2
+            },
+            "blocksMovement": false,
+            "render": {
+              "depth": 12,
+              "sizePx": {
+                "width": 88.32,
+                "height": 132.48
+              },
+              "offsetPx": {
+                "x": 3.84,
+                "y": -47.48
+              },
+              "sourceCrop": {
+                "height": 60,
+                "width": 72,
+                "x": 12,
+                "y": 69
+              }
+            }
+          },
+          {
+            "id": "object:level-1-common-work-aisle-plant",
+            "assetId": "furniture:1-modern-office-singles-48x48:modern-office-slim-office-plant",
+            "roomId": "room:level-1-common-work",
+            "position": {
+              "x": 10,
+              "y": 3
+            },
+            "size": {
+              "width": 1,
+              "height": 1
+            },
+            "blocksMovement": true,
+            "render": {
+              "depth": 18,
+              "sizePx": {
+                "width": 90.24,
+                "height": 135.36
+              },
+              "offsetPx": {
+                "x": 1.44,
+                "y": -59.16
+              },
+              "sourceCrop": {
+                "height": 78,
+                "width": 36,
+                "x": 6,
+                "y": 36
+              }
+            }
+          },
+          {
+            "id": "object:level-1-common-work-binders",
+            "assetId": "decor:reference-bookcase",
+            "roomId": "room:level-1-common-work",
+            "position": {
+              "x": 14,
+              "y": 2
+            },
+            "size": {
+              "width": 2,
+              "height": 1
+            },
+            "blocksMovement": true,
+            "render": {
+              "depth": 18,
+              "sizePx": {
+                "width": 79.68,
+                "height": 79.68
+              },
+              "offsetPx": {
+                "x": 8.16,
+                "y": -31.68
+              }
+            },
+            "runtime": {
+              "role": "reference"
+            }
+          },
+          {
+            "id": "object:level-1-common-work-filing",
+            "assetId": "furniture:1-modern-office-singles-48x48:low-storage-cabinet-gray",
+            "roomId": "room:level-1-common-work",
+            "position": {
+              "x": 14,
+              "y": 8
+            },
+            "size": {
+              "width": 2,
+              "height": 1
+            },
+            "blocksMovement": true,
+            "render": {
+              "depth": 18,
+              "sizePx": {
+                "width": 96,
+                "height": 144
+              },
+              "offsetPx": {
+                "x": 0,
+                "y": -96
+              },
+              "sourceCrop": {
+                "height": 39,
+                "width": 78,
+                "x": 9,
+                "y": 105
+              }
+            },
+            "runtime": {
+              "role": "filing"
+            }
+          },
+          {
+            "id": "object:level-1-common-work-filing-records",
+            "assetId": "furniture:1-modern-office-singles-48x48:paper-stack-angled",
+            "roomId": "room:level-1-common-work",
+            "position": {
+              "x": 14,
+              "y": 8
+            },
+            "size": {
+              "width": 1,
+              "height": 1
+            },
+            "blocksMovement": false,
+            "render": {
+              "depth": 27,
+              "sizePx": {
+                "width": 48.96,
+                "height": 73.44
+              },
+              "offsetPx": {
+                "x": 21,
+                "y": -56.49
+              },
+              "sourceCrop": {
+                "height": 45,
+                "width": 48,
+                "x": 0,
+                "y": 99
+              }
+            },
+            "runtime": {
+              "targetObjectId": "object:level-1-common-work-filing"
+            }
+          },
+          {
+            "id": "object:level-1-common-work-filing-flowers",
+            "assetId": "decor:daisies",
+            "roomId": "room:level-1-common-work",
+            "position": {
+              "x": 14,
+              "y": 8
+            },
+            "size": {
+              "width": 1,
+              "height": 1
+            },
+            "blocksMovement": false,
+            "render": {
+              "depth": 27,
+              "sizePx": {
+                "width": 27.36,
+                "height": 31.92
+              },
+              "offsetPx": {
+                "x": 56,
+                "y": -12
+              }
+            },
+            "runtime": {
+              "targetObjectId": "object:level-1-common-work-filing"
+            }
+          },
+          {
+            "id": "object:level-1-pantry-cupboard",
+            "assetId": "decor:pantry-hutch",
+            "roomId": "room:level-1-pantry",
+            "position": {
+              "x": 22,
+              "y": 0
+            },
+            "size": {
+              "width": 3,
+              "height": 1
+            },
+            "blocksMovement": false,
+            "render": {
+              "depth": 12,
+              "sizePx": {
+                "width": 144,
+                "height": 36
+              },
+              "offsetPx": {
+                "x": 0,
+                "y": 12
+              }
+            },
+            "runtime": {
+              "targetObjectId": "object:level-1-pantry-coffee-loop"
+            }
+          },
+          {
+            "id": "object:level-1-pantry-clock",
+            "assetId": "decor:office-clock",
+            "roomId": "room:level-1-pantry",
+            "position": {
+              "x": 25,
+              "y": 0
+            },
+            "size": {
+              "width": 1,
+              "height": 1
+            },
+            "blocksMovement": false,
+            "render": {
+              "depth": 12,
+              "sizePx": {
+                "width": 29.88,
+                "height": 29.88
+              },
+              "offsetPx": {
+                "x": 9.06,
+                "y": 6
+              }
+            }
+          },
+          {
+            "id": "object:level-1-pantry-snacks",
+            "assetId": "furniture:1-modern-office-singles-48x48:tall-network-server-rack",
+            "roomId": "room:level-1-pantry",
+            "position": {
+              "x": 25,
+              "y": 4
+            },
+            "size": {
+              "width": 1,
+              "height": 1
+            },
+            "blocksMovement": true,
+            "render": {
+              "depth": 18,
+              "sizePx": {
+                "width": 66.24,
+                "height": 99.36
+              },
+              "offsetPx": {
+                "x": -10.155,
+                "y": -32.73
+              },
+              "sourceCrop": {
+                "height": 102,
+                "width": 69,
+                "x": 15,
+                "y": 15
+              }
+            },
+            "runtime": {
+              "role": "pantry-snacks"
+            }
+          },
+          {
+            "id": "object:level-1-executive-landscape",
+            "assetId": "decor:hill-print",
+            "roomId": "room:level-1-executive",
+            "position": {
+              "x": 16,
+              "y": 14
+            },
+            "size": {
+              "width": 2,
+              "height": 2
+            },
+            "blocksMovement": false,
+            "render": {
+              "depth": 12,
+              "sizePx": {
+                "width": 84,
+                "height": 54
+              },
+              "offsetPx": {
+                "x": 1,
+                "y": 16
+              }
+            }
+          },
+          {
+            "id": "object:level-1-executive-reading-light",
+            "assetId": "decor:reading-lamp",
+            "roomId": "room:level-1-executive",
+            "position": {
+              "x": 13,
+              "y": 20
+            },
+            "size": {
+              "width": 1,
+              "height": 1
+            },
+            "blocksMovement": true,
+            "render": {
+              "depth": 18,
+              "sizePx": {
+                "width": 35.7,
+                "height": 84.15
+              },
+              "offsetPx": {
+                "x": 6.15,
+                "y": -36.15
+              }
+            }
+          },
+          {
+            "id": "object:level-1-executive-reading-plant",
+            "assetId": "furniture:1-modern-office-singles-48x48:modern-office-tall-office-plant",
+            "roomId": "room:level-1-executive",
+            "position": {
+              "x": 18,
+              "y": 20
+            },
+            "size": {
+              "width": 1,
+              "height": 1
+            },
+            "blocksMovement": true,
+            "render": {
+              "depth": 18,
+              "sizePx": {
+                "width": 82.56,
+                "height": 123.84
+              },
+              "offsetPx": {
+                "x": 3.36,
+                "y": -50.04
+              },
+              "sourceCrop": {
+                "height": 84,
+                "width": 48,
+                "x": 0,
+                "y": 30
+              }
+            }
+          },
+          {
+            "id": "object:level-1-runtime-lab-clock",
+            "assetId": "decor:office-clock",
+            "roomId": "room:level-1-runtime-lab",
+            "position": {
+              "x": 1,
+              "y": 11
+            },
+            "size": {
+              "width": 1,
+              "height": 1
+            },
+            "blocksMovement": false,
+            "render": {
+              "depth": 12,
+              "sizePx": {
+                "width": 36,
+                "height": 36
+              },
+              "offsetPx": {
+                "x": 6,
+                "y": 24
+              }
+            }
+          },
+          {
+            "id": "object:level-1-runtime-lab-diagnostics",
+            "assetId": "furniture:1-modern-office-singles-48x48:modern-office-multi-monitor-control-station",
+            "roomId": "room:level-1-runtime-lab",
+            "position": {
+              "x": 8,
+              "y": 17
+            },
+            "size": {
+              "width": 1,
+              "height": 1
+            },
+            "blocksMovement": true,
+            "render": {
+              "depth": 18,
+              "sizePx": {
+                "width": 84.48,
+                "height": 126.72
+              },
+              "offsetPx": {
+                "x": 2.88,
+                "y": -47.04
+              },
+              "sourceCrop": {
+                "height": 105,
+                "width": 48,
+                "x": 0,
+                "y": 3
+              }
+            },
+            "runtime": {
+              "role": "diagnostics"
+            }
+          },
+          {
+            "id": "object:level-1-runtime-lab-print-bench",
+            "assetId": "furniture:1-modern-office-singles-48x48:printer-workbench-blue",
+            "roomId": "room:level-1-runtime-lab",
+            "position": {
+              "x": 5,
+              "y": 19
+            },
+            "size": {
+              "width": 2,
+              "height": 1
+            },
+            "blocksMovement": true,
+            "render": {
+              "depth": 18,
+              "sizePx": {
+                "width": 96,
+                "height": 144
+              },
+              "offsetPx": {
+                "x": 0,
+                "y": -69
+              },
+              "sourceCrop": {
+                "height": 81,
+                "width": 78,
+                "x": 9,
+                "y": 36
+              }
+            },
+            "runtime": {
+              "role": "print-bench"
+            }
+          },
+          {
+            "id": "object:level-1-runtime-lab-tool-mat",
+            "assetId": "decor:threshold-mat",
+            "roomId": "room:level-1-runtime-lab",
+            "position": {
+              "x": 3,
+              "y": 20
+            },
+            "size": {
+              "width": 2,
+              "height": 1
+            },
+            "blocksMovement": false,
+            "render": {
+              "depth": 2,
+              "sizePx": {
+                "width": 96,
+                "height": 48
+              },
+              "offsetPx": {
+                "x": 48,
+                "y": 0
+              }
+            },
+            "runtime": {
+              "role": "floor-covering"
+            }
+          },
+          {
+            "id": "object:level-1-planning-lounge-lamp",
+            "assetId": "furniture:1-modern-office-singles-48x48:anglepoise-desk-lamp-right-light",
+            "roomId": "room:level-1-planning-lounge",
+            "position": {
+              "x": 24,
+              "y": 11
+            },
+            "size": {
+              "width": 1,
+              "height": 1
+            },
+            "blocksMovement": false,
+            "render": {
+              "depth": 27,
+              "sizePx": {
+                "width": 49.92,
+                "height": 74.88
+              },
+              "offsetPx": {
+                "x": 47,
+                "y": -34.52
+              },
+              "sourceCrop": {
+                "height": 51,
+                "width": 45,
+                "x": 0,
+                "y": 51
+              }
+            },
+            "runtime": {
+              "targetObjectId": "object:level-1-lounge-sideboard"
+            }
+          },
+          {
+            "id": "object:level-1-planning-lounge-meeting-tray",
+            "assetId": "decor:tea-service",
+            "roomId": "room:level-1-planning-lounge",
+            "position": {
+              "x": 23,
+              "y": 14
+            },
+            "size": {
+              "width": 1,
+              "height": 1
+            },
+            "blocksMovement": false,
+            "render": {
+              "depth": 27,
+              "sizePx": {
+                "width": 37.8,
+                "height": 21.6
+              },
+              "offsetPx": {
+                "x": 34,
+                "y": 74
+              }
+            },
+            "runtime": {
+              "targetObjectId": "object:level-1-lounge-table"
+            }
+          },
+          {
+            "id": "object:level-1-planning-lounge-floor-lamp",
+            "assetId": "decor:reading-lamp",
+            "roomId": "room:level-1-planning-lounge",
+            "position": {
+              "x": 21,
+              "y": 18
+            },
+            "size": {
+              "width": 1,
+              "height": 1
+            },
+            "blocksMovement": true,
+            "render": {
+              "depth": 18,
+              "sizePx": {
+                "width": 38.64,
+                "height": 91.08
+              },
+              "offsetPx": {
+                "x": 4.68,
+                "y": -43.08
+              }
+            }
+          },
+          {
+            "id": "object:level-1-planning-lounge-sketches",
+            "assetId": "furniture:1-modern-office-singles-48x48:modern-office-slim-office-plant",
+            "roomId": "room:level-1-planning-lounge",
+            "position": {
+              "x": 25,
+              "y": 18
+            },
+            "size": {
+              "width": 1,
+              "height": 1
+            },
+            "blocksMovement": true,
+            "render": {
+              "depth": 18,
+              "sizePx": {
+                "width": 83.52,
+                "height": 125.28
+              },
+              "offsetPx": {
+                "x": 3.12,
+                "y": -51.18
+              },
+              "sourceCrop": {
+                "height": 78,
+                "width": 36,
+                "x": 6,
+                "y": 36
+              }
             }
           }
         ],
@@ -7217,8 +7854,8 @@
             "assetId": "furniture:1-modern-office-singles-48x48:modern-office-small-office-plant",
             "roomId": "room:level-2-small-meeting-b",
             "position": {
-              "x": 29,
-              "y": 9
+              "x": 27,
+              "y": 4
             },
             "size": {
               "width": 1,
@@ -7226,14 +7863,14 @@
             },
             "blocksMovement": true,
             "render": {
-              "depth": 22,
-              "offsetPx": {
-                "x": 0,
-                "y": -66
-              },
+              "depth": 18,
               "sizePx": {
-                "width": 96,
-                "height": 144
+                "width": 77.76,
+                "height": 116.64
+              },
+              "offsetPx": {
+                "x": 4.56,
+                "y": -44.34
               },
               "sourceCrop": {
                 "height": 54,
@@ -7886,7 +8523,7 @@
               },
               "offsetPx": {
                 "x": -3,
-                "y": -3
+                "y": 21
               }
             },
             "runtime": {
@@ -8478,7 +9115,7 @@
             "roomId": "room:level-2-pantry",
             "position": {
               "x": 24,
-              "y": 20
+              "y": 21
             },
             "size": {
               "width": 1,
@@ -9114,7 +9751,7 @@
                 "height": 78
               },
               "offsetPx": {
-                "x": 24,
+                "x": 0,
                 "y": 9
               },
               "depth": 12
@@ -9639,14 +10276,14 @@
             },
             "blocksMovement": true,
             "render": {
-              "depth": 22,
-              "offsetPx": {
-                "x": 0,
-                "y": -66
-              },
+              "depth": 18,
               "sizePx": {
-                "width": 96,
-                "height": 144
+                "width": 77.76,
+                "height": 116.64
+              },
+              "offsetPx": {
+                "x": 4.56,
+                "y": -44.34
               },
               "sourceCrop": {
                 "height": 54,
@@ -9829,6 +10466,1012 @@
             "runtime": {
               "role": "surface-trim",
               "targetObjectId": "object:level-2-war-brief-table"
+            }
+          },
+          {
+            "id": "object:level-2-medium-meeting-clock",
+            "assetId": "decor:office-clock",
+            "roomId": "room:level-2-medium-meeting",
+            "position": {
+              "x": 2,
+              "y": 1
+            },
+            "size": {
+              "width": 1,
+              "height": 1
+            },
+            "blocksMovement": false,
+            "render": {
+              "depth": 12,
+              "sizePx": {
+                "width": 36,
+                "height": 36
+              },
+              "offsetPx": {
+                "x": 6,
+                "y": 26
+              }
+            }
+          },
+          {
+            "id": "object:level-2-medium-meeting-schedule",
+            "assetId": "furniture:1-modern-office-singles-48x48:modern-office-wall-chart-orange-plan",
+            "roomId": "room:level-2-medium-meeting",
+            "position": {
+              "x": 10,
+              "y": 1
+            },
+            "size": {
+              "width": 1,
+              "height": 1
+            },
+            "blocksMovement": false,
+            "render": {
+              "depth": 12,
+              "sizePx": {
+                "width": 86.4,
+                "height": 129.6
+              },
+              "offsetPx": {
+                "x": 2.4,
+                "y": -44.8
+              },
+              "sourceCrop": {
+                "height": 51,
+                "width": 42,
+                "x": 3,
+                "y": 72
+              }
+            }
+          },
+          {
+            "id": "object:level-2-medium-meeting-presenter",
+            "assetId": "furniture:1-modern-office-singles-48x48:modern-office-multi-monitor-station-with-base",
+            "roomId": "room:level-2-medium-meeting",
+            "position": {
+              "x": 4,
+              "y": 6
+            },
+            "size": {
+              "width": 1,
+              "height": 1
+            },
+            "blocksMovement": true,
+            "render": {
+              "depth": 18,
+              "sizePx": {
+                "width": 91.2,
+                "height": 136.8
+              },
+              "offsetPx": {
+                "x": 1.2,
+                "y": -54.6
+              },
+              "sourceCrop": {
+                "height": 105,
+                "width": 48,
+                "x": 0,
+                "y": 3
+              }
+            },
+            "runtime": {
+              "role": "projector"
+            }
+          },
+          {
+            "id": "object:level-2-medium-meeting-water",
+            "assetId": "furniture:1-modern-office-singles-48x48:office-water-cooler",
+            "roomId": "room:level-2-medium-meeting",
+            "position": {
+              "x": 11,
+              "y": 4
+            },
+            "size": {
+              "width": 1,
+              "height": 1
+            },
+            "blocksMovement": true,
+            "render": {
+              "depth": 18,
+              "sizePx": {
+                "width": 89.28,
+                "height": 133.92
+              },
+              "offsetPx": {
+                "x": 1.68,
+                "y": -58.02
+              },
+              "sourceCrop": {
+                "height": 90,
+                "width": 42,
+                "x": 3,
+                "y": 24
+              }
+            },
+            "runtime": {
+              "role": "refreshments"
+            }
+          },
+          {
+            "id": "object:level-2-medium-meeting-chairs",
+            "assetId": "decor:reading-sofa",
+            "roomId": "room:level-2-medium-meeting",
+            "position": {
+              "x": 3,
+              "y": 9
+            },
+            "size": {
+              "width": 2,
+              "height": 1
+            },
+            "blocksMovement": true,
+            "render": {
+              "depth": 18,
+              "sizePx": {
+                "width": 96,
+                "height": 72
+              },
+              "offsetPx": {
+                "x": 0,
+                "y": -24
+              }
+            },
+            "runtime": {
+              "role": "sofa"
+            }
+          },
+          {
+            "id": "object:level-2-medium-meeting-task-lamp",
+            "assetId": "decor:reading-lamp",
+            "roomId": "room:level-2-medium-meeting",
+            "position": {
+              "x": 10,
+              "y": 9
+            },
+            "size": {
+              "width": 1,
+              "height": 1
+            },
+            "blocksMovement": true,
+            "render": {
+              "depth": 18,
+              "sizePx": {
+                "width": 39.48,
+                "height": 93.06
+              },
+              "offsetPx": {
+                "x": 4.26,
+                "y": -45.06
+              }
+            }
+          },
+          {
+            "id": "object:level-2-medium-meeting-east-plant",
+            "assetId": "furniture:1-modern-office-singles-48x48:modern-office-slim-office-plant",
+            "roomId": "room:level-2-medium-meeting",
+            "position": {
+              "x": 13,
+              "y": 6
+            },
+            "size": {
+              "width": 1,
+              "height": 1
+            },
+            "blocksMovement": true,
+            "render": {
+              "depth": 18,
+              "sizePx": {
+                "width": 86.4,
+                "height": 129.6
+              },
+              "offsetPx": {
+                "x": 2.4,
+                "y": -54.6
+              },
+              "sourceCrop": {
+                "height": 78,
+                "width": 36,
+                "x": 6,
+                "y": 36
+              }
+            }
+          },
+          {
+            "id": "object:level-2-small-meeting-a-clock",
+            "assetId": "decor:office-clock",
+            "roomId": "room:level-2-small-meeting-a",
+            "position": {
+              "x": 21,
+              "y": 1
+            },
+            "size": {
+              "width": 1,
+              "height": 1
+            },
+            "blocksMovement": false,
+            "render": {
+              "depth": 12,
+              "sizePx": {
+                "width": 30.96,
+                "height": 30.96
+              },
+              "offsetPx": {
+                "x": 15.52,
+                "y": 25
+              }
+            }
+          },
+          {
+            "id": "object:level-2-small-meeting-a-pair-mat",
+            "assetId": "decor:woven-rug",
+            "roomId": "room:level-2-small-meeting-a",
+            "position": {
+              "x": 16,
+              "y": 7
+            },
+            "size": {
+              "width": 3,
+              "height": 3
+            },
+            "blocksMovement": false,
+            "render": {
+              "depth": 2,
+              "sizePx": {
+                "width": 144,
+                "height": 108
+              },
+              "offsetPx": {
+                "x": 0,
+                "y": 13
+              }
+            },
+            "runtime": {
+              "role": "floor-covering"
+            }
+          },
+          {
+            "id": "object:level-2-small-meeting-a-specimens",
+            "assetId": "furniture:1-modern-office-singles-48x48:modern-office-slim-office-plant",
+            "roomId": "room:level-2-small-meeting-a",
+            "position": {
+              "x": 18,
+              "y": 4
+            },
+            "size": {
+              "width": 1,
+              "height": 1
+            },
+            "blocksMovement": true,
+            "render": {
+              "depth": 18,
+              "sizePx": {
+                "width": 81.6,
+                "height": 122.4
+              },
+              "offsetPx": {
+                "x": 3.6,
+                "y": -48.9
+              },
+              "sourceCrop": {
+                "height": 78,
+                "width": 36,
+                "x": 6,
+                "y": 36
+              }
+            }
+          },
+          {
+            "id": "object:level-2-small-meeting-a-lamp",
+            "assetId": "decor:reading-lamp",
+            "roomId": "room:level-2-small-meeting-a",
+            "position": {
+              "x": 21,
+              "y": 3
+            },
+            "size": {
+              "width": 1,
+              "height": 1
+            },
+            "blocksMovement": true,
+            "render": {
+              "depth": 18,
+              "sizePx": {
+                "width": 31.5,
+                "height": 74.25
+              },
+              "offsetPx": {
+                "x": 15.25,
+                "y": -30.25
+              }
+            }
+          },
+          {
+            "id": "object:level-2-small-meeting-b-print",
+            "assetId": "decor:hill-print",
+            "roomId": "room:level-2-small-meeting-b",
+            "position": {
+              "x": 28,
+              "y": 1
+            },
+            "size": {
+              "width": 2,
+              "height": 1
+            },
+            "blocksMovement": false,
+            "render": {
+              "depth": 12,
+              "sizePx": {
+                "width": 63.84,
+                "height": 41.04
+              },
+              "offsetPx": {
+                "x": 33.08,
+                "y": 12
+              }
+            }
+          },
+          {
+            "id": "object:level-2-small-meeting-b-clock",
+            "assetId": "decor:office-clock",
+            "roomId": "room:level-2-small-meeting-b",
+            "position": {
+              "x": 24,
+              "y": 1
+            },
+            "size": {
+              "width": 1,
+              "height": 1
+            },
+            "blocksMovement": false,
+            "render": {
+              "depth": 12,
+              "sizePx": {
+                "width": 33.12,
+                "height": 33.12
+              },
+              "offsetPx": {
+                "x": 7.44,
+                "y": 14
+              }
+            }
+          },
+          {
+            "id": "object:level-2-small-meeting-b-studio-lamp",
+            "assetId": "decor:reading-lamp",
+            "roomId": "room:level-2-small-meeting-b",
+            "position": {
+              "x": 29,
+              "y": 9
+            },
+            "size": {
+              "width": 1,
+              "height": 1
+            },
+            "blocksMovement": true,
+            "render": {
+              "depth": 18,
+              "sizePx": {
+                "width": 38.22,
+                "height": 90.09
+              },
+              "offsetPx": {
+                "x": 4.89,
+                "y": -42.09
+              }
+            }
+          },
+          {
+            "id": "object:level-2-small-meeting-b-video",
+            "assetId": "furniture:1-modern-office-singles-48x48:modern-office-multi-monitor-control-station",
+            "roomId": "room:level-2-small-meeting-b",
+            "position": {
+              "x": 29,
+              "y": 3
+            },
+            "size": {
+              "width": 1,
+              "height": 1
+            },
+            "blocksMovement": true,
+            "render": {
+              "depth": 18,
+              "sizePx": {
+                "width": 68.16,
+                "height": 102.24
+              },
+              "offsetPx": {
+                "x": 12.96,
+                "y": -31.68
+              },
+              "sourceCrop": {
+                "height": 105,
+                "width": 48,
+                "x": 0,
+                "y": 3
+              }
+            },
+            "runtime": {
+              "role": "video-link"
+            }
+          },
+          {
+            "id": "object:level-2-corridor-runner-2",
+            "assetId": "decor:hall-runner",
+            "roomId": "room:level-2-corridor",
+            "position": {
+              "x": 3,
+              "y": 13
+            },
+            "size": {
+              "width": 4,
+              "height": 1
+            },
+            "blocksMovement": false,
+            "render": {
+              "depth": 2,
+              "sizePx": {
+                "width": 192,
+                "height": 48
+              },
+              "offsetPx": {
+                "x": 0,
+                "y": 0
+              }
+            },
+            "runtime": {
+              "role": "floor-covering"
+            }
+          },
+          {
+            "id": "object:level-2-corridor-runner-9",
+            "assetId": "decor:hall-runner",
+            "roomId": "room:level-2-corridor",
+            "position": {
+              "x": 10,
+              "y": 13
+            },
+            "size": {
+              "width": 4,
+              "height": 1
+            },
+            "blocksMovement": false,
+            "render": {
+              "depth": 2,
+              "sizePx": {
+                "width": 192,
+                "height": 48
+              },
+              "offsetPx": {
+                "x": 0,
+                "y": 0
+              }
+            },
+            "runtime": {
+              "role": "floor-covering"
+            }
+          },
+          {
+            "id": "object:level-2-corridor-runner-17",
+            "assetId": "decor:hall-runner",
+            "roomId": "room:level-2-corridor",
+            "position": {
+              "x": 18,
+              "y": 13
+            },
+            "size": {
+              "width": 4,
+              "height": 1
+            },
+            "blocksMovement": false,
+            "render": {
+              "depth": 2,
+              "sizePx": {
+                "width": 192,
+                "height": 48
+              },
+              "offsetPx": {
+                "x": 0,
+                "y": 0
+              }
+            },
+            "runtime": {
+              "role": "floor-covering"
+            }
+          },
+          {
+            "id": "object:level-2-corridor-runner-24",
+            "assetId": "decor:hall-runner",
+            "roomId": "room:level-2-corridor",
+            "position": {
+              "x": 25,
+              "y": 13
+            },
+            "size": {
+              "width": 4,
+              "height": 1
+            },
+            "blocksMovement": false,
+            "render": {
+              "depth": 2,
+              "sizePx": {
+                "width": 192,
+                "height": 48
+              },
+              "offsetPx": {
+                "x": 0,
+                "y": 0
+              }
+            },
+            "runtime": {
+              "role": "floor-covering"
+            }
+          },
+          {
+            "id": "object:level-2-war-room-clock",
+            "assetId": "decor:office-clock",
+            "roomId": "room:level-2-war-room",
+            "position": {
+              "x": 11,
+              "y": 15
+            },
+            "size": {
+              "width": 1,
+              "height": 1
+            },
+            "blocksMovement": false,
+            "render": {
+              "depth": 12,
+              "sizePx": {
+                "width": 36,
+                "height": 36
+              },
+              "offsetPx": {
+                "x": 6,
+                "y": 25
+              }
+            }
+          },
+          {
+            "id": "object:level-2-war-room-east-instructions",
+            "assetId": "furniture:1-modern-office-singles-48x48:modern-office-wall-chart-blueprint",
+            "roomId": "room:level-2-war-room",
+            "position": {
+              "x": 21,
+              "y": 15
+            },
+            "size": {
+              "width": 1,
+              "height": 1
+            },
+            "blocksMovement": false,
+            "render": {
+              "depth": 12,
+              "sizePx": {
+                "width": 87.36,
+                "height": 131.04
+              },
+              "offsetPx": {
+                "x": 2.16,
+                "y": -45.52
+              },
+              "sourceCrop": {
+                "height": 51,
+                "width": 42,
+                "x": 3,
+                "y": 72
+              }
+            }
+          },
+          {
+            "id": "object:level-2-war-room-west-instructions",
+            "assetId": "furniture:1-modern-office-singles-48x48:modern-office-wall-chart-orange-plan",
+            "roomId": "room:level-2-war-room",
+            "position": {
+              "x": 2,
+              "y": 15
+            },
+            "size": {
+              "width": 1,
+              "height": 1
+            },
+            "blocksMovement": false,
+            "render": {
+              "depth": 12,
+              "sizePx": {
+                "width": 87.36,
+                "height": 131.04
+              },
+              "offsetPx": {
+                "x": 2.16,
+                "y": -45.52
+              },
+              "sourceCrop": {
+                "height": 51,
+                "width": 42,
+                "x": 3,
+                "y": 72
+              }
+            }
+          },
+          {
+            "id": "object:level-2-war-room-status",
+            "assetId": "furniture:1-modern-office-singles-48x48:modern-office-multi-monitor-station-with-base",
+            "roomId": "room:level-2-war-room",
+            "position": {
+              "x": 10,
+              "y": 19
+            },
+            "size": {
+              "width": 1,
+              "height": 1
+            },
+            "blocksMovement": true,
+            "render": {
+              "depth": 18,
+              "sizePx": {
+                "width": 93.12,
+                "height": 139.68
+              },
+              "offsetPx": {
+                "x": 0.72,
+                "y": -56.76
+              },
+              "sourceCrop": {
+                "height": 105,
+                "width": 48,
+                "x": 0,
+                "y": 3
+              }
+            },
+            "runtime": {
+              "role": "diagnostics"
+            }
+          },
+          {
+            "id": "object:level-2-war-room-water",
+            "assetId": "furniture:1-modern-office-singles-48x48:office-water-cooler",
+            "roomId": "room:level-2-war-room",
+            "position": {
+              "x": 11,
+              "y": 19
+            },
+            "size": {
+              "width": 1,
+              "height": 1
+            },
+            "blocksMovement": true,
+            "render": {
+              "depth": 18,
+              "sizePx": {
+                "width": 74.88,
+                "height": 112.32
+              },
+              "offsetPx": {
+                "x": 5.28,
+                "y": -40.92
+              },
+              "sourceCrop": {
+                "height": 90,
+                "width": 42,
+                "x": 3,
+                "y": 24
+              }
+            },
+            "runtime": {
+              "role": "refreshments"
+            }
+          },
+          {
+            "id": "object:level-2-war-room-plant",
+            "assetId": "furniture:1-modern-office-singles-48x48:modern-office-slim-office-plant",
+            "roomId": "room:level-2-war-room",
+            "position": {
+              "x": 4,
+              "y": 19
+            },
+            "size": {
+              "width": 1,
+              "height": 1
+            },
+            "blocksMovement": true,
+            "render": {
+              "depth": 18,
+              "sizePx": {
+                "width": 84.48,
+                "height": 126.72
+              },
+              "offsetPx": {
+                "x": 2.88,
+                "y": -52.32
+              },
+              "sourceCrop": {
+                "height": 78,
+                "width": 36,
+                "x": 6,
+                "y": 36
+              }
+            }
+          },
+          {
+            "id": "object:level-2-war-room-print",
+            "assetId": "furniture:1-modern-office-singles-48x48:low-storage-cabinet-gray",
+            "roomId": "room:level-2-war-room",
+            "position": {
+              "x": 20,
+              "y": 17
+            },
+            "size": {
+              "width": 2,
+              "height": 1
+            },
+            "blocksMovement": true,
+            "render": {
+              "depth": 18,
+              "sizePx": {
+                "width": 96,
+                "height": 144
+              },
+              "offsetPx": {
+                "x": 0,
+                "y": -96
+              },
+              "sourceCrop": {
+                "height": 39,
+                "width": 78,
+                "x": 9,
+                "y": 105
+              }
+            },
+            "runtime": {
+              "role": "filing"
+            }
+          },
+          {
+            "id": "object:level-2-war-room-printer",
+            "assetId": "furniture:1-modern-office-singles-48x48:office-printer-front-gray",
+            "roomId": "room:level-2-war-room",
+            "position": {
+              "x": 20,
+              "y": 17
+            },
+            "size": {
+              "width": 1,
+              "height": 1
+            },
+            "blocksMovement": false,
+            "render": {
+              "depth": 27,
+              "sizePx": {
+                "width": 53.76,
+                "height": 80.64
+              },
+              "offsetPx": {
+                "x": 18,
+                "y": -37.56
+              },
+              "sourceCrop": {
+                "height": 57,
+                "width": 45,
+                "x": 0,
+                "y": 51
+              }
+            },
+            "runtime": {
+              "targetObjectId": "object:level-2-war-room-print"
+            }
+          },
+          {
+            "id": "object:level-2-war-room-records",
+            "assetId": "furniture:1-modern-office-singles-48x48:paper-stack-angled",
+            "roomId": "room:level-2-war-room",
+            "position": {
+              "x": 20,
+              "y": 17
+            },
+            "size": {
+              "width": 1,
+              "height": 1
+            },
+            "blocksMovement": false,
+            "render": {
+              "depth": 27,
+              "sizePx": {
+                "width": 44.16,
+                "height": 66.24
+              },
+              "offsetPx": {
+                "x": 56,
+                "y": -48.54
+              },
+              "sourceCrop": {
+                "height": 45,
+                "width": 48,
+                "x": 0,
+                "y": 99
+              }
+            },
+            "runtime": {
+              "targetObjectId": "object:level-2-war-room-print"
+            }
+          },
+          {
+            "id": "object:level-2-war-room-console-plant",
+            "assetId": "furniture:1-modern-office-singles-48x48:modern-office-small-office-plant",
+            "roomId": "room:level-2-war-room",
+            "position": {
+              "x": 7,
+              "y": 19
+            },
+            "size": {
+              "width": 1,
+              "height": 1
+            },
+            "blocksMovement": true,
+            "render": {
+              "depth": 18,
+              "sizePx": {
+                "width": 77.76,
+                "height": 116.64
+              },
+              "offsetPx": {
+                "x": 4.56,
+                "y": -44.34
+              },
+              "sourceCrop": {
+                "height": 54,
+                "width": 48,
+                "x": 0,
+                "y": 60
+              }
+            }
+          },
+          {
+            "id": "object:level-2-pantry-cupboard",
+            "assetId": "decor:pantry-hutch",
+            "roomId": "room:level-2-pantry",
+            "position": {
+              "x": 24,
+              "y": 15
+            },
+            "size": {
+              "width": 3,
+              "height": 1
+            },
+            "blocksMovement": false,
+            "render": {
+              "depth": 12,
+              "sizePx": {
+                "width": 144,
+                "height": 36
+              },
+              "offsetPx": {
+                "x": 0,
+                "y": 12
+              }
+            },
+            "runtime": {
+              "targetObjectId": "object:level-2-pantry-coffee"
+            }
+          },
+          {
+            "id": "object:level-2-pantry-clock",
+            "assetId": "decor:office-clock",
+            "roomId": "room:level-2-pantry",
+            "position": {
+              "x": 29,
+              "y": 15
+            },
+            "size": {
+              "width": 1,
+              "height": 1
+            },
+            "blocksMovement": false,
+            "render": {
+              "depth": 12,
+              "sizePx": {
+                "width": 29.88,
+                "height": 29.88
+              },
+              "offsetPx": {
+                "x": 9.06,
+                "y": 6
+              }
+            }
+          },
+          {
+            "id": "object:level-2-pantry-rug",
+            "assetId": "decor:woven-rug",
+            "roomId": "room:level-2-pantry",
+            "position": {
+              "x": 25,
+              "y": 19
+            },
+            "size": {
+              "width": 4,
+              "height": 3
+            },
+            "blocksMovement": false,
+            "render": {
+              "depth": 2,
+              "sizePx": {
+                "width": 192,
+                "height": 144
+              },
+              "offsetPx": {
+                "x": 24,
+                "y": -12
+              }
+            },
+            "runtime": {
+              "role": "floor-covering"
+            }
+          },
+          {
+            "id": "object:level-2-pantry-snacks",
+            "assetId": "furniture:1-modern-office-singles-48x48:tall-network-server-rack",
+            "roomId": "room:level-2-pantry",
+            "position": {
+              "x": 24,
+              "y": 19
+            },
+            "size": {
+              "width": 1,
+              "height": 1
+            },
+            "blocksMovement": true,
+            "render": {
+              "depth": 18,
+              "sizePx": {
+                "width": 66.24,
+                "height": 99.36
+              },
+              "offsetPx": {
+                "x": -10.155,
+                "y": -32.73
+              },
+              "sourceCrop": {
+                "height": 102,
+                "width": 69,
+                "x": 15,
+                "y": 15
+              }
+            },
+            "runtime": {
+              "role": "pantry-snacks"
+            }
+          },
+          {
+            "id": "object:level-2-pantry-snack-stand",
+            "assetId": "furniture:1-modern-office-singles-48x48:glass-display-cabinet",
+            "roomId": "room:level-2-pantry",
+            "position": {
+              "x": 29,
+              "y": 20
+            },
+            "size": {
+              "width": 1,
+              "height": 1
+            },
+            "blocksMovement": true,
+            "render": {
+              "depth": 18,
+              "sizePx": {
+                "width": 73.92,
+                "height": 110.88
+              },
+              "offsetPx": {
+                "x": -15.27,
+                "y": -42.09
+              },
+              "sourceCrop": {
+                "height": 69,
+                "width": 54,
+                "x": 24,
+                "y": 48
+              }
+            },
+            "runtime": {
+              "role": "refreshments"
             }
           }
         ],

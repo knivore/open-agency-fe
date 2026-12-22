@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="42" height="99" viewBox="0 0 42 99" shape-rendering="crispEdges" role="img" aria-labelledby="title">
+  <title id="title">Brass reading lamp</title>
+  <path fill="#403749" d="M9 0h24v9h3v9h3v9h3v12H27v6h-3v42h9v3h6v9H3v-9h6v-3h9V45h-3v-6H0V27h3v-9h3V9h3z"/>
+  <path fill="#e29e53" d="M12 3h18v9h3v9h3v9h3v6H3v-6h3v-9h3v-9h3z"/>
+  <path fill="#ffe29a" d="M15 3h12v9h3v9h3v9H9v-9h3v-9h3z"/>
+  <path fill="#ffefc4" d="M15 9h6v15h-6zM3 30h36v3H3z"/>
+  <path fill="#c9905e" d="M18 39h6v3h-6zm3 6h2v42h-2zM6 93h30v3H6zm6-3h18v3H12z"/>
+</svg>

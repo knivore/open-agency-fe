@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="144" height="36" viewBox="0 0 144 36" shape-rendering="crispEdges" role="img" aria-labelledby="title">
+  <title id="title">Pantry cupboards and cup shelf</title>
+  <path fill="#38394e" d="M0 0h48v3h48V0h48v36H0z"/>
+  <path fill="#807387" d="M3 3h42v27H3zm96 0h42v27H99z"/>
+  <path fill="#d6c7aa" d="M3 3h42v24H3zm96 0h42v24H99z"/>
+  <path fill="#fff0ce" d="M3 3h42v3H3zm96 0h42v3H99z"/>
+  <path fill="#9b8f86" d="M6 9h36v15H6zm96 0h36v15h-36z"/>
+  <path fill="#bfb49e" d="M9 9h33v12H9zm96 0h33v12h-33z"/>
+  <path fill="#53526a" d="M36 15h3v9h-3zm69 0h3v9h-3z"/>
+  <path fill="#67525a" d="M48 6h48v21H48z"/>
+  <path fill="#a2775a" d="M48 27h48v3H48z"/>
+  <path fill="#ece4cf" d="M51 15h12v12H51zm12 3h3v6h-3zm30-3H81v12h12zm-12 3h-3v6h3z"/>
+  <path fill="#7bc5be" d="M51 18h12v6H51z"/>
+  <path fill="#e08858" d="M81 18h12v6H81z"/>
+  <path fill="#f8de97" d="M69 9h6v3h-6zm0 6h6v12h-6z"/>
+</svg>

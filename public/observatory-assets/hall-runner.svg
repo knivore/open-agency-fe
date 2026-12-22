@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="192" height="48" viewBox="0 0 192 48" shape-rendering="crispEdges" role="img" aria-labelledby="title">
+  <title id="title">Teal corridor runner</title>
+  <path fill="#465c6c" d="M0 6h192v36H0z"/>
+  <path fill="#63878b" d="M3 9h186v30H3z"/>
+  <path fill="#405565" d="M9 15h174v18H9z"/>
+  <path fill="#56727e" d="M9 18h174v12H9z"/>
+  <path fill="#e0bd88" d="M3 9h6v3H3zm180 0h6v3h-6zM3 36h6v3H3zm180 0h6v3h-6zM93 15h6v3h3v3h3v6h-3v3h-3v3h-6v-3h-3v-3h-3v-6h3v-3h3z"/>
+  <path fill="#4a6c79" d="M93 21h6v6h-6z"/>
+</svg>
