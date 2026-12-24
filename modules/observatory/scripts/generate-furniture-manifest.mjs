@@ -57,6 +57,7 @@ await writeFile(
   `${JSON.stringify(manifest, null, 2)}\n`
 );
 await writeFolderManifests(manifest);
+await import('./generate-furniture-combinations.mjs');
 
 console.log(
   `Generated furniture manifest for ${manifest.assets.length} assets across ${manifest.folders.length} folders`
@@ -302,6 +303,8 @@ function createFurnitureManifest(assets) {
     generatedAt: new Date().toISOString(),
     schemaVersion: 1,
     tileSize: 48,
+    interactions: 'furniture-interactions.json',
+    combinations: 'furniture-combinations.generated.json',
     folders: [...folderMap.values()],
     assets: assets.map((asset) => ({
       id: `furniture:${asset.pack.id}:${slugify(path.basename(asset.fileName, '.png'))}`,

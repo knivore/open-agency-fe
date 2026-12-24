@@ -1,3 +1,4 @@
+import { furnitureActions, type FurnitureAction } from './furnitureInteractions';
 import furnitureManifest from '@/modules/observatory/assets/furnitures/furniture-manifest.generated.json';
 import furnitureReviewMap from '@/modules/observatory/assets/furnitures/furniture-review-map.json';
 
@@ -50,6 +51,7 @@ interface ObservatoryFurnitureReviewMap {
 }
 
 export interface ObservatoryFurniturePaletteAsset {
+  interactions: readonly FurnitureAction[];
   assetId: string;
   category: string;
   fileName: string;
@@ -268,6 +270,7 @@ export function getObservatoryFurniturePaletteAssets({
         asset.label,
         asset.packName,
         asset.role,
+        ...asset.interactions.map(action => action.label),
         asset.sourcePath,
         ...asset.tags,
       ]
@@ -335,6 +338,7 @@ function toPaletteAsset(
 
   return {
     assetId: asset.id,
+    interactions: furnitureActions(asset.id, asset.semanticRole),
     category: asset.category,
     fileName: asset.fileName,
     footprint: {

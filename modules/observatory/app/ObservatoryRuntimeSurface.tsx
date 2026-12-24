@@ -42,9 +42,11 @@ import {
   observatoryAssetSourceSize,
   scaleObservatoryObject,
 } from '@/modules/observatory/engine/world/objectGeometry';
+import { placeParts } from '../engine/world/furnitureCombinations';
 import type { ObservatoryPlacementRequest } from '../engine/world/placementPreview';
 import {
   assemblyPlacementIssue,
+  attachOfficeAccessory,
   createOfficeAssetAssembly,
   createOfficePreset,
   placeOfficeAssembly,
@@ -424,6 +426,8 @@ export default function ObservatoryRuntimeSurface({
   );
   const placementObjects = useMemo(() => {
     if (!pendingPlacement || !placementPoint || !layout) return [];
+    if (pendingPlacement.kind === 'setup')
+      return placeParts(pendingPlacement.setup, placementPoint, layout.world.grid.tileSize);
     if (pendingPlacement.kind === 'preset')
       return createOfficePreset(
         pendingPlacement.presetId,
@@ -787,7 +791,9 @@ export default function ObservatoryRuntimeSurface({
 
     if (pendingPlacement) {
       const objects =
-        pendingPlacement.kind === 'preset'
+        pendingPlacement.kind === 'setup'
+          ? placeParts(pendingPlacement.setup, point, layout.world.grid.tileSize)
+          : pendingPlacement.kind === 'preset'
           ? createOfficePreset(
               pendingPlacement.presetId,
               pendingPlacement.style,
@@ -808,18 +814,8 @@ export default function ObservatoryRuntimeSurface({
             })();
       if (!objects.length) return;
       const room = map.rooms.find((candidate) => pointInGridRect(point, candidate.bounds));
-      // Tabletop accessories inherit the workstation below them for future grouped edits.
-      if (pendingPlacement.kind === 'asset' && objects[0].blocksMovement === false) {
-        const parent = map.objects.find(
-          (object) =>
-            object.runtime?.role === 'workstation' &&
-            pointInGridRect(point, {
-              ...object.position,
-              ...(object.size ?? { width: 1, height: 1 }),
-            })
-        );
-        if (parent) objects[0] = { ...objects[0], runtime: { targetObjectId: parent.id } };
-      }
+      if (pendingPlacement.kind === 'asset')
+        objects[0] = attachOfficeAccessory(objects[0], map, registryAssetsById);
       const result = placeOfficeAssembly(layout, map.id, objects, room?.id);
       setCanvasEditResult(result);
       if (result.changed) {

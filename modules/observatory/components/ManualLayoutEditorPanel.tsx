@@ -62,6 +62,8 @@ import {
   type OfficePresetStyle,
   type OfficeSeatSide,
 } from '../engine/world/officeAssemblies';
+import { SetupLibrary } from './SetupLibrary';
+import { furnitureCombination, furnitureGroups } from '../engine/world/furnitureCombinations';
 import type { ObservatoryPlacementRequest } from '../engine/world/placementPreview';
 
 export interface ManualLayoutEditorPanelProps {
@@ -113,6 +115,7 @@ export default function ManualLayoutEditorPanel({
   const [selectedRoomId, setSelectedRoomId] = useState(map?.rooms[0]?.id ?? '');
   const [assetSearch, setAssetSearch] = useState('');
   const [presetId, setPresetId] = useState<OfficePresetId>('desktop');
+  const combination = furnitureCombination(presetId);
   const [presetStyle, setPresetStyle] = useState<OfficePresetStyle>('beige');
   const [seatSide, setSeatSide] = useState<OfficeSeatSide>('above');
   // The builder opens on the default Observatory office, so start the large catalog
@@ -857,6 +860,9 @@ export default function ManualLayoutEditorPanel({
         </div>
       </div>
 
+      <SetupLibrary layout={layout} map={map} room={selectedRoom} assets={registryAssetsById}
+        selected={canvasSelectedObject ?? undefined} disabled={disabled}
+        onPlace={onPlacementRequest} onEdit={applyEdit} />
       <details className={styles.accordion} open>
         <summary className={styles.summary}>Office presets</summary>
         <div className={styles.assetPaletteHeader}>
@@ -866,24 +872,39 @@ export default function ManualLayoutEditorPanel({
               value={presetId}
               onChange={(event) => setPresetId(event.target.value as OfficePresetId)}
             >
-              {officePresetOptions.map((option) => (
-                <option key={option.id} value={option.id}>
-                  {option.label}
-                </option>
+              <optgroup label="Configurable setups">
+                {officePresetOptions.map((option) => (
+                  <option key={option.id} value={option.id}>{option.label}</option>
+                ))}
+              </optgroup>
+              {furnitureGroups.map(({ group, options }) => (
+                <optgroup key={group} label={group}>
+                  {options.map((option) => (
+                    <option key={option.id} value={option.id}>{option.label}</option>
+                  ))}
+                </optgroup>
               ))}
             </NativeSelect>
           </label>
-          <label className={styles.field}>
-            <span>Desk finish</span>
-            <NativeSelect
-              value={presetStyle}
-              onChange={(event) => setPresetStyle(event.target.value as OfficePresetStyle)}
-            >
-              <option value="beige">Beige wood</option>
-              <option value="white">White</option>
-            </NativeSelect>
-          </label>
-          {presetId !== 'meeting' && (
+          {combination ? (
+            <div className={styles.setupInfo}>
+              <strong>{combination.width} × {combination.height} tiles · {combination.parts.length} parts</strong>
+              <span>{combination.purpose}</span>
+              <small>{combination.actions.join(' · ')}</small>
+            </div>
+          ) : (
+            <label className={styles.field}>
+              <span>Desk finish</span>
+              <NativeSelect
+                value={presetStyle}
+                onChange={(event) => setPresetStyle(event.target.value as OfficePresetStyle)}
+              >
+                <option value="beige">Beige wood</option>
+                <option value="white">White</option>
+              </NativeSelect>
+            </label>
+          )}
+          {!combination && presetId !== 'meeting' && (
             <label className={styles.field}>
               <span>Chair position</span>
               <NativeSelect
@@ -906,7 +927,7 @@ export default function ManualLayoutEditorPanel({
                   presetId,
                   style: presetStyle,
                   seatSide,
-                  label: officePresetOptions.find((option) => option.id === presetId)!.label,
+                  label: combination?.label ?? officePresetOptions.find((option) => option.id === presetId)!.label,
                 });
                 return;
               }
@@ -1044,6 +1065,9 @@ export default function ManualLayoutEditorPanel({
                       : 'Select a room, then apply this wall.'
                     : `${selectedPaletteAsset.roleLabel} • ${selectedPaletteAsset.footprint.width}x${selectedPaletteAsset.footprint.height}`}
               </span>
+              {!!selectedPaletteAsset.interactions?.length && (
+                <span>{selectedPaletteAsset.interactions.map(action => action.label).join(' · ')}</span>
+              )}
               {selectedPaletteAsset.category !== 'floor' &&
               selectedPaletteAsset.category !== 'wall' ? (
                 <div className={styles.selectedAssetActions}>
@@ -1550,7 +1574,7 @@ function renderPaletteAssetGrid({
             disabled={disabled}
             key={asset.assetId}
             onClick={() => onSelectAsset(asset.assetId)}
-            title={`${asset.label} (${asset.roleLabel})`}
+            title={[`${asset.label} (${asset.roleLabel})`, ...(asset.interactions?.map(action => action.label) ?? [])].join(' · ')}
             type="button"
           >
             <AssetPreview asset={asset} src={registryAssetsById.get(asset.assetId)?.source.uri} />

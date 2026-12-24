@@ -718,7 +718,8 @@ export const observatoryModuleAssetRegistry: ObservatoryAssetRegistry = {
       width: 48,
       height: 144,
       anchor: { x: 0, y: 0 },
-      collision: { width: 1, height: 2 },
+      // Reserve the full rack so nobody stands in its base or behind the top.
+      collision: { width: 1, height: 3 },
       semanticId: 'decor:server:runtime-rack',
       tags: ['open-agency', 'open-asset', 'runtime', 'server'],
     },

@@ -13,7 +13,8 @@ import {
 } from '../engine/rendering/agentBehaviorTargets';
 import type { Work } from './activity';
 
-type Station = { object: ObservatoryObject; slot: Slot };
+import { furnitureOnFloor, furnitureContact } from '../engine/rendering/furnitureContacts';
+type Station = { object: ObservatoryObject; slot: Slot; idle: Slot[] };
 type Intention = NonNullable<State['visit']>['purpose'];
 const same = (a: Point, b: Point) => a.x === b.x && a.y === b.y;
 const distance = (a: Point, b: Point) => Math.abs(a.x - b.x) + Math.abs(a.y - b.y);
@@ -26,21 +27,39 @@ const reviewRoles = new Set([
   'presentation',
   'video-link',
 ]);
-const breakRoles = new Set([
-  'pantry-counter',
-  'pantry-fridge',
-  'pantry-snacks',
-  'break-table',
-  'reference',
-  'filing',
-  'refreshments',
-  'reading-table',
-  'activity-seat',
-  'sofa',
-]);
+export type IdleVisit = { turn: number; hosts: ReadonlySet<string> };
+const socialRoles = new Set(['break-table', 'reading-table', 'planning-surface']);
+
+// Match the local break window when choosing a traveller. Do not redirect
+// someone who is already on their way to a nearby facility.
+const stagger = 6500;
+const duration = 21000;
+// The far rack in the operations room is more than 23 steps from the
+// nearest occupied desk on a small roster. At 385 ms/tile, 32 leaves 8 s to interact.
+const breakRange = 32;
+export function breakSchedule(count: number, elapsed: number) {
+  const cycle = Math.max(60000, (count - 1) * stagger + duration + 1000);
+  const turn = Math.floor((elapsed - 6000) / cycle);
+  const phase = (elapsed - 6000) % cycle;
+  return {
+    turn,
+    phase,
+    active: (i: number) => phase >= i * stagger && phase - i * stagger <= duration,
+  };
+}
+
 export const handoffWindow = 30000;
 // Allow a pair to cross the longest office corridor and still spend time together.
 const meetingRange = 40;
+
+export function workVisuals(task?: Work): Pick<State, 'status' | 'attention'> {
+  const blocked =
+    task && (task.approval || task.status.startsWith('waiting') || task.status === 'paused');
+  return {
+    status: blocked ? 'blocked' : task?.status === 'running' ? 'working' : 'idle',
+    attention: task?.approval ? 'approval' : undefined,
+  };
+}
 
 export function activeHandoff(work: Work, now: number) {
   const edge = work.handoff;
@@ -94,35 +113,61 @@ export function createFloorSimulation(
     });
     return slot && same(slot.point, a.position) ? slot : undefined;
   });
-  const foot = (slot: Slot) => ({
-    x: (slot.point.x + 0.5) * tileSize + slot.offsetPx.x,
-    y: (slot.point.y + 0.5) * tileSize + slot.offsetPx.y,
-  });
+  const foot = (slot: Slot) =>
+    slot.cushionPx ?? {
+      x: (slot.point.x + 0.5) * tileSize + slot.offsetPx.x,
+      y: (slot.point.y + 0.5) * tileSize + slot.offsetPx.y,
+    };
   const homeFeet = homes.map((p, i) =>
     homeSlots[i] ? foot(homeSlots[i]!) : { x: (p.x + 0.5) * tileSize, y: (p.y + 0.5) * tileSize }
   );
   const stations: Station[] = [];
+  const optionsFor = furnitureOnFloor(map, assetsById);
   for (const object of map.objects) {
-    if (
-      assigned.has(object.id) ||
-      object.runtime?.targetObjectId ||
-      !(breakRoles.has(role(object)) || reviewRoles.has(role(object)))
-    )
-      continue;
+    if (assigned.has(object.id) || object.runtime?.targetObjectId) continue;
+    // Keep unoccupied workstations available for roster changes. Themed
+    // stations explicitly marked as activities can also host a break.
+    if (role(object) === 'workstation') continue;
+    const interactions = optionsFor(object);
+
+    if (!interactions.length && !reviewRoles.has(role(object))) continue;
     const seats = map.objects.filter(
       (o) => o.runtime?.targetObjectId === object.id && isObservatorySeat(o)
     );
-    for (const target of seats.length ? seats : [object]) {
+    // Each cushion needs a separate approach. Never reserve two visitors
+    // against one aisle tile or project a second seat onto a narrow chair.
+    const sofa = interactions.find((o) => o.action.extraAnchors)?.action;
+    const cushions =
+      sofa?.anchor && (object.size?.width ?? 1) >= 2
+        ? [sofa.anchor, ...(sofa.extraAnchors ?? [])]
+        : [];
+    const targets = seats.length ? seats : cushions.length ? cushions.map(() => object) : [object];
+    for (const [index, target] of targets.entries()) {
+      const cushion = cushions[index];
       const slot = resolveObservatoryObjectInteraction(map, target, {
         assetsById,
         tileSize,
         occupiedPoints: homes,
         occupiedFootPositions: homeFeet,
+        acceptStandingPoint: (p, bounds) => {
+          if (cushion && p.x !== bounds.x + Math.floor(cushion.x * bounds.width)) return false;
+          // Don't pick a door, another chair or the back of a fridge just
+          // because the front contact is taken. Other objects may use a side.
+          if (interactions[0]?.action.contact === 'front' && p.y !== bounds.y + bounds.height)
+            return false;
+          if (reservedSeats.some((seat) => same(p, seat))) return false;
+          if (map.stairs?.some((s) => p.y === s.y && p.x >= s.x && p.x < s.x + s.width))
+            return false;
+          return !map.rooms.some((r) => isObservatoryRoomTransitionPoint(r, p));
+        },
       });
       if (!slot || (isObservatorySeat(target) && slot.seatId !== target.id)) continue;
       if (!slot.seatId && reservedSeats.some((p) => same(p, slot.point))) continue;
       if (map.rooms.some((room) => isObservatoryRoomTransitionPoint(room, slot.point))) continue;
-      stations.push({ object, slot });
+      const idle = interactions
+        .map((option) => furnitureContact(slot, object, option, assetsById, tileSize, cushion))
+        .filter((contact): contact is Slot => !!contact);
+      stations.push({ object, slot, idle });
     }
   }
   // Validate reachability against all home desks. Reuse distances across stream bursts.
@@ -149,10 +194,12 @@ export function createFloorSimulation(
     reducedMotion: boolean,
     {
       visitor,
+      outing,
       travellers,
       reserved,
     }: {
       visitor?: string;
+      outing?: IdleVisit;
       travellers?: ReadonlySet<string>;
       reserved?: Slot[];
     } = {}
@@ -164,7 +211,13 @@ export function createFloorSimulation(
     const taken: Slot[] = [...(reserved ?? [])];
     const visits = new Map<
       number,
-      { purpose: Intention; slot?: Slot; message?: string; key?: string; group?: string }
+      {
+        purpose: Intention;
+        slot?: Slot;
+        message?: string;
+        key?: string;
+        group?: string;
+      }
     >();
     function free(slot: Slot) {
       const a = foot(slot);
@@ -172,6 +225,7 @@ export function createFloorSimulation(
         const b = foot(other);
         return (
           same(slot.point, other.point) ||
+          (slot.propId && slot.propId === other.propId) ||
           (Math.abs(a.x - b.x) < tileSize * 0.9 && Math.abs(a.y - b.y) < tileSize * 0.6)
         );
       });
@@ -183,6 +237,40 @@ export function createFloorSimulation(
             roles.has(role(s.object)) && free(s.slot) && distance(homes[i], s.slot.point) <= limit
         )
         .sort((a, b) => distance(homes[i], a.slot.point) - distance(homes[i], b.slot.point));
+    }
+    function idleOptions(i: number, turn: number, limit: number) {
+      const result: Station[] = [];
+      for (const station of stations) {
+        if (distance(homes[i], station.slot.point) > limit) continue;
+        const slots = station.idle;
+        // Rotate gestures without changing the contact midway through a visit.
+        for (let j = 0; j < slots.length; j++) {
+          const slot = slots[(turn + j) % slots.length];
+          if (!free(slot)) continue;
+          result.push({ ...station, slot });
+          break;
+        }
+      }
+      return result.sort(
+        (a, b) => distance(homes[i], a.slot.point) - distance(homes[i], b.slot.point)
+      );
+    }
+    function tablePair(from: number, to: number, tables: Station[]) {
+      let best: { first: Station; second: Station; cost: number } | undefined;
+      for (const first of tables) {
+        if (steps(from, first) > meetingRange) continue;
+        taken.push(first.slot);
+        for (const second of tables) {
+          if (second.object !== first.object || !free(second.slot)) continue;
+          const a = steps(from, first),
+            b = steps(to, second);
+          if (b > meetingRange) continue;
+          const cost = Math.max(a, b) + (a + b) * 0.2;
+          if (!best || cost < best.cost) best = { first, second, cost };
+        }
+        taken.pop();
+      }
+      return best;
     }
     // A pending decision takes priority over both meetings and ambient visits.
     for (const [i, task] of tasks.entries()) {
@@ -208,20 +296,7 @@ export function createFloorSimulation(
         // Reserve two contacts at the same table atomically. If it cannot seat both,
         // a remote exchange is more accurate than moving a single agent to a meeting.
         const tables = options(from, reviewRoles, meetingRange).filter((s) => s.slot.seatId);
-        let best: { first: Station; second: Station; cost: number } | undefined;
-        for (const first of tables) {
-          if (steps(from, first) > meetingRange) continue;
-          taken.push(first.slot);
-          for (const second of tables) {
-            if (second.object !== first.object || !free(second.slot)) continue;
-            const a = steps(from, first),
-              b = steps(to, second);
-            if (b > meetingRange) continue;
-            const cost = Math.max(a, b) + (a + b) * 0.2;
-            if (!best || cost < best.cost) best = { first, second, cost };
-          }
-          taken.pop();
-        }
+        const best = tablePair(from, to, tables);
         if (best) {
           const { first, second } = best;
           taken.push(first.slot, second.slot);
@@ -262,33 +337,75 @@ export function createFloorSimulation(
     if (visitor && !reducedMotion) {
       const i = people.indexOf(visitor);
       if (i >= 0 && !tasks[i] && !visits.has(i)) {
-        const shared = options(i, new Set([...breakRoles, ...reviewRoles]), 32).filter(
-          (s) => steps(i, s) <= 32
-        );
-        const place =
-          shared.find((s) => s.slot.seatId && role(s.object) === 'break-table') ??
-          shared.find((s) => s.slot.seatId) ??
-          shared[0];
-        if (place) {
-          visits.set(i, { purpose: 'visit', slot: place.slot });
-          taken.push(place.slot);
+        // A casual chat has no execution or handoff. Only show the greetings
+        // once the renderer has both people seated at this same table.
+        if (outing?.hosts.size) {
+          const tables = options(i, socialRoles, 32).filter((s) => s.slot.seatId);
+          const pantry = tables.filter((s) => role(s.object) === 'break-table');
+          for (const host of outing.hosts) {
+            const j = people.indexOf(host);
+            if (j < 0 || i === j || tasks[j] || visits.has(j) || travellers?.has(host)) continue;
+            const pair = tablePair(i, j, pantry) ?? tablePair(i, j, tables);
+            if (!pair) continue;
+            const key = 'chat:' + visitor + ':' + elapsed;
+            visits.set(i, {
+              purpose: 'visit',
+              slot: pair.first.slot,
+              key,
+              group: key,
+              message: 'Hi!',
+            });
+            visits.set(j, {
+              purpose: 'visit',
+              slot: pair.second.slot,
+              key,
+              group: key,
+              message: 'Hey!',
+            });
+            taken.push(pair.first.slot, pair.second.slot);
+            break;
+          }
+        }
+        if (!visits.has(i)) {
+          // A manual visitor needs the same chair, prop and cushion contacts
+          // as a scheduled guest. Prefer a shared table for a manual visit.
+          const shared = idleOptions(i, Math.floor((outing?.turn ?? 0) / 3), 32).filter(
+            (s) => steps(i, s) <= 32
+          );
+          const pantry = shared.filter((s) => s.slot.furniture?.group === 'pantry');
+          const facilities = shared.filter(
+            (s) => s.slot.furniture?.group !== 'pantry' && role(s.object) !== 'break-table'
+          );
+          const choices = outing && outing.turn % 3 === 2 ? facilities : pantry;
+          const place =
+            (outing && choices.length
+              ? choices[Math.floor(outing.turn / 3) % choices.length]
+              : undefined) ??
+            shared.find((s) => s.slot.seatId && role(s.object) === 'break-table') ??
+            shared.find((s) => s.slot.seatId) ??
+            shared[0];
+          if (place) {
+            visits.set(i, {
+              purpose: 'visit',
+              slot: place.slot,
+              key: outing ? 'break:' + visitor + ':' + elapsed : undefined,
+            });
+            taken.push(place.slot);
+          }
         }
       }
     }
     // Reconstruct bookings in departure order. If an earlier visitor leaves
     // midway through a later break, the later visitor must keep their original
     // destination. Resolve work and reviews first so they can preempt a break.
-    const stagger = 6500;
-    const duration = 21000;
-    const cycle = Math.max(60000, (people.length - 1) * stagger + duration + 1000);
     if (!reducedMotion && elapsed >= 6000) {
-      const turn = Math.floor((elapsed - 6000) / cycle);
-      const phase = (elapsed - 6000) % cycle;
+      const { turn, phase, active } = breakSchedule(people.length, elapsed);
       const bookings = new Map<number, Slot>();
       const prioritySlots = taken.length;
       function reserveBreak(i: number, slot: Slot) {
         bookings.set(i, slot);
-        if (phase - i * stagger <= duration) visits.set(i, { purpose: 'break', slot });
+        if (active(i))
+          visits.set(i, { purpose: 'break', slot, key: 'break:' + people[i] + ':' + turn });
       }
       for (const [i, id] of people.entries()) {
         if (phase < i * stagger) break;
@@ -299,7 +416,41 @@ export function createFloorSimulation(
         for (const [j, slot] of bookings) {
           if ((i - j) * stagger <= duration) taken.push(slot);
         }
-        const candidates = options(i, breakRoles, 23);
+        const candidates = idleOptions(i, turn, breakRange);
+        // Occasionally join a colleague. Reconstruct from departure-time
+        // bookings so a partner finishing early never moves the second guest.
+        if (turn % 4 === 1 && i % 2 === 1) {
+          const first = bookings.get(i - 1);
+          const partner =
+            first?.furniture?.shared &&
+            first.seatId &&
+            candidates.find(
+              (s) =>
+                s.slot.objectId === first.objectId &&
+                s.slot.seatId &&
+                s.slot.furniture?.shared &&
+                steps(i, s) <= breakRange
+            );
+          if (partner) {
+            reserveBreak(i, partner.slot);
+            const host = visits.get(i - 1),
+              guest = visits.get(i);
+            if (host && guest) {
+              const group = 'shared:' + turn + ':' + i;
+              [host, guest].forEach((v, n) => {
+                v.group = group;
+                v.key = group + ':' + n;
+                // Speech is only shown when both actors have arrived. Clone
+                // the action to keep the catalog and later visits unchanged.
+                v.slot = {
+                  ...v.slot!,
+                  furniture: { ...v.slot!.furniture!, message: first.furniture!.shared![n] },
+                };
+              });
+            }
+            continue;
+          }
+        }
         const start =
           (turn + Array.from(id).reduce((sum, c) => sum + c.charCodeAt(0), 0)) %
           Math.max(1, candidates.length);
@@ -307,7 +458,7 @@ export function createFloorSimulation(
         // can already be taken. Use a spare table seat before an empty tile.
         const place =
           [...candidates.slice(start), ...candidates.slice(0, start)].find(
-            (s) => steps(i, s) <= 23
+            (s) => steps(i, s) <= breakRange
           ) ??
           options(i, reviewRoles, 23).find(
             (s) => role(s.object) === 'planning-surface' && s.slot.seatId && steps(i, s) <= 23
@@ -344,18 +495,15 @@ export function createFloorSimulation(
       const task = tasks[i],
         visit = visits.get(i),
         slot = visit?.slot ?? homeSlots[i];
-      const blocked =
-        task && (task.approval || task.status.startsWith('waiting') || task.status === 'paused');
       const point = slot?.point ?? homes[i];
       const purpose = visit?.purpose ?? 'desk';
       return {
         agentId: agent.id,
-        status: blocked ? 'blocked' : task?.status === 'running' ? 'working' : 'idle',
-        attention: task?.approval ? 'approval' : undefined,
+        ...workVisuals(task),
         movementKey: JSON.stringify([agent.id, purpose, point.x, point.y, slot?.objectId]),
         visit: { purpose, interaction: slot, reducedMotion },
         targetPoint: point,
-        targetObjectId: slot?.objectId,
+        targetObjectId: slot?.propId ?? slot?.objectId,
         direction: slot?.direction,
         action:
           purpose === 'remote'
@@ -365,9 +513,15 @@ export function createFloorSimulation(
               : (slot?.action ?? 'idle'),
         speechGroupKey: visit?.group,
         speechKey: visit?.key,
-        speechMessage: visit?.message,
-        speechTone: 'planning',
-        speechDurationMs: 3200,
+        speechMessage: visit?.message ?? slot?.furniture?.message,
+        speechTone: slot?.furniture
+          ? slot.furniture.group === 'pantry'
+            ? 'pantry'
+            : 'storage'
+          : purpose === 'visit'
+            ? 'chat'
+            : 'planning',
+        speechDurationMs: purpose === 'break' ? 2300 : 3200,
       };
     });
   };

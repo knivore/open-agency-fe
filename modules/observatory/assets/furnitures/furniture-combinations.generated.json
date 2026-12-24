@@ -1,0 +1,7294 @@
+{
+  "schemaVersion": 1,
+  "tileSize": 48,
+  "decor": {
+    "decor:reading-sofa": "/observatory-assets/reading-sofa.svg",
+    "decor:daisies": "/observatory-assets/daisies.svg",
+    "decor:chair-rear": "/observatory-assets/chair-rear.svg",
+    "decor:monitor-rear": "/observatory-assets/monitor-rear.svg",
+    "decor:dual-monitor-rear": "/observatory-assets/dual-monitor-rear.svg",
+    "decor:laptop-rear": "/observatory-assets/laptop-rear.svg",
+    "decor:runtime-server": "/observatory-assets/runtime-server.svg",
+    "decor:tea-service": "/observatory-assets/tea-service.svg",
+    "decor:pantry-kitchenette": "/observatory-assets/pantry-kitchenette.svg",
+    "decor:pantry-fridge": "/observatory-assets/pantry-fridge.svg",
+    "decor:pantry-hutch": "/observatory-assets/pantry-hutch.svg",
+    "decor:reference-bookcase": "/observatory-assets/reference-bookcase.svg",
+    "decor:reading-lamp": "/observatory-assets/reading-lamp.svg"
+  },
+  "combinations": [
+    {
+      "id": "reception-phone-desk",
+      "label": "Reception phone desk",
+      "group": "Welcome",
+      "purpose": "Welcome visitors and handle calls",
+      "width": 2,
+      "height": 2,
+      "parts": [
+        {
+          "id": "part:0",
+          "assetId": "furniture:1-modern-office-singles-48x48:modern-office-low-wood-service-counter",
+          "position": {
+            "x": 0,
+            "y": 1
+          },
+          "size": {
+            "width": 2,
+            "height": 1
+          },
+          "blocksMovement": true,
+          "render": {
+            "depth": 18,
+            "offsetPx": {
+              "x": -21,
+              "y": -84
+            },
+            "sizePx": {
+              "width": 96,
+              "height": 144
+            },
+            "sourceCrop": {
+              "height": 36,
+              "width": 66,
+              "x": 30,
+              "y": 96
+            }
+          },
+          "runtime": {
+            "role": "workstation"
+          },
+          "actionIds": [
+            "work"
+          ]
+        },
+        {
+          "id": "part:1",
+          "assetId": "furniture:1-modern-office-singles-48x48:modern-office-desk-phone-handset",
+          "position": {
+            "x": 0,
+            "y": 1
+          },
+          "size": {
+            "width": 1,
+            "height": 1
+          },
+          "blocksMovement": false,
+          "render": {
+            "depth": 26,
+            "offsetPx": {
+              "x": 18,
+              "y": -114
+            },
+            "sizePx": {
+              "width": 96,
+              "height": 144
+            },
+            "sourceCrop": {
+              "height": 15,
+              "width": 48,
+              "x": 0,
+              "y": 123
+            }
+          },
+          "runtime": {
+            "targetObjectId": "part:0"
+          },
+          "actionIds": [
+            "call"
+          ]
+        },
+        {
+          "id": "part:2",
+          "assetId": "furniture:1-modern-office-singles-48x48:modern-office-gray-office-chair-back",
+          "seatFacing": "down",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "size": {
+            "width": 1,
+            "height": 1
+          },
+          "blocksMovement": false,
+          "render": {
+            "depth": 17,
+            "offsetPx": {
+              "x": 18,
+              "y": -75
+            },
+            "sizePx": {
+              "width": 96,
+              "height": 144
+            },
+            "sourceCrop": {
+              "height": 69,
+              "width": 48,
+              "x": 0,
+              "y": 69
+            },
+            "seatInsetPx": 15
+          },
+          "runtime": {
+            "role": "workstation-seat",
+            "targetObjectId": "part:0"
+          },
+          "actionIds": []
+        },
+        {
+          "id": "part:3",
+          "assetId": "furniture:1-modern-office-singles-48x48:modern-office-wood-drawer-cabinet-wide",
+          "position": {
+            "x": 0,
+            "y": 1
+          },
+          "size": {
+            "width": 2,
+            "height": 1
+          },
+          "blocksMovement": false,
+          "render": {
+            "depth": 18.01,
+            "sourceCrop": {
+              "height": 27,
+              "width": 66,
+              "x": 30,
+              "y": 102
+            },
+            "sizePx": {
+              "width": 96,
+              "height": 144
+            },
+            "offsetPx": {
+              "x": -21,
+              "y": -102
+            }
+          },
+          "runtime": {
+            "role": "surface-trim",
+            "targetObjectId": "part:0"
+          },
+          "actionIds": []
+        }
+      ]
+    },
+    {
+      "id": "visitor-sign-in-table",
+      "label": "Visitor sign-in table",
+      "group": "Welcome",
+      "purpose": "Review arrival forms",
+      "width": 1,
+      "height": 2,
+      "parts": [
+        {
+          "id": "part:0",
+          "assetId": "furniture:1-modern-office-singles-48x48:modern-office-small-tan-desk-front",
+          "position": {
+            "x": 0,
+            "y": 1
+          },
+          "size": {
+            "width": 1,
+            "height": 1
+          },
+          "blocksMovement": true,
+          "render": {
+            "depth": 18,
+            "offsetPx": {
+              "x": 0,
+              "y": -96
+            },
+            "sizePx": {
+              "width": 96,
+              "height": 144
+            },
+            "sourceCrop": {
+              "height": 48,
+              "width": 48,
+              "x": 0,
+              "y": 96
+            }
+          },
+          "runtime": {
+            "role": "visitor-desk"
+          },
+          "actionIds": [
+            "notes",
+            "table"
+          ]
+        },
+        {
+          "id": "part:1",
+          "assetId": "furniture:1-modern-office-singles-48x48:modern-office-orange-office-chair-back",
+          "seatFacing": "down",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "size": {
+            "width": 1,
+            "height": 1
+          },
+          "blocksMovement": false,
+          "render": {
+            "depth": 17,
+            "sizePx": {
+              "width": 96,
+              "height": 144
+            },
+            "sourceCrop": {
+              "height": 69,
+              "width": 48,
+              "x": 0,
+              "y": 69
+            },
+            "offsetPx": {
+              "x": 0,
+              "y": -75
+            },
+            "seatInsetPx": 15
+          },
+          "runtime": {
+            "role": "visitor-seat",
+            "targetObjectId": "part:0"
+          },
+          "actionIds": []
+        },
+        {
+          "id": "part:2",
+          "assetId": "furniture:1-modern-office-singles-48x48:paper-stack-large-angled",
+          "position": {
+            "x": 0,
+            "y": 1
+          },
+          "size": {
+            "width": 1,
+            "height": 1
+          },
+          "blocksMovement": false,
+          "render": {
+            "depth": 27,
+            "sizePx": {
+              "width": 45.12,
+              "height": 67.68
+            },
+            "sourceCrop": {
+              "height": 33,
+              "width": 84,
+              "x": 6,
+              "y": 111
+            },
+            "offsetPx": {
+              "x": 1.18,
+              "y": -44.17
+            }
+          },
+          "runtime": {
+            "targetObjectId": "part:0"
+          },
+          "actionIds": [
+            "notes"
+          ]
+        },
+        {
+          "id": "part:3",
+          "assetId": "furniture:1-modern-office-singles-48x48:modern-office-small-tan-platform",
+          "position": {
+            "x": 0,
+            "y": 1
+          },
+          "size": {
+            "width": 1,
+            "height": 1
+          },
+          "blocksMovement": false,
+          "render": {
+            "depth": 18.01,
+            "sourceCrop": {
+              "height": 24,
+              "width": 48,
+              "x": 0,
+              "y": 120
+            },
+            "sizePx": {
+              "width": 96,
+              "height": 144
+            },
+            "offsetPx": {
+              "x": 0,
+              "y": -120
+            }
+          },
+          "runtime": {
+            "role": "surface-trim",
+            "targetObjectId": "part:0"
+          },
+          "actionIds": []
+        }
+      ]
+    },
+    {
+      "id": "waiting-sofa-and-flower-table",
+      "label": "Waiting sofa and flower table",
+      "group": "Welcome",
+      "purpose": "Wait or read beside reception",
+      "width": 3,
+      "height": 1,
+      "parts": [
+        {
+          "id": "part:0",
+          "assetId": "decor:reading-sofa",
+          "position": {
+            "x": 1,
+            "y": 0
+          },
+          "size": {
+            "width": 2,
+            "height": 1
+          },
+          "blocksMovement": true,
+          "render": {
+            "sizePx": {
+              "width": 96,
+              "height": 72
+            },
+            "offsetPx": {
+              "x": 0,
+              "y": -24
+            },
+            "depth": 18
+          },
+          "runtime": {
+            "role": "sofa"
+          },
+          "actionIds": [
+            "relax"
+          ]
+        },
+        {
+          "id": "part:1",
+          "assetId": "furniture:1-modern-office-singles-48x48:modern-office-small-tan-desk-front",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "size": {
+            "width": 1,
+            "height": 1
+          },
+          "blocksMovement": true,
+          "render": {
+            "depth": 18,
+            "offsetPx": {
+              "x": 0,
+              "y": -96
+            },
+            "sizePx": {
+              "width": 96,
+              "height": 144
+            },
+            "sourceCrop": {
+              "height": 48,
+              "width": 48,
+              "x": 0,
+              "y": 96
+            }
+          },
+          "runtime": {
+            "role": "reading-table"
+          },
+          "actionIds": [
+            "read"
+          ]
+        },
+        {
+          "id": "part:2",
+          "assetId": "decor:daisies",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "size": {
+            "width": 1,
+            "height": 1
+          },
+          "blocksMovement": false,
+          "render": {
+            "depth": 27,
+            "sizePx": {
+              "width": 28.08,
+              "height": 32.76
+            },
+            "offsetPx": {
+              "x": 10,
+              "y": -11
+            }
+          },
+          "runtime": {
+            "targetObjectId": "part:1"
+          },
+          "actionIds": []
+        },
+        {
+          "id": "part:3",
+          "assetId": "furniture:1-modern-office-singles-48x48:modern-office-small-tan-platform",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "size": {
+            "width": 1,
+            "height": 1
+          },
+          "blocksMovement": false,
+          "render": {
+            "depth": 18.01,
+            "sourceCrop": {
+              "height": 24,
+              "width": 48,
+              "x": 0,
+              "y": 120
+            },
+            "sizePx": {
+              "width": 96,
+              "height": 144
+            },
+            "offsetPx": {
+              "x": 0,
+              "y": -120
+            }
+          },
+          "runtime": {
+            "role": "surface-trim",
+            "targetObjectId": "part:1"
+          },
+          "actionIds": []
+        }
+      ]
+    },
+    {
+      "id": "maple-task-desk",
+      "label": "Maple task desk",
+      "group": "Workstations",
+      "purpose": "Focus at a lamp-lit monitor",
+      "width": 2,
+      "height": 3,
+      "parts": [
+        {
+          "id": "part:0",
+          "assetId": "furniture:1-modern-office-singles-48x48:modern-office-wide-beige-desk-front",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "size": {
+            "width": 2,
+            "height": 2
+          },
+          "blocksMovement": true,
+          "render": {
+            "depth": 18,
+            "offsetPx": {
+              "x": 0,
+              "y": -48
+            },
+            "sizePx": {
+              "width": 96,
+              "height": 144
+            },
+            "sourceCrop": {
+              "height": 57,
+              "width": 96,
+              "x": 0,
+              "y": 48
+            }
+          },
+          "runtime": {
+            "role": "workstation"
+          },
+          "actionIds": [
+            "work"
+          ]
+        },
+        {
+          "id": "part:1",
+          "assetId": "furniture:1-modern-office-singles-48x48:blue-screen-monitor-front",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "size": {
+            "width": 1,
+            "height": 1
+          },
+          "blocksMovement": false,
+          "render": {
+            "depth": 25,
+            "sizePx": {
+              "width": 80,
+              "height": 120
+            },
+            "offsetPx": {
+              "x": 28,
+              "y": -95
+            },
+            "sourceCrop": {
+              "height": 42,
+              "width": 48,
+              "x": 0,
+              "y": 102
+            }
+          },
+          "runtime": {
+            "targetObjectId": "part:0"
+          },
+          "actionIds": []
+        },
+        {
+          "id": "part:2",
+          "assetId": "furniture:1-modern-office-singles-48x48:low-keyboard-dark",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "size": {
+            "width": 1,
+            "height": 1
+          },
+          "blocksMovement": false,
+          "render": {
+            "depth": 26,
+            "offsetPx": {
+              "x": 32,
+              "y": -55
+            },
+            "sizePx": {
+              "width": 64,
+              "height": 96
+            },
+            "sourceCrop": {
+              "height": 15,
+              "width": 48,
+              "x": 0,
+              "y": 123
+            }
+          },
+          "runtime": {
+            "targetObjectId": "part:0"
+          },
+          "actionIds": []
+        },
+        {
+          "id": "part:3",
+          "assetId": "decor:chair-rear",
+          "seatFacing": "up",
+          "position": {
+            "x": 0,
+            "y": 2
+          },
+          "size": {
+            "width": 1,
+            "height": 1
+          },
+          "blocksMovement": false,
+          "render": {
+            "depth": 24,
+            "sizePx": {
+              "width": 48,
+              "height": 60
+            },
+            "offsetPx": {
+              "x": 24,
+              "y": -36
+            }
+          },
+          "runtime": {
+            "role": "workstation-seat",
+            "targetObjectId": "part:0"
+          },
+          "actionIds": []
+        },
+        {
+          "id": "part:4",
+          "assetId": "furniture:1-modern-office-singles-48x48:anglepoise-desk-lamp-left-dark",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "size": {
+            "width": 1,
+            "height": 1
+          },
+          "blocksMovement": false,
+          "render": {
+            "depth": 27,
+            "sizePx": {
+              "width": 41.28,
+              "height": 61.92
+            },
+            "sourceCrop": {
+              "height": 51,
+              "width": 45,
+              "x": 0,
+              "y": 51
+            },
+            "offsetPx": {
+              "x": 5,
+              "y": -20.93
+            }
+          },
+          "runtime": {
+            "targetObjectId": "part:0"
+          },
+          "actionIds": []
+        },
+        {
+          "id": "part:5",
+          "assetId": "furniture:1-modern-office-singles-48x48:modern-office-wide-beige-platform-with-drawer",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "size": {
+            "width": 1,
+            "height": 1
+          },
+          "blocksMovement": false,
+          "render": {
+            "sourceCrop": {
+              "x": 48,
+              "y": 48,
+              "width": 48,
+              "height": 57
+            },
+            "sizePx": {
+              "width": 96,
+              "height": 144
+            },
+            "offsetPx": {
+              "x": 0,
+              "y": -48
+            },
+            "depth": 18.01
+          },
+          "runtime": {
+            "role": "surface-trim",
+            "targetObjectId": "part:0"
+          },
+          "actionIds": []
+        }
+      ]
+    },
+    {
+      "id": "maple-terminal-desk",
+      "label": "Maple terminal desk",
+      "group": "Workstations",
+      "purpose": "Work through paper notes",
+      "width": 2,
+      "height": 3,
+      "parts": [
+        {
+          "id": "part:0",
+          "assetId": "furniture:1-modern-office-singles-48x48:modern-office-wide-beige-desk-front",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "size": {
+            "width": 2,
+            "height": 2
+          },
+          "blocksMovement": true,
+          "render": {
+            "depth": 18,
+            "offsetPx": {
+              "x": 0,
+              "y": -48
+            },
+            "sizePx": {
+              "width": 96,
+              "height": 144
+            },
+            "sourceCrop": {
+              "height": 57,
+              "width": 96,
+              "x": 0,
+              "y": 48
+            }
+          },
+          "runtime": {
+            "role": "workstation"
+          },
+          "actionIds": [
+            "work"
+          ]
+        },
+        {
+          "id": "part:1",
+          "assetId": "furniture:1-modern-office-singles-48x48:tower-terminal-front",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "size": {
+            "width": 1,
+            "height": 1
+          },
+          "blocksMovement": false,
+          "render": {
+            "depth": 25,
+            "sizePx": {
+              "width": 84,
+              "height": 126
+            },
+            "offsetPx": {
+              "x": 25.75,
+              "y": -68
+            },
+            "sourceCrop": {
+              "height": 48,
+              "width": 39,
+              "x": 6,
+              "y": 72
+            }
+          },
+          "runtime": {
+            "targetObjectId": "part:0"
+          },
+          "actionIds": [
+            "bench"
+          ]
+        },
+        {
+          "id": "part:2",
+          "assetId": "decor:chair-rear",
+          "seatFacing": "up",
+          "position": {
+            "x": 0,
+            "y": 2
+          },
+          "size": {
+            "width": 1,
+            "height": 1
+          },
+          "blocksMovement": false,
+          "render": {
+            "depth": 24,
+            "sizePx": {
+              "width": 48,
+              "height": 60
+            },
+            "offsetPx": {
+              "x": 24,
+              "y": -36
+            }
+          },
+          "runtime": {
+            "role": "workstation-seat",
+            "targetObjectId": "part:0"
+          },
+          "actionIds": []
+        },
+        {
+          "id": "part:3",
+          "assetId": "furniture:1-modern-office-singles-48x48:anglepoise-desk-lamp-right-light",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "size": {
+            "width": 1,
+            "height": 1
+          },
+          "blocksMovement": false,
+          "render": {
+            "depth": 27,
+            "sizePx": {
+              "width": 41.28,
+              "height": 61.92
+            },
+            "sourceCrop": {
+              "height": 51,
+              "width": 45,
+              "x": 0,
+              "y": 51
+            },
+            "offsetPx": {
+              "x": 72,
+              "y": -20.93
+            }
+          },
+          "runtime": {
+            "targetObjectId": "part:0"
+          },
+          "actionIds": []
+        },
+        {
+          "id": "part:4",
+          "assetId": "furniture:1-modern-office-singles-48x48:paper-stack-angled",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "size": {
+            "width": 1,
+            "height": 1
+          },
+          "blocksMovement": false,
+          "render": {
+            "depth": 27,
+            "sizePx": {
+              "width": 35.52,
+              "height": 53.28
+            },
+            "sourceCrop": {
+              "height": 45,
+              "width": 48,
+              "x": 0,
+              "y": 99
+            },
+            "offsetPx": {
+              "x": 6,
+              "y": -20.63
+            }
+          },
+          "runtime": {
+            "targetObjectId": "part:0"
+          },
+          "actionIds": [
+            "notes"
+          ]
+        },
+        {
+          "id": "part:5",
+          "assetId": "furniture:1-modern-office-singles-48x48:modern-office-wide-beige-platform-with-drawer",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "size": {
+            "width": 1,
+            "height": 1
+          },
+          "blocksMovement": false,
+          "render": {
+            "sourceCrop": {
+              "x": 48,
+              "y": 48,
+              "width": 48,
+              "height": 57
+            },
+            "sizePx": {
+              "width": 96,
+              "height": 144
+            },
+            "offsetPx": {
+              "x": 0,
+              "y": -48
+            },
+            "depth": 18.01
+          },
+          "runtime": {
+            "role": "surface-trim",
+            "targetObjectId": "part:0"
+          },
+          "actionIds": []
+        }
+      ]
+    },
+    {
+      "id": "maple-writing-desk",
+      "label": "Maple writing desk",
+      "group": "Workstations",
+      "purpose": "Alternate screen and paper work",
+      "width": 2,
+      "height": 3,
+      "parts": [
+        {
+          "id": "part:0",
+          "assetId": "furniture:1-modern-office-singles-48x48:modern-office-wide-beige-desk-front",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "size": {
+            "width": 2,
+            "height": 2
+          },
+          "blocksMovement": true,
+          "render": {
+            "depth": 18,
+            "offsetPx": {
+              "x": 0,
+              "y": -48
+            },
+            "sizePx": {
+              "width": 96,
+              "height": 144
+            },
+            "sourceCrop": {
+              "height": 57,
+              "width": 96,
+              "x": 0,
+              "y": 48
+            }
+          },
+          "runtime": {
+            "role": "workstation"
+          },
+          "actionIds": [
+            "work"
+          ]
+        },
+        {
+          "id": "part:1",
+          "assetId": "furniture:1-modern-office-singles-48x48:blue-screen-monitor-on-stand",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "size": {
+            "width": 1,
+            "height": 1
+          },
+          "blocksMovement": false,
+          "render": {
+            "depth": 25,
+            "sizePx": {
+              "width": 80,
+              "height": 120
+            },
+            "offsetPx": {
+              "x": 28,
+              "y": -95
+            },
+            "sourceCrop": {
+              "height": 42,
+              "width": 48,
+              "x": 0,
+              "y": 102
+            }
+          },
+          "runtime": {
+            "targetObjectId": "part:0"
+          },
+          "actionIds": []
+        },
+        {
+          "id": "part:2",
+          "assetId": "furniture:1-modern-office-singles-48x48:low-keyboard-light",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "size": {
+            "width": 1,
+            "height": 1
+          },
+          "blocksMovement": false,
+          "render": {
+            "depth": 26,
+            "offsetPx": {
+              "x": 32,
+              "y": -43
+            },
+            "sizePx": {
+              "width": 64,
+              "height": 96
+            },
+            "sourceCrop": {
+              "height": 15,
+              "width": 48,
+              "x": 0,
+              "y": 105
+            }
+          },
+          "runtime": {
+            "targetObjectId": "part:0"
+          },
+          "actionIds": []
+        },
+        {
+          "id": "part:3",
+          "assetId": "decor:chair-rear",
+          "seatFacing": "up",
+          "position": {
+            "x": 0,
+            "y": 2
+          },
+          "size": {
+            "width": 1,
+            "height": 1
+          },
+          "blocksMovement": false,
+          "render": {
+            "depth": 24,
+            "sizePx": {
+              "width": 48,
+              "height": 60
+            },
+            "offsetPx": {
+              "x": 24,
+              "y": -36
+            }
+          },
+          "runtime": {
+            "role": "workstation-seat",
+            "targetObjectId": "part:0"
+          },
+          "actionIds": []
+        },
+        {
+          "id": "part:4",
+          "assetId": "furniture:1-modern-office-singles-48x48:single-paper-sheet-angled",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "size": {
+            "width": 1,
+            "height": 1
+          },
+          "blocksMovement": false,
+          "render": {
+            "depth": 27,
+            "sizePx": {
+              "width": 33.6,
+              "height": 50.4
+            },
+            "sourceCrop": {
+              "height": 36,
+              "width": 36,
+              "x": 12,
+              "y": 108
+            },
+            "offsetPx": {
+              "x": 1.8,
+              "y": -21.8
+            }
+          },
+          "runtime": {
+            "targetObjectId": "part:0"
+          },
+          "actionIds": [
+            "notes"
+          ]
+        },
+        {
+          "id": "part:5",
+          "assetId": "furniture:1-modern-office-singles-48x48:modern-office-wide-beige-platform-with-drawer",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "size": {
+            "width": 1,
+            "height": 1
+          },
+          "blocksMovement": false,
+          "render": {
+            "sourceCrop": {
+              "x": 48,
+              "y": 48,
+              "width": 48,
+              "height": 57
+            },
+            "sizePx": {
+              "width": 96,
+              "height": 144
+            },
+            "offsetPx": {
+              "x": 0,
+              "y": -48
+            },
+            "depth": 18.01
+          },
+          "runtime": {
+            "role": "surface-trim",
+            "targetObjectId": "part:0"
+          },
+          "actionIds": []
+        },
+        {
+          "id": "part:6",
+          "assetId": "decor:daisies",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "size": {
+            "width": 1,
+            "height": 1
+          },
+          "blocksMovement": false,
+          "render": {
+            "depth": 26,
+            "sizePx": {
+              "width": 20.88,
+              "height": 24.36
+            },
+            "offsetPx": {
+              "x": 70,
+              "y": -4
+            }
+          },
+          "runtime": {
+            "targetObjectId": "part:0"
+          },
+          "actionIds": []
+        }
+      ]
+    },
+    {
+      "id": "white-desk-with-flowers",
+      "label": "White desk with flowers",
+      "group": "Workstations",
+      "purpose": "Work at a shared desk",
+      "width": 2,
+      "height": 3,
+      "parts": [
+        {
+          "id": "part:0",
+          "assetId": "furniture:1-modern-office-singles-48x48:modern-office-wide-white-desk-front",
+          "position": {
+            "x": 0,
+            "y": 1
+          },
+          "size": {
+            "width": 2,
+            "height": 2
+          },
+          "blocksMovement": true,
+          "render": {
+            "depth": 18,
+            "sizePx": {
+              "width": 96,
+              "height": 144
+            },
+            "sourceCrop": {
+              "height": 57,
+              "width": 96,
+              "x": 0,
+              "y": 48
+            },
+            "offsetPx": {
+              "x": 0,
+              "y": -48
+            }
+          },
+          "runtime": {
+            "role": "workstation"
+          },
+          "actionIds": [
+            "work"
+          ]
+        },
+        {
+          "id": "part:1",
+          "assetId": "decor:monitor-rear",
+          "position": {
+            "x": 0,
+            "y": 1
+          },
+          "size": {
+            "width": 1,
+            "height": 1
+          },
+          "blocksMovement": false,
+          "render": {
+            "depth": 25,
+            "sizePx": {
+              "width": 40,
+              "height": 22.5
+            },
+            "offsetPx": {
+              "x": 28,
+              "y": 15
+            }
+          },
+          "runtime": {
+            "targetObjectId": "part:0"
+          },
+          "actionIds": []
+        },
+        {
+          "id": "part:2",
+          "assetId": "furniture:1-modern-office-singles-48x48:low-keyboard-dark",
+          "position": {
+            "x": 0,
+            "y": 1
+          },
+          "size": {
+            "width": 1,
+            "height": 1
+          },
+          "blocksMovement": false,
+          "render": {
+            "depth": 26,
+            "offsetPx": {
+              "x": 32,
+              "y": -79
+            },
+            "sizePx": {
+              "width": 64,
+              "height": 96
+            },
+            "sourceCrop": {
+              "height": 15,
+              "width": 48,
+              "x": 0,
+              "y": 123
+            }
+          },
+          "runtime": {
+            "targetObjectId": "part:0"
+          },
+          "actionIds": []
+        },
+        {
+          "id": "part:3",
+          "assetId": "furniture:1-modern-office-singles-48x48:modern-office-dark-gray-office-chair-front",
+          "seatFacing": "down",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "size": {
+            "width": 1,
+            "height": 1
+          },
+          "blocksMovement": false,
+          "render": {
+            "depth": 17,
+            "sizePx": {
+              "width": 96,
+              "height": 144
+            },
+            "sourceCrop": {
+              "height": 69,
+              "width": 48,
+              "x": 0,
+              "y": 69
+            },
+            "offsetPx": {
+              "x": 24,
+              "y": -75
+            },
+            "seatInsetPx": 15
+          },
+          "runtime": {
+            "role": "workstation-seat",
+            "targetObjectId": "part:0"
+          },
+          "actionIds": []
+        },
+        {
+          "id": "part:4",
+          "assetId": "furniture:1-modern-office-singles-48x48:modern-office-wide-white-platform-front",
+          "position": {
+            "x": 0,
+            "y": 1
+          },
+          "size": {
+            "width": 1,
+            "height": 1
+          },
+          "blocksMovement": false,
+          "render": {
+            "sourceCrop": {
+              "x": 48,
+              "y": 48,
+              "width": 48,
+              "height": 57
+            },
+            "sizePx": {
+              "width": 96,
+              "height": 144
+            },
+            "offsetPx": {
+              "x": 0,
+              "y": -48
+            },
+            "depth": 18.01
+          },
+          "runtime": {
+            "role": "surface-trim",
+            "targetObjectId": "part:0"
+          },
+          "actionIds": []
+        },
+        {
+          "id": "part:5",
+          "assetId": "decor:daisies",
+          "position": {
+            "x": 0,
+            "y": 1
+          },
+          "size": {
+            "width": 1,
+            "height": 1
+          },
+          "blocksMovement": false,
+          "render": {
+            "depth": 26,
+            "sizePx": {
+              "width": 21.6,
+              "height": 25.2
+            },
+            "offsetPx": {
+              "x": 69,
+              "y": 2
+            }
+          },
+          "runtime": {
+            "targetObjectId": "part:0"
+          },
+          "actionIds": []
+        }
+      ]
+    },
+    {
+      "id": "white-dual-screen-desk",
+      "label": "White dual-screen desk",
+      "group": "Workstations",
+      "purpose": "Compare two views",
+      "width": 2,
+      "height": 3,
+      "parts": [
+        {
+          "id": "part:0",
+          "assetId": "furniture:1-modern-office-singles-48x48:modern-office-wide-white-desk-front",
+          "position": {
+            "x": 0,
+            "y": 1
+          },
+          "size": {
+            "width": 2,
+            "height": 2
+          },
+          "blocksMovement": true,
+          "render": {
+            "depth": 18,
+            "sizePx": {
+              "width": 96,
+              "height": 144
+            },
+            "sourceCrop": {
+              "height": 57,
+              "width": 96,
+              "x": 0,
+              "y": 48
+            },
+            "offsetPx": {
+              "x": 0,
+              "y": -48
+            }
+          },
+          "runtime": {
+            "role": "workstation"
+          },
+          "actionIds": [
+            "work"
+          ]
+        },
+        {
+          "id": "part:1",
+          "assetId": "decor:dual-monitor-rear",
+          "position": {
+            "x": 0,
+            "y": 1
+          },
+          "size": {
+            "width": 2,
+            "height": 1
+          },
+          "blocksMovement": false,
+          "render": {
+            "depth": 25,
+            "sizePx": {
+              "width": 75.6,
+              "height": 32.4
+            },
+            "offsetPx": {
+              "x": 10,
+              "y": 4
+            }
+          },
+          "runtime": {
+            "targetObjectId": "part:0"
+          },
+          "actionIds": []
+        },
+        {
+          "id": "part:2",
+          "assetId": "furniture:1-modern-office-singles-48x48:modern-office-dark-gray-office-chair-front",
+          "seatFacing": "down",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "size": {
+            "width": 1,
+            "height": 1
+          },
+          "blocksMovement": false,
+          "render": {
+            "depth": 17,
+            "sizePx": {
+              "width": 96,
+              "height": 144
+            },
+            "sourceCrop": {
+              "height": 69,
+              "width": 48,
+              "x": 0,
+              "y": 69
+            },
+            "offsetPx": {
+              "x": 24,
+              "y": -75
+            },
+            "seatInsetPx": 15
+          },
+          "runtime": {
+            "role": "workstation-seat",
+            "targetObjectId": "part:0"
+          },
+          "actionIds": []
+        },
+        {
+          "id": "part:3",
+          "assetId": "furniture:1-modern-office-singles-48x48:modern-office-wide-white-platform-front",
+          "position": {
+            "x": 0,
+            "y": 1
+          },
+          "size": {
+            "width": 1,
+            "height": 1
+          },
+          "blocksMovement": false,
+          "render": {
+            "sourceCrop": {
+              "x": 48,
+              "y": 48,
+              "width": 48,
+              "height": 57
+            },
+            "sizePx": {
+              "width": 96,
+              "height": 144
+            },
+            "offsetPx": {
+              "x": 0,
+              "y": -48
+            },
+            "depth": 18.01
+          },
+          "runtime": {
+            "role": "surface-trim",
+            "targetObjectId": "part:0"
+          },
+          "actionIds": []
+        }
+      ]
+    },
+    {
+      "id": "white-laptop-and-task-lamp",
+      "label": "White laptop and task lamp",
+      "group": "Workstations",
+      "purpose": "Read and draft documents",
+      "width": 2,
+      "height": 3,
+      "parts": [
+        {
+          "id": "part:0",
+          "assetId": "furniture:1-modern-office-singles-48x48:modern-office-wide-white-desk-front",
+          "position": {
+            "x": 0,
+            "y": 1
+          },
+          "size": {
+            "width": 2,
+            "height": 2
+          },
+          "blocksMovement": true,
+          "render": {
+            "depth": 18,
+            "sizePx": {
+              "width": 96,
+              "height": 144
+            },
+            "sourceCrop": {
+              "height": 57,
+              "width": 96,
+              "x": 0,
+              "y": 48
+            },
+            "offsetPx": {
+              "x": 0,
+              "y": -48
+            }
+          },
+          "runtime": {
+            "role": "workstation"
+          },
+          "actionIds": [
+            "work"
+          ]
+        },
+        {
+          "id": "part:1",
+          "assetId": "decor:laptop-rear",
+          "position": {
+            "x": 0,
+            "y": 1
+          },
+          "size": {
+            "width": 1,
+            "height": 1
+          },
+          "blocksMovement": false,
+          "render": {
+            "depth": 25,
+            "sizePx": {
+              "width": 37.8,
+              "height": 32.4
+            },
+            "offsetPx": {
+              "x": 29,
+              "y": 4
+            }
+          },
+          "runtime": {
+            "targetObjectId": "part:0"
+          },
+          "actionIds": []
+        },
+        {
+          "id": "part:2",
+          "assetId": "furniture:1-modern-office-singles-48x48:modern-office-dark-gray-office-chair-front",
+          "seatFacing": "down",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "size": {
+            "width": 1,
+            "height": 1
+          },
+          "blocksMovement": false,
+          "render": {
+            "depth": 17,
+            "sizePx": {
+              "width": 96,
+              "height": 144
+            },
+            "sourceCrop": {
+              "height": 69,
+              "width": 48,
+              "x": 0,
+              "y": 69
+            },
+            "offsetPx": {
+              "x": 24,
+              "y": -75
+            },
+            "seatInsetPx": 15
+          },
+          "runtime": {
+            "role": "workstation-seat",
+            "targetObjectId": "part:0"
+          },
+          "actionIds": []
+        },
+        {
+          "id": "part:3",
+          "assetId": "furniture:1-modern-office-singles-48x48:anglepoise-desk-lamp-right-gray",
+          "position": {
+            "x": 0,
+            "y": 1
+          },
+          "size": {
+            "width": 1,
+            "height": 1
+          },
+          "blocksMovement": false,
+          "render": {
+            "depth": 27,
+            "sizePx": {
+              "width": 41.28,
+              "height": 61.92
+            },
+            "sourceCrop": {
+              "height": 51,
+              "width": 45,
+              "x": 3,
+              "y": 51
+            },
+            "offsetPx": {
+              "x": 70.71,
+              "y": -20.93
+            }
+          },
+          "runtime": {
+            "targetObjectId": "part:0"
+          },
+          "actionIds": []
+        },
+        {
+          "id": "part:4",
+          "assetId": "furniture:1-modern-office-singles-48x48:paper-stack-angled",
+          "position": {
+            "x": 0,
+            "y": 1
+          },
+          "size": {
+            "width": 1,
+            "height": 1
+          },
+          "blocksMovement": false,
+          "render": {
+            "depth": 27,
+            "sizePx": {
+              "width": 35.52,
+              "height": 53.28
+            },
+            "sourceCrop": {
+              "height": 45,
+              "width": 48,
+              "x": 0,
+              "y": 99
+            },
+            "offsetPx": {
+              "x": 5,
+              "y": -19.63
+            }
+          },
+          "runtime": {
+            "targetObjectId": "part:0"
+          },
+          "actionIds": [
+            "notes"
+          ]
+        },
+        {
+          "id": "part:5",
+          "assetId": "furniture:1-modern-office-singles-48x48:modern-office-wide-white-platform-front",
+          "position": {
+            "x": 0,
+            "y": 1
+          },
+          "size": {
+            "width": 1,
+            "height": 1
+          },
+          "blocksMovement": false,
+          "render": {
+            "sourceCrop": {
+              "x": 48,
+              "y": 48,
+              "width": 48,
+              "height": 57
+            },
+            "sizePx": {
+              "width": 96,
+              "height": 144
+            },
+            "offsetPx": {
+              "x": 0,
+              "y": -48
+            },
+            "depth": 18.01
+          },
+          "runtime": {
+            "role": "surface-trim",
+            "targetObjectId": "part:0"
+          },
+          "actionIds": []
+        }
+      ]
+    },
+    {
+      "id": "executive-writing-desk",
+      "label": "Executive writing desk",
+      "group": "Workstations",
+      "purpose": "Review documents at a desktop",
+      "width": 2,
+      "height": 3,
+      "parts": [
+        {
+          "id": "part:0",
+          "assetId": "furniture:1-modern-office-singles-48x48:modern-office-wide-white-desk-front",
+          "position": {
+            "x": 0,
+            "y": 1
+          },
+          "size": {
+            "width": 2,
+            "height": 2
+          },
+          "blocksMovement": true,
+          "render": {
+            "depth": 18,
+            "offsetPx": {
+              "x": 0,
+              "y": -48
+            },
+            "sizePx": {
+              "width": 96,
+              "height": 144
+            },
+            "sourceCrop": {
+              "height": 57,
+              "width": 96,
+              "x": 0,
+              "y": 48
+            }
+          },
+          "runtime": {
+            "role": "workstation"
+          },
+          "actionIds": [
+            "work"
+          ]
+        },
+        {
+          "id": "part:1",
+          "assetId": "decor:monitor-rear",
+          "position": {
+            "x": 0,
+            "y": 1
+          },
+          "size": {
+            "width": 1,
+            "height": 1
+          },
+          "blocksMovement": false,
+          "render": {
+            "depth": 25,
+            "sizePx": {
+              "width": 40,
+              "height": 22.5
+            },
+            "offsetPx": {
+              "x": 28,
+              "y": 15
+            }
+          },
+          "runtime": {
+            "targetObjectId": "part:0"
+          },
+          "actionIds": []
+        },
+        {
+          "id": "part:2",
+          "assetId": "furniture:1-modern-office-singles-48x48:modern-office-dark-gray-office-chair-front",
+          "seatFacing": "down",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "size": {
+            "width": 1,
+            "height": 1
+          },
+          "blocksMovement": false,
+          "render": {
+            "depth": 17,
+            "offsetPx": {
+              "x": 24,
+              "y": -75
+            },
+            "sizePx": {
+              "width": 96,
+              "height": 144
+            },
+            "sourceCrop": {
+              "height": 69,
+              "width": 48,
+              "x": 0,
+              "y": 69
+            },
+            "seatInsetPx": 15
+          },
+          "runtime": {
+            "role": "workstation-seat",
+            "targetObjectId": "part:0"
+          },
+          "actionIds": []
+        },
+        {
+          "id": "part:3",
+          "assetId": "furniture:1-modern-office-singles-48x48:low-keyboard-dark",
+          "position": {
+            "x": 0,
+            "y": 1
+          },
+          "size": {
+            "width": 1,
+            "height": 1
+          },
+          "blocksMovement": false,
+          "render": {
+            "depth": 27,
+            "sizePx": {
+              "width": 64,
+              "height": 96
+            },
+            "sourceCrop": {
+              "height": 15,
+              "width": 48,
+              "x": 0,
+              "y": 123
+            },
+            "offsetPx": {
+              "x": 32,
+              "y": -79
+            }
+          },
+          "runtime": {
+            "targetObjectId": "part:0"
+          },
+          "actionIds": []
+        },
+        {
+          "id": "part:4",
+          "assetId": "furniture:1-modern-office-singles-48x48:anglepoise-desk-lamp-right-light",
+          "position": {
+            "x": 0,
+            "y": 1
+          },
+          "size": {
+            "width": 1,
+            "height": 1
+          },
+          "blocksMovement": false,
+          "render": {
+            "depth": 27,
+            "sizePx": {
+              "width": 41.28,
+              "height": 61.92
+            },
+            "sourceCrop": {
+              "height": 51,
+              "width": 45,
+              "x": 0,
+              "y": 51
+            },
+            "offsetPx": {
+              "x": 72,
+              "y": -20.93
+            }
+          },
+          "runtime": {
+            "targetObjectId": "part:0"
+          },
+          "actionIds": []
+        },
+        {
+          "id": "part:5",
+          "assetId": "furniture:1-modern-office-singles-48x48:paper-stack-angled",
+          "position": {
+            "x": 0,
+            "y": 1
+          },
+          "size": {
+            "width": 1,
+            "height": 1
+          },
+          "blocksMovement": false,
+          "render": {
+            "depth": 27,
+            "sizePx": {
+              "width": 34.56,
+              "height": 51.84
+            },
+            "sourceCrop": {
+              "height": 45,
+              "width": 48,
+              "x": 0,
+              "y": 99
+            },
+            "offsetPx": {
+              "x": 5,
+              "y": -17.64
+            }
+          },
+          "runtime": {
+            "targetObjectId": "part:0"
+          },
+          "actionIds": [
+            "notes"
+          ]
+        },
+        {
+          "id": "part:6",
+          "assetId": "furniture:1-modern-office-singles-48x48:modern-office-wide-white-platform-front",
+          "position": {
+            "x": 0,
+            "y": 1
+          },
+          "size": {
+            "width": 1,
+            "height": 1
+          },
+          "blocksMovement": false,
+          "render": {
+            "sourceCrop": {
+              "x": 48,
+              "y": 48,
+              "width": 48,
+              "height": 57
+            },
+            "sizePx": {
+              "width": 96,
+              "height": 144
+            },
+            "offsetPx": {
+              "x": 0,
+              "y": -48
+            },
+            "depth": 18.01
+          },
+          "runtime": {
+            "role": "surface-trim",
+            "targetObjectId": "part:0"
+          },
+          "actionIds": []
+        }
+      ]
+    },
+    {
+      "id": "executive-phone-desk",
+      "label": "Executive phone desk",
+      "group": "Workstations",
+      "purpose": "Take calls at a terminal",
+      "width": 2,
+      "height": 3,
+      "parts": [
+        {
+          "id": "part:0",
+          "assetId": "furniture:1-modern-office-singles-48x48:modern-office-wide-white-desk-front",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "size": {
+            "width": 2,
+            "height": 2
+          },
+          "blocksMovement": true,
+          "render": {
+            "depth": 18,
+            "offsetPx": {
+              "x": 0,
+              "y": -48
+            },
+            "sizePx": {
+              "width": 96,
+              "height": 144
+            },
+            "sourceCrop": {
+              "height": 57,
+              "width": 96,
+              "x": 0,
+              "y": 48
+            }
+          },
+          "runtime": {
+            "role": "workstation"
+          },
+          "actionIds": [
+            "work"
+          ]
+        },
+        {
+          "id": "part:1",
+          "assetId": "furniture:1-modern-office-singles-48x48:tower-terminal-front",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "size": {
+            "width": 1,
+            "height": 1
+          },
+          "blocksMovement": false,
+          "render": {
+            "depth": 25,
+            "sizePx": {
+              "width": 84,
+              "height": 126
+            },
+            "offsetPx": {
+              "x": 25.75,
+              "y": -68
+            },
+            "sourceCrop": {
+              "height": 48,
+              "width": 39,
+              "x": 6,
+              "y": 72
+            }
+          },
+          "runtime": {
+            "targetObjectId": "part:0"
+          },
+          "actionIds": [
+            "bench"
+          ]
+        },
+        {
+          "id": "part:2",
+          "assetId": "decor:chair-rear",
+          "seatFacing": "up",
+          "position": {
+            "x": 0,
+            "y": 2
+          },
+          "size": {
+            "width": 1,
+            "height": 1
+          },
+          "blocksMovement": false,
+          "render": {
+            "depth": 24,
+            "sizePx": {
+              "width": 48,
+              "height": 60
+            },
+            "offsetPx": {
+              "x": 24,
+              "y": -36
+            }
+          },
+          "runtime": {
+            "role": "workstation-seat",
+            "targetObjectId": "part:0"
+          },
+          "actionIds": []
+        },
+        {
+          "id": "part:3",
+          "assetId": "furniture:1-modern-office-singles-48x48:anglepoise-desk-lamp-left-light",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "size": {
+            "width": 1,
+            "height": 1
+          },
+          "blocksMovement": false,
+          "render": {
+            "depth": 27,
+            "sizePx": {
+              "width": 41.28,
+              "height": 61.92
+            },
+            "sourceCrop": {
+              "height": 51,
+              "width": 45,
+              "x": 0,
+              "y": 51
+            },
+            "offsetPx": {
+              "x": 5,
+              "y": -20.93
+            }
+          },
+          "runtime": {
+            "targetObjectId": "part:0"
+          },
+          "actionIds": []
+        },
+        {
+          "id": "part:4",
+          "assetId": "furniture:1-modern-office-singles-48x48:modern-office-wide-white-platform-front",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "size": {
+            "width": 1,
+            "height": 1
+          },
+          "blocksMovement": false,
+          "render": {
+            "sourceCrop": {
+              "x": 48,
+              "y": 48,
+              "width": 48,
+              "height": 57
+            },
+            "sizePx": {
+              "width": 96,
+              "height": 144
+            },
+            "offsetPx": {
+              "x": 0,
+              "y": -48
+            },
+            "depth": 18.01
+          },
+          "runtime": {
+            "role": "surface-trim",
+            "targetObjectId": "part:0"
+          },
+          "actionIds": []
+        },
+        {
+          "id": "part:5",
+          "assetId": "furniture:1-modern-office-singles-48x48:modern-office-desk-phone-handset",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "size": {
+            "width": 1,
+            "height": 1
+          },
+          "blocksMovement": false,
+          "render": {
+            "depth": 26,
+            "sourceCrop": {
+              "height": 15,
+              "width": 48,
+              "x": 0,
+              "y": 123
+            },
+            "sizePx": {
+              "width": 44.16,
+              "height": 66.24
+            },
+            "offsetPx": {
+              "x": 70,
+              "y": -35.58
+            }
+          },
+          "runtime": {
+            "targetObjectId": "part:0"
+          },
+          "actionIds": [
+            "call"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "oak-task-desk",
+      "label": "Oak task desk",
+      "group": "Workstations",
+      "purpose": "Prepare a presentation",
+      "width": 2,
+      "height": 3,
+      "parts": [
+        {
+          "id": "part:0",
+          "assetId": "furniture:1-modern-office-singles-48x48:modern-office-wide-tan-desk-front",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "size": {
+            "width": 2,
+            "height": 2
+          },
+          "blocksMovement": true,
+          "render": {
+            "depth": 18,
+            "sizePx": {
+              "width": 96,
+              "height": 144
+            },
+            "sourceCrop": {
+              "height": 57,
+              "width": 96,
+              "x": 0,
+              "y": 48
+            },
+            "offsetPx": {
+              "x": 0,
+              "y": -48
+            }
+          },
+          "runtime": {
+            "role": "workstation"
+          },
+          "actionIds": [
+            "work"
+          ]
+        },
+        {
+          "id": "part:1",
+          "assetId": "furniture:1-modern-office-singles-48x48:blue-screen-monitor-front",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "size": {
+            "width": 1,
+            "height": 1
+          },
+          "blocksMovement": false,
+          "render": {
+            "depth": 25,
+            "sizePx": {
+              "width": 80,
+              "height": 120
+            },
+            "offsetPx": {
+              "x": 28,
+              "y": -95
+            },
+            "sourceCrop": {
+              "height": 42,
+              "width": 48,
+              "x": 0,
+              "y": 102
+            }
+          },
+          "runtime": {
+            "targetObjectId": "part:0"
+          },
+          "actionIds": []
+        },
+        {
+          "id": "part:2",
+          "assetId": "furniture:1-modern-office-singles-48x48:low-keyboard-light",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "size": {
+            "width": 1,
+            "height": 1
+          },
+          "blocksMovement": false,
+          "render": {
+            "depth": 26,
+            "offsetPx": {
+              "x": 32,
+              "y": -43
+            },
+            "sizePx": {
+              "width": 64,
+              "height": 96
+            },
+            "sourceCrop": {
+              "height": 15,
+              "width": 48,
+              "x": 0,
+              "y": 105
+            }
+          },
+          "runtime": {
+            "targetObjectId": "part:0"
+          },
+          "actionIds": []
+        },
+        {
+          "id": "part:3",
+          "assetId": "decor:chair-rear",
+          "seatFacing": "up",
+          "position": {
+            "x": 0,
+            "y": 2
+          },
+          "size": {
+            "width": 1,
+            "height": 1
+          },
+          "blocksMovement": false,
+          "render": {
+            "depth": 24,
+            "sizePx": {
+              "width": 48,
+              "height": 60
+            },
+            "offsetPx": {
+              "x": 24,
+              "y": -36
+            }
+          },
+          "runtime": {
+            "role": "workstation-seat",
+            "targetObjectId": "part:0"
+          },
+          "actionIds": []
+        },
+        {
+          "id": "part:4",
+          "assetId": "furniture:1-modern-office-singles-48x48:anglepoise-desk-lamp-left-dark",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "size": {
+            "width": 1,
+            "height": 1
+          },
+          "blocksMovement": false,
+          "render": {
+            "depth": 27,
+            "sizePx": {
+              "width": 41.28,
+              "height": 61.92
+            },
+            "sourceCrop": {
+              "height": 51,
+              "width": 45,
+              "x": 0,
+              "y": 51
+            },
+            "offsetPx": {
+              "x": 5,
+              "y": -20.93
+            }
+          },
+          "runtime": {
+            "targetObjectId": "part:0"
+          },
+          "actionIds": []
+        },
+        {
+          "id": "part:5",
+          "assetId": "furniture:1-modern-office-singles-48x48:modern-office-wide-tan-platform-front",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "size": {
+            "width": 1,
+            "height": 1
+          },
+          "blocksMovement": false,
+          "render": {
+            "sourceCrop": {
+              "x": 48,
+              "y": 48,
+              "width": 48,
+              "height": 57
+            },
+            "sizePx": {
+              "width": 96,
+              "height": 144
+            },
+            "offsetPx": {
+              "x": 0,
+              "y": -48
+            },
+            "depth": 18.01
+          },
+          "runtime": {
+            "role": "surface-trim",
+            "targetObjectId": "part:0"
+          },
+          "actionIds": []
+        }
+      ]
+    },
+    {
+      "id": "oak-laptop-desk",
+      "label": "Oak laptop desk",
+      "group": "Workstations",
+      "purpose": "Work through review notes",
+      "width": 2,
+      "height": 3,
+      "parts": [
+        {
+          "id": "part:0",
+          "assetId": "furniture:1-modern-office-singles-48x48:modern-office-wide-tan-desk-front",
+          "position": {
+            "x": 0,
+            "y": 1
+          },
+          "size": {
+            "width": 2,
+            "height": 2
+          },
+          "blocksMovement": true,
+          "render": {
+            "depth": 18,
+            "sizePx": {
+              "width": 96,
+              "height": 144
+            },
+            "sourceCrop": {
+              "height": 57,
+              "width": 96,
+              "x": 0,
+              "y": 48
+            },
+            "offsetPx": {
+              "x": 0,
+              "y": -48
+            }
+          },
+          "runtime": {
+            "role": "workstation"
+          },
+          "actionIds": [
+            "work"
+          ]
+        },
+        {
+          "id": "part:1",
+          "assetId": "decor:laptop-rear",
+          "position": {
+            "x": 0,
+            "y": 1
+          },
+          "size": {
+            "width": 1,
+            "height": 1
+          },
+          "blocksMovement": false,
+          "render": {
+            "depth": 25,
+            "sizePx": {
+              "width": 37.8,
+              "height": 32.4
+            },
+            "offsetPx": {
+              "x": 29,
+              "y": 4
+            }
+          },
+          "runtime": {
+            "targetObjectId": "part:0"
+          },
+          "actionIds": []
+        },
+        {
+          "id": "part:2",
+          "assetId": "furniture:1-modern-office-singles-48x48:modern-office-gray-office-chair-back",
+          "seatFacing": "down",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "size": {
+            "width": 1,
+            "height": 1
+          },
+          "blocksMovement": false,
+          "render": {
+            "depth": 17,
+            "offsetPx": {
+              "x": 24,
+              "y": -75
+            },
+            "sizePx": {
+              "width": 96,
+              "height": 144
+            },
+            "sourceCrop": {
+              "height": 69,
+              "width": 48,
+              "x": 0,
+              "y": 69
+            },
+            "seatInsetPx": 15
+          },
+          "runtime": {
+            "role": "workstation-seat",
+            "targetObjectId": "part:0"
+          },
+          "actionIds": []
+        },
+        {
+          "id": "part:3",
+          "assetId": "furniture:1-modern-office-singles-48x48:single-paper-sheet-angled",
+          "position": {
+            "x": 0,
+            "y": 1
+          },
+          "size": {
+            "width": 1,
+            "height": 1
+          },
+          "blocksMovement": false,
+          "render": {
+            "depth": 27,
+            "sizePx": {
+              "width": 38.4,
+              "height": 57.6
+            },
+            "sourceCrop": {
+              "height": 36,
+              "width": 36,
+              "x": 12,
+              "y": 108
+            },
+            "offsetPx": {
+              "x": 1.2,
+              "y": -29.2
+            }
+          },
+          "runtime": {
+            "targetObjectId": "part:0"
+          },
+          "actionIds": [
+            "notes"
+          ]
+        },
+        {
+          "id": "part:4",
+          "assetId": "furniture:1-modern-office-singles-48x48:modern-office-wide-tan-platform-front",
+          "position": {
+            "x": 0,
+            "y": 1
+          },
+          "size": {
+            "width": 1,
+            "height": 1
+          },
+          "blocksMovement": false,
+          "render": {
+            "sourceCrop": {
+              "x": 48,
+              "y": 48,
+              "width": 48,
+              "height": 57
+            },
+            "sizePx": {
+              "width": 96,
+              "height": 144
+            },
+            "offsetPx": {
+              "x": 0,
+              "y": -48
+            },
+            "depth": 18.01
+          },
+          "runtime": {
+            "role": "surface-trim",
+            "targetObjectId": "part:0"
+          },
+          "actionIds": []
+        }
+      ]
+    },
+    {
+      "id": "white-phone-station",
+      "label": "White phone station",
+      "group": "Workstations",
+      "purpose": "Handle incoming calls",
+      "width": 2,
+      "height": 3,
+      "parts": [
+        {
+          "id": "part:0",
+          "assetId": "furniture:1-modern-office-singles-48x48:modern-office-wide-white-desk-front",
+          "position": {
+            "x": 0,
+            "y": 1
+          },
+          "size": {
+            "width": 2,
+            "height": 2
+          },
+          "blocksMovement": true,
+          "render": {
+            "depth": 18,
+            "offsetPx": {
+              "x": 0,
+              "y": -48
+            },
+            "sizePx": {
+              "width": 96,
+              "height": 144
+            },
+            "sourceCrop": {
+              "height": 57,
+              "width": 96,
+              "x": 0,
+              "y": 48
+            }
+          },
+          "runtime": {
+            "role": "workstation"
+          },
+          "actionIds": [
+            "work"
+          ]
+        },
+        {
+          "id": "part:1",
+          "assetId": "decor:monitor-rear",
+          "position": {
+            "x": 0,
+            "y": 1
+          },
+          "size": {
+            "width": 1,
+            "height": 1
+          },
+          "blocksMovement": false,
+          "render": {
+            "depth": 25,
+            "sizePx": {
+              "width": 40,
+              "height": 22.5
+            },
+            "offsetPx": {
+              "x": 28,
+              "y": 15
+            }
+          },
+          "runtime": {
+            "targetObjectId": "part:0"
+          },
+          "actionIds": []
+        },
+        {
+          "id": "part:2",
+          "assetId": "furniture:1-modern-office-singles-48x48:low-keyboard-dark",
+          "position": {
+            "x": 0,
+            "y": 1
+          },
+          "size": {
+            "width": 1,
+            "height": 1
+          },
+          "blocksMovement": false,
+          "render": {
+            "depth": 26,
+            "offsetPx": {
+              "x": 32,
+              "y": -79
+            },
+            "sizePx": {
+              "width": 64,
+              "height": 96
+            },
+            "sourceCrop": {
+              "height": 15,
+              "width": 48,
+              "x": 0,
+              "y": 123
+            }
+          },
+          "runtime": {
+            "targetObjectId": "part:0"
+          },
+          "actionIds": []
+        },
+        {
+          "id": "part:3",
+          "assetId": "furniture:1-modern-office-singles-48x48:modern-office-dark-gray-office-chair-front",
+          "seatFacing": "down",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "size": {
+            "width": 1,
+            "height": 1
+          },
+          "blocksMovement": false,
+          "render": {
+            "depth": 17,
+            "sizePx": {
+              "width": 96,
+              "height": 144
+            },
+            "sourceCrop": {
+              "height": 69,
+              "width": 48,
+              "x": 0,
+              "y": 69
+            },
+            "offsetPx": {
+              "x": 24,
+              "y": -75
+            },
+            "seatInsetPx": 15
+          },
+          "runtime": {
+            "role": "workstation-seat",
+            "targetObjectId": "part:0"
+          },
+          "actionIds": []
+        },
+        {
+          "id": "part:4",
+          "assetId": "furniture:1-modern-office-singles-48x48:modern-office-wide-white-platform-front",
+          "position": {
+            "x": 0,
+            "y": 1
+          },
+          "size": {
+            "width": 1,
+            "height": 1
+          },
+          "blocksMovement": false,
+          "render": {
+            "sourceCrop": {
+              "x": 48,
+              "y": 48,
+              "width": 48,
+              "height": 57
+            },
+            "sizePx": {
+              "width": 96,
+              "height": 144
+            },
+            "offsetPx": {
+              "x": 0,
+              "y": -48
+            },
+            "depth": 18.01
+          },
+          "runtime": {
+            "role": "surface-trim",
+            "targetObjectId": "part:0"
+          },
+          "actionIds": []
+        },
+        {
+          "id": "part:5",
+          "assetId": "furniture:1-modern-office-singles-48x48:modern-office-desk-phone-handset",
+          "position": {
+            "x": 0,
+            "y": 1
+          },
+          "size": {
+            "width": 1,
+            "height": 1
+          },
+          "blocksMovement": false,
+          "render": {
+            "depth": 26,
+            "sourceCrop": {
+              "height": 15,
+              "width": 48,
+              "x": 0,
+              "y": 123
+            },
+            "sizePx": {
+              "width": 44.16,
+              "height": 66.24
+            },
+            "offsetPx": {
+              "x": 5,
+              "y": -34.58
+            }
+          },
+          "runtime": {
+            "targetObjectId": "part:0"
+          },
+          "actionIds": [
+            "call"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "white-terminal-and-lamp",
+      "label": "White terminal and lamp",
+      "group": "Workstations",
+      "purpose": "Check meeting minutes",
+      "width": 2,
+      "height": 3,
+      "parts": [
+        {
+          "id": "part:0",
+          "assetId": "furniture:1-modern-office-singles-48x48:modern-office-wide-white-desk-front",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "size": {
+            "width": 2,
+            "height": 2
+          },
+          "blocksMovement": true,
+          "render": {
+            "depth": 18,
+            "offsetPx": {
+              "x": 0,
+              "y": -48
+            },
+            "sizePx": {
+              "width": 96,
+              "height": 144
+            },
+            "sourceCrop": {
+              "height": 57,
+              "width": 96,
+              "x": 0,
+              "y": 48
+            }
+          },
+          "runtime": {
+            "role": "workstation"
+          },
+          "actionIds": [
+            "work"
+          ]
+        },
+        {
+          "id": "part:1",
+          "assetId": "furniture:1-modern-office-singles-48x48:tower-terminal-front",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "size": {
+            "width": 1,
+            "height": 1
+          },
+          "blocksMovement": false,
+          "render": {
+            "depth": 25,
+            "sizePx": {
+              "width": 84,
+              "height": 126
+            },
+            "offsetPx": {
+              "x": 25.75,
+              "y": -68
+            },
+            "sourceCrop": {
+              "height": 48,
+              "width": 39,
+              "x": 6,
+              "y": 72
+            }
+          },
+          "runtime": {
+            "targetObjectId": "part:0"
+          },
+          "actionIds": [
+            "bench"
+          ]
+        },
+        {
+          "id": "part:2",
+          "assetId": "decor:chair-rear",
+          "seatFacing": "up",
+          "position": {
+            "x": 0,
+            "y": 2
+          },
+          "size": {
+            "width": 1,
+            "height": 1
+          },
+          "blocksMovement": false,
+          "render": {
+            "depth": 24,
+            "sizePx": {
+              "width": 48,
+              "height": 60
+            },
+            "offsetPx": {
+              "x": 24,
+              "y": -36
+            }
+          },
+          "runtime": {
+            "role": "workstation-seat",
+            "targetObjectId": "part:0"
+          },
+          "actionIds": []
+        },
+        {
+          "id": "part:3",
+          "assetId": "furniture:1-modern-office-singles-48x48:single-paper-sheet-angled",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "size": {
+            "width": 1,
+            "height": 1
+          },
+          "blocksMovement": false,
+          "render": {
+            "depth": 27,
+            "sizePx": {
+              "width": 34.56,
+              "height": 51.84
+            },
+            "sourceCrop": {
+              "height": 36,
+              "width": 36,
+              "x": 12,
+              "y": 108
+            },
+            "offsetPx": {
+              "x": 1.68,
+              "y": -22.88
+            }
+          },
+          "runtime": {
+            "targetObjectId": "part:0"
+          },
+          "actionIds": [
+            "notes"
+          ]
+        },
+        {
+          "id": "part:4",
+          "assetId": "furniture:1-modern-office-singles-48x48:modern-office-wide-white-platform-front",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "size": {
+            "width": 1,
+            "height": 1
+          },
+          "blocksMovement": false,
+          "render": {
+            "sourceCrop": {
+              "x": 48,
+              "y": 48,
+              "width": 48,
+              "height": 57
+            },
+            "sizePx": {
+              "width": 96,
+              "height": 144
+            },
+            "offsetPx": {
+              "x": 0,
+              "y": -48
+            },
+            "depth": 18.01
+          },
+          "runtime": {
+            "role": "surface-trim",
+            "targetObjectId": "part:0"
+          },
+          "actionIds": []
+        },
+        {
+          "id": "part:5",
+          "assetId": "furniture:1-modern-office-singles-48x48:anglepoise-desk-lamp-right-gray",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "size": {
+            "width": 1,
+            "height": 1
+          },
+          "blocksMovement": false,
+          "render": {
+            "depth": 26,
+            "sourceCrop": {
+              "height": 51,
+              "width": 45,
+              "x": 3,
+              "y": 51
+            },
+            "sizePx": {
+              "width": 41.28,
+              "height": 61.92
+            },
+            "offsetPx": {
+              "x": 70.71,
+              "y": -20.93
+            }
+          },
+          "runtime": {
+            "targetObjectId": "part:0"
+          },
+          "actionIds": []
+        }
+      ]
+    },
+    {
+      "id": "dual-screen-lab-bench",
+      "label": "Dual-screen lab bench",
+      "group": "Technology",
+      "purpose": "Compare diagnostic readings",
+      "width": 2,
+      "height": 3,
+      "parts": [
+        {
+          "id": "part:0",
+          "assetId": "furniture:1-modern-office-singles-48x48:modern-office-wide-gray-desk-front",
+          "position": {
+            "x": 0,
+            "y": 1
+          },
+          "size": {
+            "width": 2,
+            "height": 2
+          },
+          "blocksMovement": true,
+          "render": {
+            "depth": 18,
+            "offsetPx": {
+              "x": 0,
+              "y": -48
+            },
+            "sizePx": {
+              "width": 96,
+              "height": 144
+            },
+            "sourceCrop": {
+              "height": 57,
+              "width": 96,
+              "x": 0,
+              "y": 48
+            }
+          },
+          "runtime": {
+            "role": "workstation"
+          },
+          "actionIds": [
+            "work"
+          ]
+        },
+        {
+          "id": "part:1",
+          "assetId": "furniture:1-modern-office-singles-48x48:modern-office-orange-office-chair-front",
+          "seatFacing": "down",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "size": {
+            "width": 1,
+            "height": 1
+          },
+          "blocksMovement": false,
+          "render": {
+            "depth": 17,
+            "offsetPx": {
+              "x": 24,
+              "y": -75
+            },
+            "sizePx": {
+              "width": 96,
+              "height": 144
+            },
+            "sourceCrop": {
+              "height": 69,
+              "width": 48,
+              "x": 0,
+              "y": 69
+            },
+            "seatInsetPx": 15
+          },
+          "runtime": {
+            "role": "workstation-seat",
+            "targetObjectId": "part:0"
+          },
+          "actionIds": []
+        },
+        {
+          "id": "part:2",
+          "assetId": "decor:dual-monitor-rear",
+          "position": {
+            "x": 0,
+            "y": 1
+          },
+          "size": {
+            "width": 2,
+            "height": 1
+          },
+          "blocksMovement": false,
+          "render": {
+            "depth": 25,
+            "sizePx": {
+              "width": 75.6,
+              "height": 32.4
+            },
+            "offsetPx": {
+              "x": 10,
+              "y": 4
+            }
+          },
+          "runtime": {
+            "targetObjectId": "part:0"
+          },
+          "actionIds": []
+        },
+        {
+          "id": "part:3",
+          "assetId": "furniture:1-modern-office-singles-48x48:modern-office-wide-gray-platform-front",
+          "position": {
+            "x": 0,
+            "y": 1
+          },
+          "size": {
+            "width": 1,
+            "height": 1
+          },
+          "blocksMovement": false,
+          "render": {
+            "sourceCrop": {
+              "x": 48,
+              "y": 48,
+              "width": 48,
+              "height": 57
+            },
+            "sizePx": {
+              "width": 96,
+              "height": 144
+            },
+            "offsetPx": {
+              "x": 0,
+              "y": -48
+            },
+            "depth": 18.01
+          },
+          "runtime": {
+            "role": "surface-trim",
+            "targetObjectId": "part:0"
+          },
+          "actionIds": []
+        }
+      ]
+    },
+    {
+      "id": "lab-console-and-device",
+      "label": "Lab console and device",
+      "group": "Technology",
+      "purpose": "Monitor a device",
+      "width": 2,
+      "height": 3,
+      "parts": [
+        {
+          "id": "part:0",
+          "assetId": "furniture:1-modern-office-singles-48x48:modern-office-wide-gray-desk-front",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "size": {
+            "width": 2,
+            "height": 2
+          },
+          "blocksMovement": true,
+          "render": {
+            "depth": 18,
+            "offsetPx": {
+              "x": 0,
+              "y": -48
+            },
+            "sizePx": {
+              "width": 96,
+              "height": 144
+            },
+            "sourceCrop": {
+              "height": 57,
+              "width": 96,
+              "x": 0,
+              "y": 48
+            }
+          },
+          "runtime": {
+            "role": "workstation"
+          },
+          "actionIds": [
+            "work"
+          ]
+        },
+        {
+          "id": "part:1",
+          "assetId": "furniture:1-modern-office-singles-48x48:blue-screen-monitor-front",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "size": {
+            "width": 1,
+            "height": 1
+          },
+          "blocksMovement": false,
+          "render": {
+            "depth": 25,
+            "sizePx": {
+              "width": 80,
+              "height": 120
+            },
+            "offsetPx": {
+              "x": 28,
+              "y": -95
+            },
+            "sourceCrop": {
+              "height": 42,
+              "width": 48,
+              "x": 0,
+              "y": 102
+            }
+          },
+          "runtime": {
+            "targetObjectId": "part:0"
+          },
+          "actionIds": []
+        },
+        {
+          "id": "part:2",
+          "assetId": "furniture:1-modern-office-singles-48x48:low-keyboard-dark",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "size": {
+            "width": 1,
+            "height": 1
+          },
+          "blocksMovement": false,
+          "render": {
+            "depth": 26,
+            "offsetPx": {
+              "x": 32,
+              "y": -55
+            },
+            "sizePx": {
+              "width": 64,
+              "height": 96
+            },
+            "sourceCrop": {
+              "height": 15,
+              "width": 48,
+              "x": 0,
+              "y": 123
+            }
+          },
+          "runtime": {
+            "targetObjectId": "part:0"
+          },
+          "actionIds": []
+        },
+        {
+          "id": "part:3",
+          "assetId": "decor:chair-rear",
+          "seatFacing": "up",
+          "position": {
+            "x": 0,
+            "y": 2
+          },
+          "size": {
+            "width": 1,
+            "height": 1
+          },
+          "blocksMovement": false,
+          "render": {
+            "depth": 24,
+            "sizePx": {
+              "width": 48,
+              "height": 60
+            },
+            "offsetPx": {
+              "x": 24,
+              "y": -36
+            }
+          },
+          "runtime": {
+            "role": "workstation-seat",
+            "targetObjectId": "part:0"
+          },
+          "actionIds": []
+        },
+        {
+          "id": "part:4",
+          "assetId": "furniture:1-modern-office-singles-48x48:modern-office-wide-gray-platform-front",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "size": {
+            "width": 1,
+            "height": 1
+          },
+          "blocksMovement": false,
+          "render": {
+            "sourceCrop": {
+              "x": 48,
+              "y": 48,
+              "width": 48,
+              "height": 57
+            },
+            "sizePx": {
+              "width": 96,
+              "height": 144
+            },
+            "offsetPx": {
+              "x": 0,
+              "y": -48
+            },
+            "depth": 18.01
+          },
+          "runtime": {
+            "role": "surface-trim",
+            "targetObjectId": "part:0"
+          },
+          "actionIds": []
+        },
+        {
+          "id": "part:5",
+          "assetId": "furniture:1-modern-office-singles-48x48:modern-office-small-office-device",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "size": {
+            "width": 1,
+            "height": 1
+          },
+          "blocksMovement": false,
+          "render": {
+            "depth": 26,
+            "sourceCrop": {
+              "height": 30,
+              "width": 30,
+              "x": 12,
+              "y": 90
+            },
+            "sizePx": {
+              "width": 59.52,
+              "height": 89.28
+            },
+            "offsetPx": {
+              "x": -2.44,
+              "y": -43.8
+            }
+          },
+          "runtime": {
+            "targetObjectId": "part:0"
+          },
+          "actionIds": []
+        }
+      ]
+    },
+    {
+      "id": "twin-operations-displays",
+      "label": "Twin operations displays",
+      "group": "Technology",
+      "purpose": "Watch two live displays",
+      "width": 2,
+      "height": 3,
+      "parts": [
+        {
+          "id": "part:0",
+          "assetId": "furniture:1-modern-office-singles-48x48:modern-office-wide-gray-desk-front",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "size": {
+            "width": 2,
+            "height": 2
+          },
+          "blocksMovement": true,
+          "render": {
+            "depth": 18,
+            "offsetPx": {
+              "x": 0,
+              "y": -48
+            },
+            "sizePx": {
+              "width": 96,
+              "height": 144
+            },
+            "sourceCrop": {
+              "height": 57,
+              "width": 96,
+              "x": 0,
+              "y": 48
+            }
+          },
+          "runtime": {
+            "role": "workstation"
+          },
+          "actionIds": [
+            "work"
+          ]
+        },
+        {
+          "id": "part:1",
+          "assetId": "furniture:1-modern-office-singles-48x48:dual-monitor-workstation-wide",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "size": {
+            "width": 2,
+            "height": 1
+          },
+          "blocksMovement": false,
+          "render": {
+            "depth": 25,
+            "sizePx": {
+              "width": 75.84,
+              "height": 113.76
+            },
+            "offsetPx": {
+              "x": 10,
+              "y": -60.66
+            },
+            "sourceCrop": {
+              "height": 69,
+              "width": 96,
+              "x": 0,
+              "y": 54
+            }
+          },
+          "runtime": {
+            "targetObjectId": "part:0"
+          },
+          "actionIds": []
+        },
+        {
+          "id": "part:2",
+          "assetId": "decor:chair-rear",
+          "seatFacing": "up",
+          "position": {
+            "x": 0,
+            "y": 2
+          },
+          "size": {
+            "width": 1,
+            "height": 1
+          },
+          "blocksMovement": false,
+          "render": {
+            "depth": 24,
+            "sizePx": {
+              "width": 48,
+              "height": 60
+            },
+            "offsetPx": {
+              "x": 24,
+              "y": -36
+            }
+          },
+          "runtime": {
+            "role": "workstation-seat",
+            "targetObjectId": "part:0"
+          },
+          "actionIds": []
+        },
+        {
+          "id": "part:3",
+          "assetId": "furniture:1-modern-office-singles-48x48:modern-office-wide-gray-platform-front",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "size": {
+            "width": 1,
+            "height": 1
+          },
+          "blocksMovement": false,
+          "render": {
+            "sourceCrop": {
+              "x": 48,
+              "y": 48,
+              "width": 48,
+              "height": 57
+            },
+            "sizePx": {
+              "width": 96,
+              "height": 144
+            },
+            "offsetPx": {
+              "x": 0,
+              "y": -48
+            },
+            "depth": 18.01
+          },
+          "runtime": {
+            "role": "surface-trim",
+            "targetObjectId": "part:0"
+          },
+          "actionIds": []
+        }
+      ]
+    },
+    {
+      "id": "operations-terminal",
+      "label": "Operations terminal",
+      "group": "Technology",
+      "purpose": "Record updates beside a terminal",
+      "width": 2,
+      "height": 3,
+      "parts": [
+        {
+          "id": "part:0",
+          "assetId": "furniture:1-modern-office-singles-48x48:modern-office-wide-white-desk-front",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "size": {
+            "width": 2,
+            "height": 2
+          },
+          "blocksMovement": true,
+          "render": {
+            "depth": 18,
+            "sizePx": {
+              "width": 96,
+              "height": 144
+            },
+            "sourceCrop": {
+              "height": 57,
+              "width": 96,
+              "x": 0,
+              "y": 48
+            },
+            "offsetPx": {
+              "x": 0,
+              "y": -48
+            }
+          },
+          "runtime": {
+            "role": "workstation"
+          },
+          "actionIds": [
+            "work"
+          ]
+        },
+        {
+          "id": "part:1",
+          "assetId": "furniture:1-modern-office-singles-48x48:tower-terminal-front",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "size": {
+            "width": 1,
+            "height": 1
+          },
+          "blocksMovement": false,
+          "render": {
+            "depth": 25,
+            "sizePx": {
+              "width": 84,
+              "height": 126
+            },
+            "offsetPx": {
+              "x": 25.75,
+              "y": -68
+            },
+            "sourceCrop": {
+              "height": 48,
+              "width": 39,
+              "x": 6,
+              "y": 72
+            }
+          },
+          "runtime": {
+            "targetObjectId": "part:0"
+          },
+          "actionIds": [
+            "bench"
+          ]
+        },
+        {
+          "id": "part:2",
+          "assetId": "decor:chair-rear",
+          "seatFacing": "up",
+          "position": {
+            "x": 0,
+            "y": 2
+          },
+          "size": {
+            "width": 1,
+            "height": 1
+          },
+          "blocksMovement": false,
+          "render": {
+            "depth": 24,
+            "sizePx": {
+              "width": 48,
+              "height": 60
+            },
+            "offsetPx": {
+              "x": 24,
+              "y": -36
+            }
+          },
+          "runtime": {
+            "role": "workstation-seat",
+            "targetObjectId": "part:0"
+          },
+          "actionIds": []
+        },
+        {
+          "id": "part:3",
+          "assetId": "furniture:1-modern-office-singles-48x48:paper-stack-angled",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "size": {
+            "width": 1,
+            "height": 1
+          },
+          "blocksMovement": false,
+          "render": {
+            "depth": 27,
+            "sizePx": {
+              "width": 34.56,
+              "height": 51.84
+            },
+            "sourceCrop": {
+              "height": 45,
+              "width": 48,
+              "x": 0,
+              "y": 99
+            },
+            "offsetPx": {
+              "x": 6,
+              "y": -20.64
+            }
+          },
+          "runtime": {
+            "targetObjectId": "part:0"
+          },
+          "actionIds": [
+            "notes"
+          ]
+        },
+        {
+          "id": "part:4",
+          "assetId": "furniture:1-modern-office-singles-48x48:modern-office-wide-white-platform-front",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "size": {
+            "width": 1,
+            "height": 1
+          },
+          "blocksMovement": false,
+          "render": {
+            "sourceCrop": {
+              "x": 48,
+              "y": 48,
+              "width": 48,
+              "height": 57
+            },
+            "sizePx": {
+              "width": 96,
+              "height": 144
+            },
+            "offsetPx": {
+              "x": 0,
+              "y": -48
+            },
+            "depth": 18.01
+          },
+          "runtime": {
+            "role": "surface-trim",
+            "targetObjectId": "part:0"
+          },
+          "actionIds": []
+        }
+      ]
+    },
+    {
+      "id": "incident-phone-desk",
+      "label": "Incident phone desk",
+      "group": "Technology",
+      "purpose": "Coordinate an incident",
+      "width": 2,
+      "height": 3,
+      "parts": [
+        {
+          "id": "part:0",
+          "assetId": "furniture:1-modern-office-singles-48x48:modern-office-wide-gray-desk-front",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "size": {
+            "width": 2,
+            "height": 2
+          },
+          "blocksMovement": true,
+          "render": {
+            "depth": 18,
+            "offsetPx": {
+              "x": 0,
+              "y": -48
+            },
+            "sizePx": {
+              "width": 96,
+              "height": 144
+            },
+            "sourceCrop": {
+              "height": 57,
+              "width": 96,
+              "x": 0,
+              "y": 48
+            }
+          },
+          "runtime": {
+            "role": "workstation"
+          },
+          "actionIds": [
+            "work"
+          ]
+        },
+        {
+          "id": "part:1",
+          "assetId": "furniture:1-modern-office-singles-48x48:blue-screen-monitor-angled-right",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "size": {
+            "width": 1,
+            "height": 1
+          },
+          "blocksMovement": false,
+          "render": {
+            "depth": 25,
+            "sizePx": {
+              "width": 76.8,
+              "height": 115.2
+            },
+            "offsetPx": {
+              "x": 27.6,
+              "y": -90.2
+            },
+            "sourceCrop": {
+              "height": 45,
+              "width": 45,
+              "x": 3,
+              "y": 99
+            }
+          },
+          "runtime": {
+            "targetObjectId": "part:0"
+          },
+          "actionIds": []
+        },
+        {
+          "id": "part:2",
+          "assetId": "furniture:1-modern-office-singles-48x48:low-keyboard-light",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "size": {
+            "width": 1,
+            "height": 1
+          },
+          "blocksMovement": false,
+          "render": {
+            "depth": 26,
+            "offsetPx": {
+              "x": 32,
+              "y": -43
+            },
+            "sizePx": {
+              "width": 64,
+              "height": 96
+            },
+            "sourceCrop": {
+              "height": 15,
+              "width": 48,
+              "x": 0,
+              "y": 105
+            }
+          },
+          "runtime": {
+            "targetObjectId": "part:0"
+          },
+          "actionIds": []
+        },
+        {
+          "id": "part:3",
+          "assetId": "decor:chair-rear",
+          "seatFacing": "up",
+          "position": {
+            "x": 0,
+            "y": 2
+          },
+          "size": {
+            "width": 1,
+            "height": 1
+          },
+          "blocksMovement": false,
+          "render": {
+            "depth": 24,
+            "sizePx": {
+              "width": 48,
+              "height": 60
+            },
+            "offsetPx": {
+              "x": 24,
+              "y": -36
+            }
+          },
+          "runtime": {
+            "role": "workstation-seat",
+            "targetObjectId": "part:0"
+          },
+          "actionIds": []
+        },
+        {
+          "id": "part:4",
+          "assetId": "furniture:1-modern-office-singles-48x48:modern-office-desk-phone-handset",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "size": {
+            "width": 1,
+            "height": 1
+          },
+          "blocksMovement": false,
+          "render": {
+            "depth": 27,
+            "sizePx": {
+              "width": 44.16,
+              "height": 66.24
+            },
+            "sourceCrop": {
+              "height": 15,
+              "width": 48,
+              "x": 0,
+              "y": 123
+            },
+            "offsetPx": {
+              "x": 70,
+              "y": -39.58
+            }
+          },
+          "runtime": {
+            "targetObjectId": "part:0"
+          },
+          "actionIds": [
+            "call"
+          ]
+        },
+        {
+          "id": "part:5",
+          "assetId": "furniture:1-modern-office-singles-48x48:modern-office-wide-gray-platform-front",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "size": {
+            "width": 1,
+            "height": 1
+          },
+          "blocksMovement": false,
+          "render": {
+            "sourceCrop": {
+              "x": 48,
+              "y": 48,
+              "width": 48,
+              "height": 57
+            },
+            "sizePx": {
+              "width": 96,
+              "height": 144
+            },
+            "offsetPx": {
+              "x": 0,
+              "y": -48
+            },
+            "depth": 18.01
+          },
+          "runtime": {
+            "role": "surface-trim",
+            "targetObjectId": "part:0"
+          },
+          "actionIds": []
+        }
+      ]
+    },
+    {
+      "id": "night-shift-laptop",
+      "label": "Night shift laptop",
+      "group": "Technology",
+      "purpose": "Run the evening shift",
+      "width": 2,
+      "height": 3,
+      "parts": [
+        {
+          "id": "part:0",
+          "assetId": "furniture:1-modern-office-singles-48x48:modern-office-wide-white-desk-front",
+          "position": {
+            "x": 0,
+            "y": 1
+          },
+          "size": {
+            "width": 2,
+            "height": 2
+          },
+          "blocksMovement": true,
+          "render": {
+            "depth": 18,
+            "sizePx": {
+              "width": 96,
+              "height": 144
+            },
+            "sourceCrop": {
+              "height": 57,
+              "width": 96,
+              "x": 0,
+              "y": 48
+            },
+            "offsetPx": {
+              "x": 0,
+              "y": -48
+            }
+          },
+          "runtime": {
+            "role": "workstation"
+          },
+          "actionIds": [
+            "work"
+          ]
+        },
+        {
+          "id": "part:1",
+          "assetId": "decor:laptop-rear",
+          "position": {
+            "x": 0,
+            "y": 1
+          },
+          "size": {
+            "width": 1,
+            "height": 1
+          },
+          "blocksMovement": false,
+          "render": {
+            "depth": 25,
+            "sizePx": {
+              "width": 37.8,
+              "height": 32.4
+            },
+            "offsetPx": {
+              "x": 29,
+              "y": 4
+            }
+          },
+          "runtime": {
+            "targetObjectId": "part:0"
+          },
+          "actionIds": []
+        },
+        {
+          "id": "part:2",
+          "assetId": "furniture:1-modern-office-singles-48x48:modern-office-dark-gray-office-chair-front",
+          "seatFacing": "down",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "size": {
+            "width": 1,
+            "height": 1
+          },
+          "blocksMovement": false,
+          "render": {
+            "depth": 17,
+            "offsetPx": {
+              "x": 24,
+              "y": -75
+            },
+            "sizePx": {
+              "width": 96,
+              "height": 144
+            },
+            "sourceCrop": {
+              "height": 69,
+              "width": 48,
+              "x": 0,
+              "y": 69
+            },
+            "seatInsetPx": 15
+          },
+          "runtime": {
+            "role": "workstation-seat",
+            "targetObjectId": "part:0"
+          },
+          "actionIds": []
+        },
+        {
+          "id": "part:3",
+          "assetId": "furniture:1-modern-office-singles-48x48:anglepoise-desk-lamp-right-light",
+          "position": {
+            "x": 0,
+            "y": 1
+          },
+          "size": {
+            "width": 1,
+            "height": 1
+          },
+          "blocksMovement": false,
+          "render": {
+            "depth": 27,
+            "sizePx": {
+              "width": 41.28,
+              "height": 61.92
+            },
+            "sourceCrop": {
+              "height": 51,
+              "width": 45,
+              "x": 0,
+              "y": 51
+            },
+            "offsetPx": {
+              "x": 72,
+              "y": -20.93
+            }
+          },
+          "runtime": {
+            "targetObjectId": "part:0"
+          },
+          "actionIds": []
+        },
+        {
+          "id": "part:4",
+          "assetId": "furniture:1-modern-office-singles-48x48:modern-office-wide-white-platform-front",
+          "position": {
+            "x": 0,
+            "y": 1
+          },
+          "size": {
+            "width": 1,
+            "height": 1
+          },
+          "blocksMovement": false,
+          "render": {
+            "sourceCrop": {
+              "x": 48,
+              "y": 48,
+              "width": 48,
+              "height": 57
+            },
+            "sizePx": {
+              "width": 96,
+              "height": 144
+            },
+            "offsetPx": {
+              "x": 0,
+              "y": -48
+            },
+            "depth": 18.01
+          },
+          "runtime": {
+            "role": "surface-trim",
+            "targetObjectId": "part:0"
+          },
+          "actionIds": []
+        }
+      ]
+    },
+    {
+      "id": "two-device-console",
+      "label": "Two-device console",
+      "group": "Technology",
+      "purpose": "Cross-check a second terminal",
+      "width": 2,
+      "height": 3,
+      "parts": [
+        {
+          "id": "part:0",
+          "assetId": "furniture:1-modern-office-singles-48x48:modern-office-wide-gray-desk-front",
+          "position": {
+            "x": 0,
+            "y": 1
+          },
+          "size": {
+            "width": 2,
+            "height": 2
+          },
+          "blocksMovement": true,
+          "render": {
+            "depth": 18,
+            "offsetPx": {
+              "x": 0,
+              "y": -48
+            },
+            "sizePx": {
+              "width": 96,
+              "height": 144
+            },
+            "sourceCrop": {
+              "height": 57,
+              "width": 96,
+              "x": 0,
+              "y": 48
+            }
+          },
+          "runtime": {
+            "role": "workstation"
+          },
+          "actionIds": [
+            "work"
+          ]
+        },
+        {
+          "id": "part:1",
+          "assetId": "decor:monitor-rear",
+          "position": {
+            "x": 0,
+            "y": 1
+          },
+          "size": {
+            "width": 1,
+            "height": 1
+          },
+          "blocksMovement": false,
+          "render": {
+            "depth": 25,
+            "sizePx": {
+              "width": 40,
+              "height": 22.5
+            },
+            "offsetPx": {
+              "x": 28,
+              "y": 15
+            }
+          },
+          "runtime": {
+            "targetObjectId": "part:0"
+          },
+          "actionIds": []
+        },
+        {
+          "id": "part:2",
+          "assetId": "furniture:1-modern-office-singles-48x48:low-keyboard-dark",
+          "position": {
+            "x": 0,
+            "y": 1
+          },
+          "size": {
+            "width": 1,
+            "height": 1
+          },
+          "blocksMovement": false,
+          "render": {
+            "depth": 26,
+            "offsetPx": {
+              "x": 32,
+              "y": -79
+            },
+            "sizePx": {
+              "width": 64,
+              "height": 96
+            },
+            "sourceCrop": {
+              "height": 15,
+              "width": 48,
+              "x": 0,
+              "y": 123
+            }
+          },
+          "runtime": {
+            "targetObjectId": "part:0"
+          },
+          "actionIds": []
+        },
+        {
+          "id": "part:3",
+          "assetId": "furniture:1-modern-office-singles-48x48:modern-office-dark-gray-office-chair-front",
+          "seatFacing": "down",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "size": {
+            "width": 1,
+            "height": 1
+          },
+          "blocksMovement": false,
+          "render": {
+            "depth": 17,
+            "offsetPx": {
+              "x": 24,
+              "y": -75
+            },
+            "sizePx": {
+              "width": 96,
+              "height": 144
+            },
+            "sourceCrop": {
+              "height": 69,
+              "width": 48,
+              "x": 0,
+              "y": 69
+            },
+            "seatInsetPx": 15
+          },
+          "runtime": {
+            "role": "workstation-seat",
+            "targetObjectId": "part:0"
+          },
+          "actionIds": []
+        },
+        {
+          "id": "part:4",
+          "assetId": "furniture:1-modern-office-singles-48x48:modern-office-wide-gray-platform-front",
+          "position": {
+            "x": 0,
+            "y": 1
+          },
+          "size": {
+            "width": 1,
+            "height": 1
+          },
+          "blocksMovement": false,
+          "render": {
+            "sourceCrop": {
+              "x": 48,
+              "y": 48,
+              "width": 48,
+              "height": 57
+            },
+            "sizePx": {
+              "width": 96,
+              "height": 144
+            },
+            "offsetPx": {
+              "x": 0,
+              "y": -48
+            },
+            "depth": 18.01
+          },
+          "runtime": {
+            "role": "surface-trim",
+            "targetObjectId": "part:0"
+          },
+          "actionIds": []
+        },
+        {
+          "id": "part:5",
+          "assetId": "furniture:1-modern-office-singles-48x48:modern-office-small-office-terminal",
+          "position": {
+            "x": 0,
+            "y": 1
+          },
+          "size": {
+            "width": 1,
+            "height": 1
+          },
+          "blocksMovement": false,
+          "render": {
+            "depth": 26,
+            "sourceCrop": {
+              "height": 30,
+              "width": 30,
+              "x": 12,
+              "y": 96
+            },
+            "sizePx": {
+              "width": 56.64,
+              "height": 84.96
+            },
+            "offsetPx": {
+              "x": -1.08,
+              "y": -44.64
+            }
+          },
+          "runtime": {
+            "targetObjectId": "part:0"
+          },
+          "actionIds": [
+            "bench"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "server-rack-and-tower",
+      "label": "Server rack and tower",
+      "group": "Technology",
+      "purpose": "Inspect equipment and status lights",
+      "width": 3,
+      "height": 3,
+      "parts": [
+        {
+          "id": "part:0",
+          "assetId": "furniture:1-modern-office-singles-48x48:tall-control-server-rack",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "size": {
+            "width": 2,
+            "height": 3
+          },
+          "blocksMovement": true,
+          "render": {
+            "depth": 18,
+            "offsetPx": {
+              "x": 3,
+              "y": 21
+            },
+            "sizePx": {
+              "width": 96,
+              "height": 144
+            },
+            "sourceCrop": {
+              "height": 102,
+              "width": 69,
+              "x": 15,
+              "y": 15
+            }
+          },
+          "runtime": {
+            "role": "server-rack"
+          },
+          "actionIds": [
+            "server"
+          ]
+        },
+        {
+          "id": "part:1",
+          "assetId": "decor:runtime-server",
+          "position": {
+            "x": 2,
+            "y": 0
+          },
+          "size": {
+            "width": 1,
+            "height": 3
+          },
+          "blocksMovement": true,
+          "render": {
+            "depth": 18,
+            "sizePx": {
+              "width": 48,
+              "height": 144
+            },
+            "offsetPx": {
+              "x": 0,
+              "y": 0
+            }
+          },
+          "actionIds": [
+            "server"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "repair-and-print-benches",
+      "label": "Repair and print benches",
+      "group": "Technology",
+      "purpose": "Check tools and collect printouts",
+      "width": 4,
+      "height": 1,
+      "parts": [
+        {
+          "id": "part:0",
+          "assetId": "furniture:1-modern-office-singles-48x48:server-workbench-with-tools",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "size": {
+            "width": 2,
+            "height": 1
+          },
+          "blocksMovement": true,
+          "render": {
+            "depth": 18,
+            "offsetPx": {
+              "x": -3,
+              "y": -69
+            },
+            "sizePx": {
+              "width": 96,
+              "height": 144
+            },
+            "sourceCrop": {
+              "height": 96,
+              "width": 78,
+              "x": 12,
+              "y": 21
+            }
+          },
+          "runtime": {
+            "role": "repair-bench"
+          },
+          "actionIds": [
+            "bench"
+          ]
+        },
+        {
+          "id": "part:1",
+          "assetId": "furniture:1-modern-office-singles-48x48:printer-workbench-blue",
+          "position": {
+            "x": 2,
+            "y": 0
+          },
+          "size": {
+            "width": 2,
+            "height": 1
+          },
+          "blocksMovement": true,
+          "render": {
+            "depth": 18,
+            "sizePx": {
+              "width": 96,
+              "height": 144
+            },
+            "offsetPx": {
+              "x": 0,
+              "y": -69
+            },
+            "sourceCrop": {
+              "height": 81,
+              "width": 78,
+              "x": 9,
+              "y": 36
+            }
+          },
+          "runtime": {
+            "role": "print-bench"
+          },
+          "actionIds": [
+            "print"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "four-seat-planning-table",
+      "label": "Four-seat planning table",
+      "group": "Meetings",
+      "purpose": "Plan together over tea",
+      "width": 4,
+      "height": 3,
+      "parts": [
+        {
+          "id": "part:0",
+          "assetId": "furniture:1-modern-office-singles-48x48:large-wood-table-vertical",
+          "position": {
+            "x": 1,
+            "y": 0
+          },
+          "size": {
+            "width": 2,
+            "height": 3
+          },
+          "blocksMovement": true,
+          "render": {
+            "depth": 18,
+            "offsetPx": {
+              "x": -15,
+              "y": -6
+            },
+            "sizePx": {
+              "width": 96,
+              "height": 144
+            },
+            "sourceCrop": {
+              "height": 123,
+              "width": 66,
+              "x": 30,
+              "y": 6
+            }
+          },
+          "runtime": {
+            "role": "planning-surface"
+          },
+          "actionIds": [
+            "notes",
+            "table"
+          ]
+        },
+        {
+          "id": "part:1",
+          "assetId": "furniture:1-modern-office-singles-48x48:modern-office-orange-office-chair-side-right",
+          "seatFacing": "right",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "size": {
+            "width": 1,
+            "height": 1
+          },
+          "blocksMovement": false,
+          "render": {
+            "depth": 24,
+            "offsetPx": {
+              "x": 15,
+              "y": -79
+            },
+            "sizePx": {
+              "width": 96,
+              "height": 144
+            },
+            "sourceCrop": {
+              "height": 69,
+              "width": 36,
+              "x": 6,
+              "y": 63
+            }
+          },
+          "runtime": {
+            "role": "meeting-seat",
+            "targetObjectId": "part:0"
+          },
+          "actionIds": []
+        },
+        {
+          "id": "part:2",
+          "assetId": "furniture:1-modern-office-singles-48x48:modern-office-orange-office-chair-side-right",
+          "seatFacing": "right",
+          "position": {
+            "x": 0,
+            "y": 2
+          },
+          "size": {
+            "width": 1,
+            "height": 1
+          },
+          "blocksMovement": false,
+          "render": {
+            "depth": 24,
+            "offsetPx": {
+              "x": 15,
+              "y": -103
+            },
+            "sizePx": {
+              "width": 96,
+              "height": 144
+            },
+            "sourceCrop": {
+              "height": 69,
+              "width": 36,
+              "x": 6,
+              "y": 63
+            }
+          },
+          "runtime": {
+            "role": "meeting-seat",
+            "targetObjectId": "part:0"
+          },
+          "actionIds": []
+        },
+        {
+          "id": "part:3",
+          "assetId": "furniture:1-modern-office-singles-48x48:modern-office-orange-office-chair-side-left",
+          "seatFacing": "left",
+          "position": {
+            "x": 3,
+            "y": 1
+          },
+          "size": {
+            "width": 1,
+            "height": 1
+          },
+          "blocksMovement": false,
+          "render": {
+            "depth": 24,
+            "offsetPx": {
+              "x": -15,
+              "y": -127
+            },
+            "sizePx": {
+              "width": 96,
+              "height": 144
+            },
+            "sourceCrop": {
+              "height": 69,
+              "width": 36,
+              "x": 6,
+              "y": 63
+            }
+          },
+          "runtime": {
+            "role": "meeting-seat",
+            "targetObjectId": "part:0"
+          },
+          "actionIds": []
+        },
+        {
+          "id": "part:4",
+          "assetId": "furniture:1-modern-office-singles-48x48:modern-office-orange-office-chair-side-left",
+          "seatFacing": "left",
+          "position": {
+            "x": 3,
+            "y": 2
+          },
+          "size": {
+            "width": 1,
+            "height": 1
+          },
+          "blocksMovement": false,
+          "render": {
+            "depth": 24,
+            "offsetPx": {
+              "x": -15,
+              "y": -103
+            },
+            "sizePx": {
+              "width": 96,
+              "height": 144
+            },
+            "sourceCrop": {
+              "height": 69,
+              "width": 36,
+              "x": 6,
+              "y": 63
+            }
+          },
+          "runtime": {
+            "role": "meeting-seat",
+            "targetObjectId": "part:0"
+          },
+          "actionIds": []
+        },
+        {
+          "id": "part:5",
+          "assetId": "furniture:1-modern-office-singles-48x48:paper-stack-large-angled",
+          "position": {
+            "x": 1,
+            "y": 0
+          },
+          "size": {
+            "width": 1,
+            "height": 1
+          },
+          "blocksMovement": false,
+          "render": {
+            "depth": 27,
+            "sizePx": {
+              "width": 50.88,
+              "height": 76.32
+            },
+            "sourceCrop": {
+              "height": 33,
+              "width": 84,
+              "x": 6,
+              "y": 111
+            },
+            "offsetPx": {
+              "x": 20.82,
+              "y": -31.83
+            }
+          },
+          "runtime": {
+            "targetObjectId": "part:0"
+          },
+          "actionIds": [
+            "notes"
+          ]
+        },
+        {
+          "id": "part:6",
+          "assetId": "decor:tea-service",
+          "position": {
+            "x": 1,
+            "y": 0
+          },
+          "size": {
+            "width": 1,
+            "height": 1
+          },
+          "blocksMovement": false,
+          "render": {
+            "depth": 27,
+            "sizePx": {
+              "width": 37.8,
+              "height": 21.6
+            },
+            "offsetPx": {
+              "x": 34,
+              "y": 74
+            }
+          },
+          "runtime": {
+            "targetObjectId": "part:0"
+          },
+          "actionIds": [
+            "tea"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "consultation-for-two",
+      "label": "Consultation for two",
+      "group": "Meetings",
+      "purpose": "Discuss and approve a document",
+      "width": 3,
+      "height": 1,
+      "parts": [
+        {
+          "id": "part:0",
+          "assetId": "furniture:1-modern-office-singles-48x48:modern-office-small-beige-desk-front",
+          "position": {
+            "x": 1,
+            "y": 0
+          },
+          "size": {
+            "width": 1,
+            "height": 1
+          },
+          "blocksMovement": true,
+          "render": {
+            "sourceCrop": {
+              "height": 48,
+              "width": 48,
+              "x": 0,
+              "y": 96
+            },
+            "sizePx": {
+              "width": 96,
+              "height": 144
+            },
+            "offsetPx": {
+              "x": 0,
+              "y": -96
+            },
+            "depth": 18
+          },
+          "runtime": {
+            "role": "planning-surface"
+          },
+          "actionIds": [
+            "notes",
+            "table"
+          ]
+        },
+        {
+          "id": "part:1",
+          "assetId": "furniture:1-modern-office-singles-48x48:modern-office-orange-office-chair-side-right",
+          "seatFacing": "right",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "size": {
+            "width": 1,
+            "height": 1
+          },
+          "blocksMovement": false,
+          "render": {
+            "sourceCrop": {
+              "height": 69,
+              "width": 36,
+              "x": 6,
+              "y": 63
+            },
+            "sizePx": {
+              "width": 96,
+              "height": 144
+            },
+            "offsetPx": {
+              "x": 0,
+              "y": -87
+            },
+            "depth": 24
+          },
+          "runtime": {
+            "role": "meeting-seat",
+            "targetObjectId": "part:0"
+          },
+          "actionIds": []
+        },
+        {
+          "id": "part:2",
+          "assetId": "furniture:1-modern-office-singles-48x48:modern-office-orange-office-chair-side-left",
+          "seatFacing": "left",
+          "position": {
+            "x": 2,
+            "y": 0
+          },
+          "size": {
+            "width": 1,
+            "height": 1
+          },
+          "blocksMovement": false,
+          "render": {
+            "sourceCrop": {
+              "height": 69,
+              "width": 36,
+              "x": 6,
+              "y": 63
+            },
+            "sizePx": {
+              "width": 96,
+              "height": 144
+            },
+            "offsetPx": {
+              "x": 0,
+              "y": -87
+            },
+            "depth": 24
+          },
+          "runtime": {
+            "role": "meeting-seat",
+            "targetObjectId": "part:0"
+          },
+          "actionIds": []
+        },
+        {
+          "id": "part:3",
+          "assetId": "furniture:1-modern-office-singles-48x48:paper-stack-large-angled",
+          "position": {
+            "x": 1,
+            "y": 0
+          },
+          "size": {
+            "width": 1,
+            "height": 1
+          },
+          "blocksMovement": false,
+          "render": {
+            "depth": 27,
+            "sizePx": {
+              "width": 43.2,
+              "height": 64.8
+            },
+            "sourceCrop": {
+              "height": 33,
+              "width": 84,
+              "x": 6,
+              "y": 111
+            },
+            "offsetPx": {
+              "x": 2.3,
+              "y": -42.95
+            }
+          },
+          "runtime": {
+            "targetObjectId": "part:0"
+          },
+          "actionIds": [
+            "notes"
+          ]
+        },
+        {
+          "id": "part:4",
+          "assetId": "furniture:1-modern-office-singles-48x48:modern-office-small-beige-tabletop",
+          "position": {
+            "x": 1,
+            "y": 0
+          },
+          "size": {
+            "width": 1,
+            "height": 1
+          },
+          "blocksMovement": false,
+          "render": {
+            "depth": 18.01,
+            "sourceCrop": {
+              "height": 24,
+              "width": 48,
+              "x": 0,
+              "y": 120
+            },
+            "sizePx": {
+              "width": 96,
+              "height": 144
+            },
+            "offsetPx": {
+              "x": 0,
+              "y": -120
+            }
+          },
+          "runtime": {
+            "role": "surface-trim",
+            "targetObjectId": "part:0"
+          },
+          "actionIds": []
+        }
+      ]
+    },
+    {
+      "id": "six-seat-conference-table",
+      "label": "Six-seat conference table",
+      "group": "Meetings",
+      "purpose": "Review a brief and take minutes",
+      "width": 4,
+      "height": 4,
+      "parts": [
+        {
+          "id": "part:0",
+          "assetId": "furniture:1-modern-office-singles-48x48:large-wood-table-vertical",
+          "position": {
+            "x": 1,
+            "y": 0
+          },
+          "size": {
+            "width": 2,
+            "height": 4
+          },
+          "blocksMovement": true,
+          "render": {
+            "sourceCrop": {
+              "height": 123,
+              "width": 66,
+              "x": 30,
+              "y": 6
+            },
+            "sizePx": {
+              "width": 139.63636363636363,
+              "height": 209.45454545454547
+            },
+            "offsetPx": {
+              "x": -43.63636363636364,
+              "y": -8.727272727272727
+            },
+            "depth": 18
+          },
+          "runtime": {
+            "role": "planning-surface"
+          },
+          "actionIds": [
+            "notes",
+            "table"
+          ]
+        },
+        {
+          "id": "part:1",
+          "assetId": "furniture:1-modern-office-singles-48x48:modern-office-orange-office-chair-side-right",
+          "seatFacing": "right",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "size": {
+            "width": 1,
+            "height": 1
+          },
+          "blocksMovement": false,
+          "render": {
+            "sourceCrop": {
+              "height": 69,
+              "width": 36,
+              "x": 6,
+              "y": 63
+            },
+            "sizePx": {
+              "width": 96,
+              "height": 144
+            },
+            "offsetPx": {
+              "x": 0,
+              "y": -92
+            },
+            "depth": 24
+          },
+          "runtime": {
+            "role": "meeting-seat",
+            "targetObjectId": "part:0"
+          },
+          "actionIds": []
+        },
+        {
+          "id": "part:2",
+          "assetId": "furniture:1-modern-office-singles-48x48:modern-office-orange-office-chair-side-left",
+          "seatFacing": "left",
+          "position": {
+            "x": 3,
+            "y": 0
+          },
+          "size": {
+            "width": 1,
+            "height": 1
+          },
+          "blocksMovement": false,
+          "render": {
+            "sourceCrop": {
+              "height": 69,
+              "width": 36,
+              "x": 6,
+              "y": 63
+            },
+            "sizePx": {
+              "width": 96,
+              "height": 144
+            },
+            "offsetPx": {
+              "x": 0,
+              "y": -92
+            },
+            "depth": 24
+          },
+          "runtime": {
+            "role": "meeting-seat",
+            "targetObjectId": "part:0"
+          },
+          "actionIds": []
+        },
+        {
+          "id": "part:3",
+          "assetId": "furniture:1-modern-office-singles-48x48:modern-office-orange-office-chair-side-right",
+          "seatFacing": "right",
+          "position": {
+            "x": 0,
+            "y": 2
+          },
+          "size": {
+            "width": 1,
+            "height": 1
+          },
+          "blocksMovement": false,
+          "render": {
+            "sourceCrop": {
+              "height": 69,
+              "width": 36,
+              "x": 6,
+              "y": 63
+            },
+            "sizePx": {
+              "width": 96,
+              "height": 144
+            },
+            "offsetPx": {
+              "x": 0,
+              "y": -117
+            },
+            "depth": 24
+          },
+          "runtime": {
+            "role": "meeting-seat",
+            "targetObjectId": "part:0"
+          },
+          "actionIds": []
+        },
+        {
+          "id": "part:4",
+          "assetId": "furniture:1-modern-office-singles-48x48:modern-office-orange-office-chair-side-left",
+          "seatFacing": "left",
+          "position": {
+            "x": 3,
+            "y": 2
+          },
+          "size": {
+            "width": 1,
+            "height": 1
+          },
+          "blocksMovement": false,
+          "render": {
+            "sourceCrop": {
+              "height": 69,
+              "width": 36,
+              "x": 6,
+              "y": 63
+            },
+            "sizePx": {
+              "width": 96,
+              "height": 144
+            },
+            "offsetPx": {
+              "x": 0,
+              "y": -117
+            },
+            "depth": 24
+          },
+          "runtime": {
+            "role": "meeting-seat",
+            "targetObjectId": "part:0"
+          },
+          "actionIds": []
+        },
+        {
+          "id": "part:5",
+          "assetId": "furniture:1-modern-office-singles-48x48:modern-office-orange-office-chair-side-right",
+          "seatFacing": "right",
+          "position": {
+            "x": 0,
+            "y": 3
+          },
+          "size": {
+            "width": 1,
+            "height": 1
+          },
+          "blocksMovement": false,
+          "render": {
+            "sourceCrop": {
+              "height": 69,
+              "width": 36,
+              "x": 6,
+              "y": 63
+            },
+            "sizePx": {
+              "width": 96,
+              "height": 144
+            },
+            "offsetPx": {
+              "x": 0,
+              "y": -94
+            },
+            "depth": 24
+          },
+          "runtime": {
+            "role": "meeting-seat",
+            "targetObjectId": "part:0"
+          },
+          "actionIds": []
+        },
+        {
+          "id": "part:6",
+          "assetId": "furniture:1-modern-office-singles-48x48:modern-office-orange-office-chair-side-left",
+          "seatFacing": "left",
+          "position": {
+            "x": 3,
+            "y": 3
+          },
+          "size": {
+            "width": 1,
+            "height": 1
+          },
+          "blocksMovement": false,
+          "render": {
+            "sourceCrop": {
+              "height": 69,
+              "width": 36,
+              "x": 6,
+              "y": 63
+            },
+            "sizePx": {
+              "width": 96,
+              "height": 144
+            },
+            "offsetPx": {
+              "x": 0,
+              "y": -94
+            },
+            "depth": 24
+          },
+          "runtime": {
+            "role": "meeting-seat",
+            "targetObjectId": "part:0"
+          },
+          "actionIds": []
+        },
+        {
+          "id": "part:7",
+          "assetId": "furniture:1-modern-office-singles-48x48:paper-stack-large-angled",
+          "position": {
+            "x": 1,
+            "y": 1
+          },
+          "size": {
+            "width": 1,
+            "height": 1
+          },
+          "blocksMovement": false,
+          "render": {
+            "sourceCrop": {
+              "height": 33,
+              "width": 84,
+              "x": 6,
+              "y": 111
+            },
+            "sizePx": {
+              "width": 48.96,
+              "height": 73.44
+            },
+            "offsetPx": {
+              "x": 8.94,
+              "y": -38.61
+            },
+            "depth": 26
+          },
+          "runtime": {
+            "targetObjectId": "part:0"
+          },
+          "actionIds": [
+            "notes"
+          ]
+        },
+        {
+          "id": "part:8",
+          "assetId": "decor:tea-service",
+          "position": {
+            "x": 1,
+            "y": 0
+          },
+          "size": {
+            "width": 1,
+            "height": 1
+          },
+          "blocksMovement": false,
+          "render": {
+            "sizePx": {
+              "width": 42,
+              "height": 24
+            },
+            "offsetPx": {
+              "x": 45,
+              "y": 105
+            },
+            "depth": 27
+          },
+          "runtime": {
+            "role": "tea-service",
+            "targetObjectId": "part:0"
+          },
+          "actionIds": [
+            "tea"
+          ]
+        },
+        {
+          "id": "part:9",
+          "assetId": "decor:laptop-rear",
+          "position": {
+            "x": 1,
+            "y": 0
+          },
+          "size": {
+            "width": 1,
+            "height": 1
+          },
+          "blocksMovement": false,
+          "render": {
+            "depth": 26,
+            "sizePx": {
+              "width": 39.48,
+              "height": 33.84
+            },
+            "offsetPx": {
+              "x": 28,
+              "y": 14
+            }
+          },
+          "runtime": {
+            "targetObjectId": "part:0"
+          },
+          "actionIds": []
+        }
+      ]
+    },
+    {
+      "id": "presenter-terminal",
+      "label": "Presenter terminal",
+      "group": "Meetings",
+      "purpose": "Present from a compact lectern",
+      "width": 1,
+      "height": 1,
+      "parts": [
+        {
+          "id": "part:0",
+          "assetId": "furniture:1-modern-office-singles-48x48:modern-office-small-beige-desk-front",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "size": {
+            "width": 1,
+            "height": 1
+          },
+          "blocksMovement": true,
+          "render": {
+            "sourceCrop": {
+              "height": 48,
+              "width": 48,
+              "x": 0,
+              "y": 96
+            },
+            "sizePx": {
+              "width": 96,
+              "height": 144
+            },
+            "offsetPx": {
+              "x": 0,
+              "y": -96
+            },
+            "depth": 18
+          },
+          "runtime": {
+            "role": "presentation"
+          },
+          "actionIds": [
+            "display"
+          ]
+        },
+        {
+          "id": "part:1",
+          "assetId": "furniture:1-modern-office-singles-48x48:modern-office-small-beige-tabletop",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "size": {
+            "width": 1,
+            "height": 1
+          },
+          "blocksMovement": false,
+          "render": {
+            "depth": 18.01,
+            "sourceCrop": {
+              "height": 24,
+              "width": 48,
+              "x": 0,
+              "y": 120
+            },
+            "sizePx": {
+              "width": 96,
+              "height": 144
+            },
+            "offsetPx": {
+              "x": 0,
+              "y": -120
+            }
+          },
+          "runtime": {
+            "role": "surface-trim",
+            "targetObjectId": "part:0"
+          },
+          "actionIds": []
+        },
+        {
+          "id": "part:2",
+          "assetId": "furniture:1-modern-office-singles-48x48:tower-terminal-with-blue-screen",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "size": {
+            "width": 1,
+            "height": 1
+          },
+          "blocksMovement": false,
+          "render": {
+            "depth": 26,
+            "sourceCrop": {
+              "height": 48,
+              "width": 39,
+              "x": 6,
+              "y": 72
+            },
+            "sizePx": {
+              "width": 73.92,
+              "height": 110.88
+            },
+            "offsetPx": {
+              "x": 4.38,
+              "y": -65.44
+            }
+          },
+          "runtime": {
+            "targetObjectId": "part:0"
+          },
+          "actionIds": [
+            "bench"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "paired-review-table",
+      "label": "Paired review table",
+      "group": "Meetings",
+      "purpose": "Compare notes face to face",
+      "width": 3,
+      "height": 1,
+      "parts": [
+        {
+          "id": "part:0",
+          "assetId": "furniture:1-modern-office-singles-48x48:modern-office-small-beige-desk-front",
+          "position": {
+            "x": 1,
+            "y": 0
+          },
+          "size": {
+            "width": 1,
+            "height": 1
+          },
+          "blocksMovement": true,
+          "render": {
+            "sourceCrop": {
+              "height": 48,
+              "width": 48,
+              "x": 0,
+              "y": 96
+            },
+            "sizePx": {
+              "width": 96,
+              "height": 144
+            },
+            "offsetPx": {
+              "x": 0,
+              "y": -96
+            },
+            "depth": 18
+          },
+          "runtime": {
+            "role": "planning-surface"
+          },
+          "actionIds": [
+            "notes",
+            "table"
+          ]
+        },
+        {
+          "id": "part:1",
+          "assetId": "furniture:1-modern-office-singles-48x48:modern-office-orange-office-chair-side-right",
+          "seatFacing": "right",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "size": {
+            "width": 1,
+            "height": 1
+          },
+          "blocksMovement": false,
+          "render": {
+            "sourceCrop": {
+              "height": 69,
+              "width": 36,
+              "x": 6,
+              "y": 63
+            },
+            "sizePx": {
+              "width": 96,
+              "height": 144
+            },
+            "offsetPx": {
+              "x": 0,
+              "y": -87
+            },
+            "depth": 24
+          },
+          "runtime": {
+            "role": "meeting-seat",
+            "targetObjectId": "part:0"
+          },
+          "actionIds": []
+        },
+        {
+          "id": "part:2",
+          "assetId": "furniture:1-modern-office-singles-48x48:modern-office-orange-office-chair-side-left",
+          "seatFacing": "left",
+          "position": {
+            "x": 2,
+            "y": 0
+          },
+          "size": {
+            "width": 1,
+            "height": 1
+          },
+          "blocksMovement": false,
+          "render": {
+            "sourceCrop": {
+              "height": 69,
+              "width": 36,
+              "x": 6,
+              "y": 63
+            },
+            "sizePx": {
+              "width": 96,
+              "height": 144
+            },
+            "offsetPx": {
+              "x": 0,
+              "y": -87
+            },
+            "depth": 24
+          },
+          "runtime": {
+            "role": "meeting-seat",
+            "targetObjectId": "part:0"
+          },
+          "actionIds": []
+        },
+        {
+          "id": "part:3",
+          "assetId": "furniture:1-modern-office-singles-48x48:paper-stack-large-angled",
+          "position": {
+            "x": 1,
+            "y": 0
+          },
+          "size": {
+            "width": 1,
+            "height": 1
+          },
+          "blocksMovement": false,
+          "render": {
+            "depth": 27,
+            "sizePx": {
+              "width": 41.28,
+              "height": 61.92
+            },
+            "sourceCrop": {
+              "height": 33,
+              "width": 84,
+              "x": 6,
+              "y": 111
+            },
+            "offsetPx": {
+              "x": 3.42,
+              "y": -40.73
+            }
+          },
+          "runtime": {
+            "targetObjectId": "part:0"
+          },
+          "actionIds": [
+            "notes"
+          ]
+        },
+        {
+          "id": "part:4",
+          "assetId": "furniture:1-modern-office-singles-48x48:modern-office-small-beige-tabletop",
+          "position": {
+            "x": 1,
+            "y": 0
+          },
+          "size": {
+            "width": 1,
+            "height": 1
+          },
+          "blocksMovement": false,
+          "render": {
+            "depth": 18.01,
+            "sourceCrop": {
+              "height": 24,
+              "width": 48,
+              "x": 0,
+              "y": 120
+            },
+            "sizePx": {
+              "width": 96,
+              "height": 144
+            },
+            "offsetPx": {
+              "x": 0,
+              "y": -120
+            }
+          },
+          "runtime": {
+            "role": "surface-trim",
+            "targetObjectId": "part:0"
+          },
+          "actionIds": []
+        }
+      ]
+    },
+    {
+      "id": "full-kitchenette",
+      "label": "Full kitchenette",
+      "group": "Pantry",
+      "purpose": "Make coffee, refill a cup or get a cold drink",
+      "width": 5,
+      "height": 3,
+      "parts": [
+        {
+          "id": "part:0",
+          "assetId": "decor:pantry-kitchenette",
+          "position": {
+            "x": 1,
+            "y": 2
+          },
+          "size": {
+            "width": 3,
+            "height": 1
+          },
+          "blocksMovement": true,
+          "render": {
+            "sizePx": {
+              "width": 144,
+              "height": 96
+            },
+            "offsetPx": {
+              "x": 0,
+              "y": -48
+            },
+            "depth": 18
+          },
+          "runtime": {
+            "role": "pantry-counter"
+          },
+          "actionIds": [
+            "coffee"
+          ]
+        },
+        {
+          "id": "part:1",
+          "assetId": "decor:pantry-fridge",
+          "position": {
+            "x": 4,
+            "y": 2
+          },
+          "size": {
+            "width": 1,
+            "height": 1
+          },
+          "blocksMovement": true,
+          "render": {
+            "sizePx": {
+              "width": 48,
+              "height": 96
+            },
+            "offsetPx": {
+              "x": 0,
+              "y": -48
+            },
+            "depth": 18
+          },
+          "runtime": {
+            "role": "pantry-fridge"
+          },
+          "actionIds": [
+            "fridge"
+          ]
+        },
+        {
+          "id": "part:2",
+          "assetId": "furniture:1-modern-office-singles-48x48:office-water-cooler",
+          "position": {
+            "x": 0,
+            "y": 2
+          },
+          "size": {
+            "width": 1,
+            "height": 1
+          },
+          "blocksMovement": true,
+          "render": {
+            "sourceCrop": {
+              "height": 90,
+              "width": 42,
+              "x": 3,
+              "y": 24
+            },
+            "sizePx": {
+              "width": 96,
+              "height": 144
+            },
+            "offsetPx": {
+              "x": 0,
+              "y": -66
+            },
+            "depth": 18
+          },
+          "actionIds": [
+            "water"
+          ]
+        },
+        {
+          "id": "part:3",
+          "assetId": "decor:pantry-hutch",
+          "position": {
+            "x": 1,
+            "y": 0
+          },
+          "size": {
+            "width": 3,
+            "height": 1
+          },
+          "blocksMovement": false,
+          "render": {
+            "depth": 12,
+            "sizePx": {
+              "width": 144,
+              "height": 36
+            },
+            "offsetPx": {
+              "x": 0,
+              "y": 12
+            }
+          },
+          "runtime": {
+            "targetObjectId": "part:0"
+          },
+          "actionIds": []
+        }
+      ]
+    },
+    {
+      "id": "compact-coffee-bar",
+      "label": "Compact coffee bar",
+      "group": "Pantry",
+      "purpose": "Prepare a hot drink",
+      "width": 3,
+      "height": 3,
+      "parts": [
+        {
+          "id": "part:0",
+          "assetId": "decor:pantry-kitchenette",
+          "position": {
+            "x": 0,
+            "y": 2
+          },
+          "size": {
+            "width": 3,
+            "height": 1
+          },
+          "blocksMovement": true,
+          "render": {
+            "sizePx": {
+              "width": 144,
+              "height": 96
+            },
+            "offsetPx": {
+              "x": 0,
+              "y": -48
+            },
+            "depth": 18
+          },
+          "runtime": {
+            "role": "pantry-counter"
+          },
+          "actionIds": [
+            "coffee"
+          ]
+        },
+        {
+          "id": "part:1",
+          "assetId": "decor:pantry-hutch",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "size": {
+            "width": 3,
+            "height": 1
+          },
+          "blocksMovement": false,
+          "render": {
+            "depth": 12,
+            "sizePx": {
+              "width": 144,
+              "height": 36
+            },
+            "offsetPx": {
+              "x": 0,
+              "y": 12
+            }
+          },
+          "runtime": {
+            "targetObjectId": "part:0"
+          },
+          "actionIds": []
+        }
+      ]
+    },
+    {
+      "id": "breakfast-table-for-two",
+      "label": "Breakfast table for two",
+      "group": "Pantry",
+      "purpose": "Sit and share breakfast",
+      "width": 3,
+      "height": 1,
+      "parts": [
+        {
+          "id": "part:0",
+          "assetId": "furniture:1-modern-office-singles-48x48:modern-office-small-beige-desk-front",
+          "position": {
+            "x": 1,
+            "y": 0
+          },
+          "size": {
+            "width": 1,
+            "height": 1
+          },
+          "blocksMovement": true,
+          "render": {
+            "sourceCrop": {
+              "height": 48,
+              "width": 48,
+              "x": 0,
+              "y": 96
+            },
+            "sizePx": {
+              "width": 96,
+              "height": 144
+            },
+            "offsetPx": {
+              "x": 0,
+              "y": -96
+            },
+            "depth": 18
+          },
+          "runtime": {
+            "role": "break-table"
+          },
+          "actionIds": [
+            "table",
+            "notes"
+          ]
+        },
+        {
+          "id": "part:1",
+          "assetId": "furniture:1-modern-office-singles-48x48:modern-office-orange-office-chair-side-right",
+          "seatFacing": "right",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "size": {
+            "width": 1,
+            "height": 1
+          },
+          "blocksMovement": false,
+          "render": {
+            "sourceCrop": {
+              "height": 69,
+              "width": 36,
+              "x": 6,
+              "y": 63
+            },
+            "sizePx": {
+              "width": 96,
+              "height": 144
+            },
+            "offsetPx": {
+              "x": 0,
+              "y": -87
+            },
+            "depth": 24
+          },
+          "runtime": {
+            "role": "visitor-seat",
+            "targetObjectId": "part:0"
+          },
+          "actionIds": []
+        },
+        {
+          "id": "part:2",
+          "assetId": "furniture:1-modern-office-singles-48x48:modern-office-orange-office-chair-side-left",
+          "seatFacing": "left",
+          "position": {
+            "x": 2,
+            "y": 0
+          },
+          "size": {
+            "width": 1,
+            "height": 1
+          },
+          "blocksMovement": false,
+          "render": {
+            "sourceCrop": {
+              "height": 69,
+              "width": 36,
+              "x": 6,
+              "y": 63
+            },
+            "sizePx": {
+              "width": 96,
+              "height": 144
+            },
+            "offsetPx": {
+              "x": 0,
+              "y": -87
+            },
+            "depth": 24
+          },
+          "runtime": {
+            "role": "visitor-seat",
+            "targetObjectId": "part:0"
+          },
+          "actionIds": []
+        },
+        {
+          "id": "part:3",
+          "assetId": "decor:tea-service",
+          "position": {
+            "x": 1,
+            "y": 0
+          },
+          "size": {
+            "width": 1,
+            "height": 1
+          },
+          "blocksMovement": false,
+          "render": {
+            "sizePx": {
+              "width": 37.38,
+              "height": 21.36
+            },
+            "offsetPx": {
+              "x": 5,
+              "y": 4
+            },
+            "depth": 27
+          },
+          "runtime": {
+            "role": "tea-service",
+            "targetObjectId": "part:0"
+          },
+          "actionIds": [
+            "tea"
+          ]
+        },
+        {
+          "id": "part:4",
+          "assetId": "furniture:1-modern-office-singles-48x48:modern-office-small-beige-tabletop",
+          "position": {
+            "x": 1,
+            "y": 0
+          },
+          "size": {
+            "width": 1,
+            "height": 1
+          },
+          "blocksMovement": false,
+          "render": {
+            "depth": 18.01,
+            "sourceCrop": {
+              "height": 24,
+              "width": 48,
+              "x": 0,
+              "y": 120
+            },
+            "sizePx": {
+              "width": 96,
+              "height": 144
+            },
+            "offsetPx": {
+              "x": 0,
+              "y": -120
+            }
+          },
+          "runtime": {
+            "role": "surface-trim",
+            "targetObjectId": "part:0"
+          },
+          "actionIds": []
+        }
+      ]
+    },
+    {
+      "id": "meeting-refreshments",
+      "label": "Meeting refreshments",
+      "group": "Pantry",
+      "purpose": "Pour water or serve tea",
+      "width": 3,
+      "height": 1,
+      "parts": [
+        {
+          "id": "part:0",
+          "assetId": "furniture:1-modern-office-singles-48x48:modern-office-low-wood-service-counter",
+          "position": {
+            "x": 1,
+            "y": 0
+          },
+          "size": {
+            "width": 2,
+            "height": 1
+          },
+          "blocksMovement": true,
+          "render": {
+            "depth": 18,
+            "sizePx": {
+              "width": 96,
+              "height": 144
+            },
+            "sourceCrop": {
+              "height": 36,
+              "width": 66,
+              "x": 30,
+              "y": 96
+            },
+            "offsetPx": {
+              "x": -15,
+              "y": -84
+            }
+          },
+          "actionIds": [
+            "notes"
+          ]
+        },
+        {
+          "id": "part:1",
+          "assetId": "furniture:1-modern-office-singles-48x48:paper-stack-angled",
+          "position": {
+            "x": 1,
+            "y": 0
+          },
+          "size": {
+            "width": 1,
+            "height": 1
+          },
+          "blocksMovement": false,
+          "render": {
+            "depth": 27,
+            "sizePx": {
+              "width": 40.32,
+              "height": 60.48
+            },
+            "sourceCrop": {
+              "height": 45,
+              "width": 48,
+              "x": 0,
+              "y": 99
+            },
+            "offsetPx": {
+              "x": 17,
+              "y": -37.58
+            }
+          },
+          "runtime": {
+            "targetObjectId": "part:0"
+          },
+          "actionIds": [
+            "notes"
+          ]
+        },
+        {
+          "id": "part:2",
+          "assetId": "decor:tea-service",
+          "position": {
+            "x": 1,
+            "y": 0
+          },
+          "size": {
+            "width": 1,
+            "height": 1
+          },
+          "blocksMovement": false,
+          "render": {
+            "sizePx": {
+              "width": 32.34,
+              "height": 18.48
+            },
+            "offsetPx": {
+              "x": 42,
+              "y": 4
+            },
+            "depth": 27
+          },
+          "runtime": {
+            "role": "tea-service",
+            "targetObjectId": "part:0"
+          },
+          "actionIds": [
+            "tea"
+          ]
+        },
+        {
+          "id": "part:3",
+          "assetId": "furniture:1-modern-office-singles-48x48:modern-office-wood-drawer-cabinet-wide",
+          "position": {
+            "x": 1,
+            "y": 0
+          },
+          "size": {
+            "width": 2,
+            "height": 1
+          },
+          "blocksMovement": false,
+          "render": {
+            "depth": 18.01,
+            "sourceCrop": {
+              "height": 27,
+              "width": 66,
+              "x": 30,
+              "y": 102
+            },
+            "sizePx": {
+              "width": 96,
+              "height": 144
+            },
+            "offsetPx": {
+              "x": -15,
+              "y": -102
+            }
+          },
+          "runtime": {
+            "role": "surface-trim",
+            "targetObjectId": "part:0"
+          },
+          "actionIds": []
+        },
+        {
+          "id": "part:4",
+          "assetId": "furniture:1-modern-office-singles-48x48:office-water-cooler",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "size": {
+            "width": 1,
+            "height": 1
+          },
+          "blocksMovement": true,
+          "render": {
+            "depth": 18,
+            "sizePx": {
+              "width": 89.28,
+              "height": 133.92
+            },
+            "offsetPx": {
+              "x": 1.68,
+              "y": -58.02
+            },
+            "sourceCrop": {
+              "height": 90,
+              "width": 42,
+              "x": 3,
+              "y": 24
+            }
+          },
+          "runtime": {
+            "role": "refreshments"
+          },
+          "actionIds": [
+            "water"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "tea-service-counter",
+      "label": "Tea service counter",
+      "group": "Pantry",
+      "purpose": "Take a tea break",
+      "width": 2,
+      "height": 1,
+      "parts": [
+        {
+          "id": "part:0",
+          "assetId": "furniture:1-modern-office-singles-48x48:modern-office-low-wood-service-counter",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "size": {
+            "width": 2,
+            "height": 1
+          },
+          "blocksMovement": true,
+          "render": {
+            "depth": 18,
+            "sizePx": {
+              "width": 96,
+              "height": 144
+            },
+            "sourceCrop": {
+              "height": 36,
+              "width": 66,
+              "x": 30,
+              "y": 96
+            },
+            "offsetPx": {
+              "x": -15,
+              "y": -84
+            }
+          },
+          "actionIds": [
+            "notes"
+          ]
+        },
+        {
+          "id": "part:1",
+          "assetId": "decor:tea-service",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "size": {
+            "width": 1,
+            "height": 1
+          },
+          "blocksMovement": false,
+          "render": {
+            "sizePx": {
+              "width": 34.86,
+              "height": 19.92
+            },
+            "offsetPx": {
+              "x": 31,
+              "y": 4
+            },
+            "depth": 27
+          },
+          "runtime": {
+            "role": "tea-service",
+            "targetObjectId": "part:0"
+          },
+          "actionIds": [
+            "tea"
+          ]
+        },
+        {
+          "id": "part:2",
+          "assetId": "furniture:1-modern-office-singles-48x48:modern-office-wood-drawer-cabinet-wide",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "size": {
+            "width": 2,
+            "height": 1
+          },
+          "blocksMovement": false,
+          "render": {
+            "depth": 18.01,
+            "sourceCrop": {
+              "height": 27,
+              "width": 66,
+              "x": 30,
+              "y": 102
+            },
+            "sizePx": {
+              "width": 96,
+              "height": 144
+            },
+            "offsetPx": {
+              "x": -15,
+              "y": -102
+            }
+          },
+          "runtime": {
+            "role": "surface-trim",
+            "targetObjectId": "part:0"
+          },
+          "actionIds": []
+        }
+      ]
+    },
+    {
+      "id": "library-sofa-and-plant",
+      "label": "Library sofa and plant",
+      "group": "Lounge",
+      "purpose": "Take a seat or browse books",
+      "width": 5,
+      "height": 1,
+      "parts": [
+        {
+          "id": "part:0",
+          "assetId": "furniture:1-modern-office-singles-48x48:modern-office-small-office-plant",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "size": {
+            "width": 1,
+            "height": 1
+          },
+          "blocksMovement": true,
+          "render": {
+            "depth": 22,
+            "offsetPx": {
+              "x": 0,
+              "y": -66
+            },
+            "sizePx": {
+              "width": 96,
+              "height": 144
+            },
+            "sourceCrop": {
+              "height": 54,
+              "width": 48,
+              "x": 0,
+              "y": 60
+            }
+          },
+          "actionIds": [
+            "plant"
+          ]
+        },
+        {
+          "id": "part:1",
+          "assetId": "decor:reading-sofa",
+          "position": {
+            "x": 1,
+            "y": 0
+          },
+          "size": {
+            "width": 2,
+            "height": 1
+          },
+          "blocksMovement": true,
+          "render": {
+            "sizePx": {
+              "width": 96,
+              "height": 72
+            },
+            "offsetPx": {
+              "x": 0,
+              "y": -24
+            },
+            "depth": 18
+          },
+          "runtime": {
+            "role": "sofa"
+          },
+          "actionIds": [
+            "relax"
+          ]
+        },
+        {
+          "id": "part:2",
+          "assetId": "decor:reference-bookcase",
+          "position": {
+            "x": 3,
+            "y": 0
+          },
+          "size": {
+            "width": 2,
+            "height": 1
+          },
+          "blocksMovement": true,
+          "render": {
+            "sizePx": {
+              "width": 96,
+              "height": 96
+            },
+            "offsetPx": {
+              "x": 0,
+              "y": -48
+            },
+            "depth": 18
+          },
+          "runtime": {
+            "role": "reference"
+          },
+          "actionIds": [
+            "browse"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "reading-shelf-and-lamp",
+      "label": "Reading shelf and lamp",
+      "group": "Lounge",
+      "purpose": "Browse reference material",
+      "width": 3,
+      "height": 1,
+      "parts": [
+        {
+          "id": "part:0",
+          "assetId": "decor:reference-bookcase",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "size": {
+            "width": 2,
+            "height": 1
+          },
+          "blocksMovement": true,
+          "render": {
+            "sizePx": {
+              "width": 96,
+              "height": 96
+            },
+            "offsetPx": {
+              "x": 0,
+              "y": -48
+            },
+            "depth": 18
+          },
+          "runtime": {
+            "role": "reference"
+          },
+          "actionIds": [
+            "browse"
+          ]
+        },
+        {
+          "id": "part:1",
+          "assetId": "decor:reading-lamp",
+          "position": {
+            "x": 2,
+            "y": 0
+          },
+          "size": {
+            "width": 1,
+            "height": 1
+          },
+          "blocksMovement": true,
+          "render": {
+            "depth": 18,
+            "sizePx": {
+              "width": 35.7,
+              "height": 84.15
+            },
+            "offsetPx": {
+              "x": 6.15,
+              "y": -36.15
+            }
+          },
+          "actionIds": []
+        }
+      ]
+    },
+    {
+      "id": "garden-waiting-bench",
+      "label": "Garden waiting bench",
+      "group": "Lounge",
+      "purpose": "Rest next to greenery",
+      "width": 3,
+      "height": 1,
+      "parts": [
+        {
+          "id": "part:0",
+          "assetId": "furniture:1-modern-office-singles-48x48:modern-office-tall-office-plant",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "size": {
+            "width": 1,
+            "height": 1
+          },
+          "blocksMovement": true,
+          "render": {
+            "depth": 22,
+            "offsetPx": {
+              "x": 0,
+              "y": -66
+            },
+            "sizePx": {
+              "width": 96,
+              "height": 144
+            },
+            "sourceCrop": {
+              "height": 84,
+              "width": 48,
+              "x": 0,
+              "y": 30
+            }
+          },
+          "actionIds": [
+            "plant"
+          ]
+        },
+        {
+          "id": "part:1",
+          "assetId": "decor:reading-sofa",
+          "position": {
+            "x": 1,
+            "y": 0
+          },
+          "size": {
+            "width": 2,
+            "height": 1
+          },
+          "blocksMovement": true,
+          "render": {
+            "depth": 18,
+            "sizePx": {
+              "width": 96,
+              "height": 72
+            },
+            "offsetPx": {
+              "x": 0,
+              "y": -24
+            }
+          },
+          "runtime": {
+            "role": "sofa"
+          },
+          "actionIds": [
+            "relax"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "lamp-lit-sofa",
+      "label": "Lamp-lit sofa",
+      "group": "Lounge",
+      "purpose": "Rest between meetings",
+      "width": 4,
+      "height": 1,
+      "parts": [
+        {
+          "id": "part:0",
+          "assetId": "furniture:1-modern-office-singles-48x48:modern-office-tall-office-plant",
+          "position": {
+            "x": 3,
+            "y": 0
+          },
+          "size": {
+            "width": 1,
+            "height": 1
+          },
+          "blocksMovement": true,
+          "render": {
+            "depth": 22,
+            "offsetPx": {
+              "x": 0,
+              "y": -66
+            },
+            "sizePx": {
+              "width": 96,
+              "height": 144
+            },
+            "sourceCrop": {
+              "height": 84,
+              "width": 48,
+              "x": 0,
+              "y": 30
+            }
+          },
+          "actionIds": [
+            "plant"
+          ]
+        },
+        {
+          "id": "part:1",
+          "assetId": "decor:reading-sofa",
+          "position": {
+            "x": 1,
+            "y": 0
+          },
+          "size": {
+            "width": 2,
+            "height": 1
+          },
+          "blocksMovement": true,
+          "render": {
+            "sizePx": {
+              "width": 96,
+              "height": 72
+            },
+            "offsetPx": {
+              "x": 0,
+              "y": -24
+            },
+            "depth": 18
+          },
+          "runtime": {
+            "role": "sofa"
+          },
+          "actionIds": [
+            "relax"
+          ]
+        },
+        {
+          "id": "part:2",
+          "assetId": "decor:reading-lamp",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "size": {
+            "width": 1,
+            "height": 1
+          },
+          "blocksMovement": true,
+          "render": {
+            "depth": 18,
+            "sizePx": {
+              "width": 39.48,
+              "height": 93.06
+            },
+            "offsetPx": {
+              "x": 4.26,
+              "y": -45.06
+            }
+          },
+          "actionIds": []
+        }
+      ]
+    },
+    {
+      "id": "sofa-and-tea-service",
+      "label": "Sofa and tea service",
+      "group": "Lounge",
+      "purpose": "Relax or pour a cup",
+      "width": 4,
+      "height": 1,
+      "parts": [
+        {
+          "id": "part:0",
+          "assetId": "decor:reading-sofa",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "size": {
+            "width": 2,
+            "height": 1
+          },
+          "blocksMovement": true,
+          "render": {
+            "sizePx": {
+              "width": 96,
+              "height": 72
+            },
+            "offsetPx": {
+              "x": 0,
+              "y": -24
+            },
+            "depth": 18
+          },
+          "runtime": {
+            "role": "sofa"
+          },
+          "actionIds": [
+            "relax"
+          ]
+        },
+        {
+          "id": "part:1",
+          "assetId": "furniture:1-modern-office-singles-48x48:modern-office-low-wood-service-counter",
+          "position": {
+            "x": 2,
+            "y": 0
+          },
+          "size": {
+            "width": 2,
+            "height": 1
+          },
+          "blocksMovement": true,
+          "render": {
+            "depth": 18,
+            "sizePx": {
+              "width": 96,
+              "height": 144
+            },
+            "sourceCrop": {
+              "height": 36,
+              "width": 66,
+              "x": 30,
+              "y": 96
+            },
+            "offsetPx": {
+              "x": -15,
+              "y": -84
+            }
+          },
+          "actionIds": [
+            "notes"
+          ]
+        },
+        {
+          "id": "part:2",
+          "assetId": "decor:tea-service",
+          "position": {
+            "x": 2,
+            "y": 0
+          },
+          "size": {
+            "width": 1,
+            "height": 1
+          },
+          "blocksMovement": false,
+          "render": {
+            "sizePx": {
+              "width": 34.86,
+              "height": 19.92
+            },
+            "offsetPx": {
+              "x": 31,
+              "y": 4
+            },
+            "depth": 27
+          },
+          "runtime": {
+            "role": "tea-service",
+            "targetObjectId": "part:1"
+          },
+          "actionIds": [
+            "tea"
+          ]
+        },
+        {
+          "id": "part:3",
+          "assetId": "furniture:1-modern-office-singles-48x48:modern-office-wood-drawer-cabinet-wide",
+          "position": {
+            "x": 2,
+            "y": 0
+          },
+          "size": {
+            "width": 2,
+            "height": 1
+          },
+          "blocksMovement": false,
+          "render": {
+            "depth": 18.01,
+            "sourceCrop": {
+              "height": 27,
+              "width": 66,
+              "x": 30,
+              "y": 102
+            },
+            "sizePx": {
+              "width": 96,
+              "height": 144
+            },
+            "offsetPx": {
+              "x": -15,
+              "y": -102
+            }
+          },
+          "runtime": {
+            "role": "surface-trim",
+            "targetObjectId": "part:1"
+          },
+          "actionIds": []
+        }
+      ]
+    },
+    {
+      "id": "compact-print-station",
+      "label": "Compact print station",
+      "group": "Storage",
+      "purpose": "Collect printed pages",
+      "width": 1,
+      "height": 1,
+      "parts": [
+        {
+          "id": "part:0",
+          "assetId": "furniture:1-modern-office-singles-48x48:narrow-storage-cabinet-gray",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "size": {
+            "width": 1,
+            "height": 1
+          },
+          "blocksMovement": true,
+          "render": {
+            "depth": 18,
+            "offsetPx": {
+              "x": 2.58,
+              "y": -47.76
+            },
+            "sizePx": {
+              "width": 80.64,
+              "height": 120.96
+            },
+            "sourceCrop": {
+              "height": 66,
+              "width": 39,
+              "x": 6,
+              "y": 48
+            }
+          },
+          "actionIds": [
+            "files"
+          ]
+        },
+        {
+          "id": "part:1",
+          "assetId": "furniture:1-modern-office-singles-48x48:office-printer-with-output-tray",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "size": {
+            "width": 1,
+            "height": 1
+          },
+          "blocksMovement": false,
+          "render": {
+            "depth": 25,
+            "offsetPx": {
+              "x": 10,
+              "y": -52.62
+            },
+            "sizePx": {
+              "width": 59.52,
+              "height": 89.28
+            },
+            "sourceCrop": {
+              "height": 54,
+              "width": 45,
+              "x": 0,
+              "y": 51
+            }
+          },
+          "runtime": {
+            "targetObjectId": "part:0"
+          },
+          "actionIds": [
+            "print"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "lab-printer-and-records",
+      "label": "Lab printer and records",
+      "group": "Storage",
+      "purpose": "File reports and print results",
+      "width": 2,
+      "height": 1,
+      "parts": [
+        {
+          "id": "part:0",
+          "assetId": "furniture:1-modern-office-singles-48x48:low-storage-cabinet-wide-gray",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "size": {
+            "width": 2,
+            "height": 1
+          },
+          "blocksMovement": true,
+          "render": {
+            "depth": 18,
+            "offsetPx": {
+              "x": 0,
+              "y": -99
+            },
+            "sizePx": {
+              "width": 96,
+              "height": 144
+            },
+            "sourceCrop": {
+              "height": 39,
+              "width": 78,
+              "x": 9,
+              "y": 105
+            }
+          },
+          "actionIds": [
+            "files"
+          ]
+        },
+        {
+          "id": "part:1",
+          "assetId": "furniture:1-modern-office-singles-48x48:compact-office-printer-front",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "size": {
+            "width": 1,
+            "height": 1
+          },
+          "blocksMovement": false,
+          "render": {
+            "depth": 25,
+            "offsetPx": {
+              "x": 15,
+              "y": -61.5
+            },
+            "sizePx": {
+              "width": 72,
+              "height": 108
+            },
+            "sourceCrop": {
+              "height": 48,
+              "width": 45,
+              "x": 0,
+              "y": 54
+            }
+          },
+          "runtime": {
+            "targetObjectId": "part:0"
+          },
+          "actionIds": [
+            "print"
+          ]
+        },
+        {
+          "id": "part:2",
+          "assetId": "furniture:1-modern-office-singles-48x48:tall-paper-stack",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "size": {
+            "width": 1,
+            "height": 1
+          },
+          "blocksMovement": false,
+          "render": {
+            "depth": 27,
+            "sizePx": {
+              "width": 44.16,
+              "height": 66.24
+            },
+            "sourceCrop": {
+              "height": 63,
+              "width": 48,
+              "x": 0,
+              "y": 81
+            },
+            "offsetPx": {
+              "x": 55,
+              "y": -41.26
+            }
+          },
+          "runtime": {
+            "targetObjectId": "part:0"
+          },
+          "actionIds": [
+            "notes"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "shared-filing-cabinet",
+      "label": "Shared filing cabinet",
+      "group": "Storage",
+      "purpose": "Sort team documents",
+      "width": 2,
+      "height": 1,
+      "parts": [
+        {
+          "id": "part:0",
+          "assetId": "furniture:1-modern-office-singles-48x48:low-storage-cabinet-gray",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "size": {
+            "width": 2,
+            "height": 1
+          },
+          "blocksMovement": true,
+          "render": {
+            "depth": 18,
+            "sizePx": {
+              "width": 96,
+              "height": 144
+            },
+            "offsetPx": {
+              "x": 0,
+              "y": -96
+            },
+            "sourceCrop": {
+              "height": 39,
+              "width": 78,
+              "x": 9,
+              "y": 105
+            }
+          },
+          "runtime": {
+            "role": "filing"
+          },
+          "actionIds": [
+            "files"
+          ]
+        },
+        {
+          "id": "part:1",
+          "assetId": "furniture:1-modern-office-singles-48x48:paper-stack-large-angled",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "size": {
+            "width": 1,
+            "height": 1
+          },
+          "blocksMovement": false,
+          "render": {
+            "depth": 27,
+            "sizePx": {
+              "width": 38.4,
+              "height": 57.6
+            },
+            "offsetPx": {
+              "x": 12.6,
+              "y": -35.4
+            },
+            "sourceCrop": {
+              "height": 33,
+              "width": 84,
+              "x": 6,
+              "y": 111
+            }
+          },
+          "runtime": {
+            "targetObjectId": "part:0"
+          },
+          "actionIds": [
+            "notes"
+          ]
+        },
+        {
+          "id": "part:2",
+          "assetId": "decor:daisies",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "size": {
+            "width": 1,
+            "height": 1
+          },
+          "blocksMovement": false,
+          "render": {
+            "depth": 27,
+            "sizePx": {
+              "width": 26.28,
+              "height": 30.66
+            },
+            "offsetPx": {
+              "x": 56,
+              "y": -11
+            }
+          },
+          "runtime": {
+            "targetObjectId": "part:0"
+          },
+          "actionIds": []
+        }
+      ]
+    },
+    {
+      "id": "document-counter-and-lamp",
+      "label": "Document counter and lamp",
+      "group": "Storage",
+      "purpose": "Read and organize notes",
+      "width": 2,
+      "height": 1,
+      "parts": [
+        {
+          "id": "part:0",
+          "assetId": "furniture:1-modern-office-singles-48x48:modern-office-low-wood-service-counter",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "size": {
+            "width": 2,
+            "height": 1
+          },
+          "blocksMovement": true,
+          "render": {
+            "depth": 18,
+            "sizePx": {
+              "width": 96,
+              "height": 144
+            },
+            "sourceCrop": {
+              "height": 36,
+              "width": 66,
+              "x": 30,
+              "y": 96
+            },
+            "offsetPx": {
+              "x": -18,
+              "y": -84
+            }
+          },
+          "actionIds": [
+            "notes"
+          ]
+        },
+        {
+          "id": "part:1",
+          "assetId": "furniture:1-modern-office-singles-48x48:tall-paper-stack",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "size": {
+            "width": 1,
+            "height": 1
+          },
+          "blocksMovement": false,
+          "render": {
+            "depth": 27,
+            "sizePx": {
+              "width": 41.28,
+              "height": 61.92
+            },
+            "sourceCrop": {
+              "height": 63,
+              "width": 48,
+              "x": 0,
+              "y": 81
+            },
+            "offsetPx": {
+              "x": 18,
+              "y": -37.83
+            }
+          },
+          "runtime": {
+            "targetObjectId": "part:0"
+          },
+          "actionIds": [
+            "notes"
+          ]
+        },
+        {
+          "id": "part:2",
+          "assetId": "furniture:1-modern-office-singles-48x48:modern-office-wood-drawer-cabinet-wide",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "size": {
+            "width": 2,
+            "height": 1
+          },
+          "blocksMovement": false,
+          "render": {
+            "depth": 18.01,
+            "sourceCrop": {
+              "height": 27,
+              "width": 66,
+              "x": 30,
+              "y": 102
+            },
+            "sizePx": {
+              "width": 96,
+              "height": 144
+            },
+            "offsetPx": {
+              "x": -18,
+              "y": -102
+            }
+          },
+          "runtime": {
+            "role": "surface-trim",
+            "targetObjectId": "part:0"
+          },
+          "actionIds": []
+        },
+        {
+          "id": "part:3",
+          "assetId": "furniture:1-modern-office-singles-48x48:anglepoise-desk-lamp-right-light",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "size": {
+            "width": 1,
+            "height": 1
+          },
+          "blocksMovement": false,
+          "render": {
+            "depth": 27,
+            "sizePx": {
+              "width": 47.04,
+              "height": 70.56
+            },
+            "offsetPx": {
+              "x": 52,
+              "y": -30.99
+            },
+            "sourceCrop": {
+              "height": 51,
+              "width": 45,
+              "x": 0,
+              "y": 51
+            }
+          },
+          "runtime": {
+            "targetObjectId": "part:0"
+          },
+          "actionIds": []
+        }
+      ]
+    },
+    {
+      "id": "operations-print-station",
+      "label": "Operations print station",
+      "group": "Storage",
+      "purpose": "Print or file incident reports",
+      "width": 2,
+      "height": 1,
+      "parts": [
+        {
+          "id": "part:0",
+          "assetId": "furniture:1-modern-office-singles-48x48:low-storage-cabinet-gray",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "size": {
+            "width": 2,
+            "height": 1
+          },
+          "blocksMovement": true,
+          "render": {
+            "depth": 18,
+            "sizePx": {
+              "width": 96,
+              "height": 144
+            },
+            "offsetPx": {
+              "x": 0,
+              "y": -96
+            },
+            "sourceCrop": {
+              "height": 39,
+              "width": 78,
+              "x": 9,
+              "y": 105
+            }
+          },
+          "runtime": {
+            "role": "filing"
+          },
+          "actionIds": [
+            "files"
+          ]
+        },
+        {
+          "id": "part:1",
+          "assetId": "furniture:1-modern-office-singles-48x48:office-printer-front-gray",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "size": {
+            "width": 1,
+            "height": 1
+          },
+          "blocksMovement": false,
+          "render": {
+            "depth": 27,
+            "sizePx": {
+              "width": 53.76,
+              "height": 80.64
+            },
+            "offsetPx": {
+              "x": 18,
+              "y": -37.56
+            },
+            "sourceCrop": {
+              "height": 57,
+              "width": 45,
+              "x": 0,
+              "y": 51
+            }
+          },
+          "runtime": {
+            "targetObjectId": "part:0"
+          },
+          "actionIds": [
+            "print"
+          ]
+        },
+        {
+          "id": "part:2",
+          "assetId": "furniture:1-modern-office-singles-48x48:tall-paper-stack",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "size": {
+            "width": 1,
+            "height": 1
+          },
+          "blocksMovement": false,
+          "render": {
+            "depth": 27,
+            "sizePx": {
+              "width": 44.16,
+              "height": 66.24
+            },
+            "offsetPx": {
+              "x": 56,
+              "y": -42.26
+            },
+            "sourceCrop": {
+              "height": 63,
+              "width": 48,
+              "x": 0,
+              "y": 81
+            }
+          },
+          "runtime": {
+            "targetObjectId": "part:0"
+          },
+          "actionIds": [
+            "notes"
+          ]
+        }
+      ]
+    }
+  ]
+}

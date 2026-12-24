@@ -3,7 +3,7 @@
 import { Input } from '@/components/library/shadcn/input';
 import { NativeSelect } from '@/components/library/shadcn/select';
 import { createPortal } from 'react-dom';
-import { type ReactNode, type CSSProperties, useEffect, useRef, useState } from 'react';
+import { type ReactNode, type CSSProperties, useEffect, useMemo, useRef, useState } from 'react';
 
 import type {
   ObservatoryCanvasGridClick,
@@ -380,6 +380,14 @@ export default function ObservatoryGameCanvas({
   }, [liveStates]);
   const cameraStateRef = useRef<ObservatoryCameraState | null>(null);
   const [cameraView, setCameraView] = useState<ObservatoryCameraState | null>(null);
+  // Validate and index the pack once for a placement session. Hovering a
+  // multi-part setup otherwise revalidates every sprite for every part.
+  const previewAssets = useMemo(
+    () => placementActive
+      ? new Map(getObservatoryFullModuleAssetRegistry().assets.map(asset => [asset.id, asset]))
+      : undefined,
+    [placementActive]
+  );
   const [walkthroughAgentId, setWalkthroughAgentId] = useState('');
   const [walkthroughProgress, setWalkthroughProgress] = useState<OfficeWalkthroughProgress | null>(
     null
@@ -831,9 +839,7 @@ export default function ObservatoryGameCanvas({
             {[...placementPreview.objects]
               .sort((a, b) => (a.render?.depth ?? 18) - (b.render?.depth ?? 18))
               .map((object) => {
-                const asset = getObservatoryFullModuleAssetRegistry().assets.find(
-                  (candidate) => candidate.id === object.assetId
-                );
+                const asset = previewAssets?.get(object.assetId);
                 if (!asset) return null;
                 const bounds = observatoryObjectVisibleBounds(
                   object,
@@ -867,8 +873,14 @@ export default function ObservatoryGameCanvas({
                       style={{
                         position: 'absolute',
                         maxWidth: 'none',
-                        width: size.width * cameraView.zoom,
-                        height: size.height * cameraView.zoom,
+                        // Keep the sheet at native size and clip its first
+                        // frame instead of squeezing the entire animation.
+                        width: asset.animation ? 'auto' : size.width * cameraView.zoom,
+                        height: asset.animation ? 'auto' : size.height * cameraView.zoom,
+                        transformOrigin: 'top left',
+                        transform: asset.animation
+                          ? `scale(${size.width * cameraView.zoom / source.width}, ${size.height * cameraView.zoom / source.height})`
+                          : undefined,
                         left: ((-(crop?.x ?? 0) * size.width) / source.width) * cameraView.zoom,
                         top: ((-(crop?.y ?? 0) * size.height) / source.height) * cameraView.zoom,
                       }}

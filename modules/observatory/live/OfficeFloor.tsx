@@ -26,10 +26,12 @@ import {
   buildingRoutes,
   busy,
   floorStates,
+  hosting,
   travelFloor,
   type Pulse,
   type Trip,
 } from './floorTravel';
+import { createIdleVisits } from './idleVisits';
 import styles from './live.module.css';
 
 const assets = new Map(getObservatoryFullModuleAssetRegistry().assets.map((a) => [a.id, a]));
@@ -147,12 +149,19 @@ function LoadedOffice({
     () => buildingRoutes(plan, assets, layout.world.grid.tileSize),
     [plan, layout]
   );
+  const idleVisit = useMemo(() => createIdleVisits(plan, routes), [plan, routes]);
   const [trips, setTrips] = useState<Trip[]>([]);
   // A new seating plan invalidates paths and reservations from the old one.
   if (trips.length && (clock.reduced || !maps.includes(trips[0].route.from))) setTrips([]);
   const { work, people } = office;
   const personKey = (id: string) => 'person:' + id;
   const byAgent = new Map(trips.map((trip) => [trip.route.id, trip]));
+  const hosts = new Map(
+    trips.flatMap((t) => {
+      const host = hosting(t);
+      return host ? [[host, t] as const] : [];
+    })
+  );
   const seatFor = (id?: string) => {
     if (!id) return;
     const trip = byAgent.get(id);
@@ -205,7 +214,6 @@ function LoadedOffice({
   // Route independent handoffs in the same pulse, including any reservations
   // just made by an earlier task. Only the selected agent moves the camera.
   function updateTravel(clock: Pulse) {
-    if (clock.reduced) return;
     const next = advanceTrips(trips, work, clock, floor, camera);
     for (const task of work) {
       const edge = activeHandoff(task, clock.now);
@@ -215,6 +223,9 @@ function LoadedOffice({
       const route = routes(edge.from, destination, work, clock, next, task);
       if (route) next.push({ route, phase: 'leaving', since: clock.elapsed });
     }
+    // Let real work claim people and seats before arranging a break.
+    const idle = idleVisit(work, clock, next, !loading);
+    if (idle) next.push(idle);
     if (next.length !== trips.length || next.some((t, i) => t !== trips[i])) setTrips(next);
   }
   useEffect(() => {
@@ -335,6 +346,7 @@ function LoadedOffice({
     if (title) return title + ' · ' + map.name.split(' - ')[0];
   };
   const floorTitle = (id: string) => {
+    if (hosts.get(id)?.phase === 'visiting') return 'On break';
     const trip = byAgent.get(id);
     if (trip) {
       const { from, to } = trip.route;
@@ -342,6 +354,7 @@ function LoadedOffice({
         case 'leaving':
           return 'To ' + to.name.split(' - ')[0];
         case 'visiting':
+          if (trip.route.automatic) return 'Break · ' + to.name.split(' - ')[0];
           return 'Visiting ' + to.name.split(' - ')[0];
         case 'returning':
           return 'Back to ' + from.name.split(' - ')[0];
@@ -383,11 +396,20 @@ function LoadedOffice({
   const destination = floor.objects.find((o) => o.id === taskState?.targetObjectId)?.roomId;
   const visiting = floor.rooms.find((room) => room.id === destination)?.name;
   const travelling = personId ? byAgent.get(personId) : undefined;
+  const host = personId ? hosts.get(personId) : undefined;
+  const partner =
+    host?.phase === 'visiting'
+      ? host.route.id
+      : travelling?.phase === 'visiting'
+        ? travelling.route.companion
+        : undefined;
   const travelLabel =
     travelling &&
     {
       leaving: 'Taking the stairs to ' + travelling.route.to.name.split(' - ')[0],
-      visiting: 'Visiting ' + (visiting ?? floor.name.split(' - ')[0]),
+      visiting:
+        (travelling.route.automatic ? 'Break · ' : 'Visiting ') +
+        (visiting ?? floor.name.split(' - ')[0]),
       returning: 'Returning to ' + travelling.route.from.name.split(' - ')[0],
       home: 'Returning to desk',
     }[travelling.phase];
@@ -493,7 +515,9 @@ function LoadedOffice({
                     item?.endedAt && Number.isFinite(Date.parse(item.endedAt))
                       ? new Date(item.endedAt).toLocaleString()
                       : undefined,
-                    travelLabel ??
+                    (partner && !item
+                      ? 'Break with ' + name(partner) + (visiting ? ' · ' + visiting : '')
+                      : travelLabel) ??
                       (visiting && visiting !== seat?.room
                         ? 'Destination · ' + visiting
                         : seat?.room),
@@ -505,6 +529,7 @@ function LoadedOffice({
                 {personId &&
                   !item &&
                   !travelling &&
+                  !host &&
                   !clock.reduced &&
                   !busy(personId, work, clock.now) && (
                     <>

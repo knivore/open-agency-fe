@@ -45,18 +45,17 @@ Supported source kinds:
 Generated furniture entries join the raster catalog with
 `assets/furnitures/furniture-manifest.generated.json`.
 
-Furniture display and collision are intentionally different:
+See the [furniture roadmap](furniture-roadmap.md) for the interaction lookup, source
+layouts and reusable combinations. The manifest points to both catalogs.
 
-- Display uses the full PNG source dimensions. A `96x144` source image renders at `96x144`
-  pixels and occupies `ceil(96 / 48) x ceil(144 / 48)`, or `2 x 3`, grid cells in layouts.
-- `previewCrop` uses manifest `sourceCrop` only for palette thumbnails and focused previews.
-- Collision uses manifest `sourceCrop`, converted to grid cells with optional `offsetX` and
-  `offsetY`. For example, a chair whose visible pixels start around `y:75` can display as
-  `2 x 3` but collide as `{ width: 1, height: 2, offsetY: 1 }`.
-
-Layout JSON should store furniture `size` from full source dimensions, not crop dimensions. It
-should not store furniture `render.sourceCrop`, because the renderer treats that as an explicit
-runtime crop.
+- PNG dimensions include transparent padding. A 96 × 144 image may contain a single
+  chair with a 48 × 69 visible crop and a one-tile foot contact.
+- Keep the layout's `size` in grid units. Preserve explicit `render.sourceCrop` in
+  texture pixels, `sizePx` for the full drawing scale and `offsetPx` for the nudge.
+  Replacing these with the palette preview loses the joins on split furniture.
+- The pathfinder uses the placed footprint for explicitly cropped objects. Otherwise
+  it uses the registry collision rectangle when present. Apply padding offsets once.
+  Seats are passable and reserve their foot contact when occupied.
 
 ## Validation Rules
 

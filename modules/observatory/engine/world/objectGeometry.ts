@@ -36,7 +36,10 @@ export function observatoryAssetPlacement(asset: ObservatoryAssetDefinition, til
   };
   const floorCovering = asset.tags?.includes('floor-covering');
   const wallDisplay = asset.tags?.includes('wall-display');
-  if (monitor || floorCovering || wallDisplay || asset.tags?.includes('tabletop')) {
+  const tabletop = asset.tags?.some((tag) =>
+    ['tabletop', 'role:cup', 'role:cups', 'role:teapot'].includes(tag)
+  );
+  if (monitor || floorCovering || wallDisplay || tabletop) {
     return {
       blocksMovement: false,
       size: {

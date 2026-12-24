@@ -110,6 +110,8 @@ export interface ObservatoryAgent {
 }
 
 export interface ObservatoryRuntimeLayoutMetadata {
+  /** Editor group only. Several fixtures in a setup can be used independently. */
+  setupId?: string;
   showNameplate?: boolean;
   assignedWorkflows?: Array<{
     id: string;

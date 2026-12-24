@@ -2,7 +2,10 @@ import { describe, it, expect } from 'vitest';
 import bundled from '../layouts/publishedLayout.json';
 import { validateObservatoryLayout } from '../engine/world/layoutValidation';
 import { getObservatoryFullModuleAssetRegistry } from '../engine/assets/moduleFullAssetRegistry';
-import { resolveObservatoryGridPath } from '../engine/rendering/agentBehaviorTargets';
+import {
+  resolveObservatoryGridPath,
+  resolvePassingPath,
+} from '../engine/rendering/agentBehaviorTargets';
 import { flightAt } from '../engine/world/stairs';
 import {
   advanceTrip,
@@ -14,6 +17,7 @@ import {
   type Trip,
 } from './floorTravel';
 import { placeRoster } from './placement';
+import { createIdleVisits } from './idleVisits';
 import { createFloorSimulation } from './simulation';
 import type { Work } from './activity';
 
@@ -43,6 +47,28 @@ const task: Work = {
 const simulate = maps.map((map) => createFloorSimulation(map, ids, assets, tile));
 
 describe('corridor stairs', () => {
+  it('clears a head-on crossing in the Level 2 aisle without using an occupied seat', () => {
+    const map = maps[1];
+    const a = { x: 19, y: 8 };
+    const b = { x: 19, y: 7 };
+    const desk = { x: 17, y: 6 };
+    const table = { x: 28, y: 20 };
+    const path = (from: typeof a, to: typeof a, avoid: (typeof a)[]) =>
+      resolveObservatoryGridPath(map, from, to, assets, avoid, tile);
+    expect(path(a, desk, [b])).toEqual([]);
+    expect(path(b, table, [a])).toEqual([]);
+    const detour = resolvePassingPath(map, a, desk, b, table, assets, tile, [b], [table]);
+    expect(detour.length).toBeGreaterThan(0);
+    const side = detour.at(-1)!;
+    expect(path(a, side, [b])).toEqual(detour);
+    expect(path(b, table, [side]).at(-1)).toEqual(table);
+    expect(path(side, desk, [table]).at(-1)).toEqual(desk);
+    expect(
+      resolvePassingPath(map, a, desk, b, table, assets, tile, [b], [side])
+    ).not.toContainEqual(side);
+    expect(resolvePassingPath(map, a, desk, b, b, assets, tile, [b], [])).toEqual([]);
+  });
+
   it('links adjacent levels in both directions, with no exit on a single floor', () => {
     const first = layout.world.maps[0];
     const build = (count: number) =>
@@ -256,5 +282,136 @@ describe('concurrent stair traffic', () => {
     expect(new Set(states.map((s) => JSON.stringify(s.targetPoint))).size).toBe(states.length);
     const ended = advanceTrips(trips, [], pulse(17000), maps[1], {});
     expect(ended.map((t) => t.phase)).toEqual(['returning', 'visiting']);
+  });
+});
+
+describe('automatic breaks between floors', () => {
+  const scheduler = () => createIdleVisits(plan, routeTo);
+  const job = (agentId: string, approval = false): Work => ({
+    agentId,
+    approval,
+    status: 'running',
+    key: 'run:' + agentId,
+    title: 'Live work',
+  });
+  function first() {
+    const start = scheduler();
+    expect(start([], pulse(), [], true)).toBeUndefined();
+    return start([], pulse(20000), [], true)!;
+  }
+  it('waits for continuous idle time and never sends people on assignment, on break or awaiting approval', () => {
+    const start = scheduler();
+    const work = [job('p6', true), job('p7')];
+    expect(start(work, pulse(), [], true)).toBeUndefined();
+    expect(start(work, pulse(20000), [], true)).toBeUndefined();
+    expect(start([], pulse(25500), [], true)).toBeUndefined();
+    expect(start([], pulse(31000), [], true)?.route.id).toBe('p0');
+    const quiet = scheduler();
+    expect(quiet([], pulse(), [], true)).toBeUndefined();
+    expect(quiet([], { ...pulse(20000), reduced: true }, [], true)).toBeUndefined();
+    expect(quiet([], pulse(22000), [], true)).toBeUndefined();
+    expect(quiet([], pulse(51000), [], false)).toBeUndefined();
+    expect(quiet([], pulse(52000), [], true)).toBeUndefined();
+  });
+
+  it('reserves both sides of a real table and waits until the host sits down to time the chat', () => {
+    const t = first();
+    const r = t.route;
+    expect(r.automatic).toBe(true);
+    expect(r.companion).toBeTruthy();
+    expect(r.handoff).toBeUndefined();
+    expect(routeTo(r.companion!, r.from.id, [], pulse(20000), [t])).toBeUndefined();
+    const visiting = advanceTrip(t, [], pulse(29000), true, r.out.entry)!;
+    const states = floorStates(maps[1], simulate[1], [], pulse(33000), [visiting]);
+    const pair = states.filter((s) => s.visit?.purpose === 'visit');
+    expect(pair).toHaveLength(2);
+    expect(pair[0].speechGroupKey).toBeTruthy();
+    expect(pair[0].speechGroupKey).toEqual(pair[1].speechGroupKey);
+    expect(
+      pair.every(
+        (s) => s.speechTone === 'chat' && s.status === 'idle' && s.visit?.interaction?.seatId
+      )
+    ).toBe(true);
+    expect(pair[0].targetObjectId).toEqual(pair[1].targetObjectId);
+    expect(pair[0].targetPoint).not.toEqual(pair[1].targetPoint);
+    expect(new Set(states.map((s) => JSON.stringify(s.targetPoint))).size).toBe(states.length);
+    const [waiting] = advanceTrips([visiting], [], pulse(39000), maps[1], {
+      settledTile: (id) => (id === r.guest.id ? r.visit.targetPoint : undefined),
+    });
+    expect(waiting.arrived).toBeUndefined();
+    const camera = { settledTile: (id: string) => pair.find((s) => s.agentId === id)?.targetPoint };
+    const [seated] = advanceTrips([waiting], [], pulse(40000), maps[1], camera);
+    expect(seated.arrived).toBe(40000);
+    const restored = floorStates(maps[1], simulate[1], [], pulse(41000), [seated]);
+    for (const s of restored.filter((s) => s.speechGroupKey === r.visit.speechGroupKey))
+      expect(s.entry?.position).toEqual(s.targetPoint);
+    expect(advanceTrips([seated], [], pulse(50100), maps[1], camera)[0].phase).toBe('returning');
+  });
+  it('redirects the visitor or host for real work, including while walking and on the return leg', () => {
+    const t = first(),
+      r = t.route;
+    const work = [job(r.id)];
+    expect(advanceTrip(t, work, pulse(22000), true)).toBeUndefined();
+    const visiting: Trip = { ...t, phase: 'visiting', since: 27000 };
+    const back = advanceTrip(visiting, work, pulse(28000), true)!;
+    expect(back.phase).toBe('returning');
+    const state = floorStates(maps[1], simulate[1], work, pulse(28000), [back]).at(-1)!;
+    expect(state.status).toBe('working');
+    expect(state.targetPoint).toEqual(r.back.entry);
+    expect(state.speechMessage).toBeUndefined();
+    const home = advanceTrip(back, work, pulse(42000), true, r.back.entry)!;
+    const resumed = floorStates(maps[0], simulate[0], work, pulse(42000), [home]).find(
+      (s) => s.agentId === r.guest.id
+    )!;
+    expect(resumed.entry?.position).toEqual(r.out.exit);
+    expect(resumed.targetPoint).toEqual(r.seat.agent.position);
+    expect(resumed.status).toBe('working');
+    expect(advanceTrip(home, work, pulse(43000), true)).toBe(home);
+    expect(advanceTrip(home, work, pulse(53000), true, r.seat.agent.position)).toBeUndefined();
+    const seated = { ...visiting, arrived: 38000 };
+    const hostWork = [job(r.companion!, true)];
+    expect(advanceTrip(seated, hostWork, pulse(39000), true)?.phase).toBe('returning');
+    const host = floorStates(maps[1], simulate[1], hostWork, pulse(39000), [seated]).find(
+      (s) => s.agentId === r.host?.agentId
+    );
+    expect(host?.attention).toBe('approval');
+    expect(host?.speechMessage).toBeUndefined();
+  });
+  it('rotates through available pantry and leisure facilities without repeating recent travellers', () => {
+    const start = scheduler();
+    start([], pulse(), [], true);
+    const first = start([], pulse(20000), [], true)!;
+    expect(start([], pulse(50000), [first], true)).toBeUndefined();
+    // The two eligible agents outside the local break window just travelled.
+    expect(start([], pulse(81000), [], true)).toBeUndefined();
+    const solo = start([], pulse(90000), [], true)!;
+    expect(solo.route.companion).toBeUndefined();
+    expect([first.route.id, first.route.companion]).not.toContain(solo.route.id);
+    // The pack also supplies water coolers without a placed role.
+    const facility = (t: Trip) => t.route.visit.visit?.interaction?.furniture;
+    expect(facility(solo)?.group).toBe('pantry');
+    expect(solo.route.to.objects.some((o) => o.id === solo.route.visit.targetObjectId)).toBe(true);
+    expect(solo.route.visit.speechMessage).toBeTruthy();
+    const next = start([], pulse(174000), [], true)!;
+    expect(facility(next)?.group).toBe('leisure');
+    expect(next.route.visit.visit?.interaction).toBeDefined();
+  });
+  it('stays local when floors are disconnected, and uses a solo stop when no one can meet', () => {
+    const firstMap = layout.world.maps[0];
+    const solo = placeRoster(
+      { ...layout, world: { ...layout.world, maps: [firstMap] } },
+      people,
+      assets
+    );
+    const start = createIdleVisits(solo, buildingRoutes(solo, assets, tile));
+    expect(start([], pulse(), [], true)).toBeUndefined();
+    expect(start([], pulse(59000), [], true)).toBeUndefined();
+    const alone = scheduler();
+    const busy = people.filter((p) => p.id !== 'p6').map((p) => job(p.id));
+    alone(busy, pulse(), [], true);
+    const trip = alone(busy, pulse(20000), [], true)!;
+    expect(trip.route.companion).toBeUndefined();
+    expect(trip.route.id).toBe('p6');
+    expect(trip.route.visit.speechGroupKey).toBeUndefined();
   });
 });

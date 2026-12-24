@@ -1,0 +1,262 @@
+{
+  "schemaVersion": 1,
+  "actions": {
+    "relax": {
+      "label": "Sit on the sofa",
+      "message": "Taking a breather",
+      "group": "leisure",
+      "contact": "cushion",
+      "animation": "idle",
+      "facing": "down",
+      "anchor": {
+        "x": 0.74,
+        "y": 0.72
+      },
+      "extraAnchors": [{ "x": 0.26, "y": 0.72 }],
+      "shared": ["How’s it going?", "Good to catch up!"]
+    },
+    "sit": {
+      "label": "Take a seat",
+      "message": "Resting",
+      "group": "leisure",
+      "contact": "cushion",
+      "animation": "idle",
+      "facing": "down",
+      "anchor": {
+        "x": 0.5,
+        "y": 0.76
+      }
+    },
+    "table": {
+      "label": "Take a table break",
+      "shared": ["Coffee break?", "I’ll join you!"],
+      "message": "Table break",
+      "group": "leisure",
+      "contact": "surface",
+      "animation": "idle"
+    },
+    "notes": {
+      "label": "Review notes",
+      "shared": ["Compare notes?", "Let’s take a look."],
+      "message": "Reviewing notes",
+      "group": "leisure",
+      "contact": "surface",
+      "animation": "reading",
+      "effect": "paper"
+    },
+    "read": {
+      "label": "Read a book",
+      "message": "Reading",
+      "group": "leisure",
+      "contact": "surface",
+      "animation": "reading",
+      "effect": "paper"
+    },
+    "browse": {
+      "label": "Browse the shelves",
+      "message": "Browsing",
+      "group": "leisure",
+      "contact": "adjacent",
+      "animation": "reading",
+      "effect": "paper"
+    },
+    "files": {
+      "label": "Look through files",
+      "message": "Sorting files",
+      "group": "leisure",
+      "contact": "adjacent",
+      "animation": "reading",
+      "effect": "paper"
+    },
+    "board": {
+      "label": "Study the board",
+      "message": "Checking the board",
+      "group": "leisure",
+      "contact": "adjacent",
+      "animation": "idle"
+    },
+    "display": {
+      "label": "Check a display",
+      "message": "Checking the display",
+      "group": "leisure",
+      "contact": "adjacent",
+      "animation": "idle",
+      "effect": "lights"
+    },
+    "print": {
+      "label": "Collect printouts",
+      "message": "Collecting prints",
+      "group": "leisure",
+      "contact": "prop",
+      "animation": "pick-up",
+      "effect": "paper"
+    },
+    "server": {
+      "label": "Inspect server lights",
+      "message": "Checking the rack",
+      "group": "leisure",
+      "contact": "adjacent",
+      "animation": "idle",
+      "effect": "lights"
+    },
+    "bench": {
+      "label": "Inspect equipment",
+      "message": "Checking equipment",
+      "group": "leisure",
+      "contact": "adjacent",
+      "animation": "idle",
+      "effect": "lights"
+    },
+    "call": {
+      "label": "Use the phone",
+      "message": "Phone break",
+      "group": "leisure",
+      "contact": "prop",
+      "animation": "phone"
+    },
+    "coffee": {
+      "label": "Make coffee",
+      "message": "Coffee break",
+      "group": "pantry",
+      "contact": "front",
+      "animation": "idle",
+      "effect": "steam"
+    },
+    "fridge": {
+      "label": "Get a cold drink",
+      "message": "Cold drink",
+      "group": "pantry",
+      "contact": "front",
+      "animation": "pick-up",
+      "effect": "chill"
+    },
+    "water": {
+      "label": "Fill a cup",
+      "message": "Water break",
+      "group": "pantry",
+      "contact": "adjacent",
+      "animation": "idle",
+      "effect": "water"
+    },
+    "snack": {
+      "label": "Get a snack",
+      "message": "Snack break",
+      "group": "pantry",
+      "contact": "adjacent",
+      "animation": "pick-up",
+      "effect": "snack"
+    },
+    "tea": {
+      "label": "Sip tea",
+      "message": "Tea break",
+      "group": "pantry",
+      "contact": "prop",
+      "animation": "idle",
+      "effect": "steam"
+    },
+    "drink": {
+      "label": "Take a drink",
+      "message": "Drinks break",
+      "group": "pantry",
+      "contact": "prop",
+      "animation": "idle",
+      "effect": "water"
+    },
+    "plant": {
+      "label": "Tend the plant",
+      "message": "Plant care",
+      "group": "leisure",
+      "contact": "adjacent",
+      "animation": "idle",
+      "effect": "water"
+    },
+    "activity": {
+      "label": "Use the station",
+      "message": "On break",
+      "group": "leisure",
+      "contact": "surface",
+      "animation": "idle"
+    },
+    "work": {
+      "label": "Use the workstation",
+      "message": "At the desk",
+      "group": "leisure",
+      "contact": "surface",
+      "animation": "idle"
+    }
+  },
+  "roles": {
+    "sofa": ["relax"],
+    "table": ["table", "notes"],
+    "break-table": ["table", "notes"],
+    "planning-surface": ["notes", "table"],
+    "visitor-desk": ["notes", "table"],
+    "reading-table": ["read"],
+    "reference": ["browse"],
+    "filing": ["files"],
+    "project-board": ["board"],
+    "video-link": ["display"],
+    "projector": ["display"],
+    "presentation": ["display"],
+    "print-bench": ["print"],
+    "diagnostics": ["bench"],
+    "repair-bench": ["bench"],
+    "server-rack": ["server"],
+    "pantry-counter": ["coffee"],
+    "pantry-fridge": ["fridge"],
+    "pantry-snacks": ["snack"],
+    "pantry-fruit": ["snack"],
+    "tea-service": ["tea"],
+    "refreshments": ["water"],
+    "surface-trim": [],
+    "floor-covering": [],
+    "rug": [],
+    "workstation-seat": [],
+    "visitor-seat": [],
+    "meeting-seat": [],
+    "activity": ["activity"],
+    "workstation": ["work"]
+  },
+  "assets": {
+    "decor:reading-sofa": ["relax"],
+    "decor:pantry-fridge": ["fridge"],
+    "decor:pantry-kitchenette": ["coffee"],
+    "decor:tea-service": ["tea"],
+    "decor:reference-bookcase": ["browse"],
+    "decor:project-board": ["board"],
+    "decor:briefing-display": ["display"],
+    "decor:runtime-screens": ["display"],
+    "decor:runtime-server": ["server"],
+    "decor:planning-whiteboard": ["board"],
+    "furniture:1-modern-office-singles-48x48:tall-network-server-rack": [
+      "water"
+    ],
+    "decor:coffee-loop": ["coffee"]
+  },
+  "semanticRoles": {
+    "table": ["table", "notes"],
+    "desk": ["notes"],
+    "server-rack": ["server"],
+    "server": ["server"],
+    "server-cart": ["server"],
+    "control-panel": ["bench"],
+    "terminal": ["bench"],
+    "workbench": ["bench"],
+    "water-cooler": ["water"],
+    "printer": ["print"],
+    "printer-station": ["print"],
+    "office-machine": ["print"],
+    "whiteboard": ["board"],
+    "notice": ["board"],
+    "wall-chart": ["board"],
+    "wall-screen": ["display"],
+    "cabinet": ["files"],
+    "drawer-cabinet": ["files"],
+    "phone": ["call"],
+    "bottle": ["drink"],
+    "plant": ["plant"],
+    "counter": ["notes"],
+    "document": ["notes"],
+    "paper-stack": ["notes"]
+  }
+}

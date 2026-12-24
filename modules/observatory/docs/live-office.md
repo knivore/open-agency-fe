@@ -2,6 +2,9 @@
 
 The dashboard and Observatory share the same roster, camera and movement planner. The dashboard opens on an occupied room and keeps controls off the canvas. Use the Observatory title to open the full floor.
 
+See the [furniture roadmap](furniture-roadmap.md) for setup editing, idle interactions,
+placement rules and verification steps.
+
 ## Camera
 
 - Tap a room or agent to focus. Drag to pan. Pinch to zoom around your fingers. On a dashboard, click inside the office before using the wheel to zoom.
@@ -26,6 +29,12 @@ The actions represent workflow state. A character's physical position is simulat
 Tap the stairs in the dashboard or Observatory to move one level in the direction of the sign. Page Up and Page Down stop at the ends of the building. Single floors have no stairs. Live layouts derive reciprocal flights from the published floor order. The builder's saved furniture stays unchanged.
 
 In the Observatory, select an idle agent and choose **Visit Level** to follow a round trip to a shared space. Pan to stop following. This visual visit does not start a task or change the agent's assigned desk. Select another idle agent to start a second trip while the first is underway. Each traveller keeps their own destination and home desk. Opposite directions use separate lanes. Travellers headed the same way follow as soon as the landing clears. A fresh handoff between neighbouring levels can send the source agent to join the recipient at a shared table. Short transfers, inaccessible routes, busy agents and reduced motion use the remote exchange. Only the visible floor is rendered. Other floors estimate progress from the path length.
+
+### Idle visits
+
+The dashboard and Observatory also arrange short visits between neighbouring floors. After at least 14 seconds without assigned work, a traveller may meet an idle colleague at a shared table, visit the pantry or use another free facility. Both people must arrive before a chat begins. The office spaces departures about a minute apart and gives recent participants a 90-second cooldown. An agent already taking a local break stays on that floor.
+
+These visits and greetings are local animations. They create no messages, runs or approvals. Work for either participant ends the break. A guest already on another floor walks back via the stairs, and the home desk stays assigned. New visits pause during connection problems or reduced motion. Single-floor layouts keep their local breaks.
 
 For a regression check, run the Observatory, dashboard, run, review and route tests, then try these interactions on desktop and touch.
 

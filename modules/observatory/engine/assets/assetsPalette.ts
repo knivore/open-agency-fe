@@ -1,3 +1,4 @@
+import { assetActions, type FurnitureAction } from './furnitureInteractions';
 import { officeMonitorView, vendingMachineId } from '../world/officeDisplays';
 import { getObservatoryFullModuleAssetRegistry } from '@/modules/observatory/engine/assets/moduleFullAssetRegistry';
 import type { ObservatoryAssetDefinition } from '@/modules/observatory/engine/assets/assetRegistry';
@@ -41,6 +42,7 @@ export type ObservatoryPaletteSurfaceType =
   | 'normal-wall-sheet';
 
 export interface ObservatoryPaletteAsset {
+  interactions?: readonly FurnitureAction[];
   assetId: string;
   category: ObservatoryAssetDefinition['category'];
   footprint: {
@@ -197,6 +199,7 @@ export function getObservatoryPaletteAssets({
         asset.assetId,
         asset.label,
         asset.roleLabel,
+        ...(asset.interactions?.map(action => action.label) ?? []),
         asset.sourcePath,
         ...asset.tags,
       ]
@@ -263,6 +266,7 @@ function toPaletteAsset(asset: ObservatoryAssetDefinition): ObservatoryPaletteAs
 
   return {
     assetId: asset.id,
+    interactions: assetActions(asset),
     category: asset.category,
     footprint,
     groupId: groupForAsset(asset, sourcePath),

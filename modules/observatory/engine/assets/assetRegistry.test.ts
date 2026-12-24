@@ -460,7 +460,7 @@ describe('observatory pixel asset registry', () => {
     expect(server).toMatchObject({
       height: 144,
       source: {kind: 'image', uri: '/observatory-assets/runtime-server.svg'},
-      collision: {width: 1, height: 2},
+      collision: {width: 1, height: 3},
     });
     expect(coffee).toMatchObject({
       height: 96,

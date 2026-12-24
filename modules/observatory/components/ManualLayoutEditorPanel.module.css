@@ -580,6 +580,18 @@
   margin-top: 10px;
 }
 
+.setupInfo {
+  display: grid;
+  gap: 4px;
+  line-height: 1.45;
+  font-size: 13px;
+}
+
+.setupInfo small {
+  font-size: 12px;
+  opacity: 0.82;
+}
+
 .assetPaletteHeader {
   display: grid;
   gap: 8px;

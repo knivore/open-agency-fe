@@ -5,6 +5,7 @@ import {
 } from './officeWalkthrough';
 import type Phaser from 'phaser';
 import { officeSeatPose } from './seatPose';
+import { showFurnitureEffect } from './furnitureEffects';
 import { arrangeNameplates } from './liveCameraGeometry';
 import { observatoryObjectVisibleBounds } from '../world/objectGeometry';
 
@@ -44,6 +45,7 @@ import {
   observatorySeatContact,
   pickObservatoryAgentBehaviorTargetPoint,
   resolveObservatoryGridPath,
+  resolvePassingPath,
   resolveObservatoryObjectInteraction,
   resolveObservatoryAgentBehaviorInteraction,
   type ObservatoryObjectInteraction,
@@ -121,12 +123,14 @@ export interface ObservatoryRenderedOfficeMap {
 }
 
 interface RenderedAgentHandle {
+  clearFurnitureEffect?: () => void;
   nameplateSettled?: boolean;
   restOffsetPx?: { x: number; y: number };
   center: { x: number; y: number };
   destination?: { x: number; y: number };
   seat?: {
     id: string;
+    onCushion: boolean;
     direction: ObservatoryCharacterDirection;
     depth: number;
     labelOffset: number;
@@ -318,8 +322,19 @@ export function renderObservatoryOfficeMap(
     const center = gridToWorldCenter(interaction.point, grid);
     const foot = { x: center.x + interaction.offsetPx.x, y: center.y + interaction.offsetPx.y };
     if (interaction.seatId) {
-      const { seatId, direction } = interaction;
+      const { seatId, direction, cushionPx } = interaction;
+      const standalone = seatId === interaction.objectId;
       const pose = officeSeatPose(direction, grid.tileSize);
+      if (standalone) {
+        // The foot tile remains in the aisle. Align the cropped torso with
+        // the cushion while the sofa and its collision rectangle stay fixed.
+        pose.travelY = 0;
+        pose.visibleFraction = 0.9;
+        pose.spriteY = cushionPx
+          ? cushionPx.y - foot.y + grid.tileSize * pose.scale * 2 * (1 - pose.visibleFraction)
+          : -grid.tileSize / 8;
+        if (cushionPx) pose.spriteX = cushionPx.x - foot.x;
+      }
       const desk = objectHandles.get(interaction.objectId)?.object;
       const surface =
         desk && observatoryObjectVisibleBounds(desk, assetsById.get(desk.assetId), grid.tileSize);
@@ -328,12 +343,14 @@ export function renderObservatoryOfficeMap(
       const deskDepth = desk?.render?.depth ?? 18;
       const seat = {
         id: seatId,
+        onCushion: Boolean(cushionPx),
         direction,
-        depth: direction === 'down' ? deskDepth - 0.5 : 28,
+        depth: direction === 'down' && !standalone ? deskDepth - 0.5 : 28,
         pose,
         shiftY: animate ? 0 : pose.travelY,
         labelOffset:
-          direction === 'down' && surface
+          cushionPx && surface ? surface.y + surface.height - foot.y :
+          direction === 'down' && surface && !standalone
             ? Math.max(0, surface.y + surface.height - foot.y)
             : pose.travelY,
       };
@@ -350,7 +367,15 @@ export function renderObservatoryOfficeMap(
         );
       }
       objectHandles.get(seatId)?.setSeatShift?.(pose.travelY, animate);
-      if (animate && pose.travelY) {
+      if (animate && cushionPx && !handle.liveIntent?.visit?.reducedMotion) {
+        // Ease the last few pixels into the cushion without moving the
+        // reserved navigation tile or the shared sofa itself.
+        seat.shiftY = -grid.tileSize * 0.14;
+        scene.tweens.add({
+          targets: seat, shiftY: 0, duration: 280, ease: 'Back.easeOut',
+          onUpdate: () => placeAgentHandleAtCenter(handle, handle.center),
+        });
+      } else if (animate && pose.travelY) {
         scene.tweens.add({
           targets: seat,
           shiftY: pose.travelY,
@@ -413,6 +438,7 @@ export function renderObservatoryOfficeMap(
       changed = true;
       if (selectedAgentId === id) selectAgent(null);
       h.movementTween?.stop();
+      h.clearFurnitureEffect?.();
       h.speechTimer?.remove(false);
       leaveSeat(h);
       for (const node of [
@@ -999,6 +1025,9 @@ export function renderObservatoryOfficeMap(
     const previous = handle.liveIntent;
     handle.liveIntent = state;
     if (previous?.speechKey !== state.speechKey) {
+      handle.nameplateSettled = false;
+      handle.clearFurnitureEffect?.();
+      handle.clearFurnitureEffect = undefined;
       handle.speechTimer?.remove(false);
       handle.speechBubble?.destroy();
       handle.speechBubble = undefined;
@@ -1043,6 +1072,12 @@ export function renderObservatoryOfficeMap(
         state.speechMessage &&
         state.speechKey !== handle.speechKey
       ) {
+        const effect = interaction?.furniture?.effect;
+        const object = state.targetObjectId && objectHandles.get(state.targetObjectId)?.object;
+        if (effect && object && !visit.reducedMotion) {
+          const bounds = observatoryObjectVisibleBounds(object, assetsById.get(object.assetId), grid.tileSize);
+          handle.clearFurnitureEffect = showFurnitureEffect(scene, effect, bounds, grid.tileSize);
+        }
         showAgentSpeechBubble(
           scene,
           handle,
@@ -1472,14 +1507,17 @@ export function renderObservatoryOfficeMap(
       }
     }
 
-    const objectHandleList = Array.from(objectHandles.values()).reverse();
+    // Pick the topmost visible part. Collision can be just the bottom tile
+    // of a sofa and a rug can span the entire seating area underneath.
+    const objectHandleList = Array.from(objectHandles.values()).reverse().sort(
+      (a,b) => (b.object.render?.depth ?? 18) - (a.object.render?.depth ?? 18)
+    );
 
     for (const handle of objectHandleList) {
-      const bounds = objectCollisionBoundsToWorldRect(
-        handle.object,
-        grid,
-        assetsById.get(handle.object.assetId)
-      );
+      const asset = assetsById.get(handle.object.assetId);
+      const bounds = handle.object.render?.sizePx
+        ? observatoryObjectVisibleBounds(handle.object, asset, grid.tileSize)
+        : objectCollisionBoundsToWorldRect(handle.object, grid, asset);
 
       if (pointInWorldRect(point, bounds)) {
         selectObject(handle.object.id);
@@ -1506,6 +1544,12 @@ export function renderObservatoryOfficeMap(
       .flatMap((other) =>
         other.destination ? [other.agent.position, other.destination] : [other.agent.position]
       );
+  }
+
+  // A sofa reserves a cushion, not the approach aisle. A second guest
+  // must be able to walk past the first in a single-entry alcove.
+  function onCushion(h: RenderedAgentHandle) {
+    return h.seat?.onCushion;
   }
 
   function moveAgentHandleToGrid(
@@ -1535,8 +1579,13 @@ export function renderObservatoryOfficeMap(
     const others = [...agentHandles.values()].filter(
       (other) => other !== handle
     );
+    // Wait to stand until the person passing the cushion has cleared it.
+    if (handle.seat && others.some((other) =>
+      (!onCushion(other) && isSameGridPoint(other.agent.position, handle.agent.position)) ||
+      (other.route?.[0] && isSameGridPoint(other.route[0], handle.agent.position))
+    )) return false;
     const occupied = others.flatMap((other) => [
-      other.agent.position,
+      ...(onCushion(other) && !isSameGridPoint(other.agent.position, point) ? [] : [other.agent.position]),
       ...(other.route?.slice(0, 1) ?? []),
     ]);
     let path = resolveObservatoryGridPath(
@@ -1569,6 +1618,29 @@ export function renderObservatoryOfficeMap(
           [...occupied, ...others.flatMap((other) => other.route ?? [])],
           grid.tileSize
         );
+      }
+    }
+
+    if (handle.liveIntent && !path.length) {
+      for (const peer of others) {
+        const goal = peer.liveIntent?.targetPoint;
+        if (!goal || peer.movementTween || isSameGridPoint(peer.agent.position, goal)) continue;
+        const passing = resolvePassingPath(
+          map, handle.agent.position, point, peer.agent.position, goal, assetsById,
+          grid.tileSize, occupied, others.flatMap((h) => h.liveIntent?.targetPoint ?? [])
+        );
+        if (!passing.length) continue;
+        // The detour is never a seat or a completed visit. Give the other
+        // walker first use of the freed aisle before retrying our live intent.
+        leaveSeat(handle);
+        handle.destination = passing.at(-1);
+        handle.restOffsetPx = { x: 0, y: 0 };
+        moveAgentHandleAlongPath(handle, passing, 'idle', undefined, () => {
+          if (agentHandles.has(peer.agent.id) && peer.liveIntent && !peer.movementTween) {
+            applyVisit(peer, peer.liveIntent, false);
+          }
+        });
+        return true;
       }
     }
 
@@ -1615,7 +1687,7 @@ export function renderObservatoryOfficeMap(
         [...agentHandles.values()].some(
           (other) =>
             other !== handle &&
-            (isSameGridPoint(other.agent.position, nextPoint) ||
+            ((!onCushion(other) || !remainingPath.length) && isSameGridPoint(other.agent.position, nextPoint) ||
               (other.route?.[0] && isSameGridPoint(other.route[0], nextPoint)))
         );
       if (blocked) {
@@ -1727,7 +1799,7 @@ export function renderObservatoryOfficeMap(
     arrangeAgentLabels() {
       if (nameplates.every((h) => h.nameplateSettled)) return;
       const labels = nameplates.map((h) => {
-        h.label.x = h.center.x;
+        h.label.x = h.sprite.x;
         h.label.y = h.center.y + (h.seat?.labelOffset ?? 0) + 4;
         h.nameplateSettled = true;
         return h.label;
@@ -1736,6 +1808,16 @@ export function renderObservatoryOfficeMap(
         width: map.size.width * grid.tileSize,
         height: map.size.height * grid.tileSize,
       });
+      // Speech has a bottom-centre origin. Mirror Y to stack nearby
+      // replies upwards with the same collision rules as the names.
+      const speech = nameplates.flatMap((h) => {
+        const bubble = h.speechBubble;
+        if (!bubble) return [];
+        const x = Math.max(bubble.width / 2, Math.min(h.sprite.x, map.size.width * grid.tileSize - bubble.width / 2));
+        return [{ bubble, x, y: 10 + h.sprite.displayHeight - h.sprite.y, width: bubble.width, height: bubble.height }];
+      });
+      arrangeNameplates(speech);
+      for (const {bubble, x, y} of speech) bubble.setPosition(x, -y);
     },
     // Follow the tweened sprite, including its seated offset, rather than its last grid tile.
     agentFocus(id) {
@@ -3082,6 +3164,7 @@ function showAgentSpeechBubble(
   const speechText = message.length > 80 ? `${message.slice(0, 79)}…` : message;
   const speechStyle = resolveSpeechBubbleStyle(tone);
   handle.speechKey = speechKey;
+  handle.nameplateSettled = false;
 
   if (handle.speechBubble) {
     handle.speechBubble.destroy();
@@ -3103,6 +3186,7 @@ function showAgentSpeechBubble(
     .setDepth(55);
 
   handle.speechTimer = scene.time.delayedCall(durationMs, () => {
+    handle.nameplateSettled = false;
     handle.speechBubble?.destroy();
     handle.speechBubble = undefined;
     handle.speechTimer = undefined;
@@ -3210,10 +3294,10 @@ function placeAgentHandleAtCenter(handle: RenderedAgentHandle, center: { x: numb
   handle.sprite.setPosition(center.x + (seat?.pose.spriteX ?? 0), spriteY).setDepth(depth);
   handle.badge.setPosition(center.x + 10, spriteY - handle.sprite.displayHeight + 12);
   const labelY = footY + (handle.seat?.labelOffset ?? 0);
-  handle.label.setPosition(center.x, labelY + 4);
+  handle.label.setPosition(handle.sprite.x, labelY + 4);
   handle.nameplateSettled = false;
   handle.hitZone.setPosition(
-    center.x - handle.hitZone.width / 2,
+    handle.sprite.x - handle.hitZone.width / 2,
     seat
       ? spriteY - handle.sprite.displayHeight * seat.pose.visibleFraction
       : center.y - handle.hitZone.height / 2
@@ -3221,7 +3305,7 @@ function placeAgentHandleAtCenter(handle: RenderedAgentHandle, center: { x: numb
   handle.progressBackground?.setPosition(center.x, labelY + 21);
   handle.progressFill?.setPosition(center.x - 18, labelY + 21);
   handle.progressLabel?.setPosition(center.x, labelY + 26);
-  handle.speechBubble?.setPosition(center.x, spriteY - handle.sprite.displayHeight - 10);
+  handle.speechBubble?.setPosition(handle.sprite.x, spriteY - handle.sprite.displayHeight - 10);
   handle.attentionSprite?.setPosition(center.x + 18, spriteY - handle.sprite.displayHeight + 2);
 }
 

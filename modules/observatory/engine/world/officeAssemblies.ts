@@ -1,4 +1,6 @@
+import { instantiateCombination, type CombinationId } from './furnitureCombinations';
 import { deskEquipment } from './officeDisplays';
+import { assetActions } from '../assets/furnitureInteractions';
 import { getObservatoryFullModuleAssetRegistry } from '../assets/moduleFullAssetRegistry';
 import {
   isObservatoryGridWalkable,
@@ -23,7 +25,10 @@ export const officePresetOptions = [
   { id: 'meeting', label: 'Four-seat meeting table' },
   { id: 'lab', label: 'Engineering workbench' },
 ] as const;
-export type OfficePresetId = (typeof officePresetOptions)[number]['id'];
+export type OfficePresetId = (typeof officePresetOptions)[number]['id'] | CombinationId;
+function isCombination(preset: OfficePresetId): preset is CombinationId {
+  return preset.startsWith('combination:');
+}
 export type OfficePresetStyle = 'beige' | 'white';
 export type OfficeSeatSide = 'above' | 'below';
 const prefix = 'furniture:1-modern-office-singles-48x48:';
@@ -131,6 +136,31 @@ export function createOfficeAssetAssembly(
   return finish ? [object, finish] : [object];
 }
 
+// A loose mug or phone dropped onto a table should travel with it and use
+// that table's seats, just like props captured in the published combinations.
+export function attachOfficeAccessory(
+  part: ObservatoryObject,
+  map: ObservatoryMap,
+  assets: Map<string, ObservatoryAssetDefinition>
+) {
+  if (part.blocksMovement !== false || part.runtime?.targetObjectId) return part;
+  const asset = assets.get(part.assetId);
+  const prop = asset && assetActions(asset).some((a) => a.contact === 'prop');
+  const parent = map.objects.find((o) => {
+    if (o.runtime?.targetObjectId) return false;
+    const x = part.position.x - o.position.x;
+    const y = part.position.y - o.position.y;
+    if (x < 0 || y < 0 || x >= (o.size?.width ?? 1) || y >= (o.size?.height ?? 1)) return false;
+    if (o.runtime?.role === 'workstation') return true;
+    const base = assets.get(o.assetId);
+    return prop && base && o.blocksMovement !== false &&
+      assetActions(base, o.runtime?.role).some((a) => a.contact === 'surface');
+  });
+  return parent
+    ? { ...part, runtime: { ...part.runtime, targetObjectId: parent.id } }
+    : part;
+}
+
 export function completeOfficeDeskFront(
   desk: ObservatoryObject,
   assets: Map<string, ObservatoryAssetDefinition>,
@@ -192,6 +222,7 @@ export function createOfficePreset(
   tileSize = 48,
   seatSide: OfficeSeatSide = 'above'
 ): ObservatoryObject[] {
+  if (isCombination(preset)) return instantiateCombination(preset, point, tileSize);
   const assets = getOfficeAssets();
   const parts: ObservatoryObject[] = [];
   const add = (
@@ -293,7 +324,10 @@ export function observatoryObjectGroup(
     seen.add(parent.id);
     root = parent;
   }
-  const ids = new Set([root.id]);
+  const setup = root.runtime?.setupId;
+  const ids = new Set(setup
+    ? map.objects.filter(o => o.runtime?.setupId === setup).map(o => o.id)
+    : [root.id]);
   let previousSize = 0;
   while (previousSize !== ids.size) {
     previousSize = ids.size;
@@ -382,11 +416,12 @@ function result(
 
 function copyWithIds(map: ObservatoryMap, objects: ObservatoryObject[]) {
   const used = new Set(map.objects.map((object) => object.id));
+  const setups = new Set(map.objects.map(o=>o.runtime?.setupId));
   const ids = new Map<string, string>();
   const idPrefix = `object:setup-${map.id.replace(/:/g, '-')}-`;
   let sequence = 1;
   objects.forEach((object) => {
-    while (used.has(`${idPrefix}${sequence}`)) sequence++;
+    while (used.has(`${idPrefix}${sequence}`) || setups.has(`${idPrefix}${sequence}`)) sequence++;
     const id = `${idPrefix}${sequence++}`;
     used.add(id);
     ids.set(object.id, id);
@@ -397,6 +432,7 @@ function copyWithIds(map: ObservatoryMap, objects: ObservatoryObject[]) {
     runtime: object.runtime
       ? {
           ...object.runtime,
+          ...(object.runtime.setupId ? { setupId: ids.get(objects[0].id) } : {}),
           ...(object.runtime.targetObjectId
             ? {
                 targetObjectId:

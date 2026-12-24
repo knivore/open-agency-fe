@@ -1,0 +1,354 @@
+[
+  {
+    "id": "reception-phone-desk",
+    "group": "Welcome",
+    "label": "Reception phone desk",
+    "purpose": "Welcome visitors and handle calls",
+    "level": 1,
+    "roots": ["reception-counter"]
+  },
+  {
+    "id": "visitor-sign-in-table",
+    "group": "Welcome",
+    "label": "Visitor sign-in table",
+    "purpose": "Review arrival forms",
+    "level": 1,
+    "roots": ["reception-waiting-table"]
+  },
+  {
+    "id": "waiting-sofa-and-flower-table",
+    "group": "Welcome",
+    "label": "Waiting sofa and flower table",
+    "purpose": "Wait or read beside reception",
+    "level": 1,
+    "roots": ["reception-sofa", "reception-side-table"]
+  },
+  {
+    "id": "maple-task-desk",
+    "group": "Workstations",
+    "label": "Maple task desk",
+    "purpose": "Focus at a lamp-lit monitor",
+    "level": 1,
+    "roots": ["common-a-desk"]
+  },
+  {
+    "id": "maple-terminal-desk",
+    "group": "Workstations",
+    "label": "Maple terminal desk",
+    "purpose": "Work through paper notes",
+    "level": 1,
+    "roots": ["common-b-desk"]
+  },
+  {
+    "id": "maple-writing-desk",
+    "group": "Workstations",
+    "label": "Maple writing desk",
+    "purpose": "Alternate screen and paper work",
+    "level": 1,
+    "roots": ["common-c-desk"]
+  },
+  {
+    "id": "white-desk-with-flowers",
+    "group": "Workstations",
+    "label": "White desk with flowers",
+    "purpose": "Work at a shared desk",
+    "level": 1,
+    "roots": ["common-d-desk"]
+  },
+  {
+    "id": "white-dual-screen-desk",
+    "group": "Workstations",
+    "label": "White dual-screen desk",
+    "purpose": "Compare two views",
+    "level": 1,
+    "roots": ["common-e-desk"]
+  },
+  {
+    "id": "white-laptop-and-task-lamp",
+    "group": "Workstations",
+    "label": "White laptop and task lamp",
+    "purpose": "Read and draft documents",
+    "level": 1,
+    "roots": ["common-f-desk"]
+  },
+  {
+    "id": "executive-writing-desk",
+    "group": "Workstations",
+    "label": "Executive writing desk",
+    "purpose": "Review documents at a desktop",
+    "level": 1,
+    "roots": ["executive-primary-desk"]
+  },
+  {
+    "id": "executive-phone-desk",
+    "group": "Workstations",
+    "label": "Executive phone desk",
+    "purpose": "Take calls at a terminal",
+    "level": 1,
+    "roots": ["executive-review-desk"]
+  },
+  {
+    "id": "oak-task-desk",
+    "group": "Workstations",
+    "label": "Oak task desk",
+    "purpose": "Prepare a presentation",
+    "level": 2,
+    "roots": ["small-a-primary-desk"]
+  },
+  {
+    "id": "oak-laptop-desk",
+    "group": "Workstations",
+    "label": "Oak laptop desk",
+    "purpose": "Work through review notes",
+    "level": 2,
+    "roots": ["small-a-review-desk"]
+  },
+  {
+    "id": "white-phone-station",
+    "group": "Workstations",
+    "label": "White phone station",
+    "purpose": "Handle incoming calls",
+    "level": 2,
+    "roots": ["small-b-primary-desk"]
+  },
+  {
+    "id": "white-terminal-and-lamp",
+    "group": "Workstations",
+    "label": "White terminal and lamp",
+    "purpose": "Check meeting minutes",
+    "level": 2,
+    "roots": ["small-b-review-desk"]
+  },
+  {
+    "id": "dual-screen-lab-bench",
+    "group": "Technology",
+    "label": "Dual-screen lab bench",
+    "purpose": "Compare diagnostic readings",
+    "level": 1,
+    "roots": ["lab-workbench"]
+  },
+  {
+    "id": "lab-console-and-device",
+    "group": "Technology",
+    "label": "Lab console and device",
+    "purpose": "Monitor a device",
+    "level": 1,
+    "roots": ["lab-console-desk"]
+  },
+  {
+    "id": "twin-operations-displays",
+    "group": "Technology",
+    "label": "Twin operations displays",
+    "purpose": "Watch two live displays",
+    "level": 2,
+    "roots": ["war-1-desk"]
+  },
+  {
+    "id": "operations-terminal",
+    "group": "Technology",
+    "label": "Operations terminal",
+    "purpose": "Record updates beside a terminal",
+    "level": 2,
+    "roots": ["war-2-desk"]
+  },
+  {
+    "id": "incident-phone-desk",
+    "group": "Technology",
+    "label": "Incident phone desk",
+    "purpose": "Coordinate an incident",
+    "level": 2,
+    "roots": ["war-3-desk"]
+  },
+  {
+    "id": "night-shift-laptop",
+    "group": "Technology",
+    "label": "Night shift laptop",
+    "purpose": "Run the evening shift",
+    "level": 2,
+    "roots": ["war-4-desk"]
+  },
+  {
+    "id": "two-device-console",
+    "group": "Technology",
+    "label": "Two-device console",
+    "purpose": "Cross-check a second terminal",
+    "level": 2,
+    "roots": ["war-5-desk"]
+  },
+  {
+    "id": "server-rack-and-tower",
+    "group": "Technology",
+    "label": "Server rack and tower",
+    "purpose": "Inspect equipment and status lights",
+    "level": 1,
+    "roots": ["lab-server-rack", "lab-animated-server"]
+  },
+  {
+    "id": "repair-and-print-benches",
+    "group": "Technology",
+    "label": "Repair and print benches",
+    "purpose": "Check tools and collect printouts",
+    "level": 1,
+    "roots": ["lab-tools", "runtime-lab-print-bench"]
+  },
+  {
+    "id": "four-seat-planning-table",
+    "group": "Meetings",
+    "label": "Four-seat planning table",
+    "purpose": "Plan together over tea",
+    "level": 1,
+    "roots": ["lounge-table"]
+  },
+  {
+    "id": "consultation-for-two",
+    "group": "Meetings",
+    "label": "Consultation for two",
+    "purpose": "Discuss and approve a document",
+    "level": 1,
+    "roots": ["executive-consult-table"]
+  },
+  {
+    "id": "six-seat-conference-table",
+    "group": "Meetings",
+    "label": "Six-seat conference table",
+    "purpose": "Review a brief and take minutes",
+    "level": 2,
+    "roots": ["medium-table-1"]
+  },
+  {
+    "id": "presenter-terminal",
+    "group": "Meetings",
+    "label": "Presenter terminal",
+    "purpose": "Present from a compact lectern",
+    "level": 2,
+    "roots": ["medium-meeting-presenter"]
+  },
+  {
+    "id": "paired-review-table",
+    "group": "Meetings",
+    "label": "Paired review table",
+    "purpose": "Compare notes face to face",
+    "level": 2,
+    "roots": ["small-a-pair-table"]
+  },
+  {
+    "id": "full-kitchenette",
+    "group": "Pantry",
+    "label": "Full kitchenette",
+    "purpose": "Make coffee, refill a cup or get a cold drink",
+    "level": 1,
+    "roots": ["pantry-water", "pantry-coffee-loop", "pantry-fridge"]
+  },
+  {
+    "id": "compact-coffee-bar",
+    "group": "Pantry",
+    "label": "Compact coffee bar",
+    "purpose": "Prepare a hot drink",
+    "level": 1,
+    "roots": ["pantry-coffee-loop"]
+  },
+  {
+    "id": "breakfast-table-for-two",
+    "group": "Pantry",
+    "label": "Breakfast table for two",
+    "purpose": "Sit and share breakfast",
+    "level": 1,
+    "roots": ["pantry-table"]
+  },
+  {
+    "id": "meeting-refreshments",
+    "group": "Pantry",
+    "label": "Meeting refreshments",
+    "purpose": "Pour water or serve tea",
+    "level": 2,
+    "roots": ["medium-storage", "medium-meeting-water"]
+  },
+  {
+    "id": "tea-service-counter",
+    "group": "Pantry",
+    "label": "Tea service counter",
+    "purpose": "Take a tea break",
+    "level": 2,
+    "roots": ["small-b-stand"]
+  },
+  {
+    "id": "library-sofa-and-plant",
+    "group": "Lounge",
+    "label": "Library sofa and plant",
+    "purpose": "Take a seat or browse books",
+    "level": 1,
+    "roots": ["lounge-plant", "lounge-sofa", "lounge-books"]
+  },
+  {
+    "id": "reading-shelf-and-lamp",
+    "group": "Lounge",
+    "label": "Reading shelf and lamp",
+    "purpose": "Browse reference material",
+    "level": 1,
+    "roots": ["executive-files", "executive-reading-light"]
+  },
+  {
+    "id": "garden-waiting-bench",
+    "group": "Lounge",
+    "label": "Garden waiting bench",
+    "purpose": "Rest next to greenery",
+    "level": 2,
+    "roots": ["medium-meeting-chairs", "medium-plant"]
+  },
+  {
+    "id": "lamp-lit-sofa",
+    "group": "Lounge",
+    "label": "Lamp-lit sofa",
+    "purpose": "Rest between meetings",
+    "level": 2,
+    "roots": ["medium-sofa", "medium-meeting-task-lamp", "medium-fern"]
+  },
+  {
+    "id": "sofa-and-tea-service",
+    "group": "Lounge",
+    "label": "Sofa and tea service",
+    "purpose": "Relax or pour a cup",
+    "level": 2,
+    "roots": ["small-b-sofa", "small-b-stand"]
+  },
+  {
+    "id": "compact-print-station",
+    "group": "Storage",
+    "label": "Compact print station",
+    "purpose": "Collect printed pages",
+    "level": 1,
+    "roots": ["common-printer-cabinet"]
+  },
+  {
+    "id": "lab-printer-and-records",
+    "group": "Storage",
+    "label": "Lab printer and records",
+    "purpose": "File reports and print results",
+    "level": 1,
+    "roots": ["lab-storage"]
+  },
+  {
+    "id": "shared-filing-cabinet",
+    "group": "Storage",
+    "label": "Shared filing cabinet",
+    "purpose": "Sort team documents",
+    "level": 1,
+    "roots": ["common-work-filing"]
+  },
+  {
+    "id": "document-counter-and-lamp",
+    "group": "Storage",
+    "label": "Document counter and lamp",
+    "purpose": "Read and organize notes",
+    "level": 1,
+    "roots": ["lounge-sideboard"]
+  },
+  {
+    "id": "operations-print-station",
+    "group": "Storage",
+    "label": "Operations print station",
+    "purpose": "Print or file incident reports",
+    "level": 2,
+    "roots": ["war-room-print"]
+  }
+]

@@ -93,7 +93,7 @@ export function LiveObservatory({ activity, expanded = false }: Props) {
         office={office}
         recent={recent}
         expanded={expanded}
-        loading={loading || error}
+        loading={loading || error || delayed}
       />
     </div>
   );

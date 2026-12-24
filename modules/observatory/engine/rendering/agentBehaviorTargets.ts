@@ -1,4 +1,5 @@
 import type { ObservatoryAssetDefinition } from '@/modules/observatory/engine/assets/assetRegistry';
+import type { ObservatoryGridPoint } from '../world/grid';
 import type {
   ObservatoryCharacterActionName,
   ObservatoryCharacterDirection,
@@ -75,6 +76,10 @@ export function pickObservatoryObjectAdjacentWalkablePoint(
 }
 
 export interface ObservatoryObjectInteraction {
+  /** A prop can borrow a table contact without owning another chair. */
+  furniture?: import('../assets/furnitureInteractions').FurnitureAction;
+  propId?: string;
+  cushionPx?: { x: number; y: number };
   seatId?: string;
   point: { x: number; y: number };
   direction: ObservatoryCharacterDirection;
@@ -117,6 +122,7 @@ export function resolveObservatoryObjectInteraction(
     tileSize?: number;
     occupiedPoints?: Array<{ x: number; y: number }>;
     occupiedFootPositions?: Array<{ x: number; y: number }>;
+    acceptStandingPoint?: (point: ObservatoryGridPoint, bounds: ReturnType<typeof objectCollisionGridRect>) => boolean;
   } = {}
 ): ObservatoryObjectInteraction | null {
   let object = requestedObject;
@@ -173,7 +179,13 @@ export function resolveObservatoryObjectInteraction(
   const candidates = createObjectInteractionCandidates(bounds, options.seed ?? object.id).filter(
     (point) => !occupied(point)
   );
-  const point = pickWalkableCandidate(map, candidates, options.assetsById, options.fromPoint);
+  const allowed = options.acceptStandingPoint;
+  const point = pickWalkableCandidate(
+    map,
+    allowed ? candidates.filter(p => allowed(p, bounds)) : candidates,
+    options.assetsById,
+    options.fromPoint
+  );
   return point
     ? {
         point,
@@ -232,6 +244,18 @@ export function resolveObservatoryGridPath(
   const reserved = new Set(avoid.map(gridPointKey));
   // Live traffic waits if another agent has already claimed the destination.
   if (liveTileSize && reserved.has(gridPointKey(to))) return [];
+  reserveSeatsAndStairs(map, reserved, assetsById, liveTileSize);
+  reserved.delete(gridPointKey(to));
+  const path = findGridPath(map, from, to, assetsById, reserved);
+  return liveTileSize || path.length || !reserved.size ? path : findGridPath(map, from, to, assetsById);
+}
+
+function reserveSeatsAndStairs(
+  map: ObservatoryMap,
+  reserved: Set<string>,
+  assetsById?: Map<string, ObservatoryAssetDefinition>,
+  liveTileSize?: number
+) {
   // A flight is a destination, never a shortcut across the corridor.
   for (const flight of map.stairs ?? []) {
     for (let x = flight.x; x < flight.x + flight.width; x++) {
@@ -243,9 +267,42 @@ export function resolveObservatoryGridPath(
       reserved.add(gridPointKey(observatorySeatContact(seat, assetsById, liveTileSize).point));
     }
   }
-  reserved.delete(gridPointKey(to));
-  const path = findGridPath(map, from, to, assetsById, reserved);
-  return liveTileSize || path.length || !reserved.size ? path : findGridPath(map, from, to, assetsById);
+}
+
+// Two stopped walkers in a single-width aisle can each be the other's only
+// way out. Back up along the oncoming route to the first free space beside it.
+export function resolvePassingPath(
+  map: ObservatoryMap,
+  from: ObservatoryGridPoint,
+  to: ObservatoryGridPoint,
+  peer: ObservatoryGridPoint,
+  peerGoal: ObservatoryGridPoint,
+  assets: Map<string, ObservatoryAssetDefinition>,
+  tileSize: number,
+  occupied: ObservatoryGridPoint[],
+  goals: ObservatoryGridPoint[]
+) {
+  if (Math.abs(from.x - peer.x) + Math.abs(from.y - peer.y) !== 1) return [];
+  const avoid = occupied.filter((p) => !isSameGridPoint(p, peer));
+  const own = resolveObservatoryGridPath(map, from, to, assets, avoid, tileSize);
+  if (!own.length || !isSameGridPoint(own[0], peer)) return [];
+  const incoming = resolveObservatoryGridPath(map, peer, peerGoal, assets, avoid, tileSize);
+  if (!incoming.length || !isSameGridPoint(incoming[0], from)) return [];
+
+  const reserved = new Set([...occupied, ...goals, ...incoming, ...own].map(gridPointKey));
+  reserveSeatsAndStairs(map, reserved, assets, tileSize);
+  for (let i = 0; i < incoming.length; i++) {
+    const current = incoming[i];
+    if (map.stairs?.some((s) => isSameGridPoint(s.entry, current) || isSameGridPoint(s.exit, current))) break;
+    const side = getGridNeighbors(current).find(
+      (p) =>
+        !reserved.has(gridPointKey(p)) &&
+        isObservatoryGridWalkable(map, p, assets) &&
+        !map.rooms.some((room) => isObservatoryRoomTransitionPoint(room, p))
+    );
+    if (side) return [...incoming.slice(1, i + 1), side];
+  }
+  return [];
 }
 
 function findGridPath(

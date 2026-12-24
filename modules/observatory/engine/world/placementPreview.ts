@@ -1,5 +1,7 @@
+import type { FurnitureSetup } from './furnitureCombinations';
 import type { OfficePresetId, OfficePresetStyle, OfficeSeatSide } from './officeAssemblies';
 export type ObservatoryPlacementRequest =
+  | { kind: 'setup'; setup: FurnitureSetup; label: string }
   | { kind: 'asset'; assetId: string; label: string }
   | {
       kind: 'preset';
