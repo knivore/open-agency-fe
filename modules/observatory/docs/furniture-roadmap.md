@@ -66,7 +66,8 @@ The checks include [catalog and placement tests](../engine/world/furnitureCombin
 - In a separate real-time run an idle agent climbed to Level 2, sat with a colleague at the pantry table and exchanged greetings. Injecting a test job into the browser only recalled the visitor to the assigned chair. The backend reported eight agents and no active runs during that check.
 - The galleries used temporary fixtures. The routing tests cover both floors. The checks do not imply that every unreviewed asset has an animation or that arbitrary edits preserve connectivity.
 
-## Next checkpoint
+## Save a setup
 
-The five phases above are complete. A useful follow-up would be a builder command to save a selection as a new named setup without publishing the floor first. Decide whether user-created setups belong in local drafts or a per-user library before adding persistence. Keep stable IDs and validate references against the current pack on import. No external game repository has been created.
+In the builder, select a piece or group on the canvas and choose **Pick piece** or **Pick setup**. Check the preview, add any other pieces you want, then choose **Save setup**. You can save a setup without publishing the floor.
 
+Saved setups use browser storage scoped to the signed-in user. Use **Export setup** to keep a copy for another browser or device.
