@@ -1,3 +1,4 @@
+import { officeMonitorView } from './officeDisplays';
 import type { ObservatoryAssetDefinition } from '@/modules/observatory/engine/assets/assetRegistry';
 import type { ObservatoryObject, ObservatoryObjectRenderOptions } from './layoutTypes';
 
@@ -10,7 +11,11 @@ export function observatoryAssetSourceSize(asset?: ObservatoryAssetDefinition) {
 
 export function observatoryAssetPlacement(asset: ObservatoryAssetDefinition, tileSize = 48) {
   const source = observatoryAssetSourceSize(asset);
-  const crop = asset.source.kind === 'image' ? (asset.sourceCrop ?? asset.previewCrop) : undefined;
+  const monitor = officeMonitorView(asset);
+  const crop =
+    asset.source.kind === 'image'
+      ? (monitor?.crop ?? asset.sourceCrop ?? asset.previewCrop)
+      : undefined;
   const visible = crop ?? source;
   const text = `${asset.label} ${asset.semanticId ?? ''} ${(asset.tags ?? []).join(' ')}`;
   const floorFurniture =
@@ -31,7 +36,7 @@ export function observatoryAssetPlacement(asset: ObservatoryAssetDefinition, til
   };
   const floorCovering = asset.tags?.includes('floor-covering');
   const wallDisplay = asset.tags?.includes('wall-display');
-  if (floorCovering || wallDisplay || asset.tags?.includes('tabletop')) {
+  if (monitor || floorCovering || wallDisplay || asset.tags?.includes('tabletop')) {
     return {
       blocksMovement: false,
       size: {

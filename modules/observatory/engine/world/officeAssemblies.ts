@@ -1,3 +1,4 @@
+import { deskEquipment } from './officeDisplays';
 import { getObservatoryFullModuleAssetRegistry } from '../assets/moduleFullAssetRegistry';
 import {
   isObservatoryGridWalkable,
@@ -237,6 +238,8 @@ export function createOfficePreset(
     // Center the 66px top in its 96px footprint so both sets of chair feet
     // land outside the table. The chair back rises above its walkable tile.
     add('large-wood-table-vertical', 0, 0, 15, 0, true);
+    add('paper-stack-angled', 0, 0, 22, 16, false, false, 0.55);
+    add('single-paper-sheet-angled', 0, 0, 52, 72, false, false, 0.67);
     for (const y of [0, 2]) {
       const top = y === 0 ? -24 : -48;
       add('modern-office-gray-office-chair-side-right', -1, y, 21, top, false, true);
@@ -245,20 +248,21 @@ export function createOfficePreset(
   } else {
     const finish = preset === 'lab' ? 'gray' : style;
     add(`modern-office-wide-${finish}-desk-front`, 0, 0, 0, 0, true);
+    // These offsets refer to visible pixels after trimming export padding. The
+    // first 39px are usable desk surface. Leave a rim on both sides of the
+    // keyboard and anchor each screen by its stand, even on the dual console.
     if (seatSide === 'below') {
-      if (preset === 'desktop') {
-        add('blue-screen-monitor-front', 0, 0, 24, -18);
-        add('low-keyboard-dark', 0, 0, 30, 27, false, false, 0.75);
-      } else if (preset === 'laptop') add('tower-terminal-front', 0, 0, 28, -9);
-      else add('dual-monitor-workstation-wide', 0, 0, 0, -33);
+      for (const item of deskEquipment[preset === 'lab' ? 'dual' : preset]) {
+        add(item.name, 0, 0, item.x, item.y, false, false, item.scale);
+      }
       const rows = parts[0].size!.height;
       add('decor:chair-rear', 0, rows, 24, 60 - rows * tileSize, false, true);
     } else {
       if (preset === 'desktop') {
-        add('decor:monitor-rear', 0, 0, 24, 12);
-        add('low-keyboard-dark', 0, 0, 30, 0, false, false, 0.75);
-      } else if (preset === 'laptop') add('decor:laptop-rear', 0, 0, 27, 3);
-      else add('decor:dual-monitor-rear', 0, 0, 6, 3);
+        add('decor:monitor-rear', 0, 0, 28, 15, false, false, 5 / 6);
+        add('low-keyboard-dark', 0, 0, 32, 3, false, false, 2 / 3);
+      } else if (preset === 'laptop') add('decor:laptop-rear', 0, 0, 29, 4, false, false, 0.9);
+      else add('decor:dual-monitor-rear', 0, 0, 10, 4, false, false, 0.9);
       // Tuck the casters under the desktop and leave the cushion exposed.
       const inset = 15;
       add('modern-office-gray-office-chair-back', 0, -1, 24, tileSize - 69 + inset, false, true);

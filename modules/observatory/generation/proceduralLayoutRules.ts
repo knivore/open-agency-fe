@@ -176,7 +176,14 @@ function createDoorObjectForRoom(
 }
 
 function isDeskObject(object: ObservatoryObject) {
-  return object.assetId.includes('workstation') || object.id.includes('desk');
+  // Count the floor footprint once, even when a linked screen has
+  // "workstation" in its export name or a trim ID inherits "desk".
+  return (
+    !object.runtime?.targetObjectId &&
+    (object.runtime?.role === 'workstation' ||
+      object.assetId.includes('workstation') ||
+      object.id.includes('desk'))
+  );
 }
 
 function isCollisionSafeRect(rect: ObservatoryGridRect, map: ObservatoryMap) {

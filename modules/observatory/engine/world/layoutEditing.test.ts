@@ -345,6 +345,18 @@ describe('observatory pixel layout editing', () => {
       id: 'room:engineering-pod-4',
       name: 'Engineering Pod',
     });
+    const parts = result.layout.world.maps[0].objects.filter(
+      (o) => o.roomId === result.selectedRoomId
+    );
+    const desks = parts.filter((o) => o.runtime?.role === 'workstation');
+    expect(desks).toHaveLength(2);
+    for (const desk of desks) {
+      const equipment = parts.filter((o) => o.runtime?.targetObjectId === desk.id);
+      expect(equipment).toHaveLength(2);
+      expect(equipment.some((o) => o.assetId.endsWith('dual-monitor-workstation-wide'))).toBe(true);
+      expect(equipment.every((o) => !o.blocksMovement)).toBe(true);
+      expect(desk.position.y).toBe(16);
+    }
     expect(result.layout.world.maps[0]?.objects.slice(-3).map((object) => object.roomId)).toEqual([
       'room:engineering-pod-4',
       'room:engineering-pod-4',
@@ -370,6 +382,18 @@ describe('observatory pixel layout editing', () => {
         y: index < 4 ? 14 : 0,
       });
       expect(result.changed).toBe(true);
+      const parts = result.layout.world.maps[0].objects.filter(
+        (o) => o.roomId === result.selectedRoomId
+      );
+      for (const desk of parts.filter((o) => o.runtime?.role === 'workstation')) {
+        const children = parts.filter((o) => o.runtime?.targetObjectId === desk.id);
+        const edge = children.find((o) => o.runtime?.role === 'surface-trim');
+        expect(edge?.render?.sourceCrop?.x).toBe(48);
+        if (desk.assetId.endsWith('beige-desk-front')) {
+          expect(edge?.assetId).toMatch(/beige-platform-with-drawer$/);
+        }
+        expect(children.every((o) => !o.blocksMovement)).toBe(true);
+      }
       currentLayout = result.layout;
     });
 

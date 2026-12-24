@@ -3,12 +3,12 @@
     "id": "layout:observatory-default",
     "name": "Default Observatory Agency Office",
     "notes": "Two floors with 20 workstations, a reception lounge, engineering and incident response bays, planning and presentation spaces, stocked pantries and marked circulation routes.",
-    "publishedAt": "2026-12-22T08:08:44.069Z",
+    "publishedAt": "2026-12-24T01:35:35.280Z",
     "publishedBy": "local-builder",
     "status": "published",
-    "version": 12,
+    "version": 13,
     "createdAt": "2026-05-11T15:52:31.880Z",
-    "updatedAt": "2026-12-22T08:08:44.069Z"
+    "updatedAt": "2026-12-24T01:35:35.280Z"
   },
   "schemaVersion": 1,
   "world": {
@@ -1108,12 +1108,12 @@
             "blocksMovement": false,
             "render": {
               "sizePx": {
-                "width": 192,
-                "height": 144
+                "width": 182.4,
+                "height": 136.8
               },
               "offsetPx": {
-                "x": 0,
-                "y": -12
+                "x": 5,
+                "y": -18
               },
               "depth": 2
             },
@@ -1136,12 +1136,12 @@
             "blocksMovement": false,
             "render": {
               "sizePx": {
-                "width": 192,
-                "height": 144
+                "width": 168.96,
+                "height": 126.72
               },
               "offsetPx": {
-                "x": 24,
-                "y": 12
+                "x": 36,
+                "y": 45
               },
               "depth": 2
             },
@@ -1192,12 +1192,12 @@
             "blocksMovement": false,
             "render": {
               "sizePx": {
-                "width": 192,
-                "height": 144
+                "width": 168.96,
+                "height": 126.72
               },
               "offsetPx": {
-                "x": 24,
-                "y": -12
+                "x": 36,
+                "y": 2
               },
               "depth": 2
             },
@@ -1577,12 +1577,12 @@
             "render": {
               "depth": 25,
               "sizePx": {
-                "width": 96,
-                "height": 144
+                "width": 80,
+                "height": 120
               },
               "offsetPx": {
-                "x": 24,
-                "y": -120
+                "x": 28,
+                "y": -95
               },
               "sourceCrop": {
                 "height": 42,
@@ -1611,12 +1611,12 @@
             "render": {
               "depth": 26,
               "offsetPx": {
-                "x": 30,
-                "y": -65.25
+                "x": 32,
+                "y": -55
               },
               "sizePx": {
-                "width": 72,
-                "height": 108
+                "width": 64,
+                "height": 96
               },
               "sourceCrop": {
                 "height": 15,
@@ -1709,12 +1709,12 @@
             "render": {
               "depth": 25,
               "sizePx": {
-                "width": 96,
-                "height": 144
+                "width": 84,
+                "height": 126
               },
               "offsetPx": {
-                "x": 22,
-                "y": -81
+                "x": 25.75,
+                "y": -68
               },
               "sourceCrop": {
                 "height": 48,
@@ -1807,12 +1807,12 @@
             "render": {
               "depth": 25,
               "sizePx": {
-                "width": 96,
-                "height": 144
+                "width": 80,
+                "height": 120
               },
               "offsetPx": {
-                "x": 24,
-                "y": -120
+                "x": 28,
+                "y": -95
               },
               "sourceCrop": {
                 "height": 42,
@@ -1827,7 +1827,7 @@
           },
           {
             "id": "object:level-1-common-c-keyboard",
-            "assetId": "furniture:1-modern-office-singles-48x48:low-keyboard-dark",
+            "assetId": "furniture:1-modern-office-singles-48x48:low-keyboard-light",
             "roomId": "room:level-1-common-work",
             "position": {
               "x": 16,
@@ -1841,18 +1841,18 @@
             "render": {
               "depth": 26,
               "offsetPx": {
-                "x": 30,
-                "y": -65.25
+                "x": 32,
+                "y": -43
               },
               "sizePx": {
-                "width": 72,
-                "height": 108
+                "width": 64,
+                "height": 96
               },
               "sourceCrop": {
                 "height": 15,
                 "width": 48,
                 "x": 0,
-                "y": 123
+                "y": 105
               }
             },
             "runtime": {
@@ -1939,12 +1939,12 @@
             "render": {
               "depth": 25,
               "sizePx": {
-                "width": 48,
-                "height": 27
+                "width": 40,
+                "height": 22.5
               },
               "offsetPx": {
-                "x": 24,
-                "y": 12
+                "x": 28,
+                "y": 15
               }
             },
             "runtime": {
@@ -1967,12 +1967,12 @@
             "render": {
               "depth": 26,
               "offsetPx": {
-                "x": 30,
-                "y": -92.25
+                "x": 32,
+                "y": -79
               },
               "sizePx": {
-                "width": 72,
-                "height": 108
+                "width": 64,
+                "height": 96
               },
               "sourceCrop": {
                 "height": 15,
@@ -2072,12 +2072,12 @@
             "render": {
               "depth": 25,
               "sizePx": {
-                "width": 84,
-                "height": 36
+                "width": 75.6,
+                "height": 32.4
               },
               "offsetPx": {
-                "x": 6,
-                "y": 3
+                "x": 10,
+                "y": 4
               }
             },
             "runtime": {
@@ -2171,12 +2171,12 @@
             "render": {
               "depth": 25,
               "sizePx": {
-                "width": 42,
-                "height": 36
+                "width": 37.8,
+                "height": 32.4
               },
               "offsetPx": {
-                "x": 27,
-                "y": 3
+                "x": 29,
+                "y": 4
               }
             },
             "runtime": {
@@ -2283,7 +2283,7 @@
           },
           {
             "id": "object:level-1-common-printer-cabinet",
-            "assetId": "furniture:1-modern-office-singles-48x48:low-storage-cabinet-wide-gray",
+            "assetId": "furniture:1-modern-office-singles-48x48:narrow-storage-cabinet-gray",
             "roomId": "room:level-1-common-work",
             "position": {
               "x": 18,
@@ -2297,24 +2297,24 @@
             "render": {
               "depth": 18,
               "offsetPx": {
-                "x": -5.49,
-                "y": -43.05
+                "x": 2.58,
+                "y": -47.76
               },
               "sizePx": {
-                "width": 58.56,
-                "height": 87.84
+                "width": 80.64,
+                "height": 120.96
               },
               "sourceCrop": {
-                "height": 39,
-                "width": 78,
-                "x": 9,
-                "y": 105
+                "height": 66,
+                "width": 39,
+                "x": 6,
+                "y": 48
               }
             }
           },
           {
             "id": "object:level-1-common-printer",
-            "assetId": "furniture:1-modern-office-singles-48x48:compact-office-printer-front",
+            "assetId": "furniture:1-modern-office-singles-48x48:office-printer-with-output-tray",
             "roomId": "room:level-1-common-work",
             "position": {
               "x": 18,
@@ -2328,18 +2328,18 @@
             "render": {
               "depth": 25,
               "offsetPx": {
-                "x": 6,
-                "y": -46.2
+                "x": 10,
+                "y": -52.62
               },
               "sizePx": {
-                "width": 76.80000000000001,
-                "height": 115.2
+                "width": 59.52,
+                "height": 89.28
               },
               "sourceCrop": {
-                "height": 48,
+                "height": 54,
                 "width": 45,
                 "x": 0,
-                "y": 54
+                "y": 51
               }
             },
             "runtime": {
@@ -2583,12 +2583,12 @@
             "render": {
               "depth": 25,
               "sizePx": {
-                "width": 96,
-                "height": 144
+                "width": 80,
+                "height": 120
               },
               "offsetPx": {
-                "x": 24,
-                "y": -120
+                "x": 28,
+                "y": -95
               },
               "sourceCrop": {
                 "height": 42,
@@ -2617,12 +2617,12 @@
             "render": {
               "depth": 26,
               "offsetPx": {
-                "x": 30,
-                "y": -65.25
+                "x": 32,
+                "y": -55
               },
               "sizePx": {
-                "width": 72,
-                "height": 108
+                "width": 64,
+                "height": 96
               },
               "sourceCrop": {
                 "height": 15,
@@ -2808,12 +2808,12 @@
             "render": {
               "depth": 25,
               "sizePx": {
-                "width": 48,
-                "height": 27
+                "width": 40,
+                "height": 22.5
               },
               "offsetPx": {
-                "x": 24,
-                "y": 12
+                "x": 28,
+                "y": 15
               }
             },
             "runtime": {
@@ -2907,12 +2907,12 @@
             "render": {
               "depth": 25,
               "sizePx": {
-                "width": 96,
-                "height": 144
+                "width": 84,
+                "height": 126
               },
               "offsetPx": {
-                "x": 22,
-                "y": -81
+                "x": 25.75,
+                "y": -68
               },
               "sourceCrop": {
                 "height": 48,
@@ -3099,7 +3099,7 @@
               "depth": 24,
               "offsetPx": {
                 "x": 15,
-                "y": -87
+                "y": -79
               },
               "sizePx": {
                 "width": 96,
@@ -3134,7 +3134,7 @@
               "depth": 24,
               "offsetPx": {
                 "x": 15,
-                "y": -111
+                "y": -103
               },
               "sizePx": {
                 "width": 96,
@@ -3169,7 +3169,7 @@
               "depth": 24,
               "offsetPx": {
                 "x": -15,
-                "y": -129
+                "y": -127
               },
               "sizePx": {
                 "width": 96,
@@ -3204,7 +3204,7 @@
               "depth": 24,
               "offsetPx": {
                 "x": -15,
-                "y": -111
+                "y": -103
               },
               "sizePx": {
                 "width": 96,
@@ -3286,7 +3286,7 @@
           },
           {
             "id": "object:level-1-reception-reading-stack",
-            "assetId": "furniture:1-modern-office-singles-48x48:paper-stack-angled",
+            "assetId": "furniture:1-modern-office-singles-48x48:paper-stack-large-angled",
             "roomId": "room:level-1-reception",
             "position": {
               "x": 1,
@@ -3300,18 +3300,18 @@
             "render": {
               "depth": 27,
               "sizePx": {
-                "width": 38.400000000000006,
-                "height": 57.6
+                "width": 45.12,
+                "height": 67.68
               },
               "sourceCrop": {
-                "height": 45,
-                "width": 48,
-                "x": 0,
-                "y": 99
+                "height": 33,
+                "width": 84,
+                "x": 6,
+                "y": 111
               },
               "offsetPx": {
-                "x": 9,
-                "y": -36.6
+                "x": 1.18,
+                "y": -44.17
               }
             },
             "runtime": {
@@ -3335,8 +3335,8 @@
             "render": {
               "depth": 27,
               "sizePx": {
-                "width": 48,
-                "height": 72
+                "width": 41.28,
+                "height": 61.92
               },
               "sourceCrop": {
                 "height": 51,
@@ -3345,8 +3345,8 @@
                 "y": 51
               },
               "offsetPx": {
-                "x": 0,
-                "y": -22.5
+                "x": 5,
+                "y": -20.93
               }
             },
             "runtime": {
@@ -3370,8 +3370,8 @@
             "render": {
               "depth": 27,
               "sizePx": {
-                "width": 48,
-                "height": 72
+                "width": 41.28,
+                "height": 61.92
               },
               "sourceCrop": {
                 "height": 51,
@@ -3380,8 +3380,8 @@
                 "y": 51
               },
               "offsetPx": {
-                "x": 66,
-                "y": -25.5
+                "x": 72,
+                "y": -20.93
               }
             },
             "runtime": {
@@ -3405,8 +3405,8 @@
             "render": {
               "depth": 27,
               "sizePx": {
-                "width": 33.599999999999994,
-                "height": 50.4
+                "width": 35.52,
+                "height": 53.28
               },
               "sourceCrop": {
                 "height": 45,
@@ -3415,8 +3415,8 @@
                 "y": 99
               },
               "offsetPx": {
-                "x": 3,
-                "y": -16.65
+                "x": 6,
+                "y": -20.63
               }
             },
             "runtime": {
@@ -3440,8 +3440,8 @@
             "render": {
               "depth": 27,
               "sizePx": {
-                "width": 38.400000000000006,
-                "height": 57.6
+                "width": 33.6,
+                "height": 50.4
               },
               "sourceCrop": {
                 "height": 36,
@@ -3450,8 +3450,8 @@
                 "y": 108
               },
               "offsetPx": {
-                "x": -1.8000000000000007,
-                "y": -22.200000000000003
+                "x": 1.8,
+                "y": -21.8
               }
             },
             "runtime": {
@@ -3475,8 +3475,8 @@
             "render": {
               "depth": 27,
               "sizePx": {
-                "width": 48,
-                "height": 72
+                "width": 41.28,
+                "height": 61.92
               },
               "sourceCrop": {
                 "height": 51,
@@ -3485,8 +3485,8 @@
                 "y": 51
               },
               "offsetPx": {
-                "x": 64.5,
-                "y": -25.5
+                "x": 70.71,
+                "y": -20.93
               }
             },
             "runtime": {
@@ -3510,8 +3510,8 @@
             "render": {
               "depth": 27,
               "sizePx": {
-                "width": 38.400000000000006,
-                "height": 57.6
+                "width": 35.52,
+                "height": 53.28
               },
               "sourceCrop": {
                 "height": 45,
@@ -3520,8 +3520,8 @@
                 "y": 99
               },
               "offsetPx": {
-                "x": 3,
-                "y": -21.6
+                "x": 5,
+                "y": -19.63
               }
             },
             "runtime": {
@@ -3576,8 +3576,8 @@
             "render": {
               "depth": 27,
               "sizePx": {
-                "width": 72,
-                "height": 108
+                "width": 64,
+                "height": 96
               },
               "sourceCrop": {
                 "height": 15,
@@ -3586,8 +3586,8 @@
                 "y": 123
               },
               "offsetPx": {
-                "x": 30,
-                "y": -92.25
+                "x": 32,
+                "y": -79
               }
             },
             "runtime": {
@@ -3611,8 +3611,8 @@
             "render": {
               "depth": 27,
               "sizePx": {
-                "width": 48,
-                "height": 72
+                "width": 41.28,
+                "height": 61.92
               },
               "sourceCrop": {
                 "height": 51,
@@ -3621,8 +3621,8 @@
                 "y": 51
               },
               "offsetPx": {
-                "x": 69,
-                "y": -31.5
+                "x": 72,
+                "y": -20.93
               }
             },
             "runtime": {
@@ -3646,8 +3646,8 @@
             "render": {
               "depth": 27,
               "sizePx": {
-                "width": 31.68,
-                "height": 47.52
+                "width": 34.56,
+                "height": 51.84
               },
               "sourceCrop": {
                 "height": 45,
@@ -3656,8 +3656,8 @@
                 "y": 99
               },
               "offsetPx": {
-                "x": 6,
-                "y": -20.67
+                "x": 5,
+                "y": -17.64
               }
             },
             "runtime": {
@@ -3681,8 +3681,8 @@
             "render": {
               "depth": 27,
               "sizePx": {
-                "width": 48,
-                "height": 72
+                "width": 41.28,
+                "height": 61.92
               },
               "sourceCrop": {
                 "height": 51,
@@ -3691,8 +3691,8 @@
                 "y": 51
               },
               "offsetPx": {
-                "x": 0,
-                "y": -22.5
+                "x": 5,
+                "y": -20.93
               }
             },
             "runtime": {
@@ -3702,7 +3702,7 @@
           },
           {
             "id": "object:level-1-lounge-review-stack",
-            "assetId": "furniture:1-modern-office-singles-48x48:paper-stack-angled",
+            "assetId": "furniture:1-modern-office-singles-48x48:tall-paper-stack",
             "roomId": "room:level-1-planning-lounge",
             "position": {
               "x": 24,
@@ -3716,18 +3716,18 @@
             "render": {
               "depth": 27,
               "sizePx": {
-                "width": 48,
-                "height": 72
+                "width": 41.28,
+                "height": 61.92
               },
               "sourceCrop": {
-                "height": 45,
+                "height": 63,
                 "width": 48,
                 "x": 0,
-                "y": 99
+                "y": 81
               },
               "offsetPx": {
                 "x": 18,
-                "y": -46.5
+                "y": -37.83
               }
             },
             "runtime": {
@@ -3737,7 +3737,7 @@
           },
           {
             "id": "object:level-1-lounge-table-notes",
-            "assetId": "furniture:1-modern-office-singles-48x48:paper-stack-angled",
+            "assetId": "furniture:1-modern-office-singles-48x48:paper-stack-large-angled",
             "roomId": "room:level-1-planning-lounge",
             "position": {
               "x": 23,
@@ -3751,18 +3751,18 @@
             "render": {
               "depth": 27,
               "sizePx": {
-                "width": 43.2,
-                "height": 64.8
+                "width": 50.88,
+                "height": 76.32
               },
               "sourceCrop": {
-                "height": 45,
-                "width": 48,
-                "x": 0,
-                "y": 99
+                "height": 33,
+                "width": 84,
+                "x": 6,
+                "y": 111
               },
               "offsetPx": {
-                "x": 27,
-                "y": -23.550000000000004
+                "x": 20.82,
+                "y": -31.83
               }
             },
             "runtime": {
@@ -3786,12 +3786,12 @@
             "render": {
               "depth": 25,
               "sizePx": {
-                "width": 84,
-                "height": 36
+                "width": 75.6,
+                "height": 32.4
               },
               "offsetPx": {
-                "x": 6,
-                "y": 3
+                "x": 10,
+                "y": 4
               }
             },
             "runtime": {
@@ -4413,12 +4413,12 @@
             "render": {
               "depth": 27,
               "sizePx": {
-                "width": 28.8,
-                "height": 33.6
+                "width": 28.08,
+                "height": 32.76
               },
               "offsetPx": {
-                "x": 9,
-                "y": -17
+                "x": 10,
+                "y": -11
               }
             },
             "runtime": {
@@ -4468,12 +4468,12 @@
             "blocksMovement": false,
             "render": {
               "sizePx": {
-                "width": 42,
-                "height": 24
+                "width": 37.38,
+                "height": 21.36
               },
               "offsetPx": {
-                "x": 3,
-                "y": 3
+                "x": 5,
+                "y": 4
               },
               "depth": 27
             },
@@ -4549,7 +4549,7 @@
           },
           {
             "id": "object:level-1-lab-records",
-            "assetId": "furniture:1-modern-office-singles-48x48:paper-stack-angled",
+            "assetId": "furniture:1-modern-office-singles-48x48:tall-paper-stack",
             "roomId": "room:level-1-runtime-lab",
             "position": {
               "x": 7,
@@ -4563,18 +4563,18 @@
             "render": {
               "depth": 27,
               "sizePx": {
-                "width": 43.2,
-                "height": 64.8
+                "width": 44.16,
+                "height": 66.24
               },
               "sourceCrop": {
-                "height": 45,
+                "height": 63,
                 "width": 48,
                 "x": 0,
-                "y": 99
+                "y": 81
               },
               "offsetPx": {
                 "x": 55,
-                "y": -47.55
+                "y": -41.26
               }
             },
             "runtime": {
@@ -4815,7 +4815,7 @@
           },
           {
             "id": "object:level-1-executive-docs",
-            "assetId": "furniture:1-modern-office-singles-48x48:paper-stack-angled",
+            "assetId": "furniture:1-modern-office-singles-48x48:paper-stack-large-angled",
             "roomId": "room:level-1-executive",
             "position": {
               "x": 16,
@@ -4829,18 +4829,18 @@
             "render": {
               "depth": 27,
               "sizePx": {
-                "width": 52.8,
-                "height": 79.2
+                "width": 43.2,
+                "height": 64.8
               },
               "sourceCrop": {
-                "height": 45,
-                "width": 48,
-                "x": 0,
-                "y": 99
+                "height": 33,
+                "width": 84,
+                "x": 6,
+                "y": 111
               },
               "offsetPx": {
-                "x": 9,
-                "y": -54.45
+                "x": 2.3,
+                "y": -42.95
               }
             },
             "runtime": {
@@ -5269,12 +5269,12 @@
             "render": {
               "depth": 18,
               "sizePx": {
-                "width": 79.68,
-                "height": 79.68
+                "width": 74.88,
+                "height": 74.88
               },
               "offsetPx": {
-                "x": 8.16,
-                "y": -31.68
+                "x": 10.56,
+                "y": -26.88
               }
             },
             "runtime": {
@@ -5317,7 +5317,7 @@
           },
           {
             "id": "object:level-1-common-work-filing-records",
-            "assetId": "furniture:1-modern-office-singles-48x48:paper-stack-angled",
+            "assetId": "furniture:1-modern-office-singles-48x48:paper-stack-large-angled",
             "roomId": "room:level-1-common-work",
             "position": {
               "x": 14,
@@ -5331,18 +5331,18 @@
             "render": {
               "depth": 27,
               "sizePx": {
-                "width": 48.96,
-                "height": 73.44
+                "width": 38.4,
+                "height": 57.6
               },
               "offsetPx": {
-                "x": 21,
-                "y": -56.49
+                "x": 12.6,
+                "y": -35.4
               },
               "sourceCrop": {
-                "height": 45,
-                "width": 48,
-                "x": 0,
-                "y": 99
+                "height": 33,
+                "width": 84,
+                "x": 6,
+                "y": 111
               }
             },
             "runtime": {
@@ -5365,12 +5365,12 @@
             "render": {
               "depth": 27,
               "sizePx": {
-                "width": 27.36,
-                "height": 31.92
+                "width": 26.28,
+                "height": 30.66
               },
               "offsetPx": {
                 "x": 56,
-                "y": -12
+                "y": -11
               }
             },
             "runtime": {
@@ -5572,7 +5572,7 @@
           },
           {
             "id": "object:level-1-runtime-lab-diagnostics",
-            "assetId": "furniture:1-modern-office-singles-48x48:modern-office-multi-monitor-control-station",
+            "assetId": "furniture:1-modern-office-singles-48x48:tall-control-server-rack",
             "roomId": "room:level-1-runtime-lab",
             "position": {
               "x": 8,
@@ -5586,18 +5586,18 @@
             "render": {
               "depth": 18,
               "sizePx": {
-                "width": 84.48,
-                "height": 126.72
+                "width": 60.48,
+                "height": 90.72
               },
               "offsetPx": {
-                "x": 2.88,
-                "y": -47.04
+                "x": -7.185,
+                "y": -25.71
               },
               "sourceCrop": {
-                "height": 105,
-                "width": 48,
-                "x": 0,
-                "y": 3
+                "height": 102,
+                "width": 69,
+                "x": 15,
+                "y": 15
               }
             },
             "runtime": {
@@ -5682,12 +5682,12 @@
             "render": {
               "depth": 27,
               "sizePx": {
-                "width": 49.92,
-                "height": 74.88
+                "width": 47.04,
+                "height": 70.56
               },
               "offsetPx": {
-                "x": 47,
-                "y": -34.52
+                "x": 52,
+                "y": -30.99
               },
               "sourceCrop": {
                 "height": 51,
@@ -5769,12 +5769,12 @@
             "render": {
               "depth": 18,
               "sizePx": {
-                "width": 83.52,
-                "height": 125.28
+                "width": 65.28,
+                "height": 97.92
               },
               "offsetPx": {
-                "x": 3.12,
-                "y": -51.18
+                "x": 7.68,
+                "y": -38.52
               },
               "sourceCrop": {
                 "height": 78,
@@ -5782,6 +5782,130 @@
                 "x": 6,
                 "y": 36
               }
+            }
+          },
+          {
+            "id": "object:level-1-common-d-flowers",
+            "assetId": "decor:daisies",
+            "roomId": "room:level-1-common-work",
+            "position": {
+              "x": 8,
+              "y": 7
+            },
+            "size": {
+              "width": 1,
+              "height": 1
+            },
+            "blocksMovement": false,
+            "render": {
+              "depth": 26,
+              "sizePx": {
+                "width": 21.6,
+                "height": 25.2
+              },
+              "offsetPx": {
+                "x": 69,
+                "y": 2
+              }
+            },
+            "runtime": {
+              "targetObjectId": "object:level-1-common-d-desk"
+            }
+          },
+          {
+            "id": "object:level-1-lab-console-device",
+            "assetId": "furniture:1-modern-office-singles-48x48:modern-office-small-office-device",
+            "roomId": "room:level-1-runtime-lab",
+            "position": {
+              "x": 4,
+              "y": 14
+            },
+            "size": {
+              "width": 1,
+              "height": 1
+            },
+            "blocksMovement": false,
+            "render": {
+              "depth": 26,
+              "sourceCrop": {
+                "height": 30,
+                "width": 30,
+                "x": 12,
+                "y": 90
+              },
+              "sizePx": {
+                "width": 59.52,
+                "height": 89.28
+              },
+              "offsetPx": {
+                "x": -2.44,
+                "y": -43.8
+              }
+            },
+            "runtime": {
+              "targetObjectId": "object:level-1-lab-console-desk"
+            }
+          },
+          {
+            "id": "object:level-1-executive-review-call",
+            "assetId": "furniture:1-modern-office-singles-48x48:modern-office-desk-phone-handset",
+            "roomId": "room:level-1-executive",
+            "position": {
+              "x": 16,
+              "y": 16
+            },
+            "size": {
+              "width": 1,
+              "height": 1
+            },
+            "blocksMovement": false,
+            "render": {
+              "depth": 26,
+              "sourceCrop": {
+                "height": 15,
+                "width": 48,
+                "x": 0,
+                "y": 123
+              },
+              "sizePx": {
+                "width": 44.16,
+                "height": 66.24
+              },
+              "offsetPx": {
+                "x": 70,
+                "y": -35.58
+              }
+            },
+            "runtime": {
+              "targetObjectId": "object:level-1-executive-review-desk"
+            }
+          },
+          {
+            "id": "object:level-1-common-c-flowers",
+            "assetId": "decor:daisies",
+            "roomId": "room:level-1-common-work",
+            "position": {
+              "x": 16,
+              "y": 2
+            },
+            "size": {
+              "width": 1,
+              "height": 1
+            },
+            "blocksMovement": false,
+            "render": {
+              "depth": 26,
+              "sizePx": {
+                "width": 20.88,
+                "height": 24.36
+              },
+              "offsetPx": {
+                "x": 70,
+                "y": -4
+              }
+            },
+            "runtime": {
+              "targetObjectId": "object:level-1-common-c-desk"
             }
           }
         ],
@@ -7407,12 +7531,12 @@
             "render": {
               "depth": 25,
               "sizePx": {
-                "width": 96,
-                "height": 144
+                "width": 80,
+                "height": 120
               },
               "offsetPx": {
-                "x": 24,
-                "y": -120
+                "x": 28,
+                "y": -95
               },
               "sourceCrop": {
                 "height": 42,
@@ -7427,7 +7551,7 @@
           },
           {
             "id": "object:level-2-small-a-primary-keyboard",
-            "assetId": "furniture:1-modern-office-singles-48x48:low-keyboard-dark",
+            "assetId": "furniture:1-modern-office-singles-48x48:low-keyboard-light",
             "roomId": "room:level-2-small-meeting-a",
             "position": {
               "x": 16,
@@ -7441,18 +7565,18 @@
             "render": {
               "depth": 26,
               "offsetPx": {
-                "x": 30,
-                "y": -65.25
+                "x": 32,
+                "y": -43
               },
               "sizePx": {
-                "width": 72,
-                "height": 108
+                "width": 64,
+                "height": 96
               },
               "sourceCrop": {
                 "height": 15,
                 "width": 48,
                 "x": 0,
-                "y": 123
+                "y": 105
               }
             },
             "runtime": {
@@ -7539,12 +7663,12 @@
             "render": {
               "depth": 25,
               "sizePx": {
-                "width": 42,
-                "height": 36
+                "width": 37.8,
+                "height": 32.4
               },
               "offsetPx": {
-                "x": 27,
-                "y": 3
+                "x": 29,
+                "y": 4
               }
             },
             "runtime": {
@@ -7603,8 +7727,8 @@
             "render": {
               "depth": 22,
               "sizePx": {
-                "width": 96,
-                "height": 144
+                "width": 62.4,
+                "height": 93.6
               },
               "sourceCrop": {
                 "height": 78,
@@ -7613,8 +7737,8 @@
                 "y": 36
               },
               "offsetPx": {
-                "x": 0,
-                "y": -66
+                "x": 8.4,
+                "y": -28.1
               }
             }
           },
@@ -7669,12 +7793,12 @@
             "render": {
               "depth": 25,
               "sizePx": {
-                "width": 48,
-                "height": 27
+                "width": 40,
+                "height": 22.5
               },
               "offsetPx": {
-                "x": 24,
-                "y": 12
+                "x": 28,
+                "y": 15
               }
             },
             "runtime": {
@@ -7697,12 +7821,12 @@
             "render": {
               "depth": 26,
               "offsetPx": {
-                "x": 30,
-                "y": -92.25
+                "x": 32,
+                "y": -79
               },
               "sizePx": {
-                "width": 72,
-                "height": 108
+                "width": 64,
+                "height": 96
               },
               "sourceCrop": {
                 "height": 15,
@@ -7802,12 +7926,12 @@
             "render": {
               "depth": 25,
               "sizePx": {
-                "width": 96,
-                "height": 144
+                "width": 84,
+                "height": 126
               },
               "offsetPx": {
-                "x": 22,
-                "y": -81
+                "x": 25.75,
+                "y": -68
               },
               "sourceCrop": {
                 "height": 48,
@@ -7987,12 +8111,12 @@
             "render": {
               "depth": 25,
               "sizePx": {
-                "width": 96,
-                "height": 144
+                "width": 75.84,
+                "height": 113.76
               },
               "offsetPx": {
-                "x": 0,
-                "y": -87
+                "x": 10,
+                "y": -60.66
               },
               "sourceCrop": {
                 "height": 69,
@@ -8085,12 +8209,12 @@
             "render": {
               "depth": 25,
               "sizePx": {
-                "width": 96,
-                "height": 144
+                "width": 84,
+                "height": 126
               },
               "offsetPx": {
-                "x": 22,
-                "y": -81
+                "x": 25.75,
+                "y": -68
               },
               "sourceCrop": {
                 "height": 48,
@@ -8183,12 +8307,12 @@
             "render": {
               "depth": 25,
               "sizePx": {
-                "width": 96,
-                "height": 144
+                "width": 76.8,
+                "height": 115.2
               },
               "offsetPx": {
-                "x": 21,
-                "y": -120
+                "x": 27.6,
+                "y": -90.2
               },
               "sourceCrop": {
                 "height": 45,
@@ -8203,7 +8327,7 @@
           },
           {
             "id": "object:level-2-war-3-keyboard",
-            "assetId": "furniture:1-modern-office-singles-48x48:low-keyboard-dark",
+            "assetId": "furniture:1-modern-office-singles-48x48:low-keyboard-light",
             "roomId": "room:level-2-war-room",
             "position": {
               "x": 8,
@@ -8217,18 +8341,18 @@
             "render": {
               "depth": 26,
               "offsetPx": {
-                "x": 30,
-                "y": -65.25
+                "x": 32,
+                "y": -43
               },
               "sizePx": {
-                "width": 72,
-                "height": 108
+                "width": 64,
+                "height": 96
               },
               "sourceCrop": {
                 "height": 15,
                 "width": 48,
                 "x": 0,
-                "y": 123
+                "y": 105
               }
             },
             "runtime": {
@@ -8315,12 +8439,12 @@
             "render": {
               "depth": 25,
               "sizePx": {
-                "width": 42,
-                "height": 36
+                "width": 37.8,
+                "height": 32.4
               },
               "offsetPx": {
-                "x": 27,
-                "y": 3
+                "x": 29,
+                "y": 4
               }
             },
             "runtime": {
@@ -8414,12 +8538,12 @@
             "render": {
               "depth": 25,
               "sizePx": {
-                "width": 48,
-                "height": 27
+                "width": 40,
+                "height": 22.5
               },
               "offsetPx": {
-                "x": 24,
-                "y": 12
+                "x": 28,
+                "y": 15
               }
             },
             "runtime": {
@@ -8442,12 +8566,12 @@
             "render": {
               "depth": 26,
               "offsetPx": {
-                "x": 30,
-                "y": -92.25
+                "x": 32,
+                "y": -79
               },
               "sizePx": {
-                "width": 72,
-                "height": 108
+                "width": 64,
+                "height": 96
               },
               "sourceCrop": {
                 "height": 15,
@@ -8532,7 +8656,7 @@
           },
           {
             "id": "object:level-2-medium-document-stack",
-            "assetId": "furniture:1-modern-office-singles-48x48:modern-office-white-paper-stack",
+            "assetId": "furniture:1-modern-office-singles-48x48:paper-stack-angled",
             "roomId": "room:level-2-medium-meeting",
             "position": {
               "x": 12,
@@ -8546,18 +8670,18 @@
             "render": {
               "depth": 27,
               "sizePx": {
-                "width": 57.599999999999994,
-                "height": 86.39999999999999
+                "width": 40.32,
+                "height": 60.48
               },
               "sourceCrop": {
-                "height": 36,
-                "width": 24,
-                "x": 3,
-                "y": 108
+                "height": 45,
+                "width": 48,
+                "x": 0,
+                "y": 99
               },
               "offsetPx": {
-                "x": 16.2,
-                "y": -61.8
+                "x": 17,
+                "y": -37.58
               }
             },
             "runtime": {
@@ -8581,8 +8705,8 @@
             "render": {
               "depth": 27,
               "sizePx": {
-                "width": 48,
-                "height": 72
+                "width": 41.28,
+                "height": 61.92
               },
               "sourceCrop": {
                 "height": 51,
@@ -8591,8 +8715,8 @@
                 "y": 51
               },
               "offsetPx": {
-                "x": 0,
-                "y": -22.5
+                "x": 5,
+                "y": -20.93
               }
             },
             "runtime": {
@@ -8616,7 +8740,7 @@
             "render": {
               "depth": 27,
               "sizePx": {
-                "width": 38.400000000000006,
+                "width": 38.4,
                 "height": 57.6
               },
               "sourceCrop": {
@@ -8626,8 +8750,8 @@
                 "y": 108
               },
               "offsetPx": {
-                "x": -4.800000000000001,
-                "y": -31.200000000000003
+                "x": 1.2,
+                "y": -29.2
               }
             },
             "runtime": {
@@ -8651,8 +8775,8 @@
             "render": {
               "depth": 27,
               "sizePx": {
-                "width": 33.599999999999994,
-                "height": 50.4
+                "width": 34.56,
+                "height": 51.84
               },
               "sourceCrop": {
                 "height": 36,
@@ -8661,8 +8785,8 @@
                 "y": 108
               },
               "offsetPx": {
-                "x": -4.199999999999999,
-                "y": -25.799999999999997
+                "x": 1.68,
+                "y": -22.88
               }
             },
             "runtime": {
@@ -8686,8 +8810,8 @@
             "render": {
               "depth": 27,
               "sizePx": {
-                "width": 48,
-                "height": 72
+                "width": 41.28,
+                "height": 61.92
               },
               "sourceCrop": {
                 "height": 51,
@@ -8696,8 +8820,8 @@
                 "y": 51
               },
               "offsetPx": {
-                "x": 66,
-                "y": -25.5
+                "x": 72,
+                "y": -20.93
               }
             },
             "runtime": {
@@ -8721,8 +8845,8 @@
             "render": {
               "depth": 27,
               "sizePx": {
-                "width": 33.599999999999994,
-                "height": 50.4
+                "width": 34.56,
+                "height": 51.84
               },
               "sourceCrop": {
                 "height": 45,
@@ -8731,8 +8855,8 @@
                 "y": 99
               },
               "offsetPx": {
-                "x": 3,
-                "y": -16.65
+                "x": 6,
+                "y": -20.64
               }
             },
             "runtime": {
@@ -8756,8 +8880,8 @@
             "render": {
               "depth": 27,
               "sizePx": {
-                "width": 28.799999999999997,
-                "height": 43.2
+                "width": 44.16,
+                "height": 66.24
               },
               "sourceCrop": {
                 "height": 15,
@@ -8766,8 +8890,8 @@
                 "y": 123
               },
               "offsetPx": {
-                "x": 78,
-                "y": -9.9
+                "x": 70,
+                "y": -39.58
               }
             },
             "runtime": {
@@ -8835,7 +8959,7 @@
               },
               "offsetPx": {
                 "x": 0,
-                "y": -87
+                "y": -92
               },
               "depth": 24
             },
@@ -8870,7 +8994,7 @@
               },
               "offsetPx": {
                 "x": 0,
-                "y": -87
+                "y": -92
               },
               "depth": 24
             },
@@ -8975,7 +9099,7 @@
               },
               "offsetPx": {
                 "x": 0,
-                "y": -99
+                "y": -94
               },
               "depth": 24
             },
@@ -9010,7 +9134,7 @@
               },
               "offsetPx": {
                 "x": 0,
-                "y": -99
+                "y": -94
               },
               "depth": 24
             },
@@ -9021,7 +9145,7 @@
           },
           {
             "id": "object:level-2-medium-meeting-notes",
-            "assetId": "furniture:1-modern-office-singles-48x48:paper-stack-angled",
+            "assetId": "furniture:1-modern-office-singles-48x48:paper-stack-large-angled",
             "roomId": "room:level-2-medium-meeting",
             "position": {
               "x": 7,
@@ -9034,18 +9158,18 @@
             "blocksMovement": false,
             "render": {
               "sourceCrop": {
-                "height": 45,
-                "width": 48,
-                "x": 0,
-                "y": 99
+                "height": 33,
+                "width": 84,
+                "x": 6,
+                "y": 111
               },
               "sizePx": {
-                "width": 48,
-                "height": 72
+                "width": 48.96,
+                "height": 73.44
               },
               "offsetPx": {
-                "x": 12,
-                "y": -43.5
+                "x": 8.94,
+                "y": -38.61
               },
               "depth": 26
             },
@@ -9602,12 +9726,12 @@
             "blocksMovement": false,
             "render": {
               "sizePx": {
-                "width": 42,
-                "height": 24
+                "width": 32.34,
+                "height": 18.48
               },
               "offsetPx": {
-                "x": 36,
-                "y": 3
+                "x": 42,
+                "y": 4
               },
               "depth": 27
             },
@@ -9866,7 +9990,7 @@
           },
           {
             "id": "object:level-2-small-a-review-print",
-            "assetId": "furniture:1-modern-office-singles-48x48:single-paper-sheet-angled",
+            "assetId": "furniture:1-modern-office-singles-48x48:paper-stack-large-angled",
             "roomId": "room:level-2-small-meeting-a",
             "position": {
               "x": 17,
@@ -9880,18 +10004,18 @@
             "render": {
               "depth": 27,
               "sizePx": {
-                "width": 48,
-                "height": 72
+                "width": 41.28,
+                "height": 61.92
               },
               "sourceCrop": {
-                "height": 36,
-                "width": 36,
-                "x": 12,
-                "y": 108
+                "height": 33,
+                "width": 84,
+                "x": 6,
+                "y": 111
               },
               "offsetPx": {
-                "x": 3,
-                "y": -51
+                "x": 3.42,
+                "y": -40.73
               }
             },
             "runtime": {
@@ -10028,12 +10152,12 @@
             "blocksMovement": false,
             "render": {
               "sizePx": {
-                "width": 42,
-                "height": 24
+                "width": 34.86,
+                "height": 19.92
               },
               "offsetPx": {
-                "x": 27,
-                "y": 3
+                "x": 31,
+                "y": 4
               },
               "depth": 27
             },
@@ -10201,7 +10325,7 @@
           },
           {
             "id": "object:level-2-war-tickets",
-            "assetId": "furniture:1-modern-office-singles-48x48:single-paper-sheet-angled",
+            "assetId": "furniture:1-modern-office-singles-48x48:paper-stack-large-angled",
             "roomId": "room:level-2-war-room",
             "position": {
               "x": 12,
@@ -10215,18 +10339,18 @@
             "render": {
               "depth": 27,
               "sizePx": {
-                "width": 48,
-                "height": 72
+                "width": 41.28,
+                "height": 61.92
               },
               "sourceCrop": {
-                "height": 36,
-                "width": 36,
-                "x": 12,
-                "y": 108
+                "height": 33,
+                "width": 84,
+                "x": 6,
+                "y": 111
               },
               "offsetPx": {
-                "x": 3,
-                "y": -51
+                "x": 3.42,
+                "y": -40.73
               }
             },
             "runtime": {
@@ -10248,11 +10372,11 @@
             "blocksMovement": false,
             "render": {
               "sizePx": {
-                "width": 42,
-                "height": 24
+                "width": 37.8,
+                "height": 21.6
               },
               "offsetPx": {
-                "x": 3,
+                "x": 5,
                 "y": 3
               },
               "depth": 27
@@ -10526,7 +10650,7 @@
           },
           {
             "id": "object:level-2-medium-meeting-presenter",
-            "assetId": "furniture:1-modern-office-singles-48x48:modern-office-multi-monitor-station-with-base",
+            "assetId": "furniture:1-modern-office-singles-48x48:modern-office-small-beige-desk-front",
             "roomId": "room:level-2-medium-meeting",
             "position": {
               "x": 4,
@@ -10538,24 +10662,24 @@
             },
             "blocksMovement": true,
             "render": {
-              "depth": 18,
-              "sizePx": {
-                "width": 91.2,
-                "height": 136.8
-              },
-              "offsetPx": {
-                "x": 1.2,
-                "y": -54.6
-              },
               "sourceCrop": {
-                "height": 105,
+                "height": 48,
                 "width": 48,
                 "x": 0,
-                "y": 3
-              }
+                "y": 96
+              },
+              "sizePx": {
+                "width": 96,
+                "height": 144
+              },
+              "offsetPx": {
+                "x": 0,
+                "y": -96
+              },
+              "depth": 18
             },
             "runtime": {
-              "role": "projector"
+              "role": "presentation"
             }
           },
           {
@@ -10722,7 +10846,7 @@
               },
               "offsetPx": {
                 "x": 0,
-                "y": 13
+                "y": 6
               }
             },
             "runtime": {
@@ -10776,12 +10900,12 @@
             "render": {
               "depth": 18,
               "sizePx": {
-                "width": 31.5,
-                "height": 74.25
+                "width": 28.98,
+                "height": 68.31
               },
               "offsetPx": {
-                "x": 15.25,
-                "y": -30.25
+                "x": 10.51,
+                "y": -30.31
               }
             }
           },
@@ -10858,40 +10982,6 @@
                 "x": 4.89,
                 "y": -42.09
               }
-            }
-          },
-          {
-            "id": "object:level-2-small-meeting-b-video",
-            "assetId": "furniture:1-modern-office-singles-48x48:modern-office-multi-monitor-control-station",
-            "roomId": "room:level-2-small-meeting-b",
-            "position": {
-              "x": 29,
-              "y": 3
-            },
-            "size": {
-              "width": 1,
-              "height": 1
-            },
-            "blocksMovement": true,
-            "render": {
-              "depth": 18,
-              "sizePx": {
-                "width": 68.16,
-                "height": 102.24
-              },
-              "offsetPx": {
-                "x": 12.96,
-                "y": -31.68
-              },
-              "sourceCrop": {
-                "height": 105,
-                "width": 48,
-                "x": 0,
-                "y": 3
-              }
-            },
-            "runtime": {
-              "role": "video-link"
             }
           },
           {
@@ -11095,7 +11185,7 @@
           },
           {
             "id": "object:level-2-war-room-status",
-            "assetId": "furniture:1-modern-office-singles-48x48:modern-office-multi-monitor-station-with-base",
+            "assetId": "furniture:1-modern-office-singles-48x48:narrow-storage-cabinet-gray",
             "roomId": "room:level-2-war-room",
             "position": {
               "x": 10,
@@ -11109,18 +11199,18 @@
             "render": {
               "depth": 18,
               "sizePx": {
-                "width": 93.12,
-                "height": 139.68
+                "width": 96,
+                "height": 144
               },
               "offsetPx": {
-                "x": 0.72,
-                "y": -56.76
+                "x": -1.5,
+                "y": -66
               },
               "sourceCrop": {
-                "height": 105,
-                "width": 48,
-                "x": 0,
-                "y": 3
+                "height": 66,
+                "width": 39,
+                "x": 6,
+                "y": 48
               }
             },
             "runtime": {
@@ -11262,7 +11352,7 @@
           },
           {
             "id": "object:level-2-war-room-records",
-            "assetId": "furniture:1-modern-office-singles-48x48:paper-stack-angled",
+            "assetId": "furniture:1-modern-office-singles-48x48:tall-paper-stack",
             "roomId": "room:level-2-war-room",
             "position": {
               "x": 20,
@@ -11281,13 +11371,13 @@
               },
               "offsetPx": {
                 "x": 56,
-                "y": -48.54
+                "y": -42.26
               },
               "sourceCrop": {
-                "height": 45,
+                "height": 63,
                 "width": 48,
                 "x": 0,
-                "y": 99
+                "y": 81
               }
             },
             "runtime": {
@@ -11394,12 +11484,12 @@
             "render": {
               "depth": 2,
               "sizePx": {
-                "width": 192,
-                "height": 144
+                "width": 168.96,
+                "height": 126.72
               },
               "offsetPx": {
-                "x": 24,
-                "y": -12
+                "x": 36,
+                "y": 2
               }
             },
             "runtime": {
@@ -11441,37 +11531,202 @@
             }
           },
           {
-            "id": "object:level-2-pantry-snack-stand",
-            "assetId": "furniture:1-modern-office-singles-48x48:glass-display-cabinet",
-            "roomId": "room:level-2-pantry",
+            "id": "object:level-2-medium-meeting-presenter:top-finish",
+            "assetId": "furniture:1-modern-office-singles-48x48:modern-office-small-beige-tabletop",
+            "roomId": "room:level-2-medium-meeting",
             "position": {
-              "x": 29,
-              "y": 20
+              "x": 4,
+              "y": 6
             },
             "size": {
               "width": 1,
               "height": 1
             },
-            "blocksMovement": true,
+            "blocksMovement": false,
             "render": {
-              "depth": 18,
+              "depth": 18.01,
+              "sourceCrop": {
+                "height": 24,
+                "width": 48,
+                "x": 0,
+                "y": 120
+              },
+              "sizePx": {
+                "width": 96,
+                "height": 144
+              },
+              "offsetPx": {
+                "x": 0,
+                "y": -120
+              }
+            },
+            "runtime": {
+              "role": "surface-trim",
+              "targetObjectId": "object:level-2-medium-meeting-presenter"
+            }
+          },
+          {
+            "id": "object:level-2-medium-presentation-laptop",
+            "assetId": "furniture:1-modern-office-singles-48x48:tower-terminal-with-blue-screen",
+            "roomId": "room:level-2-medium-meeting",
+            "position": {
+              "x": 4,
+              "y": 6
+            },
+            "size": {
+              "width": 1,
+              "height": 1
+            },
+            "blocksMovement": false,
+            "render": {
+              "depth": 26,
+              "sourceCrop": {
+                "height": 48,
+                "width": 39,
+                "x": 6,
+                "y": 72
+              },
               "sizePx": {
                 "width": 73.92,
                 "height": 110.88
               },
               "offsetPx": {
-                "x": -15.27,
-                "y": -42.09
-              },
-              "sourceCrop": {
-                "height": 69,
-                "width": 54,
-                "x": 24,
-                "y": 48
+                "x": 4.38,
+                "y": -65.44
               }
             },
             "runtime": {
-              "role": "refreshments"
+              "targetObjectId": "object:level-2-medium-meeting-presenter"
+            }
+          },
+          {
+            "id": "object:level-2-small-b-call",
+            "assetId": "furniture:1-modern-office-singles-48x48:modern-office-desk-phone-handset",
+            "roomId": "room:level-2-small-meeting-b",
+            "position": {
+              "x": 24,
+              "y": 5
+            },
+            "size": {
+              "width": 1,
+              "height": 1
+            },
+            "blocksMovement": false,
+            "render": {
+              "depth": 26,
+              "sourceCrop": {
+                "height": 15,
+                "width": 48,
+                "x": 0,
+                "y": 123
+              },
+              "sizePx": {
+                "width": 44.16,
+                "height": 66.24
+              },
+              "offsetPx": {
+                "x": 5,
+                "y": -34.58
+              }
+            },
+            "runtime": {
+              "targetObjectId": "object:level-2-small-b-primary-desk"
+            }
+          },
+          {
+            "id": "object:level-2-small-b-lamp",
+            "assetId": "furniture:1-modern-office-singles-48x48:anglepoise-desk-lamp-right-gray",
+            "roomId": "room:level-2-small-meeting-b",
+            "position": {
+              "x": 28,
+              "y": 4
+            },
+            "size": {
+              "width": 1,
+              "height": 1
+            },
+            "blocksMovement": false,
+            "render": {
+              "depth": 26,
+              "sourceCrop": {
+                "height": 51,
+                "width": 45,
+                "x": 3,
+                "y": 51
+              },
+              "sizePx": {
+                "width": 41.28,
+                "height": 61.92
+              },
+              "offsetPx": {
+                "x": 70.71,
+                "y": -20.93
+              }
+            },
+            "runtime": {
+              "targetObjectId": "object:level-2-small-b-review-desk"
+            }
+          },
+          {
+            "id": "object:level-2-war-5-status",
+            "assetId": "furniture:1-modern-office-singles-48x48:modern-office-small-office-terminal",
+            "roomId": "room:level-2-war-room",
+            "position": {
+              "x": 17,
+              "y": 19
+            },
+            "size": {
+              "width": 1,
+              "height": 1
+            },
+            "blocksMovement": false,
+            "render": {
+              "depth": 26,
+              "sourceCrop": {
+                "height": 30,
+                "width": 30,
+                "x": 12,
+                "y": 96
+              },
+              "sizePx": {
+                "width": 56.64,
+                "height": 84.96
+              },
+              "offsetPx": {
+                "x": -1.08,
+                "y": -44.64
+              }
+            },
+            "runtime": {
+              "targetObjectId": "object:level-2-war-5-desk"
+            }
+          },
+          {
+            "id": "object:level-2-medium-minute-taker",
+            "assetId": "decor:laptop-rear",
+            "roomId": "room:level-2-medium-meeting",
+            "position": {
+              "x": 7,
+              "y": 5
+            },
+            "size": {
+              "width": 1,
+              "height": 1
+            },
+            "blocksMovement": false,
+            "render": {
+              "depth": 26,
+              "sizePx": {
+                "width": 39.48,
+                "height": 33.84
+              },
+              "offsetPx": {
+                "x": 28,
+                "y": 14
+              }
+            },
+            "runtime": {
+              "targetObjectId": "object:level-2-medium-table-1"
             }
           }
         ],

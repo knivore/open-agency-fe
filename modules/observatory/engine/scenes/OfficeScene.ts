@@ -39,6 +39,7 @@ export interface ObservatoryCameraState {
 }
 
 export interface ObservatoryOfficeSceneOptions {
+  liveCamera?: import('../rendering/liveCamera').LiveCamera;
   activeWallEditRoomId?: string | null;
   activeWallEditTool?: 'door' | 'floor' | 'opening' | 'paint' | 'tile';
   activeWallEditWallAssetId?: string | null;
@@ -47,7 +48,7 @@ export interface ObservatoryOfficeSceneOptions {
   allowZoom?: boolean;
   enableAmbientAutoplay?: boolean;
   initialCameraState?: ObservatoryCameraState | null;
-  initialZoom?: number | null;
+  initialZoom?: number | 'fit' | null;
   onCameraStateChange?: (state: ObservatoryCameraState) => void;
   onGridHover?: (point: ObservatoryCanvasGridClick) => void;
   onGridClick?: (point: ObservatoryCanvasGridClick) => void;
@@ -76,6 +77,10 @@ export function createOfficeScene(
   return class OfficeScene extends PhaserRuntime.Scene {
     private renderedMapHandle: ReturnType<typeof renderObservatoryOfficeMap> | null = null;
     private cameraAction: ((action: 'in' | 'out' | 'fit' | 'selection') => void) | null = null;
+
+    updateLiveStates(states: ObservatoryAgentVisualState[]) {
+      this.renderedMapHandle?.applyAgentVisualStates(states);
+    }
 
     constructor() {
       super(options.sceneKey ?? 'OfficeScene');
@@ -188,9 +193,9 @@ export function createOfficeScene(
       const footprintCenterY = (footprint.y + footprint.height / 2) * world.grid.tileSize;
       let cameraUserAdjusted = false;
       const camera = this.cameras.main;
-      const fitZoom = Math.min(camera.width / footprintWidthPx, camera.height / footprintHeightPx);
-      const clampedFitZoom = Math.min(1.9, Math.max(0.5, fitZoom));
-      const minCameraZoom = Math.max(0.25, Math.min(clampedFitZoom, 0.6));
+      const fitZoom = () => Math.min(1.9, camera.width / footprintWidthPx, camera.height / footprintHeightPx);
+      const clampedFitZoom = Math.max(0.5, fitZoom());
+      const minCameraZoom = options.initialZoom === 'fit' ? Math.min(fitZoom(), 0.6) : Math.min(clampedFitZoom, 0.6);
       const maxCameraZoom = Math.max(2.2, clampedFitZoom * 4);
       const defaultCameraZoom =
         typeof options.initialZoom === 'number' && Number.isFinite(options.initialZoom)
@@ -229,8 +234,9 @@ export function createOfficeScene(
           return;
         }
 
-        camera.setZoom(defaultCameraZoom);
-        cameraBounds = applyCameraBoundsForZoom(defaultCameraZoom);
+        const zoom = options.initialZoom === 'fit' ? fitZoom() : defaultCameraZoom;
+        camera.setZoom(zoom);
+        cameraBounds = applyCameraBoundsForZoom(zoom);
         camera.centerOn(footprintCenterX, footprintCenterY);
       };
       const handleCameraResize = () => {
@@ -291,7 +297,7 @@ export function createOfficeScene(
       this.events.on(OBSERVATORY_CAMERA_USER_ADJUSTED_EVENT, markCameraUserAdjusted);
       fitCameraToFootprint(true);
       emitCameraState();
-      if (options.initialCameraState) {
+      if (options.initialCameraState && !options.liveCamera) {
         restoreCameraState(options.initialCameraState);
         this.time.delayedCall(0, () => {
           if (options.initialCameraState) {
@@ -299,7 +305,7 @@ export function createOfficeScene(
           }
         });
       }
-      this.scale.on('resize', handleCameraResize);
+      if (!options.liveCamera) this.scale.on('resize', handleCameraResize);
       this.events.once('shutdown', () => {
         this.cameraAction = null;
         this.events.off(OBSERVATORY_CAMERA_USER_ADJUSTED_EVENT, markCameraUserAdjusted);
@@ -314,8 +320,8 @@ export function createOfficeScene(
         activeWallEditTool: options.activeWallEditTool,
         activeWallEditWallAssetId: options.activeWallEditWallAssetId,
         assetRegistry,
-        debugGrid: true,
-        enableDirectSelection: !options.onGridClick,
+        debugGrid: !options.liveCamera,
+        enableDirectSelection: !options.liveCamera && !options.onGridClick,
         onWallEditCellClick: options.onGridClick,
         showWallEditOverlay: options.showWallEditOverlay,
         viewFilter: options.viewFilter,
@@ -349,7 +355,7 @@ export function createOfficeScene(
         'left',
       ];
 
-      if (typeof window !== 'undefined') {
+      if (!options.liveCamera && typeof window !== 'undefined') {
         let bridgeActive = true;
         const handleAgentVisualState = (event: Event) => {
           if (!bridgeActive || !this.sys.displayList) {
@@ -405,21 +411,28 @@ export function createOfficeScene(
         this.events.once('destroy', () => ambientAutoplayTimer.remove(false));
       }
 
-      setupObservatorySceneInteractions(this, {
-        placementActive: options.placementActive,
-        allowPan: options.allowPan,
-        allowZoom: options.allowZoom,
-        grid,
-        map,
-        onCameraStateChange: emitCameraState,
-        onGridHover: options.onGridHover,
-        onGridClick: options.onGridClick,
-        onRoomResizeCommit: options.onRoomResizeCommit,
-        onSelectionDrag: options.onSelectionDrag,
-        renderedMap,
-        wallEditActive: options.showWallEditOverlay,
-        showDebugCoordinates: options.showDebugCoordinates,
-      });
+      // Live gestures inspect the office. Builder drag, placement and selection stay isolated.
+      if (options.liveCamera) {
+        const detach = options.liveCamera.attach(this, map, grid.tileSize, renderedMap);
+        this.events.once('shutdown', detach);
+        this.events.once('destroy', detach);
+      } else {
+        setupObservatorySceneInteractions(this, {
+          placementActive: options.placementActive,
+          allowPan: options.allowPan,
+          allowZoom: options.allowZoom,
+          grid,
+          map,
+          onCameraStateChange: emitCameraState,
+          onGridHover: options.onGridHover,
+          onGridClick: options.onGridClick,
+          onRoomResizeCommit: options.onRoomResizeCommit,
+          onSelectionDrag: options.onSelectionDrag,
+          renderedMap,
+          wallEditActive: options.showWallEditOverlay,
+          showDebugCoordinates: options.showDebugCoordinates,
+        });
+      }
 
       this.events.once('shutdown', () => {
         this.renderedMapHandle = null;

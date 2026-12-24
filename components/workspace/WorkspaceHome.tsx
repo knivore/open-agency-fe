@@ -26,13 +26,15 @@ import {
 } from '@/components/library/shadcn/dialog';
 import { Checkbox } from '@/components/library/shadcn/checkbox';
 import { useAgencyUserPreferences } from '@/lib/userPreferences';
+import { executionReviews } from '@/modules/observatory/live/activity';
+import { LiveObservatory } from '@/modules/observatory/live/LiveObservatory';
 import { Activity } from './Activity';
 import {
   columns,
   defaultLayout,
   labels,
   latestRuns,
-  monitorPath,
+  reviewPath,
   nextSchedules,
   readLayout,
   runStart,
@@ -116,7 +118,6 @@ function Dashboard({ storageKey }: { storageKey: string }) {
   const {
     preferences: { interfaceMode },
   } = useAgencyUserPreferences();
-  const { workflows, runs, active, reviews, schedules } = useDashboard();
   const [layout, setLayout] = useState(() => {
     try {
       return readLayout(localStorage.getItem(storageKey));
@@ -124,6 +125,8 @@ function Dashboard({ storageKey }: { storageKey: string }) {
       return defaultLayout;
     }
   });
+  const activity = useDashboard(!layout.hidden.includes('observatory'));
+  const { workflows, runs, active, reviews, schedules, executions } = activity;
   const [drag, setDrag] = useState<Widget>();
   const [now, setNow] = useState(Date.now);
   useEffect(() => {
@@ -144,15 +147,19 @@ function Dashboard({ storageKey }: { storageKey: string }) {
   const name = (id: string) => names.get(id) || id;
   const date = new Date(now);
   const part = date.getHours() < 12 ? 'Morning' : date.getHours() < 18 ? 'Afternoon' : 'Evening';
-  const pending = reviews.data?.pending_approvals;
+  const pending = reviews.data?.pending_approvals.filter((request) => request.status === 'pending');
   const approval = pending?.[0];
+  const waiting = executionReviews(executions ?? [], pending ?? []);
+  const approvalCount =
+    pending || waiting.length ? (pending?.length ?? 0) + waiting.length : undefined;
+  const reviewLink = reviewPath(approval?.id, waiting[0]?.id);
   const upcoming = nextSchedules(schedules.data ?? [], now);
-  const current = active.data?.filter((r) => r.workflowId && r.status === 'running');
+  const current = executions?.filter((r) => r.status === 'running');
   // Active executions can predate the history page. Keep terminal results from the newer poll.
   const merged =
     active.dataUpdatedAt > runs.dataUpdatedAt
-      ? [...(runs.data ?? []), ...(active.data ?? [])]
-      : [...(active.data ?? []), ...(runs.data ?? [])];
+      ? [...(runs.data ?? []), ...(executions ?? [])]
+      : [...(executions ?? []), ...(runs.data ?? [])];
   const history = latestRuns([...new Map(merged.map((run) => [run.id, run])).values()], now);
   // A successful retry supersedes a failure for the same workflow.
   const latestByWorkflow = new Map(
@@ -205,12 +212,13 @@ function Dashboard({ storageKey }: { storageKey: string }) {
           <Link href="/workflows">
             <b>{definitions?.length ?? '–'}</b> workflow{definitions?.length === 1 ? '' : 's'}
           </Link>
-          <Link href={monitorPath}>
-            <b>{pending?.length ?? '–'}</b> approval{pending?.length === 1 ? '' : 's'}
+          <Link href={reviewLink}>
+            <b>{approvalCount ?? '–'}</b> approval{approvalCount === 1 ? '' : 's'}
           </Link>
         </div>
       </>
     ),
+    observatory: <LiveObservatory activity={activity} />,
     activity: (
       <Activity
         name={name}
@@ -224,16 +232,18 @@ function Dashboard({ storageKey }: { storageKey: string }) {
       <>
         <h2>Needs attention</h2>
         <div className={styles.item}>
-          <span>{approval ? <Mail /> : <CircleCheck />}</span>
+          <span>{approval || waiting.length ? <Mail /> : <CircleCheck />}</span>
           <div>
             <h3>
               {approval
                 ? approval.approval_type.replaceAll('_', ' ')
-                : reviews.isError
-                  ? 'Approvals unavailable'
-                  : pending
-                    ? 'No pending approvals'
-                    : 'Checking approvals…'}
+                : waiting.length
+                  ? name(waiting[0].workflowId ?? waiting[0].id)
+                  : reviews.isError
+                    ? 'Approvals unavailable'
+                    : pending
+                      ? 'No pending approvals'
+                      : 'Checking approvals…'}
             </h3>
             {approval && (
               <>
@@ -241,8 +251,9 @@ function Dashboard({ storageKey }: { storageKey: string }) {
                 <p>{approval.summary}</p>
               </>
             )}
-            <Link className={styles.primary} href={monitorPath}>
-              {approval ? 'Review' : 'Open monitor'}
+            {!approval && waiting.length > 0 && <p>Awaiting approval</p>}
+            <Link className={styles.primary} href={reviewLink}>
+              {approval || waiting.length ? 'Review' : 'Open monitor'}
             </Link>
           </div>
         </div>
@@ -265,7 +276,7 @@ function Dashboard({ storageKey }: { storageKey: string }) {
               </Link>
             </div>
           </div>
-        ) : (
+        ) : !current?.length || layout.hidden.includes('observatory') ? (
           <div className={styles.item}>
             <span>
               <CircleCheck />
@@ -277,6 +288,18 @@ function Dashboard({ storageKey }: { storageKey: string }) {
                 View runs <ArrowUpRight size={18} />
               </Link>
             </div>
+          </div>
+        ) : null}
+        {!!current?.length && !layout.hidden.includes('observatory') && (
+          <div className={styles.liveList}>
+            <h3>Running now</h3>
+            {current.slice(0, 4).map((run) => (
+              <Link key={run.id} href={'/observatory?focus=' + encodeURIComponent('run:' + run.id)}>
+                <span>{name(run.workflowId ?? run.id)}</span>
+                <ArrowUpRight size={16} aria-hidden />
+              </Link>
+            ))}
+            {current.length > 4 && <Link href="/observatory">View all {current.length} runs</Link>}
           </div>
         )}
       </>

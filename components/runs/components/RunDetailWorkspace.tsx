@@ -2548,7 +2548,9 @@ export default function RunDetailWorkspace({ runId }: { runId: string }) {
   const searchParams = useSearchParams();
   const [selectedRerunAdapterId, setSelectedRerunAdapterId] = useState('');
   const [eventViewMode, setEventViewMode] = useState<EventViewMode>('story');
-  const [evidenceTab, setEvidenceTab] = useState<RunEvidenceTab>('events');
+  const [evidenceTab, setEvidenceTab] = useState<RunEvidenceTab>(
+    searchParams.get('evidence') === 'approvals' ? 'approvals' : 'events'
+  );
   const {
     runQuery,
     timelineQuery,

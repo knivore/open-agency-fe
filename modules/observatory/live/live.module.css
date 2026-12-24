@@ -1,0 +1,427 @@
+.page {
+  max-width: 1800px;
+  margin: auto;
+}
+.panel {
+  --line: var(--agency-shell-border, #dce3ec);
+  --muted: var(--agency-text-muted, #536578);
+  --panel: var(--agency-shell-panel, #fff);
+  --accent: hsl(var(--primary));
+  min-width: 0;
+  color: var(--agency-shell-text, #182436);
+  font-size: 14px;
+  container-type: inline-size;
+}
+.panel[data-expanded] {
+  background: var(--panel);
+  border: 1px solid var(--line);
+  padding: clamp(12px, 1.4vw, 22px);
+  border-radius: 18px;
+}
+.header,
+.toolbar,
+.levels,
+.open,
+.caption,
+.population,
+.signal,
+.theme {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.header {
+  padding-right: 28px;
+  gap: 12px;
+}
+.signal,
+.population,
+.caption {
+  color: var(--muted);
+  font-size: 13px;
+}
+.signal {
+  font-weight: 600;
+  color: light-dark(#067552, #62dfb4);
+}
+.signal[data-degraded] {
+  color: var(--muted);
+}
+.open {
+  font-size: 14px;
+  color: hsl(var(--primary));
+  font-weight: 600;
+  display: inline-flex;
+  min-height: 32px;
+}
+.open:hover {
+  text-decoration: underline;
+}
+.toolbar,
+.caption {
+  justify-content: space-between;
+  padding: 10px 0;
+}
+.levels {
+  padding: 3px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--agency-shell-bg, #f2f6fa);
+  gap: 2px;
+}
+.levels button {
+  max-width: 100%;
+  height: auto;
+  min-height: 32px;
+  white-space: normal;
+  padding: 6px 10px;
+  border-radius: 9px;
+  font-size: 13px;
+  color: var(--muted);
+}
+.levels button[aria-pressed='true'] {
+  color: inherit;
+  background: var(--panel);
+  box-shadow: 0 1px 4px #14284125;
+}
+.theme {
+  margin-bottom: 12px;
+}
+.body,
+.stage,
+.details {
+  min-width: 0;
+}
+.stage {
+  container-type: inline-size;
+}
+.stage > section,
+.stage > div:first-child {
+  padding: 0;
+  border-radius: 14px;
+  overflow: hidden;
+  box-shadow: none;
+  border-width: 0;
+}
+.caption span:first-child {
+  font-weight: 600;
+  color: var(--agency-shell-text);
+}
+.caption {
+  border-bottom: 1px solid var(--line);
+}
+.details {
+  padding-top: 14px;
+}
+.rooms {
+  width: min(100%, 220px);
+  min-width: 0;
+  max-width: 100%;
+  font-size: 14px;
+  color: inherit;
+  text-overflow: ellipsis;
+  border: 1px solid var(--line);
+  background-color: var(--panel);
+  border-radius: 10px;
+  min-height: 40px;
+  padding-left: 12px;
+}
+.focus {
+  padding: 12px 0 0;
+  overflow-wrap: anywhere;
+}
+.focus strong {
+  font-size: 16px;
+  line-height: 1.35;
+}
+.focus p {
+  font-size: 14px;
+  color: var(--muted);
+  margin: 5px 0;
+}
+.roster {
+  max-height: 45vh;
+  overflow-y: auto;
+  margin-top: 12px;
+}
+.roster h3 {
+  font-size: 14px;
+  font-weight: 600;
+  padding: 12px 4px 6px;
+  border-top: 1px solid var(--line);
+}
+.roster button {
+  display: flex;
+  width: 100%;
+  justify-content: space-between;
+  text-align: left;
+  padding: 8px;
+  white-space: normal;
+  height: auto;
+  overflow-wrap: anywhere;
+}
+.roster button span {
+  color: var(--muted);
+  font-size: 12px;
+}
+.roster button[aria-pressed='true'] {
+  background: var(--agency-active-bg);
+  color: var(--accent);
+}
+@container (min-width: 860px) {
+  .panel[data-expanded] .body {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(288px, 26%);
+    gap: 22px;
+  }
+  .panel[data-expanded] .details {
+    padding: 0;
+  }
+}
+@container (max-width: 440px) {
+  .population {
+    font-size: 12px;
+  }
+  .header {
+    gap: 6px;
+  }
+  .levels button {
+    padding: 6px;
+  }
+  .caption {
+    font-size: 12px;
+  }
+}
+.header h2 a:hover {
+  text-decoration: underline;
+}
+.panel:not([data-expanded]) .header {
+  padding-bottom: 10px;
+}
+.stage [aria-label='Office camera'] {
+  touch-action: none;
+  cursor: grab;
+  user-select: none;
+}
+.stage [aria-label='Office camera']:active {
+  cursor: grabbing;
+}
+.stage [aria-label='Office camera']:focus-visible {
+  outline: 3px solid var(--accent);
+  outline-offset: -3px;
+}
+.stage [aria-label='Office camera'] canvas {
+  pointer-events: none;
+}
+.navigator {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.45;
+}
+.navigator svg {
+  width: 46%;
+  max-width: 180px;
+  flex: none;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  overflow: hidden;
+}
+.navigator g {
+  fill: var(--line);
+  stroke: var(--panel);
+  stroke-width: 0.25;
+  cursor: pointer;
+}
+.navigator g[data-active],
+.navigator g:hover {
+  fill: var(--accent);
+}
+.bounds {
+  fill: var(--accent);
+  fill-opacity: 0.09;
+  stroke: var(--accent);
+  stroke-width: 0.45;
+  pointer-events: none;
+}
+.navigator circle {
+  fill: #465a7e;
+  stroke: white;
+  stroke-width: 0.25;
+  cursor: pointer;
+}
+.navigator circle[data-status='working'] {
+  fill: #008156;
+}
+.navigator circle[data-status='blocked'] {
+  fill: #ba5200;
+}
+.navigator circle:hover {
+  stroke-width: 0.55;
+}
+.transfer {
+  border-left: 3px solid var(--accent);
+  padding: 5px 10px;
+  margin-top: 12px;
+  overflow-wrap: anywhere;
+  font-size: 13px;
+  font-weight: 600;
+}
+.history summary,
+.recent summary {
+  border-top: 1px solid var(--line);
+  cursor: pointer;
+  padding: 12px 4px;
+  font-size: 14px;
+  font-weight: 600;
+}
+.history {
+  margin-top: 12px;
+}
+.history ol {
+  padding: 0 6px;
+  margin: 0;
+  list-style: none;
+  overflow: auto;
+  max-height: 170px;
+}
+.history li {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 10px;
+  padding: 7px 0;
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+.history time,
+.history li span,
+.history p {
+  color: var(--muted);
+  font-size: 12px;
+  display: block;
+}
+.history time {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.history strong {
+  font-weight: 600;
+}
+.history li + li {
+  border-top: 1px solid var(--line);
+}
+.saved {
+  border-top: 1px solid var(--line);
+  margin: 10px 0 0;
+  font-size: 14px;
+}
+.saved summary {
+  font-weight: 600;
+  padding: 12px 4px;
+  cursor: pointer;
+}
+.saved p {
+  font-size: 13px;
+  color: var(--muted);
+  margin: 6px 0;
+}
+.saved form,
+.viewRow {
+  display: flex;
+  align-items: flex-end;
+  gap: 6px;
+  margin: 8px 0 12px;
+}
+.saved form > div {
+  min-width: 0;
+  flex: 1;
+}
+.saved input,
+.saved select {
+  width: 100%;
+  font-size: 16px;
+  min-height: 40px;
+}
+.saved form button {
+  height: 40px;
+}
+.viewRow {
+  margin: 0;
+  align-items: center;
+  justify-content: space-between;
+}
+.viewRow button:first-child {
+  flex: 1;
+  min-width: 0;
+  text-align: left;
+  height: auto;
+  min-height: 40px;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  justify-content: flex-start;
+}
+.saved .favourite {
+  margin: 8px 0;
+}
+.saved button[aria-pressed='true'] {
+  color: var(--accent);
+  background: var(--agency-active-bg);
+}
+.stage [aria-label='Office camera'] {
+  position: relative;
+  isolation: isolate;
+}
+.stage[data-night] [aria-label='Office camera'] canvas {
+  filter: brightness(0.8) saturate(0.88) contrast(1.05);
+}
+.stage[data-night] [aria-label='Office camera']::before,
+.stage[data-ambient] [aria-label='Office camera']::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 1;
+}
+.stage[data-night] [aria-label='Office camera']::before {
+  background:
+    radial-gradient(ellipse at 50% 50%, #24347a16 30%, #0f1b55a8 120%),
+    #101b5718;
+}
+.stage[data-ambient] [aria-label='Office camera']::after {
+  background: linear-gradient(
+    116deg,
+    transparent 12%,
+    #ffefbd33 25%,
+    transparent 25.5% 28%,
+    #ffe6a826 28.5%,
+    transparent 46%
+  );
+  background-size: 140% 100%;
+  mix-blend-mode: screen;
+}
+.stage[data-night][data-ambient] [aria-label='Office camera']::after {
+  background:
+    radial-gradient(ellipse at 55% 48%, #ffcc793d, transparent 44%),
+    radial-gradient(ellipse at 10% 80%, #ffbd6a24, transparent 28%);
+  background-size: 120% 100%;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .stage[data-ambient] [aria-label='Office camera']::after {
+    animation: lightShift 32s ease-in-out infinite alternate;
+  }
+}
+@keyframes lightShift {
+  from {
+    background-position: 0% 0%;
+    opacity: 0.65;
+  }
+  to {
+    background-position: 100% 0%;
+    opacity: 1;
+  }
+}

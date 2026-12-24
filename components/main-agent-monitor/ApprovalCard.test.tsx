@@ -35,6 +35,23 @@ describe('monitor approval review', () => {
     expect(onDecision).toHaveBeenCalledExactlyOnceWith('review-2', 'approve');
   });
 
+  it('selects the linked request without deciding or substituting another request after it closes', () => {
+    const onDecision = vi.fn();
+    const props = { initialRequest: 'review-2', isLoading: false, isMutating: false, onDecision };
+    const { rerender } = render(
+      <ApprovalInbox
+        {...props}
+        approvals={[approval, { ...approval, id: 'review-2', diff_summary: 'Second evidence' }]}
+      />
+    );
+    fireEvent.click(screen.getByText('Review request'));
+    expect(screen.getByText('Second evidence')).toBeVisible();
+    rerender(<ApprovalInbox {...props} approvals={[approval]} />);
+    expect(screen.getByText(/no longer pending/)).toBeVisible();
+    expect(screen.queryByRole('button', { name: 'Approve' })).toBeNull();
+    expect(onDecision).not.toHaveBeenCalled();
+  });
+
   it('locks queue selection while recording a decision', () => {
     render(
       <ApprovalInbox approvals={[approval]} isLoading={false} isMutating onDecision={vi.fn()} />

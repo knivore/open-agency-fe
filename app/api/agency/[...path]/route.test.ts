@@ -78,3 +78,9 @@ it('keeps the regular identity bridge free of module bearer credentials', async 
   expect(headers.has('authorization')).toBe(false);
   expect(headers.get('x-agency-internal-api-key')).toBe('internal');
 });
+
+it('forwards the viewer disconnect signal to the execution stream', async () => {
+  const request = new Request('http://localhost/api/agency/executions/run/stream');
+  await GET(request, context('executions', 'run', 'stream'));
+  expect(upstream.mock.calls[0][1]?.signal).toBe(request.signal);
+});

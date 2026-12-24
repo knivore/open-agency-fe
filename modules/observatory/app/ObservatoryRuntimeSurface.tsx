@@ -1,5 +1,7 @@
 'use client';
 
+import { advance, assignedAgent, type Progress } from '../live/activity';
+
 import { inspectObservatoryMap } from '../engine/world/layoutInspection';
 import { observatoryLayoutContentKey } from '../engine/world/layoutContentKey';
 import {
@@ -3974,7 +3976,7 @@ function applyRuntimeAgentsToLayout(
   }
 
   const seedAgents = map.agents;
-  const runtimeContexts =
+  const runtimeContexts: ObservatoryRuntimeRunContext[] =
     runtimeContext.length > 0
       ? getVisualizableRuntimeContexts(runtimeContext, previewMode)
       : getVisualizableRuns(runs, previewMode).map((run) => ({
@@ -3986,7 +3988,30 @@ function applyRuntimeAgentsToLayout(
   const runtimeRuns = runtimeContexts.map((context) => context.run);
   const agentsForLayout = createRuntimeDisplayAgents(agents, runtimeContexts);
   const workflowRooms = assignWorkflowRooms(map, runtimeRuns);
-  const agentCountsByWorkflowId = countAgentsByWorkflowId(agentsForLayout, runtimeRuns);
+  // Contexts are sorted by priority. Never infer an assignment from the position of a
+  // sprite in the catalog. This uses the same identity rules as the live dashboard.
+  const byAgent = new Map<string, ObservatoryRuntimeRunContext>();
+  for (const context of runtimeContexts) {
+    let progress: Progress | undefined;
+    for (const event of context.events) {
+      progress = advance(context.run.id, progress, {
+        id: String(event.sequence),
+        execution_id: context.run.id,
+        event_type: event.eventType,
+        timestamp: event.timestamp ?? undefined,
+        sequence: event.sequence,
+        agent_id: event.agentId,
+        task_id: event.taskId,
+      });
+    }
+    const agentId = assignedAgent(context.run, context.workflow, progress);
+    if (agentId && !byAgent.has(agentId)) byAgent.set(agentId, context);
+  }
+  const agentCountsByWorkflowId = new Map<string, number>();
+  for (const { run } of byAgent.values()) {
+    const id = run.workflowId ?? `workflow:${run.id}`;
+    agentCountsByWorkflowId.set(id, (agentCountsByWorkflowId.get(id) ?? 0) + 1);
+  }
   const assignedAgentCounts = new Map<string, number>();
   const occupiedDeskIds = new Set<string>();
   const assetsById = new Map(
@@ -4008,10 +4033,10 @@ function applyRuntimeAgentsToLayout(
   }
 
   map.agents = agentsForLayout.map((agent, index) => {
-    const runtimeContextForAgent = runtimeContexts[index % Math.max(runtimeContexts.length, 1)];
+    const runtimeContextForAgent = byAgent.get(agent.id);
     const runtimeRun = runtimeContextForAgent?.run;
 
-    if (runtimeRun) {
+    if (runtimeContextForAgent && runtimeRun) {
       const workflowId = runtimeRun.workflowId ?? `workflow:${runtimeRun.id}`;
       const workflowRoom =
         workflowRooms.get(workflowId) ?? map.rooms[index % Math.max(map.rooms.length, 1)];
@@ -4104,6 +4129,13 @@ function applyRuntimeAgentsToLayout(
       status: 'idle',
     };
   });
+  // Reserve seats for idle agents only after every active run has claimed its desk.
+  const freeDesks = map.objects.filter(
+    (object) => object.runtime?.role === 'workstation' && !occupiedDeskIds.has(object.id)
+  );
+  for (const agent of map.agents) {
+    if (agent.runtime?.behavior === 'ambient') agent.runtime.targetObjectId = freeDesks.shift()?.id;
+  }
 
   return nextLayout;
 }
@@ -4203,25 +4235,6 @@ function ensureAgentLaptopObject(
 
 function isTerminalRunStatus(status: RunSessionSummary['status']) {
   return status === 'cancelled' || status === 'completed' || status === 'failed';
-}
-
-function countAgentsByWorkflowId(
-  agents: ObservatoryRuntimeAgentSource[],
-  runs: RunSessionSummary[]
-) {
-  const counts = new Map<string, number>();
-
-  if (runs.length === 0) {
-    return counts;
-  }
-
-  agents.forEach((_, index) => {
-    const run = runs[index % runs.length];
-    const workflowId = run?.workflowId ?? (run ? `workflow:${run.id}` : 'workflow:ambient');
-    counts.set(workflowId, (counts.get(workflowId) ?? 0) + 1);
-  });
-
-  return counts;
 }
 
 function assignWorkflowRooms(

@@ -27,6 +27,9 @@ import type { ObservatoryObject } from '../engine/world/layoutTypes';
 import type { OfficeWalkthroughProgress } from '../engine/rendering/officeWalkthrough';
 
 export interface ObservatoryGameCanvasProps {
+  liveCamera?: import('../engine/rendering/liveCamera').LiveCamera;
+  liveStates?: import('../engine/rendering/agentVisualState').ObservatoryAgentVisualState[];
+  viewportHeight?: string;
   enableMovementTest?: boolean;
   walkabilityCells?: Array<{ x: number; y: number }>;
   inspectorTarget?: HTMLElement | null;
@@ -44,7 +47,7 @@ export interface ObservatoryGameCanvasProps {
   allowPan?: boolean;
   allowZoom?: boolean;
   enableAmbientAutoplay?: boolean;
-  initialZoom?: number | null;
+  initialZoom?: number | 'fit' | null;
   layout?: ObservatoryLayoutDocument;
   onActiveWallEditClose?: () => void;
   onActiveWallEditToolChange?: (tool: 'door' | 'floor' | 'opening' | 'paint' | 'tile') => void;
@@ -126,7 +129,7 @@ function createGameUpdateKey(options: {
   allowPan?: boolean;
   allowZoom?: boolean;
   enableAmbientAutoplay?: boolean;
-  initialZoom?: number | null;
+  initialZoom?: number | 'fit' | null;
   layout?: ObservatoryLayoutDocument;
   selectedAgentId?: string | null;
   selectedObjectId?: string | null;
@@ -286,6 +289,9 @@ function createRoomControlsDraft(options: {
 }
 
 export default function ObservatoryGameCanvas({
+  liveCamera,
+  liveStates,
+  viewportHeight,
   enableMovementTest = false,
   walkabilityCells,
   inspectorTarget = null,
@@ -367,6 +373,11 @@ export default function ObservatoryGameCanvas({
 }: ObservatoryGameCanvasProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const gameRef = useRef<ObservatoryGameHandle | null>(null);
+  const liveStatesRef = useRef(liveStates);
+  useEffect(() => {
+    liveStatesRef.current = liveStates;
+    if (liveStates) gameRef.current?.updateLiveStates(liveStates);
+  }, [liveStates]);
   const cameraStateRef = useRef<ObservatoryCameraState | null>(null);
   const [cameraView, setCameraView] = useState<ObservatoryCameraState | null>(null);
   const [walkthroughAgentId, setWalkthroughAgentId] = useState('');
@@ -517,7 +528,7 @@ export default function ObservatoryGameCanvas({
       ? fillsAvailableViewport
         ? {
             '--canvas-aspect': `${Math.max(1, footprint.width)} / ${Math.max(1, footprint.height)}`,
-            height: presentation === 'viewerCompact' ? `${compactViewportHeight}px` : undefined,
+            height: viewportHeight ?? (presentation === 'viewerCompact' ? `${compactViewportHeight}px` : undefined),
             maxHeight: 'none',
             maxWidth: 'none',
           }
@@ -538,6 +549,7 @@ export default function ObservatoryGameCanvas({
     );
   };
   const initialGameOptionsRef = useRef({
+    liveCamera,
     activeWallEditRoomId,
     activeWallEditTool,
     activeWallEditWallAssetId,
@@ -577,8 +589,8 @@ export default function ObservatoryGameCanvas({
     const readContainerSize = (container: HTMLDivElement) => {
       const bounds = container.getBoundingClientRect();
       return {
-        width: Math.max(320, Math.floor(bounds.width)),
-        height: Math.max(360, Math.floor(bounds.height)),
+        width: Math.max(liveStatesRef.current ? 1 : 320, Math.floor(bounds.width)),
+        height: Math.max(liveStatesRef.current ? 1 : 360, Math.floor(bounds.height)),
       };
     };
 
@@ -592,6 +604,7 @@ export default function ObservatoryGameCanvas({
         const initialOptions = initialGameOptionsRef.current;
         lastCanvasSizeRef.current = initialSize;
         const gameHandle = await createObservatoryGame({
+          liveCamera: initialOptions.liveCamera,
           activeWallEditRoomId: initialOptions.activeWallEditRoomId,
           activeWallEditTool: initialOptions.activeWallEditTool,
           activeWallEditWallAssetId: initialOptions.activeWallEditWallAssetId,
@@ -624,6 +637,7 @@ export default function ObservatoryGameCanvas({
         }
 
         gameRef.current = gameHandle;
+        if (liveStatesRef.current) gameHandle.updateLiveStates(liveStatesRef.current);
         lastGameUpdateKeyRef.current = createGameUpdateKey({
           ...initialOptions,
         });
@@ -634,8 +648,8 @@ export default function ObservatoryGameCanvas({
             return;
           }
 
-          const width = Math.max(320, Math.floor(entry.contentRect.width));
-          const height = Math.max(360, Math.floor(entry.contentRect.height));
+          const width = Math.max(liveStatesRef.current ? 1 : 320, Math.floor(entry.contentRect.width));
+          const height = Math.max(liveStatesRef.current ? 1 : 360, Math.floor(entry.contentRect.height));
           const lastSize = lastCanvasSizeRef.current;
 
           if (lastSize?.width === width && lastSize.height === height) {
@@ -864,10 +878,18 @@ export default function ObservatoryGameCanvas({
               })}
           </div>
         ) : null}
-        <div ref={containerRef} className={styles.viewport} style={viewportStyle} />
+        <div
+          ref={containerRef}
+          className={styles.viewport}
+          style={viewportStyle}
+          tabIndex={liveCamera ? 0 : undefined}
+          role={liveCamera ? 'region' : undefined}
+          aria-label={liveCamera ? 'Office camera' : undefined}
+          aria-description={liveCamera ? 'Select a room or agent. Drag or use arrows to move, pinch, scroll or press plus and minus to zoom. Home fits the floor. Page Up and Page Down switch floors. D toggles automatic camera direction.' : undefined}
+        />
         {allowZoom ? (
           <div className={styles.cameraHud} aria-live="polite">
-            {presentation === 'builder' ? (
+            {presentation === 'builder' || viewportHeight ? (
               <button
                 type="button"
                 aria-label="Zoom out"
@@ -877,7 +899,7 @@ export default function ObservatoryGameCanvas({
               </button>
             ) : null}
             <span>Zoom {cameraZoom ? cameraZoom.toFixed(2) : 'fit'}x</span>
-            {presentation === 'builder' ? (
+            {presentation === 'builder' || viewportHeight ? (
               <>
                 <button
                   type="button"

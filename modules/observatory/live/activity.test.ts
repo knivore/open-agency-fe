@@ -1,0 +1,125 @@
+import { describe, it, expect } from 'vitest';
+import type { ApprovalRequest } from '@/types/conversations';
+import type { AgentRun, ExecutionEventRecord } from '@/types/runtime';
+import { advance, applyProgress, officeActivity, executionReviews } from './activity';
+import { readExecutionFeed } from './executionFeed';
+
+const roster = [
+  { id: 'a', name: 'Ada' },
+  { id: 'b', name: 'Bea' },
+];
+const run: AgentRun = { id: 'r', status: 'running', workflowId: 'flow' };
+const workflow = {
+  id: 'flow',
+  name: 'Client brief',
+  nodes: [{ id: 'n', name: 'Check', node_type: 'task', task_id: 'draft' }],
+  task_definitions: [{ id: 'draft', name: 'Draft', description: '', agent_id: 'b' }],
+};
+const request = {
+  id: 'req',
+  status: 'pending',
+  summary: 'Publish report',
+  requested_by_agent_id: 'a',
+} as ApprovalRequest;
+const event: ExecutionEventRecord = {
+  id: 'e',
+  execution_id: 'r',
+  sequence: 2,
+  event_type: 'agent.step.started',
+  agent_id: 'a',
+};
+
+describe('live activity', () => {
+  it('keeps unknown work visible without using the catalog order as attribution', () => {
+    const { work } = officeActivity(
+      roster,
+      [workflow],
+      [run, { ...run, id: 'second', currentNodeId: 'n' }],
+      [],
+      new Map()
+    );
+    expect(work.map((w) => w.agentId)).toEqual([undefined, 'b']);
+    expect(work[0].title).toBe('Client brief');
+  });
+  it('uses explicit identities, ignores foreign events and does not carry an old agent across tasks', () => {
+    const point = advance('r', undefined, event)!;
+    expect(advance('r', point, { ...event, execution_id: 'wrong', sequence: 4 })).toBe(point);
+    expect(advance('r', point, { ...event, agent_id: 'b', sequence: 1 })).toBe(point);
+    const work = officeActivity(roster, [workflow], [run], [], new Map([['r', point]])).work;
+    expect(work[0].agentId).toBe('a');
+    expect(
+      advance('r', point, { ...event, sequence: 3, event_type: 'task.started', agent_id: null })
+        ?.agentId
+    ).toBeUndefined();
+  });
+  it('tracks a request, its resolution and completion in both summary and floor data', () => {
+    const waiting = advance('r', undefined, { ...event, event_type: 'approval.requested' })!;
+    const events = new Map([['r', waiting]]);
+    const runs = applyProgress([run], events);
+    expect(runs[0].status).toBe('waiting_for_approval');
+    expect(executionReviews(runs, [])).toHaveLength(1);
+    const linked = { ...request, metadata: { execution_id: 'r' } };
+    expect(executionReviews(runs, [linked])).toHaveLength(0);
+    expect(
+      officeActivity(roster, [workflow], runs, [linked], events).work.filter((w) => w.approval)
+    ).toHaveLength(1);
+    events.set(
+      'r',
+      advance('r', waiting, { ...event, sequence: 3, event_type: 'approval.granted' })!
+    );
+    expect(applyProgress(runs, events)[0].status).toBe('running');
+    events.set(
+      'r',
+      advance('r', events.get('r'), { ...event, sequence: 4, event_type: 'execution.completed' })!
+    );
+    expect(officeActivity(roster, [], runs, [], events).work).toEqual([]);
+  });
+  it('ignores resolved reviews and keeps pending reviews even without a run', () => {
+    const { work } = officeActivity(
+      roster,
+      [],
+      [],
+      [request, { ...request, id: 'old', status: 'approved' }],
+      new Map()
+    );
+    expect(work).toMatchObject([{ agentId: 'a', title: 'Publish report', approval: true }]);
+  });
+  it('includes the active main profile once and resolves workflow-only review requesters', () => {
+    const { people } = officeActivity(
+      roster,
+      [{ ...workflow, agent_definitions: [{ id: 'c', name: 'Casey' }] }],
+      [],
+      [{ ...request, requested_by_agent_id: 'c' }],
+      new Map(),
+      { agent_id: 'a', name: 'Updated name' }
+    );
+    expect(people.map((p) => p.name)).toEqual(['Updated name', 'Bea', 'Casey']);
+  });
+  it('uses newer snapshots over replayed approvals', () => {
+    const events = new Map([
+      ['r', { sequence: 2, approval: true, approvalAt: '2026-06-20T12:01:00Z' }],
+    ]);
+    expect(applyProgress([{ ...run, updatedAt: '2026-06-20T12:02:00Z' }], events)[0].status).toBe(
+      'running'
+    );
+  });
+  it('decodes named SSE frames across UTF-8 and network boundaries', async () => {
+    const line =
+      'id: 2\r\nevent: agent.step.started\r\ndata: ' +
+      JSON.stringify({ ...event, agent_id: 'Zoë' }) +
+      '\r\n\r\n';
+    const bytes = new TextEncoder().encode(line + line);
+    const stream = new ReadableStream({
+      start(controller) {
+        for (const byte of bytes) controller.enqueue(Uint8Array.from([byte]));
+        controller.close();
+      },
+    });
+    const output: ExecutionEventRecord[] = [];
+    await readExecutionFeed(
+      new Response(stream, { headers: { 'content-type': 'text/event-stream' } }),
+      (e) => output.push(e)
+    );
+    expect(output.map((e) => e.agent_id)).toEqual(['Zoë', 'Zoë']);
+  });
+});

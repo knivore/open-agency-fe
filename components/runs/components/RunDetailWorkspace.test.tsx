@@ -4,7 +4,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { RunsModuleProvider } from '@/components/runs/context';
 import RunDetailWorkspace, { ArtifactCard } from '@/components/runs/components/RunDetailWorkspace';
 
-const { pushMock } = vi.hoisted(() => ({
+const { pushMock, evidence } = vi.hoisted(() => ({
+  evidence: vi.fn(() => ''),
   pushMock: vi.fn(),
 }));
 
@@ -12,7 +13,7 @@ vi.mock('next/navigation', () => ({
   useRouter: () => ({
     push: pushMock,
   }),
-  useSearchParams: () => new URLSearchParams('workflowId=workflow-1&tab=runs'),
+  useSearchParams: () => new URLSearchParams('workflowId=workflow-1&tab=runs' + evidence()),
 }));
 
 vi.mock('next-auth/react', () => ({
@@ -300,6 +301,15 @@ describe('RunDetailWorkspace', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Pause' }));
     await waitFor(() => expect(api.runs.pauseRun).toHaveBeenCalledWith('run-1'));
+  });
+
+  it('opens the existing approvals tab from a review link', async () => {
+    evidence.mockReturnValueOnce('&evidence=approvals');
+    renderWorkspace();
+    expect(await screen.findByRole('tab', { name: /^Approvals/ })).toHaveAttribute(
+      'aria-selected',
+      'true'
+    );
   });
 
   it('jumps from the evidence navigator to the selected evidence tab', async () => {

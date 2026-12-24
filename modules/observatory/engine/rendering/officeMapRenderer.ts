@@ -5,6 +5,7 @@ import {
 } from './officeWalkthrough';
 import type Phaser from 'phaser';
 import { officeSeatPose } from './seatPose';
+import { arrangeNameplates } from './liveCameraGeometry';
 import { observatoryObjectVisibleBounds } from '../world/objectGeometry';
 
 import {
@@ -78,6 +79,10 @@ export interface ObservatoryOfficeMapViewFilter {
 }
 
 export interface ObservatoryRenderedOfficeMap {
+  arrangeAgentLabels?(): void;
+  frameRoomLabels?(view: { x: number; y: number; width: number; height: number }): void;
+  agentFocus?(id: string): { x: number; y: number } | undefined;
+  agentAt?(point: { x: number; y: number }): string | undefined;
   startOfficeWalkthrough(
     agentId: string,
     onProgress: (progress: OfficeWalkthroughProgress) => void
@@ -113,6 +118,7 @@ export interface ObservatoryRenderedOfficeMap {
 }
 
 interface RenderedAgentHandle {
+  nameplateSettled?: boolean;
   restOffsetPx?: { x: number; y: number };
   center: { x: number; y: number };
   destination?: { x: number; y: number };
@@ -134,6 +140,8 @@ interface RenderedAgentHandle {
   hitZone: Phaser.GameObjects.Zone;
   label: Phaser.GameObjects.Text;
   movementKey?: string;
+  liveIntent?: ObservatoryAgentVisualState;
+  route?: { x: number; y: number }[];
   movementTween?: Phaser.Tweens.Tween;
   pendingSpeechMessage?: string;
   pendingSpeechKey?: string;
@@ -150,6 +158,7 @@ interface RenderedAgentHandle {
 }
 
 interface RenderedRoomHandle {
+  label: Phaser.GameObjects.Text;
   highlight: Phaser.GameObjects.Rectangle;
   hitZone: Phaser.GameObjects.Zone;
   nodes: Phaser.GameObjects.GameObject[];
@@ -266,7 +275,7 @@ export function renderObservatoryOfficeMap(
       selectRoom(room.id);
       options.onRoomSelected?.(room);
     });
-    roomHandles.set(room.id, { highlight, hitZone, nodes: [...nodes, label, hitZone], room });
+    roomHandles.set(room.id, { highlight, label, hitZone, nodes: [...nodes, label, hitZone], room });
   }
 
   if (options.debugGrid) {
@@ -289,7 +298,7 @@ export function renderObservatoryOfficeMap(
     const seat = handle.seat;
     if (!seat) return;
     scene.tweens.killTweensOf(seat);
-    objectHandles.get(seat.id)?.setSeatShift?.(0, true);
+    objectHandles.get(seat.id)?.setSeatShift?.(0, !handle.liveIntent?.visit?.reducedMotion);
     handle.seat = undefined;
     handle.sprite.setCrop().setDisplaySize(grid.tileSize * 0.92, grid.tileSize * 1.84);
     handle.hitZone.setSize(getAgentHitZoneWidth(grid), getAgentHitZoneHeight(grid));
@@ -380,6 +389,7 @@ export function renderObservatoryOfficeMap(
   }
 
   applyViewFilter();
+  const nameplates = [...agentHandles.values()].filter((h) => h.agent.runtime?.showNameplate);
   renderWallEditOverlay();
 
   function selectRoom(roomId: string | null) {
@@ -919,6 +929,94 @@ export function renderObservatoryOfficeMap(
   }
   scene.events.once('shutdown', () => stopOfficeWalkthrough(false));
 
+  // Live visits use preassigned seats. Re-resolving here can silently put two agents
+  // on one side of a table or redirect a visitor to a doorway.
+  function applyVisit(
+    handle: RenderedAgentHandle,
+    state: ObservatoryAgentVisualState,
+    groupReady: boolean
+  ) {
+    const visit = state.visit;
+    const point = state.targetPoint;
+    if (!visit || !point) return;
+    const previous = handle.liveIntent;
+    handle.liveIntent = state;
+    if (previous?.speechKey !== state.speechKey) {
+      handle.speechTimer?.remove(false);
+      handle.speechBubble?.destroy();
+      handle.speechBubble = undefined;
+      handle.speechTimer = undefined;
+    }
+    if (state.status && handle.agent.status !== state.status) {
+      handle.agent.status = state.status;
+      handle.badge.setFillStyle(agentStatusTint[state.status], 1);
+      applyAgentStatusVisuals(handle, state.status);
+      if (!visit.reducedMotion)
+        showAgentStatusTransitionEffect(
+          scene,
+          handle,
+          grid,
+          state.status,
+          state.attention
+        );
+    }
+    if (handle.attention !== state.attention)
+      updateAgentAttention(scene, handle, state.attention);
+    if (visit.reducedMotion && handle.movementTween) {
+      handle.movementTween.stop();
+      handle.movementTween = undefined;
+      handle.destination = undefined;
+      handle.route = undefined;
+    }
+    if (handle.movementTween) return;
+    const interaction = visit.interaction;
+    if (visit.reducedMotion || isSameGridPoint(handle.agent.position, point)) {
+      if (
+        visit.reducedMotion &&
+        (previous?.visit?.reducedMotion !== true ||
+          !isSameGridPoint(handle.agent.position, point))
+      ) {
+        moveAgentHandleToGrid(handle, point, false);
+      }
+      if (interaction) restAtInteraction(handle, interaction);
+      playAgentAction(handle, state.action ?? 'idle', state.direction);
+      handle.movementKey = state.movementKey;
+      if (
+        groupReady &&
+        state.speechMessage &&
+        state.speechKey !== handle.speechKey
+      ) {
+        showAgentSpeechBubble(
+          scene,
+          handle,
+          state.speechMessage,
+          state.speechKey,
+          state.speechDurationMs,
+          state.speechTone
+        );
+      }
+      return;
+    }
+    handle.movementKey = state.movementKey;
+    // A concurrent route can temporarily close a single-width passage. Leave the
+    // agent where it is and retry on the next simulation pulse instead of phasing through.
+    moveAgentHandleToGrid(
+      handle,
+      point,
+      true,
+      state.action,
+      state.direction,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      interaction?.offsetPx,
+      interaction
+        ? () => restAtInteraction(handle, interaction, true)
+        : undefined
+    );
+  }
+
   function applyAgentVisualStates(agentStates: ObservatoryAgentVisualState[]) {
     if (!isSceneWritable(scene)) {
       return;
@@ -929,6 +1027,10 @@ export function renderObservatoryOfficeMap(
     for (const incomingState of agentStates) {
       const handle = agentHandles.get(incomingState.agentId);
       if (walkthrough?.agentId === incomingState.agentId) continue;
+      if (handle && incomingState.visit) {
+        applyVisit(handle, incomingState, isSpeechGroupReady(incomingState, speechGroupReadiness));
+        continue;
+      }
       const targetObject = incomingState.targetObjectId
         ? map.objects.find((object) => object.id === incomingState.targetObjectId)
         : undefined;
@@ -1023,7 +1125,7 @@ export function renderObservatoryOfficeMap(
         handle.badge.setFillStyle(agentStatusTint[agentState.status], 1);
         applyAgentStatusVisuals(handle, agentState.status);
         if (previousStatus !== agentState.status) {
-          showAgentStatusTransitionEffect(scene, handle, grid, agentState.status);
+          showAgentStatusTransitionEffect(scene, handle, grid, agentState.status, agentState.attention);
         }
       }
 
@@ -1373,20 +1475,50 @@ export function renderObservatoryOfficeMap(
       return true;
     }
 
-    const path = resolveObservatoryGridPath(
+    const others = [...agentHandles.values()].filter(
+      (other) => other !== handle
+    );
+    const occupied = others.flatMap((other) => [
+      other.agent.position,
+      ...(other.route?.slice(0, 1) ?? []),
+    ]);
+    let path = resolveObservatoryGridPath(
       map,
       handle.agent.position,
       point,
       assetsById,
-      [...agentHandles.values()]
-        .filter((other) => other !== handle)
-        .map((other) => other.agent.position)
+      occupied,
+      handle.liveIntent ? grid.tileSize : undefined
     );
+    // Walkers may trail each other through a narrow corridor. Opposing traffic
+    // must find a different route before entering it, or wait at the origin.
+    if (handle.liveIntent && path.length) {
+      const opposite = others.filter((other) =>
+        other.route?.some((step, index, route) => {
+          const before = index ? route[index - 1] : other.agent.position;
+          return path.some(
+            (p, i) =>
+              isSameGridPoint(before, p) &&
+              isSameGridPoint(step, i ? path[i - 1] : handle.agent.position)
+          );
+        })
+      );
+      if (opposite.length) {
+        path = resolveObservatoryGridPath(
+          map,
+          handle.agent.position,
+          point,
+          assetsById,
+          [...occupied, ...others.flatMap((other) => other.route ?? [])],
+          grid.tileSize
+        );
+      }
+    }
 
     if (path.length === 0) {
       playAgentAction(
         handle,
-        restAction === 'walk' ? 'idle' : restAction,
+        handle.liveIntent || restAction === 'walk' ? 'idle' : restAction,
         restDirection ?? handle.currentDirection ?? 'down'
       );
       return false;
@@ -1400,7 +1532,13 @@ export function renderObservatoryOfficeMap(
     handle.pendingSpeechKey = pendingSpeechKey;
     handle.pendingSpeechDurationMs = pendingSpeechDurationMs;
     handle.pendingSpeechTone = pendingSpeechTone;
-    moveAgentHandleAlongPath(handle, path, restAction, restDirection, onArrival);
+    moveAgentHandleAlongPath(
+      handle,
+      path,
+      restAction,
+      restDirection,
+      onArrival
+    );
     return true;
   }
 
@@ -1412,11 +1550,34 @@ export function renderObservatoryOfficeMap(
     onArrival?: () => void
   ) {
     const [nextPoint, ...remainingPath] = path;
+    if (handle.liveIntent) {
+      // Recheck crossings at each tile boundary. The first walker to commit
+      // holds both ends of the step until its tween has finished.
+      const blocked =
+        nextPoint &&
+        [...agentHandles.values()].some(
+          (other) =>
+            other !== handle &&
+            (isSameGridPoint(other.agent.position, nextPoint) ||
+              (other.route?.[0] && isSameGridPoint(other.route[0], nextPoint)))
+        );
+      if (blocked) {
+        handle.route = undefined;
+        handle.destination = undefined;
+        playAgentAction(handle, 'idle', handle.currentDirection ?? 'down');
+        return;
+      }
+      handle.route = path;
+    }
 
     if (!nextPoint) {
       handle.destination = undefined;
       onArrival?.();
-      playAgentAction(handle, restAction, restDirection ?? handle.currentDirection ?? 'down');
+      playAgentAction(
+        handle,
+        restAction,
+        restDirection ?? handle.currentDirection ?? 'down'
+      );
       if (handle.pendingSpeechMessage) {
         showAgentSpeechBubble(
           scene,
@@ -1445,16 +1606,23 @@ export function renderObservatoryOfficeMap(
       targetCenter.y += handle.restOffsetPx.y;
     }
     const tweenPoint = { ...startCenter };
-    const movementDirection = directionFromGridDelta(previousPosition, nextPoint);
+    const movementDirection = directionFromGridDelta(
+      previousPosition,
+      nextPoint
+    );
     playAgentAction(handle, 'walk', movementDirection);
 
     handle.movementTween = scene.tweens.add({
-      duration: agentWalkTileDurationMs,
+      duration: handle.liveIntent ? 385 : agentWalkTileDurationMs,
       ease: 'Linear',
       targets: tweenPoint,
       x: targetCenter.x,
       y: targetCenter.y,
-      onUpdate: () => placeAgentHandleAtCenter(handle, tweenPoint),
+      onUpdate: () => {
+        placeAgentHandleAtCenter(handle, tweenPoint);
+        // Keep the selection ring with the sprite between tile arrivals while following.
+        if (selectedAgentId === handle.agent.id) selectAgent(selectedAgentId);
+      },
       onComplete: () => {
         handle.agent.position = { ...nextPoint };
         placeAgentHandleAtCenter(handle, targetCenter);
@@ -1462,12 +1630,68 @@ export function renderObservatoryOfficeMap(
         if (selectedAgentId === handle.agent.id) {
           selectAgent(selectedAgentId);
         }
-        moveAgentHandleAlongPath(handle, remainingPath, restAction, restDirection, onArrival);
+        if (
+          handle.liveIntent &&
+          handle.liveIntent.movementKey !== handle.movementKey
+        ) {
+          // Interrupt at a tile boundary so a fresh task can redirect a mid-walk agent
+          // without snapping back, or seating it at a now obsolete destination.
+          handle.route = undefined;
+          handle.destination = undefined;
+          applyVisit(handle, handle.liveIntent, false);
+          return;
+        }
+        moveAgentHandleAlongPath(
+          handle,
+          remainingPath,
+          restAction,
+          restDirection,
+          onArrival
+        );
       },
     });
   }
 
   return {
+    // A neighboring room can peek into the live viewport. Suppress partial labels
+    // at its edges without changing the visibility filters used by the builder.
+    frameRoomLabels(view) {
+      const left = (view.x - view.width / 2) * grid.tileSize;
+      const top = (view.y - view.height / 2) * grid.tileSize;
+      const right = left + view.width * grid.tileSize;
+      const bottom = top + view.height * grid.tileSize;
+      for (const { label } of roomHandles.values()) {
+        label.setVisible(
+          label.x >= left && label.y >= top &&
+          label.x + label.width <= right && label.y + label.height <= bottom
+        );
+      }
+    },
+    arrangeAgentLabels() {
+      if (nameplates.length < 2 || nameplates.every((h) => h.nameplateSettled)) return;
+      const labels = nameplates.map((h) => {
+        h.label.y = h.center.y + (h.seat?.labelOffset ?? 0) + 4;
+        h.nameplateSettled = true;
+        return h.label;
+      });
+      arrangeNameplates(labels);
+    },
+    // Follow the tweened sprite, including its seated offset, rather than its last grid tile.
+    agentFocus(id) {
+      const handle = agentHandles.get(id);
+      if (!handle) return;
+      const { sprite, seat } = handle;
+      return { x: sprite.x, y: sprite.y - sprite.displayHeight * (seat?.pose.visibleFraction ?? 1) / 2 };
+    },
+    agentAt(point) {
+      for (const handle of Array.from(agentHandles.values()).reverse()) {
+        if (
+          pointInWorldRect(point, getAgentHitZoneBounds(handle)) ||
+          handle.label.getBounds().contains(point.x, point.y) ||
+          handle.sprite.getBounds().contains(point.x, point.y)
+        ) return handle.agent.id;
+      }
+    },
     startOfficeWalkthrough,
     stopOfficeWalkthrough,
     applyAgentVisualStates,
@@ -2623,11 +2847,18 @@ function renderAgent(
     .setDepth(32)
     .setVisible(false);
 
+  // A fitted dashboard floor is often drawn at less than half the builder scale.
+  const nameplate = agent.runtime?.showNameplate;
   const label = scene.add
-    .text(center.x, center.y + 18, agent.name, {
+    .text(center.x, center.y + 18, nameplate && agent.name.length > 14 ? agent.name.slice(0, 13) + '…' : agent.name, {
       color: '#ecfeff',
-      fontFamily: 'monospace',
-      fontSize: '10px',
+      fontFamily: nameplate ? 'Arial, sans-serif' : 'monospace',
+      fontSize: nameplate ? '19px' : '10px',
+      ...(nameplate ? {
+        backgroundColor: '#13253e',
+        fontStyle: 'bold',
+        padding: { x: 7, y: 4 },
+      } : {}),
     })
     .setOrigin(0.5, 0)
     .setDepth(32);
@@ -2758,6 +2989,10 @@ function applyAgentStatusVisuals(handle: RenderedAgentHandle, status: Observator
 
   handle.sprite.clearTint().setAlpha(1);
   handle.label.setColor(statusLabelColor[status]);
+  if (handle.agent.runtime?.showNameplate) {
+    handle.label.setBackgroundColor(status === 'blocked' ? '#733a0f' : status === 'working' ? '#075443' : '#13253e');
+    handle.label.setColor('#ffffff');
+  }
 }
 
 function showAgentSpeechBubble(
@@ -2791,9 +3026,9 @@ function showAgentSpeechBubble(
     .text(center.x, center.y - handle.sprite.displayHeight - 10, speechText, {
       backgroundColor: speechStyle.backgroundColor,
       color: speechStyle.color,
-      fixedWidth: 172,
+      fixedWidth: handle.liveIntent ? 0 : 172,
       fontFamily: 'monospace',
-      fontSize: '10px',
+      fontSize: handle.liveIntent ? '13px' : '10px',
       padding: { x: 6, y: 5 },
       wordWrap: { width: 160 },
     })
@@ -2850,7 +3085,8 @@ function showAgentStatusTransitionEffect(
   scene: Phaser.Scene,
   handle: RenderedAgentHandle,
   grid: ObservatoryGridConfig,
-  status: ObservatoryAgentStatus
+  status: ObservatoryAgentStatus,
+  attention?: ObservatoryAgentVisualState['attention']
 ) {
   if (status === 'idle' || status === 'working') {
     return;
@@ -2858,7 +3094,9 @@ function showAgentStatusTransitionEffect(
 
   const center = gridToWorldCenter(handle.agent.position, grid);
   const color = agentStatusTint[status];
-  const label = status === 'blocked' ? 'APPROVAL' : status === 'complete' ? 'DONE' : 'ERROR';
+  const label = status === 'blocked'
+    ? attention === 'approval' ? 'APPROVAL' : 'WAITING'
+    : status === 'complete' ? 'DONE' : 'ERROR';
   const ring = scene.add
     .circle(center.x, center.y, grid.tileSize * 0.52, color, 0.12)
     .setStrokeStyle(2, color, 0.9)
@@ -2906,6 +3144,7 @@ function placeAgentHandleAtCenter(handle: RenderedAgentHandle, center: { x: numb
   handle.badge.setPosition(center.x + 10, spriteY - handle.sprite.displayHeight + 12);
   const labelY = footY + (handle.seat?.labelOffset ?? 0);
   handle.label.setPosition(center.x, labelY + 4);
+  handle.nameplateSettled = false;
   handle.hitZone.setPosition(
     center.x - handle.hitZone.width / 2,
     seat

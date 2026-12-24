@@ -1,3 +1,4 @@
+import { officeMonitorView, vendingMachineId } from '../world/officeDisplays';
 import { getObservatoryFullModuleAssetRegistry } from '@/modules/observatory/engine/assets/moduleFullAssetRegistry';
 import type { ObservatoryAssetDefinition } from '@/modules/observatory/engine/assets/assetRegistry';
 import { observatoryAssetCatalogEntries } from '@/modules/observatory/engine/assets/assetCatalog';
@@ -256,6 +257,8 @@ export function getObservatoryPaletteGroups(options?: {
 
 function toPaletteAsset(asset: ObservatoryAssetDefinition): ObservatoryPaletteAsset {
   const sourcePath = asset.catalogPath ?? asset.source.uri;
+  const officeLabel =
+    asset.id === vendingMachineId ? 'Drinks vending machine' : officeMonitorView(asset)?.label;
   const footprint = footprintForAsset(asset);
 
   return {
@@ -265,14 +268,14 @@ function toPaletteAsset(asset: ObservatoryAssetDefinition): ObservatoryPaletteAs
     groupId: groupForAsset(asset, sourcePath),
     isAnimated: Boolean(asset.animation || asset.animations?.length),
     isReviewedFurniture: Boolean(asset.tags?.includes('manifest-backed')),
-    label: asset.label,
+    label: officeLabel ?? asset.label,
     previewCrop: previewCropForAsset(asset, sourcePath),
     previewUri: asset.source.uri,
     roleId: roleForAsset(asset, sourcePath),
     roleLabel: roleLabelForAsset(asset, sourcePath),
     sourcePath,
     surfaceType: surfaceTypeForAsset(asset, sourcePath),
-    tags: asset.tags ?? [],
+    tags: officeLabel ? [...(asset.tags ?? []), asset.label] : (asset.tags ?? []),
     themeId: themeForAsset(asset, sourcePath),
   };
 }
@@ -315,7 +318,7 @@ function previewCropForAsset(asset: ObservatoryAssetDefinition, sourcePath: stri
     };
   }
 
-  const previewCrop = asset.previewCrop ?? asset.sourceCrop;
+  const previewCrop = officeMonitorView(asset)?.crop ?? asset.previewCrop ?? asset.sourceCrop;
 
   if (previewCrop) {
     return {
@@ -462,6 +465,8 @@ function roleForAsset(
   asset: ObservatoryAssetDefinition,
   sourcePath: string
 ): ObservatoryPaletteRoleId {
+  if (asset.id === vendingMachineId) return 'utility';
+  if (officeMonitorView(asset)) return 'screens';
   const text = `${sourcePath} ${asset.label} ${(asset.tags ?? []).join(' ')}`.toLowerCase();
 
   if (asset.category === 'floor') return 'decor';

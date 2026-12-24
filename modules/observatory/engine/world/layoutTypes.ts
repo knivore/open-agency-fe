@@ -107,6 +107,7 @@ export interface ObservatoryAgent {
 }
 
 export interface ObservatoryRuntimeLayoutMetadata {
+  showNameplate?: boolean;
   assignedWorkflows?: Array<{
     id: string;
     name?: string | null;

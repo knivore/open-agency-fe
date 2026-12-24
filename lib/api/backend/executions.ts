@@ -262,9 +262,12 @@ export const executionsApi = {
     executionId: string,
     afterSequence = 0,
     user?: AuthUser,
-    internalApiKey?: string | null
+    internalApiKey?: string | null,
+    signal?: AbortSignal
   ) {
     return agencyApiClient.get<Response>(backendRoutes.executions.stream(executionId), {
+      signal,
+      cache: 'no-store',
       query: { after_sequence: afterSequence },
       headers: {
         ...(user ? currentUserHeaders(user, internalApiKey) : {}),

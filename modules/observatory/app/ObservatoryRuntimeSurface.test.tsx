@@ -61,6 +61,9 @@ describe('Observatory builder background activity', () => {
     });
     const map = renderCanvas.mock.calls.at(-1)![0].layout.world.maps[0];
     expect(map.objects).toHaveLength(publishedLayout.world.maps[0].objects.length);
+    expect(map.agents.every((agent) => agent.status === 'idle' && !agent.runtime?.runId)).toBe(
+      true
+    );
     const targets = map.agents.map((agent) => agent.runtime?.targetObjectId);
     expect(new Set(targets).size).toBe(8);
     for (const id of targets)

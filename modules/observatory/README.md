@@ -300,6 +300,7 @@ endpoint expansion and broader asset curation as assets become layout-critical.
 
 ## More Docs
 
+- [Live office, camera controls and personal views](docs/live-office.md)
 - `docs/architecture.md`
 - `docs/layout-model.md`
 - `docs/asset-registry.md`

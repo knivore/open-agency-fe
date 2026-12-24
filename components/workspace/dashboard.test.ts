@@ -62,6 +62,13 @@ describe('Workspace activity', () => {
     );
     expect(list.map((s) => s.id)).toEqual(['1', '2', '3']);
   });
+  it('adds the observatory to older layouts without losing preferences', () => {
+    const saved = { order: ['next', 'overview', 'activity', 'attention'], hidden: ['next'] };
+    expect(readLayout(JSON.stringify(saved))).toEqual({
+      order: ['next', 'overview', 'observatory', 'activity', 'attention'],
+      hidden: ['next'],
+    });
+  });
   it('restores layout changes and safely recovers from stale or corrupt settings', () => {
     const layout = swapWidgets({ ...defaultLayout, hidden: ['next'] }, 'overview', 'activity');
     expect(readLayout(JSON.stringify(layout))).toEqual(layout);

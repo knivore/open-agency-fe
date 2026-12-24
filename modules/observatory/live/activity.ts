@@ -1,0 +1,238 @@
+import { milestone, mergeHistory, type Milestone } from './history';
+import type { Agent } from '@/types/agents';
+import type { ApprovalRequest } from '@/types/conversations';
+import type { AgentRun, ExecutionEventRecord } from '@/types/runtime';
+import type { Workflow } from '@/types/workflows';
+
+export interface Handoff {
+  from: string;
+  to: string;
+  sequence: number;
+  timestamp: string;
+  completed: boolean;
+}
+
+export interface Progress {
+  history?: Milestone[];
+  handoff?: Handoff;
+  sequence: number;
+  agentId?: string;
+  taskId?: string;
+  timestamp?: string;
+  approval?: boolean;
+  terminal?: 'completed' | 'failed' | 'cancelled';
+  approvalAt?: string;
+}
+
+// Keep only attribution and lifecycle data. Event payloads may include prompts or tool output.
+export function advance(
+  runId: string,
+  previous: Progress | undefined,
+  event: ExecutionEventRecord
+) {
+  if (
+    event?.execution_id !== runId ||
+    !Number.isSafeInteger(event.sequence) ||
+    event.sequence <= (previous?.sequence ?? -1) ||
+    typeof event.event_type !== 'string'
+  )
+    return previous;
+  const type = event.event_type;
+  const next: Progress = { ...previous, sequence: event.sequence };
+  const entry = milestone(event);
+  if (entry) next.history = mergeHistory(previous?.history, [entry]);
+  // The native emitter uses the sender's display name as actor and the recipient
+  // ID as agent_id. Only the explicit edge can identify both participants.
+  const transfer = type === 'handoff.requested' || type === 'handoff.completed';
+  const from = event.payload?.source_agent_id,
+    to = event.payload?.target_agent_id;
+  if (
+    transfer &&
+    typeof from === 'string' &&
+    typeof to === 'string' &&
+    from &&
+    to &&
+    from !== to &&
+    (!event.agent_id || event.agent_id === to) &&
+    event.timestamp &&
+    Number.isFinite(Date.parse(event.timestamp))
+  ) {
+    next.handoff = {
+      from,
+      to,
+      sequence: event.sequence,
+      timestamp: event.timestamp,
+      completed: type === 'handoff.completed',
+    };
+  } else if (transfer) delete next.handoff;
+  const agent = event.agent_id || (transfer ? next.handoff?.to : undefined);
+  if (next.handoff && agent && agent !== next.handoff.to) delete next.handoff;
+  if (type === 'task.started' || type === 'agent.step.started' || agent || event.task_id) {
+    const changedTask =
+      type === 'task.started' || (event.task_id && event.task_id !== previous?.taskId);
+    next.agentId = agent || (changedTask ? undefined : previous?.agentId);
+    next.taskId = event.task_id || (changedTask ? undefined : previous?.taskId);
+    next.timestamp = event.timestamp;
+  }
+  if (type.startsWith('approval.') || type === 'execution.resumed')
+    next.approvalAt = event.timestamp;
+  if (type === 'approval.requested') next.approval = true;
+  if (type === 'approval.granted' || type === 'approval.rejected' || type === 'execution.resumed')
+    next.approval = false;
+  if (type === 'execution.completed') next.terminal = 'completed';
+  if (type === 'execution.failed') next.terminal = 'failed';
+  if (type === 'execution.cancelled') next.terminal = 'cancelled';
+  return next;
+}
+
+export interface Work {
+  history?: Milestone[];
+  endedAt?: string;
+  reviewId?: string;
+  key: string;
+  title: string;
+  status: string;
+  agentId?: string;
+  runId?: string;
+  handoff?: Handoff;
+  approval: boolean;
+}
+
+export type Person = Pick<Agent, 'id' | 'name' | 'role'>;
+export interface OfficeActivity {
+  people: Person[];
+  work: Work[];
+}
+
+export function approvalRunId(request: ApprovalRequest) {
+  const id =
+    request.metadata?.execution_id ??
+    request.proposed_payload?.execution_id ??
+    (request.target_type === 'execution' ? request.target_id : undefined);
+  return typeof id === 'string' ? id : undefined;
+}
+
+// Use the same live state for the dashboard totals, review links, and sprites.
+export function applyProgress(runs: AgentRun[], events: ReadonlyMap<string, Progress>) {
+  return runs.map((run): AgentRun => {
+    const event = events.get(run.id);
+    if (!event) return run;
+    if (event.terminal) return { ...run, status: event.terminal };
+    if (
+      event.approval === undefined ||
+      Date.parse(event.approvalAt ?? '') < Date.parse(run.updatedAt ?? '')
+    )
+      return run;
+    if (event.approval) return { ...run, status: 'waiting_for_approval' };
+    return run.status === 'waiting_for_approval' ? { ...run, status: 'running' } : run;
+  });
+}
+
+export function executionReviews(runs: AgentRun[], pending: ApprovalRequest[]) {
+  const linked = new Set(
+    pending
+      .filter((a) => a.status === 'pending')
+      .map(approvalRunId)
+      .filter(Boolean)
+  );
+  return runs.filter((r) => r.status === 'waiting_for_approval' && !linked.has(r.id));
+}
+
+export function assignedAgent(run: AgentRun, workflow?: Workflow | null, progress?: Progress) {
+  const node = workflow?.nodes?.find((n) => n.id === run.currentNodeId);
+  // A newer node snapshot wins over a replay from an earlier task in the same execution.
+  const previousTask =
+    node &&
+    progress &&
+    ((node.task_id && progress.taskId && node.task_id !== progress.taskId) ||
+      (node.agent_id && node.agent_id !== progress.agentId)) &&
+    // A missing snapshot timestamp is not evidence against a dated live event.
+    (!Number.isFinite(Date.parse(progress.timestamp ?? '')) ||
+      Date.parse(progress.timestamp ?? '') <= Date.parse(run.updatedAt ?? ''));
+  const taskId = (!previousTask && progress?.taskId) || node?.task_id;
+  const task = taskId && workflow?.task_definitions?.find((t) => t.id === taskId);
+  return (
+    (!previousTask && progress?.agentId) || node?.agent_id || (task && task.agent_id) || undefined
+  );
+}
+
+export function officeActivity(
+  agents: Person[],
+  workflows: Workflow[],
+  runs: AgentRun[],
+  requests: ApprovalRequest[],
+  events: ReadonlyMap<string, Progress>,
+  profile?: Record<string, unknown> | null
+): OfficeActivity {
+  const people = new Map(agents.map((a) => [a.id, a]));
+  // The monitor can identify the main agent even when the catalog omits that profile.
+  if (
+    profile?.enabled !== false &&
+    typeof profile?.agent_id === 'string' &&
+    profile.agent_id &&
+    typeof profile.name === 'string'
+  ) {
+    const id = profile.agent_id;
+    people.set(id, { ...people.get(id), id, name: profile.name });
+  }
+  const definitions = new Map(workflows.map((w) => [w.id, w]));
+  const pending = requests.filter((a) => a.status === 'pending');
+  const work: Work[] = [];
+  const waiting = new Set(executionReviews(runs, pending).map((r) => r.id));
+  for (const run of runs) {
+    const progress = events.get(run.id);
+    if (progress?.terminal || ['completed', 'failed', 'cancelled'].includes(run.status)) continue;
+    const workflow = definitions.get(run.workflowId ?? '');
+    const agentId = assignedAgent(run, workflow, progress);
+    const assigned = workflow?.agent_definitions?.find((a) => a.id === agentId);
+    if (assigned && !people.has(assigned.id)) people.set(assigned.id, assigned);
+    if (agentId && progress?.agentId === agentId && !people.has(agentId)) {
+      people.set(agentId, { id: agentId, name: agentId });
+    }
+    const approval = waiting.has(run.id);
+    const handoff = progress?.handoff?.to === agentId ? progress?.handoff : undefined;
+    if (handoff && !people.has(handoff.from)) {
+      const source = workflow?.agent_definitions?.find((a) => a.id === handoff.from);
+      people.set(handoff.from, source ?? { id: handoff.from, name: handoff.from });
+    }
+    work.push({
+      history: progress?.history,
+      handoff,
+      key: 'run:' + run.id,
+      title: workflow?.name || run.workflowId || 'Run ' + run.id,
+      status: approval ? 'Awaiting approval' : run.status.replaceAll('_', ' '),
+      agentId,
+      runId: run.id,
+      approval,
+    });
+  }
+  for (const request of pending) {
+    const linked = work.find((w) => w.runId && w.runId === approvalRunId(request));
+    // Keep a linked run selected as its review opens. The request itself owns
+    // the review action, even if a workflow agent has since moved on.
+    if (linked && !linked.reviewId) linked.reviewId = request.id;
+    work.push({
+      reviewId: request.id,
+      history: linked?.history,
+      runId: linked?.runId,
+      key: 'approval:' + request.id,
+      title: request.summary || request.approval_type.replaceAll('_', ' '),
+      status: 'Awaiting approval',
+      approval: true,
+      agentId: request.requested_by_agent_id || linked?.agentId,
+    });
+  }
+  // An approval may outlive its execution and refer to a workflow-only agent.
+  const requesters = new Set(pending.map((request) => request.requested_by_agent_id));
+  for (const workflow of workflows) {
+    for (const agent of workflow.agent_definitions ?? []) {
+      if (requesters.has(agent.id) && !people.has(agent.id)) people.set(agent.id, agent);
+    }
+  }
+  work.sort(
+    (a, b) =>
+      Number(b.approval) - Number(a.approval) ||
+      Number(b.key.startsWith('approval:')) - Number(a.key.startsWith('approval:'))
+  );
+  return { people: [...people.values()].sort((a, b) => a.id.localeCompare(b.id)), work };
+}

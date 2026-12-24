@@ -83,6 +83,8 @@ async function proxy(request: Request, context: RouteContext) {
     headers,
     redirect: 'manual',
     signal:
+      // A dashboard navigation must also release the backend's open event reader.
+      (path[0] === 'executions' && path.at(-1) === 'stream') ||
       path.at(-1) === 'speech' || path.join('/') === 'conversations/voice/preview'
         ? request.signal
         : undefined,

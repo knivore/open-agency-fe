@@ -1,3 +1,7 @@
+import { useMemo } from 'react';
+import { useSession } from 'next-auth/react';
+import { useExecutionFeed } from '@/modules/observatory/live/useExecutionFeed';
+import { applyProgress } from '@/modules/observatory/live/activity';
 import { useQuery } from '@tanstack/react-query';
 import { runsApi } from '@/lib/api/backend/runs';
 import { schedulesApi } from '@/lib/api/backend/schedules';
@@ -6,37 +10,54 @@ import { queryKeys } from '@/lib/react-query/queryKeys';
 
 const refresh = { staleTime: 15000, refetchInterval: 30000, retry: 1 };
 
-export function useReviews(enabled = true) {
+// These screens share account-specific cached data across compact and expanded views.
+export function useReviews(enabled = true, live = false) {
+  const { data: session } = useSession();
   return useQuery({
-    queryKey: queryKeys.backendMainAgentMonitor(),
+    queryKey: [...queryKeys.backendMainAgentMonitor(), session?.user.id],
     queryFn: () => mainAgentMonitorApi.getCommandCenter(),
     enabled,
     ...refresh,
+    refetchInterval: live ? 5000 : refresh.refetchInterval,
   });
 }
 
-export function useDashboard() {
+export function useWorkspaceActivity(live = true) {
+  const { data: session } = useSession();
+  const account = session?.user.id;
   const workflows = useQuery({
-    queryKey: queryKeys.backendWorkflowList(),
+    queryKey: [...queryKeys.backendWorkflowList(), account],
     queryFn: () => workflowsApi.listWorkflows(),
     ...refresh,
-    refetchInterval: 60000,
+    refetchInterval: live ? 15000 : 60000,
   });
   const runs = useQuery({
-    queryKey: queryKeys.backendAgentRuns(),
+    queryKey: [...queryKeys.backendAgentRuns(), 'history', account],
     queryFn: () => runsApi.listRuns(),
     ...refresh,
   });
   const active = useQuery({
-    queryKey: [...queryKeys.backendAgentRuns(), 'voice-active'],
+    queryKey: [...queryKeys.backendAgentRuns(), 'voice-active', account],
     queryFn: () => runsApi.listActiveRuns(),
     ...refresh,
+    refetchInterval: live ? 3000 : refresh.refetchInterval,
   });
-  const reviews = useReviews();
+  const reviews = useReviews(true, live);
+  const { events, delayed } = useExecutionFeed(live ? (active.data ?? []) : []);
+  const executions = useMemo(
+    () => active.data && applyProgress(active.data, events),
+    [active.data, events]
+  );
+  return { workflows, runs, reviews, active, executions, events, delayed };
+}
+
+export function useDashboard(live = false) {
+  const { data: session } = useSession();
+  const activity = useWorkspaceActivity(live);
   const schedules = useQuery({
-    queryKey: ['backendSchedules'],
+    queryKey: ['backendSchedules', session?.user.id],
     queryFn: async () => (await schedulesApi.listSchedules()).items,
     ...refresh,
   });
-  return { workflows, runs, reviews, schedules, active };
+  return { ...activity, schedules };
 }

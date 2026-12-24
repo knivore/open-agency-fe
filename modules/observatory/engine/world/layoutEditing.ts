@@ -12,7 +12,7 @@ import {
   validateObservatoryGeneratedLayout,
 } from '@/modules/observatory/generation/proceduralLayoutRules';
 import {
-  createObservatoryTemplateObject,
+  createTemplateAssembly,
   getObservatoryRoomTemplate,
   type ObservatoryPlacedRoomTemplate,
   type ObservatoryRoomTemplateId,
@@ -812,16 +812,24 @@ export function placeObservatoryRoomTemplate(
     wallAssetId: template.wallAssetId,
   });
 
-  template.objects.forEach((object, index) => {
+  // A separately edited child may outlive its root. Reserve its original
+  // ID too so rebuilding a template never reuses a linked piece's ID.
+  const existingIds = map.objects.map((o) => o.id.replace(/:(edge|screens|keyboard)$/, ''));
+  const assemblies = template.objects.map((object, index) => {
     const objectId = createNextId(`object:${template.id}-${index + 1}`, [
-      ...map.objects.map((candidate) => candidate.id),
+      ...existingIds,
       ...objectIds,
     ]);
     objectIds.push(objectId);
-    map.objects.push(
-      createObservatoryTemplateObject(template, object, roomId, objectId, placementOrigin)
+    return createTemplateAssembly(
+      object,
+      roomId,
+      objectId,
+      placementOrigin,
+      nextLayout.world.grid.tileSize
     );
   });
+  map.objects.push(...assemblies.flat());
 
   return finalize(nextLayout, `Placed ${template.label}.`, {
     placedTemplate: { objectIds, roomId },

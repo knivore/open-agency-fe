@@ -345,7 +345,7 @@ describe('observatory pixel repo published layout', () => {
       .filter((object) =>
         /small-(beige|tan)-desk-front$|low-wood-service-counter$/.test(object.assetId)
       );
-    expect(tables).toHaveLength(11);
+    expect(tables).toHaveLength(12);
     for (const table of tables) {
       const top = maps
         .flatMap((map) => map.objects)
@@ -438,6 +438,34 @@ describe('observatory pixel repo published layout', () => {
           );
           expect(bounds.x, object.id).toBeGreaterThanOrEqual(surface.x);
           expect(bounds.x + bounds.width, object.id).toBeLessThanOrEqual(surface.x + surface.width);
+        }
+      }
+    }
+  });
+
+  it('anchors every screen and keyboard to a usable area of its desk', () => {
+    const assets = new Map(getObservatoryFullModuleAssetRegistry().assets.map((a) => [a.id, a]));
+    for (const map of validateObservatoryLayout(publishedLayout).layout!.world.maps) {
+      for (const object of map.objects) {
+        // The control-station sheets contain two separate views stacked vertically.
+        // A valid collision footprint alone cannot detect a second floating display.
+        expect(object.assetId, object.id).not.toMatch(
+          /multi-monitor-(control-station|station-with-base)/
+        );
+        if (!/-(computer|keyboard)$/.test(object.id)) continue;
+        const desk = map.objects.find((item) => item.id === object.runtime?.targetObjectId)!;
+        expect(desk.runtime?.role, object.id).toBe('workstation');
+        const surface = observatoryObjectVisibleBounds(desk, assets.get(desk.assetId));
+        const item = observatoryObjectVisibleBounds(object, assets.get(object.assetId));
+        const foot = item.y + item.height - surface.y;
+        expect(item.x, object.id).toBeGreaterThanOrEqual(surface.x + 4);
+        expect(item.x + item.width, object.id).toBeLessThanOrEqual(surface.x + surface.width - 4);
+        expect(foot, object.id).toBeLessThanOrEqual(37.5);
+        if (object.id.endsWith('-keyboard')) {
+          expect(item.y, object.id).toBeGreaterThanOrEqual(surface.y + 2);
+        } else {
+          expect(foot, object.id).toBeGreaterThanOrEqual(24);
+          expect(item.x + item.width / 2, object.id).toBeCloseTo(surface.x + surface.width / 2, 0);
         }
       }
     }

@@ -644,18 +644,21 @@ function RoutingPanel({
 
 /** Selecting a request only changes inspection; decisions retain the existing explicit controls. */
 export function ApprovalInbox({
+  initialRequest,
   approvals,
   isLoading,
   isMutating,
   onDecision,
 }: {
+  initialRequest?: string;
   approvals: ApprovalRequest[];
   isLoading: boolean;
   isMutating: boolean;
   onDecision: (approvalId: string, action: 'approve' | 'reject') => void;
 }) {
-  const [selectedId, setSelectedId] = useState<string | null>(null);
-  const selected = approvals.find((request) => request.id === selectedId) ?? approvals[0];
+  const [selectedId, setSelectedId] = useState(initialRequest);
+  // A stale or inaccessible link must never silently open a different decision.
+  const selected = selectedId ? approvals.find((request) => request.id === selectedId) : approvals[0];
   const entries = approvals.map((request) => ({
     id: request.id,
     label: request.summary,
@@ -664,7 +667,7 @@ export function ApprovalInbox({
     actionLabel: 'Inspect ' + request.summary,
   }));
   return (
-    <section aria-label="Human Attention Inbox" className="flex min-w-0 flex-col gap-4">
+    <section id="approval-inbox" aria-label="Human Attention Inbox" className="flex min-w-0 flex-col gap-4">
       <div>
         <h2 className="text-lg font-semibold">Human Attention Inbox</h2>
         <p className="mt-1 max-w-[72ch] text-sm leading-6 text-muted-foreground">
@@ -679,7 +682,7 @@ export function ApprovalInbox({
           description="Reading pending human decisions."
           compact
         />
-      ) : !selected ? (
+      ) : !approvals.length && !selectedId ? (
         <AppState
           variant="empty"
           title="No approval requests match this view"
@@ -692,26 +695,30 @@ export function ApprovalInbox({
             label="Approval requests"
             title="Pending requests"
             entries={entries}
-            selected={entries.find((entry) => entry.id === selected.id)}
+            selected={entries.find((entry) => entry.id === selected?.id)}
             onSelect={setSelectedId}
             selectionLabel="Inspect approval request"
             summary={approvals.length + ' pending requests'}
             disabled={isMutating}
             className="md:sticky md:top-5"
           />
-          <ApprovalCard
-            key={selected.id}
-            approval={selected}
-            isMutating={isMutating}
-            onDecision={onDecision}
-          />
+          {selected ? (
+            <ApprovalCard
+              key={selected.id}
+              approval={selected}
+              isMutating={isMutating}
+              onDecision={onDecision}
+            />
+          ) : (
+            <p role="status">This request is no longer pending or available in this view.</p>
+          )}
         </div>
       )}
     </section>
   );
 }
 
-export default function MainAgentMonitorWorkspace() {
+export default function MainAgentMonitorWorkspace({ initialRequest }: { initialRequest?: string } = {}) {
   const queryClient = useQueryClient();
   const { data: session } = useSession();
   const actorUserId = session?.user?.id ?? 'operator';
@@ -950,6 +957,7 @@ export default function MainAgentMonitorWorkspace() {
         <TabsContent value="review" className="flex flex-col gap-5">
           <div className="flex min-w-0 flex-col gap-6">
             <ApprovalInbox
+              initialRequest={initialRequest}
               approvals={pendingApprovals}
               isLoading={monitorQuery.isLoading}
               isMutating={approvalMutation.isPending}

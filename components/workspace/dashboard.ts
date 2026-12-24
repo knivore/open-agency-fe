@@ -1,6 +1,14 @@
 import type { AgentRun, ScheduleDefinition } from '@/types/runtime';
 
 export const monitorPath = '/operations/main-agent-monitor';
+// Deep links only select a review. The monitor and run workspaces retain all
+// authorization, evidence and explicit decision steps.
+export function reviewPath(requestId?: string, runId?: string) {
+  if (requestId)
+    return monitorPath + '?approval=' + encodeURIComponent(requestId) + '#approval-inbox';
+  if (runId) return '/runs/' + encodeURIComponent(runId) + '?evidence=approvals#run-evidence';
+  return monitorPath;
+}
 export const ranges = [6, 24, 168, 720];
 export const hour = 3_600_000;
 
@@ -69,13 +77,14 @@ export function nextSchedules(schedules: ScheduleDefinition[], now: number) {
 
 export const labels = {
   overview: 'Overview',
+  observatory: 'Observatory',
   activity: 'Workflow activity',
   attention: 'Needs attention',
   next: 'Up next',
 };
 export type Widget = keyof typeof labels;
 export const columns: Widget[][] = [
-  ['overview', 'activity'],
+  ['overview', 'observatory', 'activity'],
   ['attention', 'next'],
 ];
 export type Layout = { order: Widget[]; hidden: Widget[] };
@@ -88,7 +97,13 @@ export function readLayout(raw: string | null): Layout {
     const order = Array.isArray(stored.order)
       ? stored.order.filter((key: Widget) => widgets.includes(key))
       : [];
-    const hidden = widgets.filter((key) => Array.isArray(stored.hidden) && stored.hidden.includes(key));
+    // Insert the new widget next to activity without resetting a saved column order.
+    if (!order.includes('observatory') && order.includes('activity')) {
+      order.splice(order.indexOf('activity'), 0, 'observatory');
+    }
+    const hidden = widgets.filter(
+      (key) => Array.isArray(stored.hidden) && stored.hidden.includes(key)
+    );
     return {
       order: [...new Set<Widget>([...order, ...widgets])],
       hidden: hidden.length === widgets.length ? [] : hidden,

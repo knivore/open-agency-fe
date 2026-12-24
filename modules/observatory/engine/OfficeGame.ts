@@ -1,3 +1,4 @@
+import type { ObservatoryAgentVisualState } from './rendering/agentVisualState';
 import type { OfficeWalkthroughProgress } from './rendering/officeWalkthrough';
 import type Phaser from 'phaser';
 
@@ -20,6 +21,7 @@ type PhaserImport = PhaserRuntime & { default?: PhaserRuntime };
 let observatoryGameInstanceCounter = 0;
 
 export interface ObservatoryGameOptions {
+  liveCamera?: import('./rendering/liveCamera').LiveCamera;
   activeWallEditRoomId?: string | null;
   activeWallEditTool?: 'door' | 'floor' | 'opening' | 'paint' | 'tile';
   activeWallEditWallAssetId?: string | null;
@@ -28,7 +30,7 @@ export interface ObservatoryGameOptions {
   allowZoom?: boolean;
   enableAmbientAutoplay?: boolean;
   initialCameraState?: ObservatoryCameraState | null;
-  initialZoom?: number | null;
+  initialZoom?: number | 'fit' | null;
   layout?: ObservatoryLayoutDocument;
   onCameraStateChange?: (state: ObservatoryCameraState) => void;
   onGridHover?: (point: ObservatoryCanvasGridClick) => void;
@@ -52,6 +54,7 @@ export interface ObservatoryGameOptions {
 }
 
 export interface ObservatoryGameHandle {
+  updateLiveStates(states: ObservatoryAgentVisualState[]): void;
   adjustCamera(action: 'in' | 'out' | 'fit' | 'selection'): void;
   startOfficeWalkthrough(
     agentId: string,
@@ -76,6 +79,7 @@ async function loadPhaser(): Promise<PhaserRuntime> {
 }
 
 export async function createObservatoryGame({
+  liveCamera,
   activeWallEditRoomId,
   activeWallEditTool,
   activeWallEditWallAssetId,
@@ -109,6 +113,15 @@ export async function createObservatoryGame({
     preload: `ObservatoryPreloadScene:${sceneKeySuffix}`,
   };
   let officeSceneReady = false;
+  // Keep updates scoped to this canvas. Phaser can still be preloading when a run changes.
+  let liveStates: ObservatoryAgentVisualState[] | undefined;
+  function applyLiveStates() {
+    if (!officeSceneReady || !liveStates) return;
+    const scene = game.scene.getScene(sceneKeys.office) as {
+      updateLiveStates?: (states: ObservatoryAgentVisualState[]) => void;
+    };
+    scene?.updateLiveStates?.(liveStates);
+  }
   let queuedUpdateOptions: Omit<ObservatoryGameOptions, 'parent' | 'width' | 'height'> | null =
     null;
   let queuedSelection: {
@@ -119,6 +132,7 @@ export async function createObservatoryGame({
 
   const markOfficeSceneReady = () => {
     officeSceneReady = true;
+    applyLiveStates();
 
     if (queuedUpdateOptions) {
       const nextOptions = queuedUpdateOptions;
@@ -169,6 +183,7 @@ export async function createObservatoryGame({
   ) =>
     createOfficeScene(PhaserRuntime, nextLayout, {
       ...nextOptions,
+      liveCamera,
       initialCameraState,
       onSceneReady: markOfficeSceneReady,
       sceneKey: sceneKeys.office,
@@ -301,6 +316,10 @@ export async function createObservatoryGame({
   });
 
   return {
+    updateLiveStates(states) {
+      liveStates = states;
+      applyLiveStates();
+    },
     adjustCamera(action) {
       const scene = game.scene.getScene(sceneKeys.office) as {
         adjustCamera?: (action: 'in' | 'out' | 'fit' | 'selection') => void;
@@ -330,9 +349,11 @@ export async function createObservatoryGame({
       return officeScene?.getSelectionOverlayState?.() ?? null;
     },
     resize(nextWidth, nextHeight) {
-      game.scale.resize(
-        Math.max(320, Math.floor(nextWidth)),
-        Math.max(320, Math.floor(nextHeight))
+      // RESIZE derives the canvas from the cached parent bounds. Updating
+      // just gameSize stretches sprites until Phaser next polls its parent.
+      game.scale.setParentSize(
+        Math.max(liveStates ? 1 : 320, Math.floor(nextWidth)),
+        Math.max(liveStates ? 1 : 320, Math.floor(nextHeight))
       );
     },
     update(nextOptions) {

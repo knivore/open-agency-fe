@@ -216,7 +216,8 @@ export function resolveObservatoryGridPath(
   from: { x: number; y: number },
   to: { x: number; y: number },
   assetsById?: Map<string, ObservatoryAssetDefinition>,
-  avoid: Array<{ x: number; y: number }> = []
+  avoid: Array<{ x: number; y: number }> = [],
+  liveTileSize?: number
 ) {
   if (from.x === to.x && from.y === to.y) {
     return [];
@@ -229,14 +230,16 @@ export function resolveObservatoryGridPath(
   // Seats are valid destinations, but through traffic should use the aisles.
   // Keep a fallback for narrow custom layouts or briefly occupied doorways.
   const reserved = new Set(avoid.map(gridPointKey));
+  // Live traffic must wait for a free route. The builder can still preview narrow layouts.
+  if (liveTileSize && reserved.has(gridPointKey(to))) return [];
   for (const seat of map.objects) {
     if (isObservatorySeat(seat)) {
-      reserved.add(gridPointKey(observatorySeatContact(seat, assetsById).point));
+      reserved.add(gridPointKey(observatorySeatContact(seat, assetsById, liveTileSize).point));
     }
   }
   reserved.delete(gridPointKey(to));
   const path = findGridPath(map, from, to, assetsById, reserved);
-  return path.length || !reserved.size ? path : findGridPath(map, from, to, assetsById);
+  return liveTileSize || path.length || !reserved.size ? path : findGridPath(map, from, to, assetsById);
 }
 
 function findGridPath(
@@ -300,6 +303,7 @@ export function pickObservatoryRoomRoamPoint(
     assetsById?: Map<string, ObservatoryAssetDefinition>;
     fromPoint?: { x: number; y: number };
     seed?: number | string;
+    avoidTransitions?: boolean;
     tileSize?: number;
     occupiedPoints?: Array<{ x: number; y: number }>;
     occupiedFootPositions?: Array<{ x: number; y: number }>;
@@ -319,6 +323,7 @@ export function pickObservatoryRoomRoamPoint(
 
     if (
       isObservatoryGridWalkable(map, candidate, options.assetsById) &&
+      (!options.avoidTransitions || !map.rooms.some((r) => isObservatoryRoomTransitionPoint(r, candidate))) &&
       !options.occupiedPoints?.some((point) => isSameGridPoint(point, candidate)) &&
       !isFootPositionOccupied(
         candidate,
@@ -383,7 +388,7 @@ export function isObservatoryPointInsideRoomNetwork(
   });
 }
 
-function isObservatoryRoomTransitionPoint(room: ObservatoryRoom, point: { x: number; y: number }) {
+export function isObservatoryRoomTransitionPoint(room: ObservatoryRoom, point: { x: number; y: number }) {
   const transitionPoints = [
     ...(room.wallOpenings ?? []),
     ...(room.wallDoors ?? []),

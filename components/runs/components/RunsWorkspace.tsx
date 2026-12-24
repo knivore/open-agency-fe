@@ -412,7 +412,7 @@ export default function RunsWorkspace() {
                   runtimeContext={observatoryRuntimeContext}
                   runtimePreviewMode={observatoryRuntimePreviewMode}
                   runs={observatoryRuntimeRuns}
-                  useLayoutAgentsWhenEmpty
+                  useLayoutAgentsWhenEmpty={false}
                 />
               </div>
             ) : null}
@@ -590,7 +590,7 @@ export default function RunsWorkspace() {
                 runtimeContext={observatoryRuntimeContext}
                 runtimePreviewMode={observatoryRuntimePreviewMode}
                 runs={observatoryRuntimeRuns}
-                useLayoutAgentsWhenEmpty
+                useLayoutAgentsWhenEmpty={false}
               />
             </div>
           ) : null}
