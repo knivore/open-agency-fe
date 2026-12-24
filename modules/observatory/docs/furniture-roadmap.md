@@ -2,7 +2,7 @@
 
 ## Goal and current state
 
-Use the same furniture definitions in the builder, live office and a future game. All five phases are implemented and checked locally in Open Agency FE. This document is the handoff for the next session. Keep the work here until a separate export or publication is requested.
+Use the same furniture definitions in the builder, live office and a future game. Phases 1–10 are implemented and checked locally in Open Agency FE. This document is the handoff for the next session. Game packs are local downloads. No external repository is required.
 
 | Phase | Status | Evidence |
 | --- | --- | --- |
@@ -11,6 +11,11 @@ Use the same furniture definitions in the builder, live office and a future game
 | 3. Reusable combinations | Complete | 44 named setups from both published floors, 201 parts and 37 explicit seat directions. Source comparisons verify links, crops, offsets, depth and action IDs. |
 | 4. Builder | Complete | Five configurable presets remain. All 44 captured setups passed placement, movement, duplication, group separation, removal and seat route checks. |
 | 5. Validation and reuse | Complete | 397 tests in 49 files in the suites below. TypeScript, lint, tracked art and generation checks passed. Browser checks are described below. |
+| 6. Named setups | Complete | Select independent groups in one room, preserve all parent links and save a named copy in this browser. |
+| 7. Visual library | Complete | Filter by collection, search by activity or name and inspect each interaction target before placing. |
+| 8. Shared activities | Complete | Separate sofa cushions and table seats, synchronized replies, visual effects and immediate work priority. |
+| 9. Room furnishing | Complete | Preview up to three additions and apply the whole proposal to a draft as one undoable edit. |
+| 10. Game packs | Complete | Export one setup or the filtered collection. A full built-in export contains 44 setups and 65 asset records. |
 
 Use only this repository’s tracked open inventory. Keep the public pack self-contained and office-only. Never merge a registry or generated combination list from another pack.
 
@@ -30,13 +35,13 @@ Paths here are relative to `modules/observatory`.
 - [Combination sources](../assets/furnitures/combination-sources.json) own stable IDs, display labels, groups, purpose, level and root names. The [published layout](../layouts/publishedLayout.json) owns placement. Each root name omits the prefix `object:level-<level>-`. Use independent roots in one room. The generator follows their descendants in paint order, including desk trim and equipment.
 - [Generated combinations](../assets/furnitures/furniture-combinations.generated.json) contain relative positions, footprints, source crops, pixel offsets, draw order, movement flags, action IDs and chair facing. The [factory](../engine/world/furnitureCombinations.ts) uses `combination:<id>`. On placement and copy, [assembly operations](../engine/world/officeAssemblies.ts) assign new IDs. The shared `runtime.setupId` groups independent fixtures for edits. A separate `runtime.targetObjectId` links each chair or prop to its own surface.
 - [Furniture contacts](../engine/rendering/furnitureContacts.ts) resolve a cushion, adjacent tile, front approach, surface or attached prop. The [floor simulation](../live/simulation.ts) reserves feet and shared props, rejects blocked routes and puts actual work first. The [idle scheduler](../live/idleVisits.ts) and [floor travel](../live/floorTravel.ts) handle guests and companions. Visiting agents return via the stairs. Work at the home desk takes precedence.
-- Ambient actions are visual. Steam, paper, water and indicator lights never operate devices, send messages or start jobs. Seated front and back poses use the available facing frames and cropping. Side seats use the sitting animation. The renderer applies the sofa anchor while reserving the aisle separately.
+- Ambient actions are visual. Steam, paper, water and indicator lights never operate devices, send messages or start jobs. Seated front and back poses use the available facing frames and cropping. Side seats use the sitting animation. Each sofa visitor has a separate approach. A seated visitor frees the aisle for passing agents.
 
 ## Add or change content
 
 1. For new raster art, follow [the registry guide](asset-registry.md) and run `node modules/observatory/scripts/generate-furniture-manifest.mjs` from the repository root. Check every new file is tracked and available to the full registry.
 2. To add an action, update the action dictionary and bind it to the narrowest appropriate role or asset. Prefer existing supported gestures and effects. New gestures require matching character frames. Extend the typed contract and renderer for a new contact or effect.
-3. To capture a setup, refine it in the builder and update the published layout and corresponding saved library layout together. A local draft alone does not change the catalog. Add a source row with a stable ID and its root names. Run the combination generator after changes to layout, sources or bindings. Keep generated JSON in sync.
+3. To add a built-in office setup, refine it in the builder and update the published layout and corresponding saved library layout together. A local draft alone does not change the catalog. Add a source row with a stable ID and its root names. Run the combination generator after changes to layout, sources or bindings. Keep generated JSON in sync.
 4. Check the setup on the canvas, including upper and lower chairs, prop reach and an open path to each functional side. Keep the aisle and stair landings clear. Run the checks below and update this checkpoint.
 
 ## Portable game data
@@ -47,7 +52,7 @@ Add each part’s grid position to the requested top-left origin. At 48 pixels p
 
 Scale destination sizes, offsets and seat insets by the target tile size divided by the exported tile size. Keep source crops in original image pixels. Draw by depth, preserving array order on ties. A nonblocking accessory may extend above its tile. Local part IDs only have meaning inside one instance. Re-key targets for each copy. Use `seatFacing` for the captured direction and recompute after moving a chair independently. Use `actionIds` to look up potential actions, then check occupancy, reach and current work before playing one.
 
-## Verification checkpoint
+## Phase 5 verification checkpoint
 
 Run from the repository root.
 
@@ -71,3 +76,18 @@ The checks include [catalog and placement tests](../engine/world/furnitureCombin
 In the builder, select a piece or group on the canvas and choose **Pick piece** or **Pick setup**. Check the preview, add any other pieces you want, then choose **Save setup**. You can save a setup without publishing the floor.
 
 Saved setups use browser storage scoped to the signed-in user. Use **Export setup** to keep a copy for another browser or device.
+
+## Browse, furnish and export
+
+Open **Setup library** in the manual layout editor. Filter a collection or search for a name, purpose or action. The interaction preview highlights the chosen part. Select **Place on canvas** to try it on the grid. Escape cancels placement. A saved setup copies placement and interaction data without agent assignments, workflow IDs or event logs. There is no automatic device sync or ZIP import.
+
+**Furnish room** uses [the planner](../generation/furnishRoom.ts). Pick a room and keep **Match room purpose** or choose a collection. **Preview arrangement** cycles the available options. Faded pieces are already in the room. **Apply to draft** keeps existing furniture. Undo reverses the proposal. The search stops after 48 candidate validations and can return no proposal for a crowded room. It skips passages, checks visible spacing, wall openings, agent positions and approaches, and compares connected walkable tiles with every chair occupied.
+
+**Export setup** and **Export results** use [the pack writer](../engine/world/setupPack.ts). Unzip locally. Read schema version 1 in `furniture.json`, follow each `source.path` into `art/` and resolve each part’s action IDs in `actions`. Keep the source texture intact for crop and animation coordinates. The ZIP includes a README, deduplicated textures and the selected setups. It excludes characters, pathfinding and the app runtime. Original asset permissions still apply.
+
+## Phase 10 verification and next steps
+
+- 413 tests in 50 files in the suites above. Both levels were checked by clearing and refurnishing each of the 11 office rooms in test copies. The original rooms were left untouched. Run the [library tests](../engine/world/setupLibrary.test.ts) again when changing contacts, source IDs or placement rules.
+- Chromium on desktop and mobile emulation covered the library and setup preview. A desktop run picked the sofa and flower table, saved and reloaded a named group, placed it, previewed a print station and applied and undid the edit. Unzipped both the single and full downloads and verified each referenced art file.
+- The local harness read eight real agents and advanced its own clock to a shared break. Two agents reached different cushions, exchanged separate replies and walked back to their original destinations. The work recall test uses a local fixture. No tasks or approvals were sent to the backend.
+- The production build completed with a file tracing warning for the layout storage route. Before distributing a standalone build, review its traced files. For a future game, load a small ZIP into a separate test scene and verify draw order, contacts and pathing before adding more art.
