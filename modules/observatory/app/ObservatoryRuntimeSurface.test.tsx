@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import ObservatoryRuntimeSurface from './ObservatoryRuntimeSurface';
 import publishedLayout from '../layouts/publishedLayout.json';
 import type { ObservatoryLayoutDocument } from '../engine/world/layoutTypes';
+import type { ObservatoryGameCanvasProps } from '../components/ObservatoryGameCanvas';
 import {
   OBSERVATORY_AGENT_VISUAL_STATE_EVENT,
   type ObservatoryAgentVisualStateEventDetail,
@@ -94,6 +95,42 @@ describe('Observatory builder background activity', () => {
         .flatMap((frame) => frame.agents)
         .every((agent) => !agent.targetRoomId || roomIds.has(agent.targetRoomId))
     ).toBe(true);
+  });
+
+  it('switches canvas framing and locks both camera controls without editing', async () => {
+    await act(async () => {
+      render(<ObservatoryRuntimeSurface mode="builder" />);
+    });
+    const before = renderCanvas.mock.calls.at(-1)![0].layout;
+    fireEvent.click(screen.getByRole('button', { name: 'Compact' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Lock camera' }));
+    expect(renderCanvas.mock.calls.at(-1)![0]).toMatchObject({
+      allowPan: false,
+      allowZoom: false,
+      initialZoom: 'fit',
+      presentation: 'viewerCompact',
+      layout: before,
+    });
+    expect(screen.getByRole('button', { name: 'Compact', pressed: true })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Lock camera', pressed: true })).toBeTruthy();
+  });
+
+  it('rotates a multi-selection with one undo history entry', async () => {
+    await act(async () => {
+      render(<ObservatoryRuntimeSurface mode="builder" />);
+    });
+    const canvas = () => renderCanvas.mock.calls.at(-1)![0] as ObservatoryGameCanvasProps;
+    const parts = () => canvas().layout!.world.maps[0].objects.slice(0, 2);
+    fireEvent.click(screen.getByRole('button', { name: 'Multi-select' }));
+    for (const part of parts()) {
+      act(() => canvas().onSelectionChange?.({ kind: 'object', label: part.assetId, id: part.id }));
+    }
+    expect(screen.getByText(/2 selected/)).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Rotate artwork' }));
+    expect(parts().map((o) => o.render?.quarterTurns)).toEqual([1, 1]);
+    fireEvent.click(screen.getByRole('button', { name: 'Undo' }));
+    expect(parts().every((o) => !o.render?.quarterTurns)).toBe(true);
+    expect(canvas().batchObjects).toBeUndefined();
   });
 
   it('pauses new activity and resumes it without editing the layout', async () => {

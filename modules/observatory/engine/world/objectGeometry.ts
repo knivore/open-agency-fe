@@ -112,10 +112,21 @@ export function observatoryObjectVisibleBounds(
   const crop = object.render?.sourceCrop;
   const sx = size.width / source.width,
     sy = size.height / source.height;
-  return {
+  const bounds = {
     x: object.position.x * tileSize + (object.render?.offsetPx?.x ?? 0) + (crop?.x ?? 0) * sx,
     y: object.position.y * tileSize + (object.render?.offsetPx?.y ?? 0) + (crop?.y ?? 0) * sy,
     width: (crop?.width ?? source.width) * sx,
     height: (crop?.height ?? source.height) * sy,
+  };
+  return (object.render?.quarterTurns ?? 0) % 2 ? swapCenteredBounds(bounds) : bounds;
+}
+
+/** The pivot is the visible crop centre, which can differ from the source image centre. */
+export function swapCenteredBounds(box: { x: number; y: number; width: number; height: number }) {
+  return {
+    x: box.x + (box.width - box.height) / 2,
+    y: box.y + (box.height - box.width) / 2,
+    width: box.height,
+    height: box.width,
   };
 }

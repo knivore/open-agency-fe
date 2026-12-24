@@ -1,3 +1,7 @@
+import { pointInRoom, rectInRoom } from './roomShape';
+import { doorLane, doorLaneIssue } from './doorClearance';
+import { doorSide } from './roomWalls';
+import type { DoorTarget } from './doorGuide';
 import type { ObservatoryAssetDefinition } from '../assets/assetRegistry';
 import {
   isObservatoryGridWalkable,
@@ -13,6 +17,7 @@ export interface ObservatoryPlacementIssue {
   message: string;
   objectId?: string;
   roomId?: string;
+  doorTarget?: DoorTarget;
   severity: 'error' | 'warning';
 }
 export function inspectObservatoryMap(
@@ -21,6 +26,22 @@ export function inspectObservatoryMap(
   tileSize = 48
 ) {
   const issues: ObservatoryPlacementIssue[] = [];
+  for (const room of map.rooms) {
+    for (const point of room.wallDoors ?? []) {
+      const side = doorSide(room, point);
+      if (!side) continue;
+      const lane = doorLane(map, room.id, point, side);
+      const issue = doorLaneIssue(lane, map.objects, assets, tileSize);
+      if (issue)
+        issues.push({
+          message: room.name + ' door (' + point.x + ', ' + point.y + '). ' + issue,
+          roomId: room.id,
+          doorTarget:
+            lane.hasWall && lane.obstruction ? { roomId: room.id, point, side } : undefined,
+          severity: 'warning',
+        });
+    }
+  }
   const blocking = map.objects.filter((object) => object.blocksMovement);
   const bounds = new Map(
     blocking.map((object) => [object.id, objectCollisionGridRect(object, assets)])
@@ -77,6 +98,15 @@ export function inspectObservatoryMap(
         }
       : { x: 0, y: 0, width: map.size.width * tileSize, height: map.size.height * tileSize };
     if (
+      (room?.recess &&
+        !rectInRoom(visible, {
+          bounds: container,
+          recess: {
+            side: room.recess.side,
+            width: room.recess.width * tileSize,
+            depth: room.recess.depth * tileSize,
+          },
+        })) ||
       visible.x < container.x ||
       visible.y < container.y ||
       visible.x + visible.width > container.x + container.width ||
@@ -124,10 +154,10 @@ export function inspectObservatoryMap(
   const seats = map.objects.filter(isObservatorySeat);
   const disconnected = walkable.filter((point) => !reachable.has(key(point)));
   for (const room of map.rooms) {
-    const count = disconnected.filter((point) => pointInGridRect(point, room.bounds)).length;
+    const count = disconnected.filter((point) => pointInRoom(point, room)).length;
     if (count)
       issues.push({
-        message: `${room.name} has an isolated walkable area (${count} tiles).`,
+        message: `${room.name} has an isolated walkable area (${count} ${count === 1 ? 'tile' : 'tiles'}).`,
         roomId: room.id,
         severity: 'warning',
       });

@@ -6,9 +6,10 @@ import {
   isObservatorySeat,
   observatorySeatContact,
   resolveObservatoryObjectInteraction,
+  resolveObservatoryGridPath,
 } from '../engine/rendering/agentBehaviorTargets';
 import type { Person } from './activity';
-import { connectFloors, passage } from '../engine/world/stairs';
+import { navigationMaps, passage, stairTiles } from '../engine/world/stairs';
 
 const sprites = ['human:atlas', 'human:byte', 'human:clio', 'human:delta', 'human:echo'];
 
@@ -18,16 +19,20 @@ export function placeRoster(
   assetsById: Map<string, ObservatoryAssetDefinition>
 ) {
   const tileSize = layout.world.grid.tileSize;
-  const floors = layout.world.maps.map((source) => {
-    // The published layout supplies the furniture only. Never leak builder stand-ins into live mode.
-    const map = { ...source, agents: [] as ObservatoryAgent[] };
-    // Navigation and sprite preloads come only from the trusted roster here.
-    delete map.stairs;
-    delete map.visitorAssetIds;
-    const occupiedPoints: { x: number; y: number }[] = [];
+  // Reserve the same landings seen in the builder before a live agent
+  // can claim a standing point on a flight or its approach.
+  const maps = navigationMaps(layout.world.maps, assetsById, tileSize);
+  const floors = maps.map((map) => {
+    map.agents = [];
+    const occupiedPoints = stairTiles(map, true);
     // Use one desk per room before filling neighboring chairs. Some themed layouts
     // also have tightly clustered lounge seats which should only be used last.
     const counts = new Map<string, number>();
+    // Fill the capacity requested in a generated building before assigning
+    // a receptionist, activity counter or shared equipment as a home.
+    const team = new Set(
+      map.rooms.filter((r) => r.runtime?.role === 'team-workspace').map((r) => r.id)
+    );
     const desks = map.objects
       .filter((o) => o.runtime?.role === 'workstation' || o.runtime?.role === 'activity-seat')
       .map((object) => {
@@ -38,14 +43,54 @@ export function placeRoster(
       })
       .sort(
         (a, b) =>
+          Number(team.has(b.object.roomId ?? '')) - Number(team.has(a.object.roomId ?? '')) ||
           Number(a.object.runtime?.role === 'activity-seat') -
-            Number(b.object.runtime?.role === 'activity-seat') || a.order - b.order
+            Number(b.object.runtime?.role === 'activity-seat') ||
+          a.order - b.order
       )
       .map(({ object }) => object);
     const seats = map.objects
       .filter(isObservatorySeat)
       .map((o) => observatorySeatContact(o, assetsById, tileSize).point);
-    return { map, occupiedPoints, desks, seats };
+    // Once every desk is taken, standing homes must leave a connected
+    // aisle from each resident to the stairs and between both landings.
+    // Compute these paths only if the roster actually overflows the desks.
+    const lanes = new Map<string, ObservatoryAgent['position']>();
+    let started = false;
+    const reserve = (home: ObservatoryAgent['position']) => {
+      const first = map.stairs?.[0];
+      if (!first) return true;
+      const path = resolveObservatoryGridPath(
+        map,
+        home,
+        first.entry,
+        assetsById,
+        map.agents.filter((a) => a.position !== home).map((a) => a.position),
+        tileSize
+      );
+      for (const p of path) lanes.set(p.x + ',' + p.y, p);
+      return path.length > 0;
+    };
+    function standingSpot(room: (typeof map.rooms)[number], seed: string) {
+      if (!started) {
+        started = true;
+        for (const agent of map.agents) reserve(agent.position);
+        for (const flight of map.stairs?.slice(1) ?? []) reserve(flight.exit);
+      }
+      const avoid = [...seats, ...occupiedPoints, ...lanes.values()];
+      while (true) {
+        const p = pickObservatoryRoomRoamPoint(map, room, {
+          assetsById,
+          tileSize,
+          seed,
+          avoidTransitions: true,
+          occupiedPoints: avoid,
+        });
+        if (!p || reserve(p)) return p;
+        avoid.push(p);
+      }
+    }
+    return { map, occupiedPoints, desks, standingSpot };
   });
   const seats = new Map<string, { agent: ObservatoryAgent; floorId: string; room?: string }>();
   const ids = new Map<string, string>();
@@ -54,12 +99,8 @@ export function placeRoster(
     const first = index % floors.length;
     for (const standing of [false, true]) {
       for (let offset = 0; offset < floors.length; offset++) {
-        const {
-          map,
-          occupiedPoints,
-          desks,
-          seats: reserved,
-        } = floors[(first + offset) % floors.length];
+        const { map, occupiedPoints, desks, standingSpot } =
+          floors[(first + offset) % floors.length];
         const options = { assetsById, tileSize, occupiedPoints, seed: person.id };
         let position;
         let roomId: string | undefined;
@@ -82,11 +123,7 @@ export function placeRoster(
           for (let i = 0; i < map.rooms.length; i++) {
             const room = map.rooms[(index + i) % map.rooms.length];
             if (passage(room)) continue;
-            position = pickObservatoryRoomRoamPoint(map, room, {
-              ...options,
-              avoidTransitions: true,
-              occupiedPoints: [...reserved, ...occupiedPoints],
-            });
+            position = standingSpot(room, person.id);
             if (position) {
               roomId = room.id;
               break;
@@ -117,7 +154,7 @@ export function placeRoster(
       if (seats.has(person.id)) break;
     }
   }
-  const maps = floors.map((f) => f.map);
-  connectFloors(maps, assetsById, tileSize);
+  const visitors = [...new Set(maps.flatMap((m) => m.agents.map((a) => a.assetId)))];
+  for (const map of maps) if (map.stairs?.length) map.visitorAssetIds = visitors;
   return { maps, seats, ids };
 }

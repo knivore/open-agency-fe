@@ -4,9 +4,16 @@ import {
   type OfficeWalkthroughProgress,
 } from './officeWalkthrough';
 import type Phaser from 'phaser';
+import { roomOutline, pointInRoom } from '../world/roomShape';
 import { officeSeatPose } from './seatPose';
 import { showFurnitureEffect } from './furnitureEffects';
 import { arrangeNameplates } from './liveCameraGeometry';
+import {
+  doorSide,
+  getRoomPerimeterSides,
+  getRoomWallCellKind,
+  isRoomWallSideOpen,
+} from '../world/roomWalls';
 import { observatoryObjectVisibleBounds } from '../world/objectGeometry';
 
 import {
@@ -23,7 +30,8 @@ import {
   gridToWorld,
   gridToWorldCenter,
   type ObservatoryGridConfig,
-  pointInGridRect,
+  type ObservatoryGridRect,
+  worldToGrid,
 } from '@/modules/observatory/engine/world/grid';
 import type {
   ObservatoryAgent,
@@ -32,7 +40,6 @@ import type {
   ObservatoryObject,
   ObservatoryRoom,
   ObservatoryRoomKind,
-  ObservatoryRoomWallCellKind,
   ObservatoryRoomWallSide,
 } from '@/modules/observatory/engine/world/layoutTypes';
 import type {
@@ -63,6 +70,7 @@ export interface ObservatoryOfficeMapRendererOptions {
   activeWallEditWallAssetId?: string | null;
   assetRegistry?: ObservatoryValidatedAssetRegistry;
   debugGrid?: boolean;
+  liveInspection?: boolean;
   enableDirectSelection?: boolean;
   onWallEditCellClick?: (point: ObservatoryWallEditPoint) => void;
   renderAgents?: boolean;
@@ -87,7 +95,9 @@ export interface ObservatoryRenderedOfficeMap {
   arrangeAgentLabels?(): void;
   frameRoomLabels?(view: { x: number; y: number; width: number; height: number }): void;
   agentFocus?(id: string): { x: number; y: number } | undefined;
-  agentAt?(point: { x: number; y: number }): string | undefined;
+  agentGroundPosition(id: string): { x: number; y: number } | undefined;
+  pickAt(point: { x: number; y: number }): { kind: 'agent' | 'object'; id: string } | undefined;
+  hoverAt(point: { x: number; y: number } | null): boolean;
   startOfficeWalkthrough(
     agentId: string,
     onProgress: (progress: OfficeWalkthroughProgress) => void
@@ -166,7 +176,7 @@ interface RenderedAgentHandle {
 
 interface RenderedRoomHandle {
   label: Phaser.GameObjects.Text;
-  highlight: Phaser.GameObjects.Rectangle;
+  highlight: Phaser.GameObjects.Rectangle | Phaser.GameObjects.Polygon;
   hitZone: Phaser.GameObjects.Zone;
   nodes: Phaser.GameObjects.GameObject[];
   room: ObservatoryRoom;
@@ -241,6 +251,7 @@ export function renderObservatoryOfficeMap(
   options: ObservatoryOfficeMapRendererOptions = {}
 ): ObservatoryRenderedOfficeMap {
   const roomSelectionOutline = scene.add.graphics().setDepth(40);
+  const hoverOutline = scene.add.graphics().setDepth(39);
   const objectSelectionOutline = scene.add.graphics().setDepth(41);
   const agentSelectionOutline = scene.add.graphics().setDepth(42);
   const objectSelectionLabel = scene.add
@@ -255,7 +266,7 @@ export function renderObservatoryOfficeMap(
     .setVisible(false);
   const wallEditOverlay = scene.add.graphics().setDepth(39);
   let wallEditPreviewNodes: Phaser.GameObjects.GameObject[] = [];
-  let wallEditZones: Phaser.GameObjects.Zone[] = [];
+
   const agentHandles = new Map<string, RenderedAgentHandle>();
   const objectHandles = new Map<string, RenderedObjectHandle>();
   const roomHandles = new Map<string, RenderedRoomHandle>();
@@ -298,6 +309,19 @@ export function renderObservatoryOfficeMap(
       objectHandles.set(object.id, objectHandle);
     }
   }
+
+  // Visible bounds can extend far above the collision tile. Cache them in paint
+  // order once per layout so hovering a desk can pick the monitor on top.
+  const targets = Array.from(objectHandles.values())
+    .reverse()
+    .sort((a, b) => (b.object.render?.depth ?? 18) - (a.object.render?.depth ?? 18))
+    .map(({ object }) => {
+      const asset = assetsById.get(object.assetId);
+      const bounds = object.render?.sizePx || object.render?.quarterTurns
+        ? observatoryObjectVisibleBounds(object, asset, grid.tileSize)
+        : objectBoundsToWorldRect(object, grid, asset);
+      return { id: object.id, bounds };
+    });
 
   // Keep the saved grid and chair artwork unchanged. Only rendered handles
   // move when the occupant pulls the chair in or stands to leave.
@@ -473,7 +497,7 @@ export function renderObservatoryOfficeMap(
       for (const h of nameplates) h.nameplateSettled = false;
     }
   }
-  renderWallEditOverlay();
+  renderWallEditOverlay(true);
 
   function selectRoom(roomId: string | null) {
     roomSelectionOutline.clear();
@@ -499,6 +523,17 @@ export function renderObservatoryOfficeMap(
 
     const bounds = gridRectToWorldRect(room.bounds, grid);
     roomSelectionOutline.lineStyle(4, roomKindTint[room.kind], 0.95);
+    if (room.recess) {
+      const corners = roomOutline(room).map(([x, y]) => ({
+        x: bounds.x + x * grid.tileSize,
+        y: bounds.y + y * grid.tileSize,
+      }));
+      roomSelectionOutline.beginPath().moveTo(corners[0].x, corners[0].y);
+      for (const { x, y } of corners.slice(1))
+        roomSelectionOutline.lineTo(x, y);
+      roomSelectionOutline.closePath().strokePath();
+      return;
+    }
     roomSelectionOutline.strokeRect(
       bounds.x + 2,
       bounds.y + 2,
@@ -533,6 +568,11 @@ export function renderObservatoryOfficeMap(
       return;
     }
 
+    if (options.liveInspection) {
+      const target = targets.find((entry) => entry.id === object.id);
+      if (target) drawFrame(objectSelectionOutline, target.bounds, true);
+      return;
+    }
     const bounds = objectCollisionBoundsToWorldRect(object, grid, assetsById.get(object.assetId));
     objectSelectionOutline.fillStyle(0xfacc15, 0.12);
     objectSelectionOutline.fillRoundedRect(
@@ -591,7 +631,8 @@ export function renderObservatoryOfficeMap(
       return;
     }
 
-    const agent = map.agents.find((candidate) => candidate.id === agentId);
+    // Travellers can enter after the floor snapshot was constructed.
+    const agent = agentHandles.get(agentId)?.agent ?? map.agents.find((candidate) => candidate.id === agentId);
 
     if (!agent) {
       return;
@@ -636,7 +677,10 @@ export function renderObservatoryOfficeMap(
       return null;
     }
 
-    const bounds = objectCollisionBoundsToWorldRect(object, grid, assetsById.get(object.assetId));
+    const visible = options.liveInspection && targets.find((entry) => entry.id === object.id);
+    const bounds = visible
+      ? visible.bounds
+      : objectCollisionBoundsToWorldRect(object, grid, assetsById.get(object.assetId));
     return {
       height: bounds.height,
       label: assetsById.get(object.assetId)?.label ?? object.assetId,
@@ -670,12 +714,12 @@ export function renderObservatoryOfficeMap(
     };
   }
 
-  function renderWallEditOverlay() {
+  // Keep pointer targets alive between hover and click. The scene owns
+  // them for the lifetime of this room edit.
+  function renderWallEditOverlay(installTargets: boolean) {
     wallEditOverlay.clear();
     wallEditPreviewNodes.forEach((node) => node.destroy());
     wallEditPreviewNodes = [];
-    wallEditZones.forEach((zone) => zone.destroy());
-    wallEditZones = [];
 
     if (!options.showWallEditOverlay || !options.activeWallEditRoomId) {
       return;
@@ -690,17 +734,19 @@ export function renderObservatoryOfficeMap(
       for (let y = room.bounds.y; y < room.bounds.y + room.bounds.height; y += 1) {
         for (let x = room.bounds.x; x < room.bounds.x + room.bounds.width; x += 1) {
           const point = { x, y };
+          if (!pointInRoom(point, room)) continue;
           const world = gridToWorld(point, grid);
           const isHover = wallEditHoverPoint?.x === x && wallEditHoverPoint?.y === y;
-          const hitZone = scene.add
-            .zone(world.x, world.y, grid.tileSize, grid.tileSize)
-            .setOrigin(0)
-            .setDepth(38.8)
-            .setInteractive()
-            .on('pointerdown', () => {
-              options.onWallEditCellClick?.(point);
-            });
-          wallEditZones.push(hitZone);
+          if (installTargets) {
+            scene.add
+              .zone(world.x, world.y, grid.tileSize, grid.tileSize)
+              .setOrigin(0)
+              .setDepth(38.8)
+              .setInteractive()
+              .on('pointerdown', () => {
+                options.onWallEditCellClick?.(point);
+              });
+          }
 
           if (!isHover) {
             continue;
@@ -772,15 +818,16 @@ export function renderObservatoryOfficeMap(
                 ? openingColor
                 : overlayColor;
           const zoneRect = resolveWallEditTargetZone(room, point, editTarget, grid);
-          const hitZone = scene.add
-            .zone(zoneRect.x, zoneRect.y, zoneRect.width, zoneRect.height)
-            .setOrigin(0)
-            .setDepth(38.8)
-            .setInteractive()
-            .on('pointerdown', () => {
-              options.onWallEditCellClick?.(editTargetPoint);
-            });
-          wallEditZones.push(hitZone);
+          if (installTargets) {
+            scene.add
+              .zone(zoneRect.x, zoneRect.y, zoneRect.width, zoneRect.height)
+              .setOrigin(0)
+              .setDepth(38.8)
+              .setInteractive()
+              .on('pointerdown', () => {
+                options.onWallEditCellClick?.(editTargetPoint);
+              });
+          }
           wallEditOverlay.fillStyle(cellColor, isOpening || isTileHidden ? 0.34 : 0.16);
           wallEditOverlay.fillRect(
             zoneRect.x + 2,
@@ -838,7 +885,7 @@ export function renderObservatoryOfficeMap(
       return;
     }
     wallEditHoverPoint = point;
-    renderWallEditOverlay();
+    renderWallEditOverlay(false);
   }
 
   function getObjectIdAtGrid(point: { x: number; y: number }) {
@@ -867,7 +914,7 @@ export function renderObservatoryOfficeMap(
 
     for (let index = map.rooms.length - 1; index >= 0; index -= 1) {
       const room = map.rooms[index]!;
-      if (pointInGridRect(point, room.bounds)) {
+      if (pointInRoom(point, room)) {
         return room.id;
       }
     }
@@ -1496,38 +1543,64 @@ export function renderObservatoryOfficeMap(
     return moved;
   }
 
-  function selectAtWorldPoint(point: { x: number; y: number }) {
-    const agentHandleList = Array.from(agentHandles.values()).reverse();
+  function drawFrame(
+    outline: Phaser.GameObjects.Graphics,
+    { x, y, width, height }: ObservatoryGridRect,
+    selected: boolean
+  ) {
+    const pad = 3;
+    const color = selected ? 0x22d3ee : 0xffffff;
+    outline.fillStyle(color, selected ? 0.15 : 0.1);
+    outline.fillRoundedRect(x - pad, y - pad, width + 6, height + 6, 6);
+    outline.lineStyle(selected ? 5 : 4, 0x0f172a, 0.6);
+    outline.strokeRoundedRect(x - pad, y - pad, width + 6, height + 6, 6);
+    outline.lineStyle(selected ? 3 : 2, color, 1);
+    outline.strokeRoundedRect(x - pad, y - pad, width + 6, height + 6, 6);
+  }
 
-    for (const handle of agentHandleList) {
-      if (pointInWorldRect(point, getAgentHitZoneBounds(handle))) {
-        selectAgent(handle.agent.id);
-        options.onAgentSelected?.(handle.agent);
-        return true;
+  function pickAt(point: { x: number; y: number }) {
+    for (const handle of Array.from(agentHandles.values()).reverse()) {
+      if (
+        pointInWorldRect(point, getAgentHitZoneBounds(handle)) ||
+        (handle.label.visible && handle.label.getBounds().contains(point.x, point.y)) ||
+        handle.sprite.getBounds().contains(point.x, point.y)
+      ) {
+        const { sprite, seat } = handle;
+        const height = sprite.displayHeight * (seat?.pose.visibleFraction ?? 1);
+        const width = sprite.displayWidth;
+        const bounds = { x: sprite.x - width / 2, y: sprite.y - height, width, height };
+        return { kind: 'agent' as const, id: handle.agent.id, bounds };
       }
     }
+    const target = targets.find(({ bounds }) => pointInWorldRect(point, bounds));
+    if (target) return { kind: 'object' as const, ...target };
+  }
 
-    // Pick the topmost visible part. Collision can be just the bottom tile
-    // of a sofa and a rug can span the entire seating area underneath.
-    const objectHandleList = Array.from(objectHandles.values()).reverse().sort(
-      (a,b) => (b.object.render?.depth ?? 18) - (a.object.render?.depth ?? 18)
-    );
+  function hoverAt(point: { x: number; y: number } | null) {
+    hoverOutline.clear();
+    const hit = point && pickAt(point);
+    if (!hit) return false;
+    if (hit.id !== (hit.kind === 'agent' ? selectedAgentId : selectedObjectId)) {
+      drawFrame(hoverOutline, hit.bounds, false);
+    }
+    return true;
+  }
 
-    for (const handle of objectHandleList) {
-      const asset = assetsById.get(handle.object.assetId);
-      const bounds = handle.object.render?.sizePx
-        ? observatoryObjectVisibleBounds(handle.object, asset, grid.tileSize)
-        : objectCollisionBoundsToWorldRect(handle.object, grid, asset);
-
-      if (pointInWorldRect(point, bounds)) {
-        selectObject(handle.object.id);
-        options.onObjectSelected?.(handle.object);
-        return true;
-      }
+  function selectAtWorldPoint(point: { x: number; y: number }) {
+    const hit = pickAt(point);
+    if (hit?.kind === 'agent') {
+      selectAgent(hit.id);
+      options.onAgentSelected?.(agentHandles.get(hit.id)!.agent);
+      return true;
+    }
+    if (hit?.kind === 'object') {
+      selectObject(hit.id);
+      options.onObjectSelected?.(objectHandles.get(hit.id)!.object);
+      return true;
     }
 
     for (const handle of Array.from(roomHandles.values()).reverse()) {
-      if (pointInWorldRect(point, gridRectToWorldRect(handle.room.bounds, grid))) {
+      if (pointInRoom(worldToGrid(point, grid), handle.room)) {
         selectRoom(handle.room.id);
         options.onRoomSelected?.(handle.room);
         return true;
@@ -1826,15 +1899,12 @@ export function renderObservatoryOfficeMap(
       const { sprite, seat } = handle;
       return { x: sprite.x, y: sprite.y - sprite.displayHeight * (seat?.pose.visibleFraction ?? 1) / 2 };
     },
-    agentAt(point) {
-      for (const handle of Array.from(agentHandles.values()).reverse()) {
-        if (
-          pointInWorldRect(point, getAgentHitZoneBounds(handle)) ||
-          handle.label.getBounds().contains(point.x, point.y) ||
-          handle.sprite.getBounds().contains(point.x, point.y)
-        ) return handle.agent.id;
-      }
+    agentGroundPosition(id) {
+      const handle = agentHandles.get(id);
+      return handle && getAgentHandleCenter(handle);
     },
+    pickAt,
+    hoverAt,
     syncTravellers,
     landingFree,
     settledTile(id) {
@@ -2146,7 +2216,7 @@ function isRoomFloorCellVisible(room: ObservatoryRoom, point: { x: number; y: nu
   // White perimeter strips overlay the floor. The north wall is different:
   // it is a two-row Section B face strip, so both occupied grid cells must
   // suppress the room floor underneath.
-  return !isRoomWallFaceStackCell(room, point);
+  return pointInRoom(point, room) && !isRoomWallFaceStackCell(room, point);
 }
 
 function isRoomWallFaceStackCell(room: ObservatoryRoom, point: { x: number; y: number }) {
@@ -2465,7 +2535,7 @@ function renderRoomWallDoors(
 
   const graphics = scene.add.graphics().setDepth(6);
   for (const door of room.wallDoors) {
-    if (!pointInGridRect(door, room.bounds)) {
+    if (!pointInRoom(door, room)) {
       continue;
     }
 
@@ -2591,8 +2661,19 @@ function renderRoomHighlight(
   scene: Phaser.Scene,
   room: ObservatoryRoom,
   grid: ObservatoryGridConfig
-): Phaser.GameObjects.Rectangle {
+) {
   const bounds = gridRectToWorldRect(room.bounds, grid);
+  if (room.recess) {
+    const vertices = roomOutline(room).map(([x, y]) => ({
+      x: x * grid.tileSize,
+      y: y * grid.tileSize,
+    }));
+    return scene.add
+      .polygon(bounds.x, bounds.y, vertices, 0x38bdf8, 0)
+      .setOrigin(0)
+      .setDepth(13)
+      .setVisible(false);
+  }
   return scene.add
     .rectangle(
       bounds.x + bounds.width / 2,
@@ -2613,12 +2694,16 @@ function addRoomHitArea(
   onSelect: () => void
 ) {
   const bounds = gridRectToWorldRect(room.bounds, grid);
-  return scene.add
+  const hit = scene.add
     .zone(bounds.x, bounds.y, bounds.width, bounds.height)
     .setOrigin(0)
-    .setInteractive()
     .setDepth(30)
     .on('pointerdown', onSelect);
+  // Pointer coordinates on a zone are relative to its own origin.
+  if (!room.recess) return hit.setInteractive();
+  return hit.setInteractive(bounds, (_shape: unknown, x: number, y: number) =>
+    pointInRoom(worldToGrid({ x: x + bounds.x, y: y + bounds.y }, grid), room)
+  );
 }
 
 function renderObject(
@@ -2661,6 +2746,18 @@ function renderObject(
     );
   }
 
+  if (object.render?.quarterTurns) {
+    // Rotate all sprite fragments around the cropped artwork, including tiled assets.
+    const cx = hitBounds.x + hitBounds.width / 2;
+    const cy = hitBounds.y + hitBounds.height / 2;
+    for (const node of nodes) {
+      const image = node as Phaser.GameObjects.Image;
+      for (let turn = 0; turn < object.render.quarterTurns; turn++) {
+        image.setPosition(cx - (image.y - cy), cy + (image.x - cx));
+      }
+      image.setAngle(object.render.quarterTurns * 90);
+    }
+  }
   const hitZone = scene.add
     .zone(hitBounds.x, hitBounds.y, hitBounds.width, hitBounds.height)
     .setOrigin(0)
@@ -2795,21 +2892,6 @@ function isVisibleRoomWallSide(
   return !isRoomWallSideOpen(room, point, side);
 }
 
-function isRoomWallSideOpen(
-  room: ObservatoryRoom,
-  point: { x: number; y: number },
-  side: ObservatoryRoomWallSide
-) {
-  const key = `${point.x}:${point.y}`;
-  if ((room.wallOpenings ?? []).some((opening) => `${opening.x}:${opening.y}` === key)) {
-    return true;
-  }
-
-  return (room.wallEdgeOpenings ?? []).some(
-    (opening) => opening.point.x === point.x && opening.point.y === point.y && opening.side === side
-  );
-}
-
 function isRoomWallTileHidden(
   room: ObservatoryRoom,
   point: { x: number; y: number },
@@ -2818,39 +2900,6 @@ function isRoomWallTileHidden(
   return (room.wallTileOpenings ?? []).some(
     (opening) => opening.point.x === point.x && opening.point.y === point.y && opening.side === side
   );
-}
-
-function getRoomPerimeterSides(
-  room: ObservatoryRoom,
-  point: { x: number; y: number }
-): ObservatoryRoomWallSide[] {
-  const minX = room.bounds.x;
-  const maxX = room.bounds.x + room.bounds.width - 1;
-  const minY = room.bounds.y;
-  const maxY = room.bounds.y + room.bounds.height - 1;
-  const sides: ObservatoryRoomWallSide[] = [];
-
-  if (point.x < minX || point.x > maxX || point.y < minY || point.y > maxY) {
-    return sides;
-  }
-
-  if (point.y === minY) {
-    sides.push('north');
-  }
-
-  if (point.x === maxX) {
-    sides.push('east');
-  }
-
-  if (point.y === maxY) {
-    sides.push('south');
-  }
-
-  if (point.x === minX) {
-    sides.push('west');
-  }
-
-  return sides;
 }
 
 function resolveMapSizeFromRooms(rooms: ObservatoryRoom[]) {
@@ -2910,30 +2959,6 @@ function getRoomFloorAssetId(
   return override?.assetId ?? room.floorAssetId ?? map.defaultFloorAssetId;
 }
 
-function getRoomWallCellKind(
-  room: ObservatoryRoom,
-  point: ObservatoryWallEditPoint
-): ObservatoryRoomWallCellKind {
-  if ((room.wallDoors ?? []).some((door) => door.x === point.x && door.y === point.y)) {
-    return 'door';
-  }
-
-  if ((room.wallOpenings ?? []).some((opening) => opening.x === point.x && opening.y === point.y)) {
-    return 'opening';
-  }
-
-  if (point.wallSide) {
-    return isRoomWallSideOpen(room, point, point.wallSide) ? 'opening' : 'wall';
-  }
-
-  const sides = getRoomPerimeterSides(room, point);
-  if (sides.length > 0 && sides.every((side) => isRoomWallSideOpen(room, point, side))) {
-    return 'opening';
-  }
-
-  return 'wall';
-}
-
 function drawDoorGlyph(
   graphics: Phaser.GameObjects.Graphics,
   room: ObservatoryRoom,
@@ -2960,9 +2985,8 @@ function drawDoorGlyph(
 }
 
 function resolveWallDoorOrientation(room: ObservatoryRoom, point: { x: number; y: number }) {
-  const minX = room.bounds.x;
-  const maxX = room.bounds.x + room.bounds.width - 1;
-  return point.x === minX || point.x === maxX ? 'vertical' : 'horizontal';
+  const side = doorSide(room, point);
+  return side === 'east' || side === 'west' ? 'vertical' : 'horizontal';
 }
 
 function getTextureSourceWidth(scene: Phaser.Scene, textureKey: string) {
@@ -3447,6 +3471,7 @@ function objectCollisionBoundsToWorldRect(
   grid: ObservatoryGridConfig,
   asset?: ObservatoryAssetDefinition
 ) {
+  if (object.render?.quarterTurns) return observatoryObjectVisibleBounds(object, asset, grid.tileSize);
   if (isObservatorySeat(object)) {
     const bounds = observatoryObjectVisibleBounds(object, asset, grid.tileSize);
     return { ...bounds, height: Math.max(1, bounds.height - (object.render?.seatInsetPx ?? 0)) };

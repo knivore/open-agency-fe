@@ -1,4 +1,4 @@
-import { useId, useState } from 'react';
+import { type ReactNode, useId, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Star, Trash2 } from 'lucide-react';
 import { Button } from '@/components/library/shadcn/button';
@@ -61,6 +61,7 @@ export function useViews(accountId?: string, environment = 'published') {
 }
 
 type Props = {
+  children?: ReactNode;
   views: ReturnType<typeof useViews>;
   camera: LiveCamera;
   floor: string;
@@ -68,7 +69,7 @@ type Props = {
   label: (item: Bookmark) => string | undefined;
   open: (item: Bookmark) => void;
 };
-export function SavedViews({ views, camera, floor, favourite, label, open }: Props) {
+export function SavedViews({ children, views, camera, floor, favourite, label, open }: Props) {
   const id = useId();
   const [name, setName] = useState('');
   const { settings, save, disabled } = views;
@@ -87,6 +88,7 @@ export function SavedViews({ views, camera, floor, favourite, label, open }: Pro
   return (
     <details className={styles.saved}>
       <summary>My views{bookmarks.length ? ' (' + bookmarks.length + ')' : ''}</summary>
+      {children}
       {views.failed && (
         <p role="status">
           Views unavailable.{' '}

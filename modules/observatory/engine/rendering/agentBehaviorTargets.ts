@@ -1,3 +1,5 @@
+import { pointInRoom } from '../world/roomShape';
+import { getRoomPerimeterSides } from '../world/roomWalls';
 import type { ObservatoryAssetDefinition } from '@/modules/observatory/engine/assets/assetRegistry';
 import type { ObservatoryGridPoint } from '../world/grid';
 import type {
@@ -391,6 +393,7 @@ export function pickObservatoryRoomRoamPoint(
     };
 
     if (
+      pointInRoom(candidate, room) &&
       isObservatoryGridWalkable(map, candidate, options.assetsById) &&
       (!options.avoidTransitions || !map.rooms.some((r) => isObservatoryRoomTransitionPoint(r, candidate))) &&
       !options.occupiedPoints?.some((point) => isSameGridPoint(point, candidate)) &&
@@ -446,6 +449,7 @@ export function isObservatoryPointInsideRoomNetwork(
   point: { x: number; y: number }
 ) {
   return map.rooms.some((room) => {
+    if (room.recess && !pointInRoom(point, room)) return false;
     const interior = observatoryRoomInteriorBounds(room);
     const isInterior =
       point.x >= interior.minX &&
@@ -453,7 +457,11 @@ export function isObservatoryPointInsideRoomNetwork(
       point.y >= interior.minY &&
       point.y <= interior.maxY;
 
-    return isInterior || isObservatoryRoomTransitionPoint(room, point);
+    return (
+      (isInterior &&
+        (!room.recess || !getRoomPerimeterSides(room, point).length)) ||
+      isObservatoryRoomTransitionPoint(room, point)
+    );
   });
 }
 

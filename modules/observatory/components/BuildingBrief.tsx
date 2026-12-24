@@ -1,0 +1,72 @@
+import type { ReactNode } from 'react';
+import { NativeSelect } from '@/components/library/shadcn/select';
+import { arrangements, maxLevels, maxDesks, type Brief } from '../generation/buildingPlan';
+import styles from './SetupLibrary.module.css';
+
+export function BuildingBrief({
+  brief,
+  residents,
+  disabled,
+  onChange,
+  children,
+}: {
+  brief: Brief;
+  residents: number;
+  disabled: boolean;
+  onChange: (b: Brief) => void;
+  children: ReactNode;
+}) {
+  return (
+    <div className={styles.brief}>
+      <label>
+        Workstations
+        <NativeSelect
+          aria-label="Workstations"
+          value={brief.desks}
+          disabled={disabled}
+          onChange={(e) => onChange({ ...brief, desks: Number(e.target.value) })}
+        >
+          {Array.from({ length: maxDesks }, (_, j) => j + 1).map((n) => (
+            <option key={n} value={n} disabled={n < residents}>
+              {n}
+            </option>
+          ))}
+        </NativeSelect>
+      </label>
+      <label>
+        Levels
+        <NativeSelect
+          aria-label="Levels"
+          disabled={disabled}
+          value={brief.levels}
+          onChange={(e) => onChange({ ...brief, levels: Number(e.target.value) })}
+        >
+          <option value={0}>Automatic</option>
+          {Array.from({ length: maxLevels }, (_, j) => j + 1).map((n) => (
+            <option key={n} value={n}>
+              {n}
+            </option>
+          ))}
+        </NativeSelect>
+      </label>
+      <label>
+        Layout
+        <NativeSelect
+          aria-label="Layout"
+          disabled={disabled}
+          value={brief.arrangement}
+          onChange={(e) =>
+            onChange({ ...brief, arrangement: e.target.value as Brief['arrangement'] })
+          }
+        >
+          {Object.entries(arrangements).map(([value, label]) => (
+            <option key={value} value={value}>
+              {label}
+            </option>
+          ))}
+        </NativeSelect>
+      </label>
+      {children}
+    </div>
+  );
+}

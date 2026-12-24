@@ -204,6 +204,12 @@ function validateObjectRenderOptions(
     pushIssue(issues, `${path}.depth`, 'must be a finite number when present');
   }
   if (
+    value.quarterTurns !== undefined &&
+    ![0, 1, 2, 3].some((turns) => turns === value.quarterTurns)
+  ) {
+    pushIssue(issues, `${path}.quarterTurns`, 'must be a whole number from 0 to 3');
+  }
+  if (
     value.seatInsetPx !== undefined &&
     (!isFiniteNumber(value.seatInsetPx) || value.seatInsetPx < 0)
   ) {
@@ -300,6 +306,27 @@ function validateRooms(rooms: unknown, path: string, issues: ObservatoryLayoutIs
     }
 
     validateGridRect(room.bounds, `${roomPath}.bounds`, issues);
+    if (room.recess !== undefined) {
+      const r = room.recess,
+        b = room.bounds;
+      if (
+        !isRecord(r) ||
+        !isRecord(b) ||
+        !isPositiveInteger(r.depth) ||
+        !isPositiveInteger(r.width) ||
+        !isPositiveInteger(b.height) ||
+        !isPositiveInteger(b.width) ||
+        (r.side !== 'west' && r.side !== 'east' && r.side !== 'both') ||
+        b.height - r.depth < 4 ||
+        b.width - r.width * (r.side === 'both' ? 2 : 1) < 3
+      ) {
+        pushIssue(
+          issues,
+          `${roomPath}.recess`,
+          'must leave a continuous wall and walking lane'
+        );
+      }
+    }
     validateOptionalString(room.floorAssetId, `${roomPath}.floorAssetId`, issues);
     if (room.floorAssetOverrides !== undefined) {
       if (!Array.isArray(room.floorAssetOverrides)) {

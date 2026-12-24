@@ -13,6 +13,7 @@ import {
   buildingRoutes,
   floorStates,
   travelFloor,
+  tripFloor,
   travelTarget,
   type Trip,
 } from './floorTravel';
@@ -413,5 +414,77 @@ describe('automatic breaks between floors', () => {
     expect(trip.route.companion).toBeUndefined();
     expect(trip.route.id).toBe('p6');
     expect(trip.route.visit.speechGroupKey).toBeUndefined();
+  });
+});
+
+describe('multi-level visits', () => {
+  const building = placeRoster(
+    {
+      ...layout,
+      world: {
+        ...layout.world,
+        maps: Array.from({ length: 4 }, (_, i) => ({
+          ...layout.world.maps[i % 2],
+          id: 'map:level-' + i,
+        })),
+      },
+    },
+    people,
+    assets
+  );
+  const levels = building.maps;
+  const visit = buildingRoutes(building, assets, tile);
+  it.each([0, 3])('walks the intermediate levels both ways from floor index %i', (i) => {
+    const route = visit('p' + i, levels[3 - i].id, [], pulse())!;
+    expect(route.outward).toHaveLength(3);
+    let trip: Trip | undefined = { route, phase: 'leaving', since: 0 };
+    const expected = i === 0 ? [0, 1, 2, 3, 3, 3, 2, 1, 0] : [3, 2, 1, 0, 0, 0, 1, 2, 3];
+    for (const [k, index] of expected.entries()) {
+      const f = levels[index];
+      expect(tripFloor(trip!)).toBe(f);
+      const positions = levels.flatMap((m) => travelFloor(m, [trip!]).agents.map((a) => a.id));
+      expect(new Set(positions).size).toBe(people.length);
+      expect(positions.length).toBe(people.length);
+      const clock = pulse(k * 11000);
+      const states = floorStates(
+        f,
+        createFloorSimulation(f, building.ids, assets, tile),
+        [],
+        clock,
+        [trip!]
+      );
+      const guest = states.find((s) => s.agentId === route.guest.id)!;
+      expect(guest.targetPoint).toEqual(travelTarget(trip!));
+      if (index === 1 || index === 2) {
+        expect(guest.visit?.purpose).toBe('stairs');
+        const flight = f.stairs!.find((s) => s.destination === levels[expected[k + 1]].id)!;
+        expect(guest.targetPoint).toEqual(flight.entry);
+      }
+      trip = advanceTrip(trip!, [], clock, true, guest.targetPoint);
+    }
+    expect(trip).toBeUndefined();
+  });
+  it('turns back on a transfer floor when assigned work and waits for the home landing', () => {
+    const route = visit('p0', levels[3].id, [], pulse())!;
+    const transit = advanceTrip({ route, phase: 'leaving', since: 0 }, [], pulse(18000), false)!;
+    const work = [{ ...task, agentId: 'p0', handoff: undefined }];
+    const returning = advanceTrip(transit, work, pulse(19000), false)!;
+    expect(tripFloor(returning)).toBe(levels[1]);
+    expect(travelTarget(returning)).toEqual(levels[1].stairs![0].entry);
+    const wait = advanceTrips([returning], work, pulse(36000), levels[0], {
+      landingFree: () => false,
+    });
+    expect(wait[0]).toBe(returning);
+    expect(
+      advanceTrips(wait, work, pulse(37000), levels[0], { landingFree: () => true })[0].phase
+    ).toBe('home');
+  });
+  it('rejects the trip if an intermediate flight loses its return link', () => {
+    const maps = levels.map((m, i) =>
+      i === 2 ? { ...m, stairs: m.stairs?.filter((s) => s.step === 1) } : m
+    );
+    expect(
+      buildingRoutes({ ...building, maps }, assets, tile)('p0', maps[3].id, [], pulse())
+    ).toBeUndefined();
   });
 });

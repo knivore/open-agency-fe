@@ -434,10 +434,58 @@
   align-items: center;
   gap: 0.32em;
 }
-.counts a + a:before {
-  content: '·';
-  margin-right: 0.85vw;
-  font-weight: 700;
+.counts a {
+  background: color-mix(in srgb, var(--tile) 90%, transparent);
+  border: 1px solid var(--rule);
+  padding: 8px 12px;
+  border-radius: 10px;
+  min-height: 40px;
+  font-size: 14px;
+}
+.counts a:hover {
+  background: var(--tile);
+}
+.counts a svg {
+  width: 16px;
+  height: 16px;
+  margin-right: 4px;
+}
+.dashboardActions,
+.dashboardActions a {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.dashboardActions a {
+  color: var(--action-ink);
+  font-weight: 600;
+  font-size: 14px;
+  gap: 6px;
+  min-height: 38px;
+  padding: 0 6px;
+}
+.dashboardActions a:hover {
+  text-decoration: underline;
+}
+@media (max-width: 600px) {
+  .counts {
+    gap: 6px;
+  }
+  .counts a {
+    flex: 1;
+    justify-content: center;
+    flex-direction: column;
+    gap: 2px;
+    padding: 7px 4px;
+    font-size: 12px;
+  }
+  .counts a b {
+    font-size: 17px;
+  }
+  .counts a svg {
+    display: none;
+  }
 }
 .item {
   display: flex;
@@ -895,7 +943,11 @@
   .home .title {
     min-height: 80px;
     gap: 8px;
-    padding: 0;
+    flex-wrap: wrap;
+    padding: 14px 0;
+  }
+  .title > div:first-child {
+    flex-basis: max-content;
   }
   .title h1 {
     font-size: clamp(28px, 6.6vw, 38px);

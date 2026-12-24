@@ -14,6 +14,12 @@ export function createIdleVisits(
   routeTo: ReturnType<typeof buildingRoutes>
 ) {
   const floors = maps.filter((m) => m.stairs?.length);
+  const destinations = floors.map((_, i) =>
+    floors
+      .map((_, j) => j)
+      .filter((j) => j !== i)
+      .sort((a, b) => Math.abs(a - i) - Math.abs(b - i))
+  );
   const availableAt = new Map<string, number>();
   let next = 0,
     turn = 0,
@@ -56,15 +62,16 @@ export function createIdleVisits(
       const index = (turn + i) % floors.length;
       const candidates = eligible[index];
       if (!candidates.length) continue;
-      const exits = floors[index].stairs!;
+      // Rotate through near and distant facilities over successive breaks.
+      const exits = destinations[index];
       // A resident's desk can close a narrow aisle. Try another origin
       // before abandoning this floor, with bounded work on large rosters.
       for (let k = 0; k < Math.min(candidates.length, 3); k++) {
         const id = candidates[(cursor + k) % candidates.length];
         for (let j = 0; j < exits.length; j++) {
-          const destination =
-            exits[(Math.floor(turn / floors.length) + j) % exits.length].destination;
-          const neighbours = eligible[floors.findIndex((m) => m.id === destination)];
+          const target = exits[(Math.floor(turn / floors.length) + j) % exits.length];
+          const destination = floors[target].id;
+          const neighbours = eligible[target];
           const hosts = new Set(turn % 3 === 0 ? neighbours : []);
           const route = routeTo(id, destination, work, clock, trips, { turn, hosts });
           if (!route) continue;

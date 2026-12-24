@@ -1,0 +1,167 @@
+import { memo, type ReactNode } from 'react';
+import Link from 'next/link';
+import { Armchair, ArrowUpRight, LocateFixed, MapPin, Pause } from 'lucide-react';
+import { Button } from '@/components/library/shadcn/button';
+import { NativeSelect } from '@/components/library/shadcn/select';
+import { reviewPath } from '@/components/workspace/dashboard';
+import type { ObservatoryAgent, ObservatoryMap } from '../engine/world/layoutTypes';
+import type { Person, Work } from './activity';
+import type { AgentContext, RoomVisit } from './useAgentContext';
+import styles from './AgentDetails.module.css';
+
+export type { AgentContext } from './useAgentContext';
+
+type Props = {
+  floor: ObservatoryMap;
+  person?: Person;
+  agent?: ObservatoryAgent;
+  item?: Work;
+  location?: string;
+  travelling: boolean;
+  context?: AgentContext;
+  onObject: (id: string) => void;
+  children?: ReactNode;
+};
+
+const time = new Intl.DateTimeFormat(undefined, {
+  hour: 'numeric',
+  minute: '2-digit',
+  second: '2-digit',
+});
+
+// An agent can have hundreds of pending requests. Avoid rebuilding the
+// option list on every camera and animation update.
+const TaskOptions = memo(function TaskOptions({ tasks }: { tasks: Work[] }) {
+  return tasks.map((task, index) => (
+    <option key={task.key} value={task.key}>
+      {index + 1}. {task.status} ·{' '}
+      {task.title.length > 85 ? task.title.slice(0, 82) + '…' : task.title}
+    </option>
+  ));
+});
+
+function Movement({ visits }: { visits: RoomVisit[] }) {
+  return (
+    <details className={styles.movement}>
+      <summary>Movement history ({visits.length})</summary>
+      <p>Room changes observed on screen during this visit.</p>
+      {visits.length > 0 && (
+        <ol>
+          {visits.map(({ at, level, room }, index) => (
+            <li key={at + level + room}>
+              <MapPin size={14} aria-hidden />
+              <span>
+                {room}
+                <small>
+                  {level}
+                  {index === 0 && ' · Last seen'}
+                </small>
+              </span>
+              <time dateTime={new Date(at).toISOString()}>{time.format(at)}</time>
+            </li>
+          ))}
+        </ol>
+      )}
+    </details>
+  );
+}
+
+export function AgentDetails({
+  floor,
+  person,
+  agent,
+  item,
+  location,
+  travelling,
+  context,
+  onObject,
+  children,
+}: Props) {
+  const review = item?.approval || item?.reviewId;
+  const href = review
+    ? reviewPath(item?.reviewId, item?.runId)
+    : item?.runId
+      ? '/runs/' + encodeURIComponent(item.runId)
+      : undefined;
+  // A visiting sprite may be on a different floor from its assigned desk.
+  // Do not send a home object ID to the current floor's camera.
+  const workstation =
+    !travelling && floor.objects.find((o) => o.id === agent?.runtime?.targetObjectId);
+  const ended =
+    item?.endedAt && Number.isFinite(Date.parse(item.endedAt))
+      ? new Date(item.endedAt).toLocaleString()
+      : undefined;
+  const latest = item?.history?.[0];
+  return (
+    <>
+      {(person?.role || location || ended) && (
+        <p>{[person?.role, location, ended].filter(Boolean).join(' · ')}</p>
+      )}
+      {context && person && context.tasks.length > 1 && (
+        <label className={styles.tasks}>
+          Active work ({context.tasks.length})
+          <NativeSelect
+            value={item?.key ?? ''}
+            onChange={(event) => context.onTask(event.target.value)}
+          >
+            <TaskOptions tasks={context.tasks} />
+          </NativeSelect>
+        </label>
+      )}
+      {item && item.title.length > 100 ? (
+        <details key={item.key} className={styles.summary}>
+          <summary>{item.title.slice(0, 95).trimEnd()}…</summary>
+          <p>{item.title}</p>
+        </details>
+      ) : (
+        item && person && <strong>{item.title}</strong>
+      )}
+      {latest && person && (
+        <p>
+          {latest.label}
+          {latest.at && Number.isFinite(Date.parse(latest.at)) && (
+            <time dateTime={latest.at}> · {time.format(Date.parse(latest.at))}</time>
+          )}
+        </p>
+      )}
+      {!person && item?.agentId && <p>{item.agentId}</p>}
+      {item &&
+        !person &&
+        !item.agentId &&
+        !item.endedAt &&
+        !['completed', 'failed', 'cancelled'].includes(item.status) && <p>No agent assigned</p>}
+      <div className={styles.actions}>
+        {href && (
+          <Button asChild size="sm">
+            <Link href={href}>
+              {review ? 'Review request' : 'View run'} <ArrowUpRight aria-hidden />
+            </Link>
+          </Button>
+        )}
+        {context && person && agent && (
+          <Button
+            type="button"
+            size="sm"
+            variant="outline"
+            onClick={context.following ? context.onPause : context.onFollow}
+          >
+            {context.following ? <Pause aria-hidden /> : <LocateFixed aria-hidden />}
+            {context.following ? 'Pause follow' : 'Follow agent'}
+          </Button>
+        )}
+        {workstation && (
+          <Button
+            type="button"
+            size="sm"
+            variant="outline"
+            onClick={() => onObject(workstation.id)}
+          >
+            <Armchair aria-hidden /> View station
+          </Button>
+        )}
+        {children}
+      </div>
+      {context && person && <Movement key={person.id} visits={context.visits} />}
+    </>
+  );
+}

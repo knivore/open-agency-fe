@@ -1,36 +1,32 @@
 .panel {
-  border: 1px solid rgba(15, 23, 42, 0.12);
-  border-radius: 16px;
-  background:
-    radial-gradient(
-      circle at 12% 12%,
-      rgba(245, 158, 11, 0.16),
-      transparent 30%
-    ),
-    linear-gradient(135deg, #fffaf0 0%, #f8fafc 100%);
+  min-width: 0;
+  border: 1px solid var(--agency-shell-border);
+  border-radius: 14px;
+  background: var(--agency-shell-panel);
   padding: 14px;
+  overflow-wrap: anywhere;
+  container-type: inline-size;
 }
 
-:global(.dark) .panel {
-  border-color: rgba(148, 163, 184, 0.12);
-  background:
-    radial-gradient(
-      circle at 12% 12%,
-      rgba(245, 158, 11, 0.08),
-      transparent 30%
-    ),
-    linear-gradient(
-      180deg,
-      rgba(15, 23, 42, 0.92) 0%,
-      rgba(18, 29, 48, 0.94) 100%
-    );
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.03),
-    0 18px 36px rgba(2, 8, 23, 0.28);
+.results {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 12px;
+  color: var(--agency-shell-muted);
+}
+
+.results button {
+  padding-block: 6px;
+  color: hsl(var(--primary));
+  font-weight: 600;
+  cursor: pointer;
 }
 
 .header {
   display: flex;
+  margin-bottom: 10px;
   align-items: flex-start;
   justify-content: space-between;
   gap: 12px;
@@ -455,6 +451,8 @@
 
 .field {
   display: grid;
+  min-width: 0;
+  max-width: 100%;
   gap: 5px;
 }
 
@@ -647,7 +645,10 @@
 }
 
 .selectedAssetActions {
-  margin-top: 8px;
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
 }
 
 .assetGroupStack {
@@ -742,7 +743,7 @@
 
 .assetGrid {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(112px, 100%), 1fr));
   gap: 7px;
   margin-top: 8px;
   max-height: 320px;
@@ -760,8 +761,8 @@
 
 .assetButton {
   display: grid;
-  grid-template-columns: 42px minmax(0, 1fr);
-  align-items: center;
+  justify-items: center;
+  align-content: start;
   gap: 7px;
   border: 1px solid rgba(15, 23, 42, 0.1);
   border-radius: 12px;
@@ -770,7 +771,14 @@
   cursor: pointer;
   min-width: 0;
   padding: 6px;
-  text-align: left;
+  text-align: center;
+}
+
+.assetButton[draggable='true'] {
+  cursor: grab;
+}
+.assetButton[draggable='true']:active {
+  cursor: grabbing;
 }
 
 :global(.dark) .assetButton {
@@ -860,43 +868,30 @@
 }
 
 .button {
-  border: 1px solid rgba(148, 163, 184, 0.32);
-  border-radius: 999px;
-  background: linear-gradient(
-    180deg,
-    rgba(255, 255, 255, 0.98),
-    rgba(241, 245, 249, 0.98)
-  );
-  color: #0f172a;
+  min-height: 36px;
+  border: 1px solid transparent;
+  border-radius: var(--agency-radius-control);
+  background: hsl(var(--primary));
+  color: hsl(var(--primary-foreground));
+  font-size: 13px;
+  font-weight: 600;
+  padding: 8px 12px;
   cursor: pointer;
-  font-size: 12px;
-  font-weight: 800;
-  padding: 8px 11px;
-  transition:
-    background-color 160ms ease,
-    border-color 160ms ease,
-    color 160ms ease,
-    box-shadow 160ms ease,
-    transform 160ms ease;
 }
 
-.buttonSecondary {
-  background: linear-gradient(
-    180deg,
-    rgba(255, 255, 255, 0.98),
-    rgba(248, 250, 252, 0.98)
-  );
-  color: #0f172a;
+.buttonSecondary,
+.buttonDanger {
+  border-color: var(--agency-control-border);
+  background: var(--agency-control-bg);
+  color: var(--agency-control-text);
 }
 
 .buttonDanger {
-  background: linear-gradient(
-    180deg,
-    rgba(255, 255, 255, 0.98),
-    rgba(254, 242, 242, 0.98)
-  );
-  border-color: rgba(248, 113, 113, 0.34);
-  color: #991b1b;
+  color: hsl(var(--destructive));
+}
+
+.assetButton:hover:not(:disabled) {
+  border-color: hsl(var(--primary));
 }
 
 .button:hover:not(:disabled),
@@ -945,7 +940,7 @@
 .status {
   border: 1px solid rgba(15, 23, 42, 0.08);
   border-radius: 12px;
-  background: rgba(255, 255, 255, 0.78);
+  background: var(--agency-surface-subtle);
   padding: 8px;
 }
 
@@ -990,7 +985,6 @@
   }
 }
 
-:global([data-agency-theme='dark']) .panel,
 :global([data-agency-theme='dark']) .managementCard,
 :global([data-agency-theme='dark']) .savedLayoutCard,
 :global([data-agency-theme='dark']) .savedLayoutRow,
@@ -1033,4 +1027,28 @@
 :global([data-agency-theme='dark']) .field span,
 :global([data-agency-theme='dark']) .stat span {
   color: #94a3b8;
+}
+
+@container (max-width: 460px) {
+  .managementGrid,
+  .managementSectionStack,
+  .savedLayoutPicker {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .managementCardHeader,
+  .header {
+    flex-wrap: wrap;
+    gap: 4px;
+  }
+}
+
+@container (max-width: 360px) {
+  .filterRow {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .filterRow label:last-child {
+    grid-column: 1 / -1;
+  }
 }

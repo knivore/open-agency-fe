@@ -1,9 +1,12 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
-import Link from 'next/link';
+import { useAgentContext } from './useAgentContext';
+import { NativeSelect } from '@/components/library/shadcn/select';
+import { SelectionDetails } from './SelectionDetails';
+import { FloorDirectory } from './FloorDirectory';
 import { useQuery } from '@tanstack/react-query';
-import { ArrowUpRight, Layers, Users } from 'lucide-react';
+import { Layers, Users, Plus, Minus, Scan, ListFilter } from 'lucide-react';
 import { Button } from '@/components/library/shadcn/button';
 import { LiveCamera, readPreference, remember } from '../engine/rendering/liveCamera';
 import { FloorMap, RoomPicker } from './FloorMap';
@@ -11,7 +14,7 @@ import { AppInlineState } from '@/components/app-shell/AppState';
 import { SavedViews, useViews } from './SavedViews';
 import type { Bookmark } from './preferences';
 import { WorkHistory } from './WorkHistory';
-import { reviewPath } from '@/components/workspace/dashboard';
+
 import ObservatoryGameCanvas from '../components/ObservatoryGameCanvas';
 import { getObservatoryFullModuleAssetRegistry } from '../engine/assets/moduleFullAssetRegistry';
 import { validateObservatoryLayout } from '../engine/world/layoutValidation';
@@ -28,9 +31,11 @@ import {
   floorStates,
   hosting,
   travelFloor,
+  tripFloor,
   type Pulse,
   type Trip,
 } from './floorTravel';
+import { crossings } from '../engine/world/stairJourney';
 import { createIdleVisits } from './idleVisits';
 import styles from './live.module.css';
 
@@ -50,6 +55,7 @@ type Props = {
   accountId?: string;
   office: OfficeActivity;
   expanded: boolean;
+  fullscreen: boolean;
   loading: boolean;
 };
 
@@ -81,6 +87,8 @@ export default function OfficeFloor(props: Props) {
 }
 
 type Choice = {
+  paused?: boolean;
+  room?: string;
   floor?: string;
   key?: string;
   bookmark?: Bookmark;
@@ -102,6 +110,7 @@ function LoadedOffice({
   recent,
   office,
   expanded,
+  fullscreen,
   loading,
   layout,
   preference,
@@ -121,6 +130,15 @@ function LoadedOffice({
     views.settings.lighting === 'night' ||
     (views.settings.lighting === 'local' && (hour < 7 || hour >= 19));
   const [director, setDirector] = useState<{ since: number; lead?: string }>();
+  const details = useRef<HTMLDivElement>(null);
+  const revealSelection = useCallback(() => {
+    // The dashboard and narrow layouts place the inspector below the canvas.
+    // Only a deliberate selection should scroll, never a live update or tour.
+    requestAnimationFrame(() => {
+      const panel = details.current?.querySelector('section');
+      panel?.scrollIntoView({ block: 'nearest', behavior: 'instant' });
+    });
+  }, []);
   const auto = !!director && !clock.reduced;
   if (director && clock.reduced) setDirector(undefined);
   const choose = useCallback(
@@ -128,8 +146,9 @@ function LoadedOffice({
       if (expanded) clearCameraLink();
       setDirector(undefined);
       setChoice(next);
+      if (next.key || next.room) revealSelection();
     },
-    [expanded]
+    [expanded, revealSelection]
   );
   const stage = useRef<HTMLDivElement | null>(null);
   const keyboardCamera = useRef(false);
@@ -166,7 +185,7 @@ function LoadedOffice({
     if (!id) return;
     const trip = byAgent.get(id);
     return trip && away(trip)
-      ? { ...trip.route.seat, floorId: trip.route.to.id, room: undefined }
+      ? { ...trip.route.seat, floorId: tripFloor(trip).id, room: undefined }
       : seats.get(id);
   };
   const live = work.find((w) => w.key === choice.key);
@@ -183,7 +202,7 @@ function LoadedOffice({
   const focusId = auto
     ? candidates[shot % candidates.length]
     : (people.find((p) => personKey(p.id) === choice.key)?.id ?? current?.agentId);
-  const requestedSeat = seatFor(focusId);
+  const requestedSeat = choice.paused ? undefined : seatFor(focusId);
   // A linked run can finish while its agent is being followed. Keep the last visited floor.
   if (!auto && requestedSeat && requestedSeat.floorId !== choice.floor) {
     setChoice({ ...choice, floor: requestedSeat.floorId });
@@ -211,6 +230,8 @@ function LoadedOffice({
     [preference, expanded, floor.id, defaultRoom?.id, roomIds]
   );
   const focus = useSyncExternalStore(camera.subscribe, camera.current);
+  const objectId = useSyncExternalStore(camera.subscribe, camera.currentObject);
+  const selectedObject = floor.objects.find((o) => o.id === objectId);
   // Route independent handoffs in the same pulse, including any reservations
   // just made by an earlier task. Only the selected agent moves the camera.
   function updateTravel(clock: Pulse) {
@@ -260,17 +281,27 @@ function LoadedOffice({
   const toggleDirector = useCallback(() => {
     if (clock.reduced) return;
     if (expanded) clearCameraLink();
-    if (auto) camera.go({ kind: 'floor' }, true, true);
+    if (auto || camera.currentObject()) camera.go({ kind: 'floor' }, true, true);
     setChoice({ floor: floor.id });
     setDirector(auto ? undefined : { since: clock.elapsed });
   }, [auto, clock.reduced, expanded, camera, floor.id, clock.elapsed]);
   useEffect(() => {
     return camera.connect({
       toggleDirector,
+      inspectObject: () => {
+        remember(preference, floor.id);
+        choose({ floor: floor.id });
+        revealSelection();
+      },
       inspect: (agentId) => {
+        const target = camera.current();
         const id = agentId && ids.get(agentId);
         remember(preference, floor.id);
-        choose({ floor: floor.id, key: id ? personKey(id) : undefined });
+        choose({
+          floor: floor.id,
+          room: target.kind === 'room' ? target.id : undefined,
+          key: id ? personKey(id) : undefined,
+        });
       },
       takeStairs: (flight, zoom) => {
         const next = maps.find((m) => m.id === flight.destination);
@@ -292,7 +323,7 @@ function LoadedOffice({
         );
       },
     });
-  }, [camera, floor, ids, maps, preference, choose, toggleDirector]);
+  }, [camera, floor, ids, maps, preference, choose, toggleDirector, revealSelection]);
   useEffect(() => {
     if (requestedAgent) {
       if (!auto) remember(preference, floor.id);
@@ -320,8 +351,30 @@ function LoadedOffice({
     const next = seatFor(id);
     if (!next) camera.go({ kind: 'floor' }, true);
     choose({ key, floor: next?.floorId ?? floor.id });
-    if (next) revealCamera();
   };
+  const agentContext = useAgentContext({
+    camera,
+    floor: present,
+    ids,
+    work,
+    personId,
+    selectedKey,
+    now: clock.now,
+    following: !auto && !!personId && following === personId,
+    onInspect: inspect,
+    onPause: () => {
+      if (!personId) return;
+      // Pin the visible coordinates while keeping the inspector and run context open.
+      const pose = camera.viewport();
+      camera.go(
+        pose
+          ? { kind: 'free', pose: { x: pose.x, y: pose.y, zoom: pose.zoom } }
+          : { kind: 'floor' },
+        true
+      );
+      choose({ key: selectedKey, floor: floor.id, paused: true });
+    },
+  });
   const favourite: Bookmark | undefined =
     focus.kind === 'agent' && following
       ? { kind: 'agent', id: following }
@@ -364,11 +417,6 @@ function LoadedOffice({
     }
     return maps.find((m) => m.id === seats.get(id)?.floorId)?.name.split(' - ')[0];
   };
-  const label = (w: Work) =>
-    [people.find((p) => p.id === w.agentId)?.name || w.agentId, w.title, w.status]
-      .filter(Boolean)
-      .join(' · ');
-
   // Phaser owns the mutable position/status of the visible floor. Leave the query cache and
   // the stable home positions untouched when it walks a sprite back to a chair.
   const scene = useMemo(
@@ -414,47 +462,93 @@ function LoadedOffice({
       home: 'Returning to desk',
     }[travelling.phase];
   const [visitError, setVisitError] = useState<string>();
+  const closeSelection = () => {
+    stage.current?.querySelector<HTMLElement>('[tabindex="0"]')?.focus({ preventScroll: true });
+    if (selectedObject) camera.selectObject(null);
+    else camera.go({ kind: 'floor' });
+  };
+  const [browse, setBrowse] = useState(false);
+  const [compact, setCompact] = useState(
+    () => readPreference(preference + ':height') === 'compact'
+  );
+  const [mapVisible, setMapVisible] = useState(
+    () => readPreference(preference + ':map') === 'show'
+  );
+  const wide = expanded || fullscreen;
+  const switchFloor = (id: string) => {
+    remember(preference, id);
+    if (id === floor.id) camera.go({ kind: 'floor' });
+    else choose({ floor: id });
+  };
+  const selectFromList = (action: () => void) => {
+    action();
+    if (!wide) {
+      setBrowse(false);
+      requestAnimationFrame(() =>
+        stage.current?.querySelector<HTMLElement>('[tabindex="0"]')?.focus({ preventScroll: true })
+      );
+    }
+  };
   return (
     <>
-      {expanded && (
-        <>
-          <div className={styles.toolbar}>
-            <div className={styles.levels} role="group" aria-label="Floor">
-              {maps.map((m) => (
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  type="button"
-                  key={m.id}
-                  aria-pressed={floor.id === m.id}
-                  title={m.name}
-                  onClick={() => {
-                    remember(preference, m.id);
-                    if (m.id === floor.id) camera.go({ kind: 'floor' });
-                    else choose({ floor: m.id });
-                  }}
-                >
-                  <Layers size={15} />
-                  {m.name.split(' - ')[0]}
-                </Button>
-              ))}
-            </div>
-            <RoomPicker
-              camera={camera}
-              floor={present}
-              auto={auto}
-              reduced={clock.reduced}
-              onAuto={toggleDirector}
-            />
-            <span className={styles.population}>
-              <Users size={15} />
-              {present.agents.length} on floor
-            </span>
+      <div className={styles.toolbar}>
+        {!wide ? (
+          <NativeSelect
+            aria-label="Floor"
+            className={styles.levelPicker}
+            value={floor.id}
+            onChange={(e) => switchFloor(e.target.value)}
+          >
+            {maps.map((m) => (
+              <option key={m.id} value={m.id}>
+                {m.name.split(' - ')[0]}
+              </option>
+            ))}
+          </NativeSelect>
+        ) : (
+          <div className={styles.levels} role="group" aria-label="Floor">
+            {maps.map((m) => (
+              <Button
+                variant="ghost"
+                size="sm"
+                type="button"
+                key={m.id}
+                aria-pressed={floor.id === m.id}
+                title={m.name}
+                onClick={() => switchFloor(m.id)}
+              >
+                <Layers size={15} />
+                {m.name.split(' - ')[0]}
+              </Button>
+            ))}
           </div>
+        )}
+        <RoomPicker
+          camera={camera}
+          floor={present}
+          auto={auto}
+          reduced={clock.reduced}
+          onAuto={toggleDirector}
+        />
+        {!wide && (
+          <Button
+            size="sm"
+            variant="outline"
+            aria-expanded={browse}
+            onClick={() => setBrowse(!browse)}
+          >
+            <ListFilter size={16} /> Browse
+          </Button>
+        )}
+        {wide && (
+          <span className={styles.population}>
+            <Users size={15} />
+            {present.agents.length} on floor
+          </span>
+        )}
+      </div>
 
-          {offline && <p role="status">Published floor unavailable. Showing the bundled office.</p>}
-        </>
-      )}
+      {offline && <p role="status">Published floor unavailable. Showing the bundled office.</p>}
       <div className={styles.body}>
         <div
           key={floor.id}
@@ -468,160 +562,231 @@ function LoadedOffice({
             liveCamera={camera}
             layout={scene}
             initialZoom="fit"
-            viewportHeight={expanded ? 'clamp(280px, 82cqw, 76vh)' : 'clamp(240px, 67cqw, 550px)'}
+            viewportHeight={
+              fullscreen
+                ? 'clamp(220px, 92cqw, calc(100dvh - 208px))'
+                : expanded
+                  ? 'clamp(280px, 82cqw, 76vh)'
+                  : compact
+                    ? 'clamp(180px, 43cqw, 320px)'
+                    : 'clamp(240px, 67cqw, 550px)'
+            }
             allowPan={false}
             allowZoom={false}
             showDebugCoordinates={false}
             presentation="viewerCompact"
             liveStates={states}
           />
-          {expanded && (
-            <div className={styles.caption}>
-              <span>{floor.name.split(' - ').at(-1)}</span>
-              <span>
-                {work.filter((w) => here(w.agentId) && w.status === 'running').length} running ·{' '}
-                {work.filter((w) => here(w.agentId) && w.approval).length} awaiting approval
-              </span>
+          <div className={styles.caption}>
+            <div role="group" aria-label="Zoom controls" className={styles.zoom}>
+              <Button
+                size="icon"
+                variant="ghost"
+                title="Zoom out"
+                aria-label="Zoom out"
+                onClick={() => camera.zoomBy(0.8)}
+              >
+                <Minus />
+              </Button>
+              <Button
+                size="icon"
+                variant="ghost"
+                title="Fit whole floor"
+                aria-label="Fit whole floor"
+                onClick={() => camera.go({ kind: 'floor' })}
+              >
+                <Scan />
+              </Button>
+              <Button
+                size="icon"
+                variant="ghost"
+                title="Zoom in"
+                aria-label="Zoom in"
+                onClick={() => camera.zoomBy(1.25)}
+              >
+                <Plus />
+              </Button>
             </div>
-          )}
+            {wide && <span>{floor.name.split(' - ').at(-1)}</span>}
+            <span>
+              {work.filter((w) => here(w.agentId) && w.status === 'running').length} running ·{' '}
+              {work.filter((w) => here(w.agentId) && w.approval).length} awaiting approval
+            </span>
+          </div>
+          {wide && <p className={styles.hint}>Select an agent, item or room to inspect it.</p>}
         </div>
-        {expanded && (
-          <div className={styles.details}>
-            <FloorMap floor={present} camera={camera} states={states} />
-            {accountId && (
-              <SavedViews
-                views={views}
-                camera={camera}
-                floor={floor.id}
-                favourite={favourite}
-                label={viewLabel}
-                open={openView}
-              />
-            )}
-            {transfer && (
-              <p className={styles.transfer} role="status">
-                {transfer.completed ? 'Handoff complete' : 'Handoff'} · {name(transfer.from)} →{' '}
-                {name(transfer.to)}
-              </p>
-            )}
-            {(item || person) && (
-              <div className={styles.focus} aria-live="polite">
-                <strong>{item?.title ?? person?.name}</strong>
-                <p>
-                  {[
-                    item && !item.endedAt && (!current || live)
-                      ? person?.name || personId || 'No agent assigned'
-                      : undefined,
-                    item?.endedAt && Number.isFinite(Date.parse(item.endedAt))
-                      ? new Date(item.endedAt).toLocaleString()
-                      : undefined,
-                    (partner && !item
-                      ? 'Break with ' + name(partner) + (visiting ? ' · ' + visiting : '')
-                      : travelLabel) ??
-                      (visiting && visiting !== seat?.room
-                        ? 'Destination · ' + visiting
-                        : seat?.room),
-                    item?.status ?? (travelling ? undefined : 'Idle'),
-                  ]
-                    .filter(Boolean)
-                    .join(' · ')}
-                </p>
-                {personId &&
-                  !item &&
-                  !travelling &&
-                  !host &&
-                  !clock.reduced &&
-                  !busy(personId, work, clock.now) && (
-                    <>
-                      {floor.stairs?.map((flight) => (
+        <div ref={details} className={styles.details}>
+          <SelectionDetails
+            agentContext={agentContext}
+            states={states}
+            settledTile={camera.settledTile}
+            tileSize={layout.world.grid.tileSize}
+            floor={floor}
+            assets={assets}
+            object={selectedObject}
+            room={
+              focus.kind === 'room' && choice.room === focus.id
+                ? floor.rooms.find((r) => r.id === focus.id)
+                : undefined
+            }
+            item={item}
+            person={person}
+            agent={seat?.agent}
+            location={
+              (partner && !item
+                ? 'Break with ' + name(partner) + (visiting ? ' · ' + visiting : '')
+                : travelLabel) ??
+              (visiting && visiting !== seat?.room ? 'Destination · ' + visiting : seat?.room)
+            }
+            travelling={!!travelling}
+            onClose={closeSelection}
+            onRoom={(id) => camera.go({ kind: 'room', id })}
+            onObject={(id) => camera.selectObject(id)}
+            onAgent={(id) => {
+              const personId = ids.get(id);
+              if (personId) inspect(personKey(personId), personId);
+            }}
+          >
+            {wide &&
+              personId &&
+              !item &&
+              !travelling &&
+              !host &&
+              !clock.reduced &&
+              !busy(personId, work, clock.now) && (
+                <>
+                  {maps.map(
+                    (target, index) =>
+                      crossings(maps, floor, target).length > 0 && (
                         <Button
-                          key={flight.destination}
+                          key={target.id}
                           type="button"
                           size="sm"
-                          variant="ghost"
-                          className={styles.open}
+                          variant="outline"
                           onClick={() => {
-                            const route = routes(personId, flight.destination, work, clock, trips);
+                            const route = routes(personId, target.id, work, clock, trips);
                             setVisitError(route ? undefined : personId);
                             if (!route) return;
                             inspect(personKey(personId), personId);
                             setTrips([...trips, { route, phase: 'leaving', since: clock.elapsed }]);
                           }}
                         >
-                          Visit Level {flight.level}
+                          Visit Level {index + 1}
                         </Button>
-                      ))}
-                      {visitError === personId && (
-                        <p role="status">No shared space is reachable right now.</p>
-                      )}
-                    </>
+                      )
                   )}
-                {item && (
-                  <Link
-                    href={
-                      item.approval || item.reviewId
-                        ? reviewPath(item.reviewId, item.runId)
-                        : '/runs/' + encodeURIComponent(item.runId!)
-                    }
-                    className={styles.open}
-                  >
-                    {item.approval || item.reviewId ? 'Review request' : 'View run'}{' '}
-                    <ArrowUpRight size={16} />
-                  </Link>
-                )}
-              </div>
-            )}
-            {item?.runId && (
-              <WorkHistory key={item.runId} item={item} accountId={accountId} name={name} />
-            )}
-            <div className={styles.roster}>
-              <h3>Active work ({work.length})</h3>
-              {work.map((w) => (
-                <Button
-                  key={w.key}
-                  variant="ghost"
-                  aria-pressed={w.key === selectedKey}
-                  title={
-                    w.runId && !w.key.startsWith('approval:')
-                      ? 'Follow this run across agents'
-                      : undefined
-                  }
-                  onClick={() => inspect(w.key, w.agentId)}
-                >
-                  {label(w)}
-                </Button>
-              ))}
-              {recent.length > 0 && (
-                <details className={styles.recent}>
-                  <summary>Recent runs ({recent.length})</summary>
-                  {recent.map((r) => (
-                    <Button
-                      key={r.key}
-                      variant="ghost"
-                      aria-pressed={r.key === selectedKey}
-                      onClick={() => inspect(r.key)}
-                    >
-                      {r.title}
-                      <span>{r.status}</span>
-                    </Button>
-                  ))}
-                </details>
+                  {visitError === personId && (
+                    <p role="status">No shared space is reachable right now.</p>
+                  )}
+                </>
               )}
-              <h3>Agents ({people.length})</h3>
-              {people.map((p) => (
+          </SelectionDetails>
+          {wide && item?.runId && (
+            <WorkHistory key={item.runId} item={item} accountId={accountId} name={name} />
+          )}
+          {(wide || mapVisible) && <FloorMap floor={present} camera={camera} states={states} />}
+          {accountId && (
+            <SavedViews
+              views={views}
+              camera={camera}
+              floor={floor.id}
+              favourite={favourite}
+              label={viewLabel}
+              open={openView}
+            >
+              {!wide && (
+                <div className={styles.widgetOptions}>
+                  <div role="group" aria-label="Dashboard height" className={styles.sections}>
+                    {['Standard', 'Compact'].map((label) => (
+                      <Button
+                        key={label}
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        aria-pressed={compact === (label === 'Compact')}
+                        onClick={() => {
+                          setCompact(label === 'Compact');
+                          remember(preference + ':height', label.toLowerCase());
+                        }}
+                      >
+                        {label}
+                      </Button>
+                    ))}
+                  </div>
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    aria-pressed={mapVisible}
+                    onClick={() => {
+                      remember(preference + ':map', mapVisible ? 'hide' : 'show');
+                      setMapVisible(!mapVisible);
+                    }}
+                  >
+                    Mini-map · {mapVisible ? 'On' : 'Off'}
+                  </Button>
+                </div>
+              )}
+            </SavedViews>
+          )}
+          {wide && transfer && (
+            <p className={styles.transfer} role="status">
+              {transfer.completed ? 'Handoff complete' : 'Handoff'} · {name(transfer.from)} →{' '}
+              {name(transfer.to)}
+            </p>
+          )}
+          {(wide || browse) && (
+            <FloorDirectory
+              groups={{
+                Agents: () =>
+                  people.map((p) => ({
+                    id: p.id,
+                    title: p.name,
+                    detail: floorTitle(p.id) ?? 'Off floor',
+                    selected: personId === p.id,
+                    select: () => selectFromList(() => inspect(personKey(p.id), p.id)),
+                  })),
+                Work: () =>
+                  work.map((w) => ({
+                    id: w.key,
+                    title: w.title,
+                    detail: [w.agentId && name(w.agentId), w.status].filter(Boolean).join(' · '),
+                    selected: w.key === selectedKey,
+                    select: () => selectFromList(() => inspect(w.key, w.agentId)),
+                  })),
+                Items: () =>
+                  floor.objects.map((o) => ({
+                    id: o.id,
+                    title:
+                      assets.get(o.assetId)?.label.replace(/^Modern Office /i, '') ?? o.assetId,
+                    detail: [
+                      floor.rooms.find((r) => r.id === o.roomId)?.name,
+                      o.position.x + ', ' + o.position.y,
+                    ]
+                      .filter(Boolean)
+                      .join(' · '),
+                    selected: o.id === objectId,
+                    select: () => selectFromList(() => camera.selectObject(o.id)),
+                  })),
+              }}
+            />
+          )}
+          {recent.length > 0 && (
+            <details className={styles.recent}>
+              <summary>Recent runs ({recent.length})</summary>
+              {recent.map((r) => (
                 <Button
-                  key={p.id}
+                  key={r.key}
                   variant="ghost"
-                  aria-pressed={personId === p.id}
-                  onClick={() => inspect(personKey(p.id), p.id)}
+                  aria-pressed={r.key === selectedKey}
+                  onClick={() => inspect(r.key)}
                 >
-                  {p.name}
-                  <span>{floorTitle(p.id) ?? 'Off floor'}</span>
+                  {r.title}
+                  <span>{r.status}</span>
                 </Button>
               ))}
-            </div>
-          </div>
-        )}
+            </details>
+          )}
+        </div>
       </div>
     </>
   );

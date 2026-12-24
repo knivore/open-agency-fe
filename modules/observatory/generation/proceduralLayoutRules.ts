@@ -186,7 +186,7 @@ function isDeskObject(object: ObservatoryObject) {
   );
 }
 
-function isCollisionSafeRect(rect: ObservatoryGridRect, map: ObservatoryMap) {
+export function isCollisionSafeRect(rect: ObservatoryGridRect, map: ObservatoryMap) {
   if (
     rect.x < 0 ||
     rect.y < 0 ||

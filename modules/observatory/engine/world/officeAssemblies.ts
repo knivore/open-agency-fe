@@ -1,3 +1,4 @@
+import { rectInRoom, pointInRoom } from './roomShape';
 import { instantiateCombination, type CombinationId } from './furnitureCombinations';
 import { deskEquipment } from './officeDisplays';
 import { assetActions } from '../assets/furnitureInteractions';
@@ -7,7 +8,7 @@ import {
   isObservatorySeat,
   observatorySeatContact,
 } from '../rendering/agentBehaviorTargets';
-import { findObservatoryCollisionSafePlacement } from '../../generation/proceduralLayoutRules';
+import { isCollisionSafeRect } from '../../generation/proceduralLayoutRules';
 import { cloneObservatoryLayout, type ObservatoryLayoutEditResult } from './layoutEditing';
 import type { ObservatoryLayoutDocument, ObservatoryMap, ObservatoryObject } from './layoutTypes';
 import type { ObservatoryGridPoint } from './grid';
@@ -153,12 +154,14 @@ export function attachOfficeAccessory(
     if (x < 0 || y < 0 || x >= (o.size?.width ?? 1) || y >= (o.size?.height ?? 1)) return false;
     if (o.runtime?.role === 'workstation') return true;
     const base = assets.get(o.assetId);
-    return prop && base && o.blocksMovement !== false &&
-      assetActions(base, o.runtime?.role).some((a) => a.contact === 'surface');
+    return (
+      prop &&
+      base &&
+      o.blocksMovement !== false &&
+      assetActions(base, o.runtime?.role).some((a) => a.contact === 'surface')
+    );
   });
-  return parent
-    ? { ...part, runtime: { ...part.runtime, targetObjectId: parent.id } }
-    : part;
+  return parent ? { ...part, runtime: { ...part.runtime, targetObjectId: parent.id } } : part;
 }
 
 export function completeOfficeDeskFront(
@@ -325,9 +328,9 @@ export function observatoryObjectGroup(
     root = parent;
   }
   const setup = root.runtime?.setupId;
-  const ids = new Set(setup
-    ? map.objects.filter(o => o.runtime?.setupId === setup).map(o => o.id)
-    : [root.id]);
+  const ids = new Set(
+    setup ? map.objects.filter((o) => o.runtime?.setupId === setup).map((o) => o.id) : [root.id]
+  );
   let previousSize = 0;
   while (previousSize !== ids.size) {
     previousSize = ids.size;
@@ -351,21 +354,12 @@ export function assemblyPlacementIssue(
     if (x < 0 || y < 0 || x + size.width > map.size.width || y + size.height > map.size.height)
       return 'The whole setup must fit inside this floor.';
     const room = map.rooms.find((candidate) => candidate.id === object.roomId);
-    if (
-      room &&
-      (x < room.bounds.x ||
-        y < room.bounds.y ||
-        x + size.width > room.bounds.x + room.bounds.width ||
-        y + size.height > room.bounds.y + room.bounds.height)
-    )
+    if (room && !rectInRoom({ x, y, ...size }, room))
       return `The whole setup must fit inside ${room.name}.`;
     if (object.blocksMovement !== false) {
-      const safe = findObservatoryCollisionSafePlacement(
-        { ...map, objects: occupied },
-        size,
-        object.position
-      );
-      if (!safe || safe.x !== x || safe.y !== y)
+      // Batch duplication probes many offsets. Reject an occupied tile directly
+      // instead of searching the entire floor for a replacement for every part.
+      if (!isCollisionSafeRect({ x, y, ...size }, { ...map, objects: occupied }))
         return 'Furniture overlaps a wall, doorway, or another blocking object.';
     }
     occupied.push(object);
@@ -416,7 +410,7 @@ function result(
 
 function copyWithIds(map: ObservatoryMap, objects: ObservatoryObject[]) {
   const used = new Set(map.objects.map((object) => object.id));
-  const setups = new Set(map.objects.map(o=>o.runtime?.setupId));
+  const setups = new Set(map.objects.map((o) => o.runtime?.setupId));
   const ids = new Map<string, string>();
   const idPrefix = `object:setup-${map.id.replace(/:/g, '-')}-`;
   let sequence = 1;
@@ -426,13 +420,22 @@ function copyWithIds(map: ObservatoryMap, objects: ObservatoryObject[]) {
     used.add(id);
     ids.set(object.id, id);
   });
+  // A batch can contain several independently linked setups. Do not merge
+  // them into one setup just because they were duplicated together.
+  const copiedSetupIds = new Map<string, string>();
+  for (const object of objects) {
+    const setup = object.runtime?.setupId;
+    if (setup && !copiedSetupIds.has(setup)) copiedSetupIds.set(setup, ids.get(object.id)!);
+  }
   return objects.map((object) => ({
     ...object,
     id: ids.get(object.id)!,
     runtime: object.runtime
       ? {
           ...object.runtime,
-          ...(object.runtime.setupId ? { setupId: ids.get(objects[0].id) } : {}),
+          ...(object.runtime.setupId
+            ? { setupId: copiedSetupIds.get(object.runtime.setupId) }
+            : {}),
           ...(object.runtime.targetObjectId
             ? {
                 targetObjectId:
@@ -463,18 +466,46 @@ export function placeOfficeAssembly(
   return result(next, `Placed ${placed.length} parts together.`, true, placed[0]?.id);
 }
 
+export function selectedOfficeObjects(map: ObservatoryMap, ids: string[], wholeSetup: boolean) {
+  // Overlapping selections (e.g. a desk and its lamp) count only once.
+  return Array.from(new Set(ids.flatMap((id) => observatoryObjectGroup(map, id, wholeSetup))));
+}
+
+export function rotateOfficeArtwork(
+  layout: ObservatoryLayoutDocument,
+  mapId: string,
+  ids: string[]
+): ObservatoryLayoutEditResult {
+  const next = cloneObservatoryLayout(layout);
+  const map = next.world.maps.find((candidate) => candidate.id === mapId);
+  const targets = map?.objects.filter((object) => ids.includes(object.id));
+  if (!targets?.length) return result(layout, 'Select an item to rotate.', false);
+  for (const object of targets) {
+    const turns = object.render?.quarterTurns ?? 0;
+    object.render = { ...object.render, quarterTurns: ([1, 2, 3, 0] as const)[turns] };
+  }
+  return result(
+    next,
+    'Rotated artwork 90° clockwise. Collision tiles are unchanged.',
+    true,
+    ids[0]
+  );
+}
+
 export function moveOfficeAssembly(
   layout: ObservatoryLayoutDocument,
   mapId: string,
   objectId: string,
   point: ObservatoryGridPoint,
-  wholeSetup = true
+  wholeSetup = true,
+  additionalIds: string[] = []
 ): ObservatoryLayoutEditResult {
   const next = cloneObservatoryLayout(layout);
   const map = next.world.maps.find((candidate) => candidate.id === mapId);
   const selected = map?.objects.find((object) => object.id === objectId);
   if (!map || !selected) return result(layout, 'Object not found on this floor.', false);
-  const group = observatoryObjectGroup(map, objectId, wholeSetup);
+  const selection = [objectId, ...additionalIds];
+  const group = selectedOfficeObjects(map, selection, wholeSetup);
   const moved = group.map((object) => ({
     ...object,
     position: {
@@ -482,32 +513,30 @@ export function moveOfficeAssembly(
       y: object.position.y + point.y - selected.position.y,
     },
   }));
-  if (wholeSetup) {
-    const ids = new Set(group.map((object) => object.id));
-    const root =
-      moved.find(
-        (object) => !object.runtime?.targetObjectId || !ids.has(object.runtime.targetObjectId)
-      ) ?? moved[0];
-    const room =
-      root &&
-      map.rooms.find(
-        (candidate) =>
-          root.position.x >= candidate.bounds.x &&
-          root.position.y >= candidate.bounds.y &&
-          root.position.x < candidate.bounds.x + candidate.bounds.width &&
-          root.position.y < candidate.bounds.y + candidate.bounds.height
+  const replacements = new Map(moved.map((object) => [object.id, object]));
+  if (wholeSetup)
+    for (const selectedId of selection) {
+      const parts = observatoryObjectGroup(map, selectedId);
+      const ids = new Set(parts.map((object) => object.id));
+      const root =
+        parts.find(
+          (object) => !object.runtime?.targetObjectId || !ids.has(object.runtime.targetObjectId)
+        ) ?? parts[0];
+      if (!root) continue;
+      const position = replacements.get(root.id)!.position;
+      const room = map.rooms.find((candidate) =>
+        pointInRoom(position, candidate)
       );
-    moved.forEach((object) => {
-      object.roomId = room?.id;
-    });
-  }
+      parts.forEach((object) => {
+        replacements.get(object.id)!.roomId = room?.id;
+      });
+    }
   const issue = assemblyPlacementIssue(
     map,
     moved,
     group.map((object) => object.id)
   );
   if (issue) return result(layout, issue, false);
-  const replacements = new Map(moved.map((object) => [object.id, object]));
   map.objects = map.objects.map((object) => replacements.get(object.id) ?? object);
   return result(
     next,
@@ -521,11 +550,13 @@ export function duplicateOfficeAssembly(
   layout: ObservatoryLayoutDocument,
   mapId: string,
   objectId: string,
-  wholeSetup = true
+  wholeSetup = true,
+  additionalIds: string[] = []
 ): ObservatoryLayoutEditResult {
   const map = layout.world.maps.find((candidate) => candidate.id === mapId);
   if (!map) return result(layout, 'Floor not found.', false);
-  const group = observatoryObjectGroup(map, objectId, wholeSetup);
+  const group = selectedOfficeObjects(map, [objectId, ...additionalIds], wholeSetup);
+  if (!group.length) return result(layout, 'Select an item to duplicate.', false);
   const offsets: ObservatoryGridPoint[] = [];
   for (let y = -map.size.height; y < map.size.height; y++)
     for (let x = -map.size.width; x < map.size.width; x++) if (x || y) offsets.push({ x, y });
@@ -548,12 +579,15 @@ export function deleteOfficeAssembly(
   layout: ObservatoryLayoutDocument,
   mapId: string,
   objectId: string,
-  wholeSetup = true
+  wholeSetup = true,
+  additionalIds: string[] = []
 ): ObservatoryLayoutEditResult {
   const next = cloneObservatoryLayout(layout);
   const map = next.world.maps.find((candidate) => candidate.id === mapId);
   if (!map) return result(layout, 'Floor not found.', false);
-  const ids = new Set(observatoryObjectGroup(map, objectId, wholeSetup).map((object) => object.id));
+  const ids = new Set(
+    selectedOfficeObjects(map, [objectId, ...additionalIds], wholeSetup).map((object) => object.id)
+  );
   if (!ids.size) return result(layout, 'Object not found.', false);
   map.objects = map.objects.filter((object) => !ids.has(object.id));
   // Agents and surviving props must never retain a deleted interaction target.

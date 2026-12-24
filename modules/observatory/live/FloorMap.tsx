@@ -1,4 +1,7 @@
-import { useSyncExternalStore } from 'react';
+import { roomOutline } from '../engine/world/roomShape';
+import { useState, useSyncExternalStore } from 'react';
+import { Maximize2, Minimize2 } from 'lucide-react';
+import { Button } from '@/components/library/shadcn/button';
 import { NativeSelect } from '@/components/library/shadcn/select';
 import type { ObservatoryMap } from '../engine/world/layoutTypes';
 import type { ObservatoryAgentVisualState } from '../engine/rendering/agentVisualState';
@@ -57,56 +60,128 @@ export function FloorMap({
   states,
 }: Props & { states: ObservatoryAgentVisualState[] }) {
   const dots = useSyncExternalStore(camera.subscribe, camera.markers);
-  const view = useSyncExternalStore(camera.subscribe, camera.viewport);
+  const view = useSyncExternalStore(camera.subscribe, camera.overview);
   const focus = useSyncExternalStore(camera.subscribe, camera.current);
+  const selected = useSyncExternalStore(camera.subscribe, camera.currentObject);
+  const item = selected && floor.objects.find((o) => o.id === selected);
+  const [large, setLarge] = useState(false);
+  const [preview, setPreview] = useState<string>();
   const { width, height } = floor.size;
+  const current =
+    focus.kind === 'room'
+      ? floor.rooms.find((r) => r.id === focus.id)?.name
+      : focus.kind === 'agent'
+        ? floor.agents.find((a) => a.id === focus.id)?.name
+        : item
+          ? floor.rooms.find((r) => r.id === item.roomId)?.name
+          : focus.kind === 'free'
+            ? 'Custom view'
+            : 'Whole floor';
+  const target = (kind: 'room' | 'agent', id: string, name: string) => {
+    const go = () => camera.go({ kind, id });
+    return {
+      role: 'button',
+      tabIndex: 0,
+      'aria-label': (kind === 'room' ? 'View ' : 'Follow ') + name,
+      'aria-pressed': focus.kind === kind && focus.id === id,
+      onPointerEnter: () => setPreview(name),
+      onPointerLeave: () => setPreview(undefined),
+      onFocus: () => setPreview(name),
+      onBlur: () => setPreview(undefined),
+      onClick: go,
+      onKeyDown: (event: React.KeyboardEvent<SVGElement>) => {
+        if (event.key === 'Enter' || event.key === ' ') {
+          event.preventDefault();
+          go();
+        }
+      },
+    };
+  };
   return (
-    <div className={styles.navigator}>
-      <svg viewBox={`0 0 ${width} ${height}`} role="img" aria-label="Floor mini-map">
+    <div className={styles.navigator} data-large={large || undefined}>
+      <div className={styles.mapTitle}>
+        <strong>{preview ?? current ?? 'Floor map'}</strong>
+        <span>{view ? Math.round(view.zoom * 100) + '%' : ''}</span>
+        <Button
+          variant="ghost"
+          size="icon"
+          aria-pressed={large}
+          aria-label="Enlarge mini-map"
+          title={large ? 'Shrink mini-map' : 'Enlarge mini-map'}
+          onClick={() => setLarge(!large)}
+        >
+          {large ? <Minimize2 /> : <Maximize2 />}
+        </Button>
+      </div>
+      <svg
+        viewBox={`-0.25 -0.25 ${width + 0.5} ${height + 0.5}`}
+        role="group"
+        aria-label="Floor mini-map"
+      >
         {floor.rooms.map((room) => (
-          <g
-            key={room.id}
-            data-active={(focus.kind === 'room' && focus.id === room.id) || undefined}
-            onClick={() => camera.go({ kind: 'room', id: room.id })}
-          >
+          <g key={room.id} {...target('room', room.id, room.name)}>
             <title>{room.name}</title>
-            <rect {...room.bounds} />
+            {room.recess ? (
+              <polygon
+                points={roomOutline(room)
+                  .map(([x, y]) => [x + room.bounds.x, y + room.bounds.y].join(','))
+                  .join(' ')}
+              />
+            ) : (
+              <rect {...room.bounds} rx=".32" />
+            )}
           </g>
         ))}
         {view && (
           <rect
             className={styles.bounds}
-            width={view.width}
-            height={view.height}
-            x={view.x - view.width / 2}
-            y={view.y - view.height / 2}
+            width={Math.min(view.width, width)}
+            height={Math.min(view.height, height)}
+            x={Math.max(0, view.x - view.width / 2)}
+            y={Math.max(0, view.y - view.height / 2)}
           />
         )}
-        {floor.agents.map((a, i) => {
+        {item && (
+          <rect
+            className={styles.pin}
+            {...item.position}
+            width={item.size?.width ?? 1}
+            height={item.size?.height ?? 1}
+          />
+        )}
+        {floor.agents.map((a) => {
           const p = dots.get(a.id);
+          const state = states.find((s) => s.agentId === a.id);
           return (
             p && (
               <circle
                 key={a.id}
                 cx={p.x}
                 cy={p.y}
-                r=".76"
-                data-status={states[i]?.status}
-                data-visit={states[i]?.visit?.purpose}
-                onClick={() => camera.go({ kind: 'agent', id: a.id })}
+                r={focus.kind === 'agent' && focus.id === a.id ? 1 : 0.76}
+                data-status={state?.status}
+                data-visit={state?.visit?.purpose}
+                {...target('agent', a.id, a.name)}
               >
                 <title>
-                  {a.name} · {states[i]?.status}
+                  {a.name} · {state?.status ?? 'idle'}
                 </title>
               </circle>
             )
           );
         })}
       </svg>
-      <p>
-        {floor.stairs?.length ? 'Tap the stairs to change levels. ' : ''}
-        Drag to pan, scroll or pinch to zoom. Press Home for the whole floor.
-      </p>
+      <div className={styles.legend}>
+        <span>Idle</span>
+        <span>Working</span>
+        <span>Blocked</span>
+      </div>
+      {large && (
+        <p>
+          Select a room or agent on the map. Drag the main view to pan, pinch or scroll to zoom, or
+          press Home to fit the floor.
+        </p>
+      )}
     </div>
   );
 }

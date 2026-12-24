@@ -1,0 +1,63 @@
+.tasks {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+  font-size: 13px;
+  font-weight: 550;
+}
+.tasks select {
+  min-width: 0;
+  max-width: 100%;
+  font-weight: 400;
+}
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.actions:empty {
+  display: none;
+}
+.actions button,
+.actions a {
+  min-height: 36px;
+  padding-inline: 9px;
+  font-size: 13px;
+}
+.summary summary,
+.movement summary {
+  cursor: pointer;
+  font-weight: 550;
+}
+.summary summary,
+.movement[open] summary {
+  margin-bottom: 6px;
+}
+.movement {
+  padding-top: 10px;
+  border-top: 1px solid var(--line);
+  font-size: 13px;
+}
+.movement ol {
+  max-height: 180px;
+  overflow: auto;
+  margin-top: 8px;
+}
+.movement li {
+  display: grid;
+  grid-template-columns: 16px minmax(0, 1fr) auto;
+  gap: 6px;
+  align-items: start;
+  padding-block: 6px;
+}
+.movement svg {
+  color: var(--accent);
+  margin-top: 2px;
+}
+.movement small,
+.movement time {
+  display: block;
+  color: var(--muted);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}

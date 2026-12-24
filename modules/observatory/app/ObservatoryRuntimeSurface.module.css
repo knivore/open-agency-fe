@@ -53,114 +53,12 @@
   z-index: 1;
 }
 
-.hero {
-  border: 1px solid rgba(15, 23, 42, 0.12);
-  border-radius: 16px;
-  background:
-    radial-gradient(
-      circle at 10% 10%,
-      rgba(56, 189, 248, 0.18),
-      transparent 28%
-    ),
-    radial-gradient(
-      circle at 90% 12%,
-      rgba(34, 197, 94, 0.16),
-      transparent 26%
-    ),
-    linear-gradient(135deg, #f8fafc 0%, #eef6f8 48%, #f6f3e8 100%);
-  padding: 18px;
-}
-
-:global(.dark) .hero {
-  border-color: rgba(148, 163, 184, 0.14);
-  background:
-    radial-gradient(
-      circle at 10% 10%,
-      rgba(56, 189, 248, 0.14),
-      transparent 28%
-    ),
-    radial-gradient(
-      circle at 90% 12%,
-      rgba(34, 197, 94, 0.12),
-      transparent 26%
-    ),
-    linear-gradient(
-      135deg,
-      rgba(8, 15, 30, 0.96) 0%,
-      rgba(12, 25, 44, 0.94) 48%,
-      rgba(15, 23, 42, 0.96) 100%
-    );
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.04),
-    0 18px 36px rgba(2, 8, 23, 0.28);
-}
-
-.heroCompact {
-  padding: 14px;
-}
-
-.eyebrow {
-  margin: 0 0 6px;
-  color: #0369a1;
-  font-family: monospace;
-  font-size: 12px;
-  font-weight: 700;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-}
-
-:global(.dark) .eyebrow {
-  color: #67e8f9;
-}
-
-.title {
-  margin: 0;
-  color: #111827;
-  font-size: 24px;
-  font-weight: 760;
-  letter-spacing: -0.03em;
-}
-
-:global(.dark) .title {
-  color: #f8fafc;
-}
-
-.description {
-  margin: 8px 0 0;
-  max-width: 780px;
-  color: #526277;
-  font-size: 14px;
-  line-height: 1.5;
-}
-
-:global(.dark) .description {
-  color: #94a3b8;
-}
-
 .actions {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
   gap: 8px;
   margin-top: 14px;
-}
-
-.modeBadge {
-  display: inline-flex;
-  margin: 12px 0 0;
-  border: 1px solid rgba(15, 23, 42, 0.12);
-  border-radius: 999px;
-  background: rgba(255, 255, 255, 0.86);
-  color: #223046;
-  font-size: 12px;
-  font-weight: 700;
-  padding: 6px 10px;
-}
-
-:global(.dark) .modeBadge {
-  border-color: rgba(148, 163, 184, 0.16);
-  background: rgba(15, 23, 42, 0.86);
-  color: #dbeafe;
 }
 
 .button {
@@ -365,165 +263,6 @@
   border-color: rgba(148, 163, 184, 0.12);
   background: rgba(15, 23, 42, 0.86);
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.03);
-}
-
-.canvasTunerTitle {
-  margin: 0;
-  color: #111827;
-  font-size: 11px;
-  font-weight: 820;
-}
-
-:global(.dark) .canvasTunerTitle {
-  color: #f8fafc;
-}
-
-.canvasTunerDescription {
-  margin: 1px 0 0;
-  color: #607086;
-  font-size: 10px;
-  line-height: 1.25;
-}
-
-:global(.dark) .canvasTunerDescription {
-  color: #94a3b8;
-}
-
-.canvasTunerActions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-  justify-content: flex-end;
-}
-
-.checkboxGroup {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-  justify-content: flex-end;
-}
-
-.checkboxOption {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  border: 1px solid rgba(15, 23, 42, 0.12);
-  border-radius: 999px;
-  background: rgba(255, 255, 255, 0.94);
-  color: #111827;
-  cursor: pointer;
-  font-size: 11px;
-  font-weight: 720;
-  padding: 6px 9px;
-}
-
-:global(.dark) .checkboxOption {
-  border-color: rgba(148, 163, 184, 0.14);
-  background: rgba(15, 23, 42, 0.88);
-  color: #e2e8f0;
-}
-
-.checkboxOption input {
-  width: 13px;
-  height: 13px;
-  accent-color: #0f172a;
-}
-
-:global(.dark) .checkboxOption input {
-  accent-color: #38bdf8;
-}
-
-.demoControls {
-  display: flex;
-  flex-wrap: wrap;
-  align-self: start;
-  flex: 0 0 auto;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 8px 10px;
-  border: 1px solid rgba(14, 165, 233, 0.22);
-  border-radius: 14px;
-  background:
-    radial-gradient(
-      circle at 10% 50%,
-      rgba(45, 212, 191, 0.16),
-      transparent 30%
-    ),
-    rgba(255, 255, 255, 0.94);
-  padding: 8px 10px;
-  box-shadow: 0 8px 18px rgba(15, 23, 42, 0.05);
-}
-
-:global(.dark) .demoControls {
-  border-color: rgba(56, 189, 248, 0.16);
-  background:
-    radial-gradient(
-      circle at 10% 50%,
-      rgba(45, 212, 191, 0.1),
-      transparent 30%
-    ),
-    rgba(15, 23, 42, 0.88);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.03);
-}
-
-.demoControlsTitle {
-  margin: 0;
-  color: #111827;
-  font-size: 11px;
-  font-weight: 850;
-}
-
-:global(.dark) .demoControlsTitle {
-  color: #f8fafc;
-}
-
-.demoControlsDescription {
-  margin: 1px 0 0;
-  color: #607086;
-  font-size: 10px;
-  line-height: 1.25;
-}
-
-:global(.dark) .demoControlsDescription {
-  color: #94a3b8;
-}
-
-.demoControlsFields {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-  justify-content: flex-end;
-}
-
-.demoSelectLabel {
-  display: grid;
-  gap: 2px;
-  color: #66768d;
-  font-size: 8px;
-  font-weight: 850;
-  text-transform: uppercase;
-}
-
-:global(.dark) .demoSelectLabel {
-  color: #94a3b8;
-}
-
-.demoSelect {
-  min-width: 150px;
-  border: 1px solid rgba(15, 23, 42, 0.14);
-  border-radius: 999px;
-  background: #ffffff;
-  color: #111827;
-  font-size: 10px;
-  font-weight: 720;
-  outline: none;
-  padding: 6px 10px;
-}
-
-:global(.dark) .demoSelect {
-  border-color: rgba(148, 163, 184, 0.16);
-  background: rgba(15, 23, 42, 0.88);
-  color: #f8fafc;
 }
 
 .demoMetricRow {
@@ -1296,11 +1035,6 @@
 }
 
 @media (max-width: 920px) {
-  .demoControls {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
-  .demoControlsFields,
   .demoMetricRow {
     justify-content: flex-start;
   }
@@ -1341,31 +1075,19 @@
   opacity: 0.35;
 }
 
-:global([data-agency-theme='dark']) .eyebrow {
-  color: #67e8f9;
-}
-
-:global([data-agency-theme='dark']) .title,
-:global([data-agency-theme='dark']) .canvasTunerTitle,
-:global([data-agency-theme='dark']) .demoControlsTitle,
 :global([data-agency-theme='dark']) .emptyTitle {
   color: #e2e8f0;
 }
 
-:global([data-agency-theme='dark']) .description,
-:global([data-agency-theme='dark']) .canvasTunerDescription,
 :global([data-agency-theme='dark']) .debugDescription,
 :global([data-agency-theme='dark']) .emptyDescription,
 :global([data-agency-theme='dark']) .runtimePreviewEmpty {
   color: #94a3b8;
 }
 
-:global([data-agency-theme='dark']) .modeBadge,
 :global([data-agency-theme='dark']) .viewerFilterChip,
 :global([data-agency-theme='dark']) .viewerLegend,
-:global([data-agency-theme='dark']) .canvasTuner,
-:global([data-agency-theme='dark']) .demoControls,
-:global([data-agency-theme='dark']) .checkboxOption {
+:global([data-agency-theme='dark']) .canvasTuner {
   border-color: rgba(148, 163, 184, 0.14);
   background: rgba(15, 23, 42, 0.72);
   color: #cbd5e1;

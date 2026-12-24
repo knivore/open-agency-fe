@@ -4,6 +4,9 @@ import { useEffect, useState, type ReactNode } from 'react';
 import Link from 'next/link';
 import { useSession } from 'next-auth/react';
 import {
+  Activity as PulseIcon,
+  Workflow,
+  ClipboardCheck,
   ArrowDown,
   ArrowUp,
   ArrowUpRight,
@@ -207,12 +210,15 @@ function Dashboard({ storageKey }: { storageKey: string }) {
         </p>
         <div className={styles.counts}>
           <Link href="/runs">
+            <PulseIcon aria-hidden />
             <b>{current?.length ?? '–'}</b> running
           </Link>
           <Link href="/workflows">
+            <Workflow aria-hidden />
             <b>{definitions?.length ?? '–'}</b> workflow{definitions?.length === 1 ? '' : 's'}
           </Link>
           <Link href={reviewLink}>
+            <ClipboardCheck aria-hidden />
             <b>{approvalCount ?? '–'}</b> approval{approvalCount === 1 ? '' : 's'}
           </Link>
         </div>
@@ -359,7 +365,15 @@ function Dashboard({ storageKey }: { storageKey: string }) {
       <PageHeader
         title="My workspace"
         className={styles.title}
-        actions={<Customize layout={layout} save={save} />}
+        actions={
+          <div className={styles.dashboardActions}>
+            <Link href="/observatory">
+              <ArrowUpRight aria-hidden size={17} />
+              Observatory
+            </Link>
+            <Customize layout={layout} save={save} />
+          </div>
+        }
       />
       {!!problems.length && (
         <AppInlineState

@@ -1,4 +1,5 @@
 'use client';
+import { roomOutline } from '../engine/world/roomShape';
 import { useMemo, useState } from 'react';
 import { useSession } from 'next-auth/react';
 import {
@@ -36,11 +37,21 @@ import type {
 } from '../engine/world/layoutTypes';
 import type { ObservatoryLayoutEditResult } from '../engine/world/layoutEditing';
 import type { ObservatoryPlacementRequest } from '../engine/world/placementPreview';
-import { furnishRoom, roomGroups } from '../generation/furnishRoom';
+import { furnishRoom, type FurnishingDensity } from '../generation/furnishRoom';
 import { passage } from '../engine/world/stairs';
 import catalog from '../assets/furnitures/furniture-interactions.json';
+import { FloorRedesign } from './FloorRedesign';
+import { BuildingRedesign } from './BuildingRedesign';
 import { SetupPreview } from './SetupPreview';
 import styles from './SetupLibrary.module.css';
+
+function summarize(labels: string[]) {
+  const totals = new Map<string, number>();
+  for (const label of labels) totals.set(label, (totals.get(label) ?? 0) + 1);
+  return [...totals]
+    .map(([label, count]) => (count > 1 ? label + ' × ' + count : label))
+    .join(' · ');
+}
 
 type Props = {
   layout: ObservatoryLayoutDocument;
@@ -52,7 +63,7 @@ type Props = {
   onPlace?: (request: ObservatoryPlacementRequest) => void;
   onEdit: (result: ObservatoryLayoutEditResult) => void;
 };
-type Mode = 'browse' | 'save' | 'plan';
+type Mode = 'browse' | 'save' | 'plan' | 'floor' | 'building' | 'generate';
 const office = furnitureGroups.flatMap((g) => g.options);
 const actions = new Map(Object.entries(catalog.actions));
 const contactNames: Record<string, string> = {
@@ -185,7 +196,12 @@ function LibraryContent({
   const [target, setTarget] = useState(
     room && !passage(room) ? room.id : map.rooms.find((r) => !passage(r))?.id
   );
-  const [proposal, setProposal] = useState<ReturnType<typeof furnishRoom>>();
+  const [preview, setProposal] = useState<ReturnType<typeof furnishRoom>>();
+  // A plan belongs to the exact draft that was inspected.
+  const proposal =
+    preview?.source === layout && preview.mapId === map.id && preview.roomId === target
+      ? preview
+      : undefined;
   const [library, setLibrary] = useState(() => {
     try {
       return {
@@ -275,21 +291,33 @@ function LibraryContent({
   }
   const [style, setStyle] = useState('');
   const [variant, setVariant] = useState(0);
+  const [redesign, setRedesign] = useState(false);
+  const [density, setDensity] = useState<FurnishingDensity>('balanced');
+  const view = {
+    assets,
+    tile,
+    outline: targetRoom ? roomOutline(targetRoom) : undefined,
+    room: targetRoom?.bounds,
+    large: true,
+  };
+  const movedIds = new Set(proposal?.moved.flatMap((m) => m.ids));
+  const unchanged = map.objects.filter((o) => o.roomId === targetRoom?.id && !movedIds.has(o.id));
+  function resetPlan() {
+    setProposal(undefined);
+    setVariant(0);
+    setStatus('');
+  }
   function plan() {
     if (!targetRoom) return;
-    const preferences = style ? [style] : roomGroups(targetRoom);
-    // Interleave collections so a workplace can get storage and a meeting
-    // table as well as desks. Repeated previews cycle through the collection.
-    const buckets = preferences.map((g) => setups.filter((s) => s.group === g));
-    const choices = Array.from({ length: Math.max(...buckets.map((b) => b.length)) }, (_, n) =>
-      buckets.flatMap((b) => (n < b.length ? [b[(n + variant) % b.length]] : []))
-    ).flat();
+    const result = furnishRoom(layout, map.id, targetRoom, setups, assets, 3, {
+      style,
+      variant,
+      redesign,
+      density,
+    });
     setVariant(variant + 1);
-    const result = furnishRoom(layout, map.id, targetRoom, choices, assets);
     setProposal(result);
-    setStatus(
-      result.placed.length ? '' : 'No safe space for these setups. Try a different room or style.'
-    );
+    setStatus(result.message);
   }
   return (
     <div className={styles.shell}>
@@ -312,14 +340,22 @@ function LibraryContent({
               ? 'Save a setup'
               : mode === 'plan'
                 ? 'Furnish a room'
-                : 'Setup library'}
+                : mode === 'floor'
+                  ? 'Redesign floor'
+                  : mode === 'building'
+                    ? 'Redesign building'
+                    : mode === 'generate'
+                      ? 'Generate building'
+                      : 'Setup library'}
           </DialogTitle>
           <DialogDescription className={styles.sub}>
             {mode === 'browse'
               ? map.name
-              : mode === 'save'
-                ? 'Keep these parts together for reuse on other floors.'
-                : 'Preview additions before changing your draft.'}
+              : mode === 'generate'
+                ? 'Start from scratch. Your current draft stays intact until you choose to replace it.'
+                : mode === 'save'
+                  ? 'Keep these parts together for reuse on other floors.'
+                  : 'Preview changes before applying them to your draft.'}
           </DialogDescription>
         </div>
         <DialogClose aria-label="Close library" className={styles.close}>
@@ -364,9 +400,39 @@ function LibraryContent({
             Save to library
           </button>
         </section>
+      ) : mode === 'building' || mode === 'generate' ? (
+        <BuildingRedesign
+          generate={mode === 'generate'}
+          {...{ layout, map, assets, setups, onEdit, disabled, close }}
+        />
+      ) : mode === 'floor' ? (
+        <FloorRedesign {...{ layout, map, assets, setups, onEdit, disabled, close }} />
       ) : mode === 'plan' ? (
-        <section className={styles.form}>
-          <div className={styles.row}>
+        <section className={redesign ? styles.form + ' ' + styles.redesign : styles.form}>
+          <div className={styles.selectors}>
+            <label>
+              Plan
+              <NativeSelect
+                aria-label="Plan"
+                value={redesign ? 'redesign' : 'add'}
+                onChange={(e) => {
+                  if (
+                    e.target.value === 'floor' ||
+                    e.target.value === 'building' ||
+                    e.target.value === 'generate'
+                  )
+                    setMode(e.target.value);
+                  setRedesign(e.target.value === 'redesign');
+                  resetPlan();
+                }}
+              >
+                <option value="add">Add furniture</option>
+                <option value="redesign">Redesign room</option>
+                <option value="floor">Redesign floor</option>
+                <option value="building">Redesign building</option>
+                <option value="generate">Generate building</option>
+              </NativeSelect>
+            </label>
             <label>
               Room
               <NativeSelect
@@ -374,9 +440,7 @@ function LibraryContent({
                 value={target ?? ''}
                 onChange={(e) => {
                   setTarget(e.target.value);
-                  setVariant(0);
-                  setProposal(undefined);
-                  setStatus('');
+                  resetPlan();
                 }}
               >
                 {map.rooms
@@ -395,9 +459,7 @@ function LibraryContent({
                 value={style}
                 onChange={(e) => {
                   setStyle(e.target.value);
-                  setVariant(0);
-                  setProposal(undefined);
-                  setStatus('');
+                  resetPlan();
                 }}
               >
                 <option value="">Match room purpose</option>
@@ -406,29 +468,119 @@ function LibraryContent({
                 ))}
               </NativeSelect>
             </label>
+            {redesign && (
+              <label>
+                Density
+                <NativeSelect
+                  aria-label="Density"
+                  value={density}
+                  onChange={(e) => {
+                    setDensity(e.target.value as FurnishingDensity);
+                    resetPlan();
+                  }}
+                >
+                  <option value="open">Open</option>
+                  <option value="balanced">Balanced</option>
+                  <option value="detailed">Detailed</option>
+                </NativeSelect>
+              </label>
+            )}
           </div>
-          <p>
-            Keep existing furniture and add up to three setups with clear walkways. Faded items are
-            already in the room.
-          </p>
-          {targetRoom && proposed && proposal && proposal.placed.length > 0 && (
+          {targetRoom && (
             <>
-              <SetupPreview
-                parts={proposed.objects.filter((o) => o.roomId === targetRoom.id)}
-                assets={assets}
-                tile={tile}
-                room={targetRoom.bounds}
-                existing={map.objects}
-                large
-              />
-              <b>{proposal.placed.map((s) => s.label).join(' · ')}</b>
+              {redesign && (
+                <p>
+                  Move furniture in groups and keep assigned desks and fixed appliances in place.
+                  Add up to{' '}
+                  {density === 'open'
+                    ? 'one setup and one decoration'
+                    : density === 'detailed'
+                      ? 'three setups and three decorations'
+                      : 'two setups and two decorations'}{' '}
+                  where space allows.
+                </p>
+              )}
+              <div className={redesign && proposal?.changed ? styles.compare : undefined}>
+                {redesign && proposal?.changed && (
+                  <figure>
+                    <figcaption>Current room</figcaption>
+                    <SetupPreview
+                      {...view}
+                      parts={map.objects.filter((o) => o.roomId === targetRoom.id)}
+                      entrances={proposal.entrances}
+                    />
+                  </figure>
+                )}
+                <figure>
+                  {redesign && proposal?.changed && <figcaption>Proposed layout</figcaption>}
+                  <SetupPreview
+                    {...view}
+                    parts={(proposed ?? map).objects.filter((o) => o.roomId === targetRoom.id)}
+                    existing={proposal?.changed ? unchanged : undefined}
+                    entrances={proposal?.entrances}
+                    routes={proposal?.routes}
+                  />
+                </figure>
+              </div>
+              {proposal?.changed ? (
+                <div className={styles.plan} aria-live="polite">
+                  <p className={styles.legend}>
+                    {proposal.entrances.length > 0 && <span>Entrance</span>}
+                    {proposal.routes.length > 0 && (
+                      <span className={styles.path}>Walking path</span>
+                    )}
+                    {unchanged.length > 0 && (
+                      <span className={styles.existing}>
+                        {redesign ? 'Unchanged' : 'Existing furniture'}
+                      </span>
+                    )}
+                  </p>
+                  {redesign ? (
+                    <dl className={styles.changes}>
+                      {proposal.moved.length > 0 && (
+                        <div>
+                          <dt>Moved</dt>
+                          <dd>{summarize(proposal.moved.map((m) => m.label))}</dd>
+                        </div>
+                      )}
+                      {proposal.placed.length > 0 && (
+                        <div>
+                          <dt>Added</dt>
+                          <dd>{summarize(proposal.placed.map((s) => s.label))}</dd>
+                        </div>
+                      )}
+                      {proposal.accents.length > 0 && (
+                        <div>
+                          <dt>Decor</dt>
+                          <dd>{summarize(proposal.accents)}</dd>
+                        </div>
+                      )}
+                    </dl>
+                  ) : (
+                    <ul>
+                      {proposal.placed.map((s, i) => (
+                        <li key={i}>
+                          <strong>{s.label}</strong> <small>{s.purpose}</small>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </div>
+              ) : (
+                !redesign && (
+                  <p>
+                    Keep existing furniture and add up to three setups that agents can reach.
+                    Preview again for another arrangement.
+                  </p>
+                )
+              )}
             </>
           )}
           <div className={styles.row}>
             <button type="button" disabled={!targetRoom} onClick={plan}>
               Preview arrangement
             </button>
-            {proposal && proposal.placed.length > 0 && (
+            {proposal?.changed && (
               <button
                 type="button"
                 className={styles.primary}
@@ -438,7 +590,11 @@ function LibraryContent({
                     changed: true,
                     layout: proposal.layout,
                     issues: [],
-                    message: 'Added ' + proposal.placed.length + ' setups.',
+                    message: redesign
+                      ? 'Redesigned ' + targetRoom?.name + '.'
+                      : 'Added ' +
+                        proposal.placed.length +
+                        (proposal.placed.length === 1 ? ' setup.' : ' setups.'),
                     selectedRoomId: target,
                   });
                   close();
@@ -480,12 +636,38 @@ function LibraryContent({
               onClick={() => {
                 setStyle(group);
                 setMode('plan');
-                setStatus('');
-                setProposal(undefined);
+                resetPlan();
               }}
             >
               <LayoutGrid size={15} />
               Furnish room
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                resetPlan();
+                setMode('floor');
+              }}
+            >
+              Redesign floor
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                resetPlan();
+                setMode('building');
+              }}
+            >
+              Redesign building
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                resetPlan();
+                setMode('generate');
+              }}
+            >
+              Generate building
             </button>
           </div>
           <div className={styles.body}>

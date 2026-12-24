@@ -11,6 +11,8 @@ import {
   observatoryObjectGroup,
   officePresetOptions,
   placeOfficeAssembly,
+  rotateOfficeArtwork,
+  selectedOfficeObjects,
 } from './officeAssemblies';
 import { getObservatoryFullModuleAssetRegistry } from '../assets/moduleFullAssetRegistry';
 import { observatoryObjectVisibleBounds } from './objectGeometry';
@@ -32,6 +34,57 @@ function fixture() {
   return layout;
 }
 describe('office assemblies', () => {
+  it('edits several setups atomically without merging independent duplicates', () => {
+    const layout = fixture();
+    const map = layout.world.maps[0];
+    map.objects = [2, 8].flatMap((x, i) =>
+      ['base', 'top'].map((part, j) => ({
+        id: part + i,
+        assetId: 'plant',
+        position: { x, y: 5 },
+        blocksMovement: !j,
+        runtime: { setupId: 'setup' + i, targetObjectId: j ? 'base' + i : undefined },
+      }))
+    );
+    const ids = ['top0', 'base1'];
+    expect(selectedOfficeObjects(map, ['base0', ...ids], true)).toHaveLength(4);
+    const move = (x: number) => moveOfficeAssembly(layout, map.id, 'base0', { x, y: 5 }, true, ids);
+    expect(move(23).layout).toBe(layout);
+    expect(move(3).layout.world.maps[0].objects.map((o) => o.position.x)).toEqual([3, 3, 9, 9]);
+    const duplicate = duplicateOfficeAssembly(layout, map.id, 'base0', true, ids);
+    expect(duplicate.changed, duplicate.message).toBe(true);
+    const next = duplicate.layout.world.maps[0];
+    expect(next.objects).toHaveLength(8);
+    expect(observatoryObjectGroup(next, next.objects[4].id)).toHaveLength(2);
+    expect(next.objects[7].runtime?.targetObjectId).toBe(next.objects[6].id);
+    expect(
+      deleteOfficeAssembly(layout, map.id, 'base0', true, ids).layout.world.maps[0].objects
+    ).toEqual([]);
+  });
+
+  it('turns cropped art around its visible centre without moving the collision grid', () => {
+    let layout = fixture();
+    const map = layout.world.maps[0];
+    map.objects = [
+      {
+        id: 'a',
+        assetId: 'plant',
+        position: { x: 3, y: 4 },
+        render: { sourceCrop: { x: 2, y: 6, width: 20, height: 32 } },
+      },
+    ];
+    const before = observatoryObjectVisibleBounds(map.objects[0], undefined);
+    for (let i = 1; i <= 4; i++) {
+      layout = rotateOfficeArtwork(layout, map.id, ['a']).layout;
+      const rotated = layout.world.maps[0].objects[0];
+      expect(rotated.position).toEqual(map.objects[0].position);
+      expect(rotated.render?.quarterTurns).toBe(i % 4);
+      const bounds = observatoryObjectVisibleBounds(rotated, undefined);
+      expect(bounds.width).toBe(i % 2 ? 32 : 20);
+      expect(bounds.x + bounds.width / 2).toBe(before.x + before.width / 2);
+    }
+    expect(map.objects[0].render?.quarterTurns).toBeUndefined();
+  });
   it('places the four meeting preset seats on distinct accessible tiles outside the tabletop', () => {
     const map = fixture().world.maps[0];
     const assets = new Map(getObservatoryFullModuleAssetRegistry().assets.map((a) => [a.id, a]));

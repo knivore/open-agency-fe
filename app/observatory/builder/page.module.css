@@ -6,15 +6,8 @@
   padding: 16px;
 }
 
-.themeToggle {
-  position: fixed;
-  right: 24px;
-  top: 24px;
-  z-index: 40;
-}
-
-:global(.dark) .page {
-  background-color: var(--agency-shell-bg);
+.page > :first-child {
+  margin-bottom: 16px;
 }
 
 @media (min-width: 1024px) {

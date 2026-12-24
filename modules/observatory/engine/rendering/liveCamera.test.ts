@@ -48,6 +48,120 @@ describe('live view choices', () => {
     camera.go({ kind: 'floor' });
     expect(inspect).toHaveBeenCalledTimes(1);
   });
+
+  it.each([true, false])(
+    'picks a visible item before the room and clears it on navigation (compact %s)',
+    (compact) => {
+      const camera = make(compact);
+      const inspectObject = vi.fn();
+      const inspect = vi.fn();
+      camera.connect({ inspectObject, inspect, changeFloor: vi.fn() });
+      const element = document.createElement('div');
+      const canvas = element.appendChild(document.createElement('canvas'));
+      element.setPointerCapture = vi.fn();
+      element.getBoundingClientRect = canvas.getBoundingClientRect = () =>
+        new DOMRect(0, 0, 600, 400);
+      const events = { on: vi.fn(), off: vi.fn() };
+      const scene = {
+        game: { canvas },
+        events,
+        scale: events,
+        cameras: {
+          main: {
+            width: 600,
+            height: 400,
+            setZoom: vi.fn(),
+            setScroll: vi.fn(),
+            removeBounds: vi.fn(),
+          },
+        },
+        anims: { pauseAll: vi.fn() },
+      };
+      const floor = {
+        id: 'main',
+        agents: [{ id: 'robin' }],
+        size: { width: 30, height: 20 },
+        rooms: [{ id: 'lab', bounds: { x: 4, y: 4, width: 12, height: 12 } }],
+      };
+      let selected: string | null = null;
+      let following: string | null = null;
+      const renderer = {
+        // The sprite overlaps the wall while its feet stay in the corridor.
+        agentFocus: () => ({ x: 240, y: 230 }),
+        agentGroundPosition: vi.fn(() => ({ x: 240, y: 264 })),
+        pickAt: vi.fn().mockReturnValue({ kind: 'object', id: 'monitor' }),
+        hoverAt: vi.fn().mockReturnValue(true),
+        getSelectedAgentId: () => following,
+        selectAgent: (id: string | null) => {
+          following = id;
+        },
+        getSelectedObjectId: () => selected,
+        selectObject: (id: string | null) => {
+          selected = id;
+          following = null;
+        },
+        getSelectedObjectBounds: () => ({ x: 480, y: 480, width: 48, height: 48 }),
+      };
+      const motion = { matches: true };
+      vi.stubGlobal('matchMedia', () => ({
+        get matches() {
+          return motion.matches;
+        },
+        addEventListener: vi.fn(),
+        removeEventListener: vi.fn(),
+      }));
+      camera.go({ kind: 'floor' });
+      const detach = camera.attach(scene as never, floor as never, 48, renderer as never);
+      try {
+        for (const type of ['pointermove', 'pointerdown', 'pointerup']) {
+          element.dispatchEvent(new MouseEvent(type, { clientX: 210, clientY: 210 }));
+        }
+        expect(renderer.hoverAt).toHaveBeenCalledWith({ x: 504, y: 504 });
+        expect(renderer.pickAt).toHaveBeenCalledWith({ x: 504, y: 504 });
+        expect(inspectObject).toHaveBeenCalledWith('monitor');
+        expect(camera.currentObject()).toBe('monitor');
+        expect(selected).toBe('monitor');
+        expect(camera.viewport()?.zoom).toBe(3);
+        camera.zoomBy(2);
+        expect(camera.viewport()?.zoom).toBe(5);
+        expect(camera.currentObject()).toBeNull();
+        expect(selected).toBeNull();
+        camera.go({ kind: 'agent', id: 'robin' });
+        expect(following).toBe('robin');
+        camera.selectObject('lamp');
+        expect(following).toBeNull();
+        expect(selected).toBe('lamp');
+        camera.selectObject(null);
+        expect(following).toBeNull();
+        expect(camera.current().kind).toBe('free');
+        expect(make(compact).current()).toEqual(camera.current());
+        camera.selectObject('lamp');
+        camera.go({ kind: 'room', id: 'lab' });
+        expect(selected).toBeNull();
+        expect(camera.currentObject()).toBeNull();
+        camera.go({ kind: 'floor' });
+        motion.matches = false;
+        const frame = events.on.mock.calls.find(([name]) => name === 'postupdate')![1];
+        camera.selectObject('lamp');
+        frame(160, 160);
+        expect(camera.viewport()?.zoom).toBeCloseTo(Math.sqrt(3));
+        expect(camera.markers().get('robin')).toEqual({ x: 5, y: 5.5 });
+        renderer.agentGroundPosition.mockReturnValue({ x: 264, y: 264 });
+        // Selecting again mid-flight must start at the displayed frame, not the prior target.
+        camera.go({ kind: 'floor' });
+        frame(240, 80);
+        expect(camera.viewport()!.zoom).toBeLessThan(Math.sqrt(3));
+        expect(camera.viewport()!.zoom).toBeGreaterThan(1);
+        frame(480, 240);
+        expect(camera.overview()?.zoom).toBe(1);
+        frame(780, 300);
+        expect(camera.markers().get('robin')).toEqual({ x: 5.5, y: 5.5 });
+      } finally {
+        detach();
+        vi.unstubAllGlobals();
+      }
+    }
+  );
 });
 
 describe('camera input', () => {

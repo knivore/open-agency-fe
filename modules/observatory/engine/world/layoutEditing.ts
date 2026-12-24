@@ -3,7 +3,8 @@ import type {
   ObservatoryGridRect,
   ObservatoryGridSize,
 } from '@/modules/observatory/engine/world/grid';
-import { pointInGridRect } from '@/modules/observatory/engine/world/grid';
+import { getRoomPerimeterSides, getRoomWallCellKind } from './roomWalls';
+import { pointInRoom, rectInRoom as rectIsInsideRoom } from './roomShape';
 import { validateObservatoryLayout } from '@/modules/observatory/engine/world/layoutValidation';
 import { generateObservatoryCorridorRoom } from '@/modules/observatory/generation/corridorGeneration';
 import {
@@ -498,6 +499,21 @@ export function moveObservatoryRoom(
     return fail(nextLayout, 'Room contents would move outside the map bounds.', 'room.bounds');
   }
 
+  // Openings and tile overrides are absolute. Moving just the box leaves
+  // invisible doors behind at the former position.
+  const translate = (p: ObservatoryGridPoint) => {
+    p.x += deltaX;
+    p.y += deltaY;
+  };
+  room.wallDoors?.forEach(translate);
+  room.wallOpenings?.forEach(translate);
+  room.wallEdgeOpenings?.forEach(({ point }) => translate(point));
+  room.wallTileOpenings?.forEach(({ point }) => translate(point));
+  room.wallAssetOverrides?.forEach(({ point }) => translate(point));
+  room.floorAssetOverrides?.forEach(({ point }) => translate(point));
+  for (const agent of map.agents)
+    if (agent.roomId === room.id && pointInRoom(agent.position, room))
+      translate(agent.position);
   room.bounds = nextBounds;
   movedObjects.forEach((movedObject) => {
     const target = map.objects.find((object) => object.id === movedObject.id);
@@ -554,7 +570,7 @@ export function setObservatoryRoomFloorCellAsset(
     return fail(nextLayout, `Room not found: ${roomId}`, 'room.id');
   }
 
-  if (!pointInGridRect(point, room.bounds)) {
+  if (!pointInRoom(point,room)) {
     return fail(
       nextLayout,
       'Floor edits must target a cell inside the selected room.',
@@ -636,6 +652,22 @@ export function toggleObservatoryRoomWallCell(
   point: ObservatoryWallEditPoint
 ): ObservatoryLayoutEditResult {
   return toggleObservatoryRoomWallCellKind(layout, mapId, roomId, point, 'opening');
+}
+
+// A guided edit may affect two rooms. Validate the complete change before
+// exposing it to history, and never replace a newer floor with a stale preview.
+export function applyDoorwayPlan(
+  layout: ObservatoryLayoutDocument,
+  plan: { map: ObservatoryMap; proposed: ObservatoryMap | null; roomId: string }
+): ObservatoryLayoutEditResult {
+  const { map, proposed, roomId } = plan;
+  if (!proposed || !layout.world.maps.includes(map) || map.id !== proposed.id) {
+    return fail(layout, 'Select the doorway again to refresh the preview.', 'world.maps');
+  }
+  const maps = layout.world.maps.map((current) => current === map ? proposed : current);
+  return finalize({ ...layout, world: { ...layout.world, maps } }, 'Connected rooms.', {
+    selectedRoomId: roomId,
+  });
 }
 
 export function toggleObservatoryRoomWallCellKind(
@@ -1020,13 +1052,6 @@ function rectFitsMap(rect: ObservatoryGridRect, map: ObservatoryMap): boolean {
   );
 }
 
-function rectIsInsideRoom(rect: ObservatoryGridRect, room: ObservatoryRoom): boolean {
-  return (
-    pointInGridRect({ x: rect.x, y: rect.y }, room.bounds) &&
-    pointInGridRect({ x: rect.x + rect.width - 1, y: rect.y + rect.height - 1 }, room.bounds)
-  );
-}
-
 function findRoomContainingRect(map: ObservatoryMap, rect: ObservatoryGridRect) {
   return map.rooms.find((room) => rectIsInsideRoom(rect, room));
 }
@@ -1116,43 +1141,6 @@ function hasRoomWallTileEditTarget(room: ObservatoryRoom, point: ObservatoryWall
   return resolveRoomWallTileEditSides(room, point).length > 0;
 }
 
-function isRoomPerimeterPoint(room: ObservatoryRoom, point: ObservatoryGridPoint) {
-  return getRoomPerimeterSides(room, point).length > 0;
-}
-
-function getRoomPerimeterSides(
-  room: ObservatoryRoom,
-  point: ObservatoryGridPoint
-): ObservatoryRoomWallSide[] {
-  if (!pointInGridRect(point, room.bounds)) {
-    return [];
-  }
-
-  const minX = room.bounds.x;
-  const maxX = room.bounds.x + room.bounds.width - 1;
-  const minY = room.bounds.y;
-  const maxY = room.bounds.y + room.bounds.height - 1;
-  const sides: ObservatoryRoomWallSide[] = [];
-
-  if (point.y === minY) {
-    sides.push('north');
-  }
-
-  if (point.x === maxX) {
-    sides.push('east');
-  }
-
-  if (point.y === maxY) {
-    sides.push('south');
-  }
-
-  if (point.x === minX) {
-    sides.push('west');
-  }
-
-  return sides;
-}
-
 function resolveRoomWallEditSides(
   room: ObservatoryRoom,
   point: ObservatoryWallEditPoint
@@ -1173,35 +1161,7 @@ function resolveRoomWallTileEditSides(
   return resolveRoomWallEditSides(room, point).filter((side) => side === 'north');
 }
 
-function getRoomWallCellKind(
-  room: ObservatoryRoom,
-  point: ObservatoryWallEditPoint
-): ObservatoryRoomWallCellKind {
-  const key = createGridPointKey(point);
-  if ((room.wallDoors ?? []).some((door) => createGridPointKey(door) === key)) {
-    return 'door';
-  }
-
-  if ((room.wallOpenings ?? []).some((opening) => createGridPointKey(opening) === key)) {
-    return 'opening';
-  }
-
-  if (point.wallSide) {
-    return isRoomWallSideOpen(room, point, point.wallSide) ? 'opening' : 'wall';
-  }
-
-  const targetSides = resolveRoomWallEditSides(room, point);
-  if (
-    targetSides.length > 0 &&
-    targetSides.every((side) => isRoomWallSideOpen(room, point, side))
-  ) {
-    return 'opening';
-  }
-
-  return 'wall';
-}
-
-function applyRoomWallCellKind(
+export function applyRoomWallCellKind(
   room: ObservatoryRoom,
   point: ObservatoryWallEditPoint,
   kind: ObservatoryRoomWallCellKind
@@ -1300,24 +1260,6 @@ function applyRoomWallCellKind(
   } else {
     delete room.wallTileOpenings;
   }
-}
-
-function isRoomWallSideOpen(
-  room: ObservatoryRoom,
-  point: ObservatoryGridPoint,
-  side: ObservatoryRoomWallSide
-) {
-  const key = createGridPointKey(point);
-  if ((room.wallOpenings ?? []).some((opening) => createGridPointKey(opening) === key)) {
-    return true;
-  }
-
-  return (room.wallEdgeOpenings ?? []).some(
-    (opening) =>
-      createGridPointKey(opening.point) === key &&
-      opening.side === side &&
-      isRoomPerimeterPoint(room, opening.point)
-  );
 }
 
 function createRoomWallEdgeOpeningKey(

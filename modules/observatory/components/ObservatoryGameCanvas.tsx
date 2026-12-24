@@ -1,5 +1,8 @@
 'use client';
 
+import { Minus, Plus, Scan, ScanSearch } from 'lucide-react';
+import type { DoorwayPlan } from '../engine/world/doorGuide';
+import { Button } from '@/components/library/shadcn/button';
 import { Input } from '@/components/library/shadcn/input';
 import { NativeSelect } from '@/components/library/shadcn/select';
 import { createPortal } from 'react-dom';
@@ -22,8 +25,10 @@ import { getObservatoryFullModuleAssetRegistry } from '../engine/assets/moduleFu
 import {
   observatoryAssetSourceSize,
   observatoryObjectVisibleBounds,
+  swapCenteredBounds,
 } from '../engine/world/objectGeometry';
 import type { ObservatoryObject } from '../engine/world/layoutTypes';
+import { paletteDragType } from '../engine/world/placementPreview';
 import type { OfficeWalkthroughProgress } from '../engine/rendering/officeWalkthrough';
 
 export interface ObservatoryGameCanvasProps {
@@ -31,6 +36,7 @@ export interface ObservatoryGameCanvasProps {
   liveStates?: import('../engine/rendering/agentVisualState').ObservatoryAgentVisualState[];
   viewportHeight?: string;
   enableMovementTest?: boolean;
+  doorwayPreview?: DoorwayPlan | null;
   walkabilityCells?: Array<{ x: number; y: number }>;
   inspectorTarget?: HTMLElement | null;
   placementPreview?: { objects: ObservatoryObject[]; valid: boolean } | null;
@@ -53,6 +59,8 @@ export interface ObservatoryGameCanvasProps {
   onActiveWallEditToolChange?: (tool: 'door' | 'floor' | 'opening' | 'paint' | 'tile') => void;
   onGridHover?: (point: ObservatoryCanvasGridClick) => void;
   onGridClick?: (point: ObservatoryCanvasGridClick) => void;
+  onAssetDrop?: (assetId: string, point: ObservatoryCanvasGridClick) => void;
+  batchObjects?: ObservatoryObject[];
   onSelectedObjectClose?: () => void;
   onSelectedObjectDuplicate?: () => void;
   onSelectedObjectDelete?: () => void;
@@ -189,6 +197,7 @@ function createLayoutRenderKey(layout: ObservatoryLayoutDocument) {
         defaultFloorAssetId: map.defaultFloorAssetId,
         id: map.id,
         name: map.name,
+        stairs: map.stairs,
         objects: map.objects.map((object) => ({
           assetId: object.assetId,
           blocksMovement: object.blocksMovement ?? null,
@@ -293,6 +302,7 @@ export default function ObservatoryGameCanvas({
   liveStates,
   viewportHeight,
   enableMovementTest = false,
+  doorwayPreview,
   walkabilityCells,
   inspectorTarget = null,
   placementPreview = null,
@@ -313,6 +323,8 @@ export default function ObservatoryGameCanvas({
   onActiveWallEditClose,
   onActiveWallEditToolChange,
   onGridClick,
+  onAssetDrop,
+  batchObjects,
   onGridHover,
   onSelectedObjectClose,
   onSelectedObjectDuplicate,
@@ -380,6 +392,18 @@ export default function ObservatoryGameCanvas({
   }, [liveStates]);
   const cameraStateRef = useRef<ObservatoryCameraState | null>(null);
   const [cameraView, setCameraView] = useState<ObservatoryCameraState | null>(null);
+  const [dropTile, setDropTile] = useState<ObservatoryCanvasGridClick | null>(null);
+  const tile = layout?.world.grid.tileSize ?? 48;
+  // Account for camera scroll and zoom before snapping, just like Phaser's pointer events.
+  const dropPoint = (event: React.DragEvent<HTMLDivElement>) => {
+    if (!onAssetDrop || !cameraView || !event.dataTransfer.types.includes(paletteDragType)) return;
+    event.preventDefault();
+    const bounds = event.currentTarget.getBoundingClientRect();
+    return {
+      x: Math.floor(((event.clientX - bounds.left - event.currentTarget.clientLeft) / cameraView.zoom + (cameraView.viewX ?? cameraView.scrollX)) / tile),
+      y: Math.floor(((event.clientY - bounds.top - event.currentTarget.clientTop) / cameraView.zoom + (cameraView.viewY ?? cameraView.scrollY)) / tile),
+    };
+  };
   // Validate and index the pack once for a placement session. Hovering a
   // multi-part setup otherwise revalidates every sprite for every part.
   const previewAssets = useMemo(
@@ -579,8 +603,16 @@ export default function ObservatoryGameCanvas({
   }, [onGridClick]);
 
   useEffect(() => {
-    onSelectionChangeRef.current = onSelectionChange;
-  }, [onSelectionChange]);
+    onSelectionChangeRef.current = (selection) => {
+      if (batchObjects) {
+        // Phaser selects on pointer-up before it calls React. Restore the
+        // primary outline when a toggle leaves the primary item unchanged.
+        gameRef.current?.updateSelection({selectedObjectId});
+        if (selection.kind !== 'object') return;
+      }
+      onSelectionChange?.(selection);
+    };
+  }, [onSelectionChange, batchObjects, selectedObjectId]);
 
   useEffect(() => {
     onRoomResizeCommitRef.current = onRoomResizeCommit;
@@ -810,9 +842,37 @@ export default function ObservatoryGameCanvas({
       aria-label="Observatory Phaser canvas"
     >
       <div className={styles.viewportFrame}>
-        {walkabilityCells && cameraView ? (
+        {cameraView && (batchObjects?.length || dropTile) ? (
+          <div className={styles.placementLayer} aria-hidden>
+            {[
+              ...(batchObjects ?? []),
+              ...(dropTile ? [{ id: 'drop', position: dropTile, size: undefined }] : []),
+            ].map(({id,position,size})=>(
+              <div key={id} style={{
+                position:'absolute',
+                left:(position.x * tile - (cameraView.viewX ?? cameraView.scrollX)) * cameraView.zoom,
+                top:(position.y * tile - (cameraView.viewY ?? cameraView.scrollY)) * cameraView.zoom,
+                width:(size?.width ?? 1) * tile * cameraView.zoom,
+                height:(size?.height ?? 1) * tile * cameraView.zoom,
+                outline:'2px solid #0f766e',
+                background:'#2dd4bf44',
+              }}/>
+            ))}
+          </div>
+        ) : null}
+        {(walkabilityCells || doorwayPreview) && cameraView ? (
           <div className={styles.placementLayer} aria-hidden="true">
-            {walkabilityCells.map((point) => (
+            {[
+              { cells: walkabilityCells ?? [], background: '#14b8a633', border: '1px solid #0d948866' },
+              {
+                cells: doorwayPreview?.issue ? [doorwayPreview.point] : [],
+                background: '#ef444452', border: '2px dashed #dc2626',
+              },
+              {
+                cells: doorwayPreview?.proposed ? [doorwayPreview.entrance, doorwayPreview.landing] : [],
+                background: '#2dd4bf70', border: '2px solid #0f766e',
+              },
+            ].map(({ cells, background, border }) => cells.map((point) => (
               <div
                 key={`${point.x}:${point.y}`}
                 style={{
@@ -827,11 +887,11 @@ export default function ObservatoryGameCanvas({
                     cameraView.zoom,
                   width: (layout?.world.grid.tileSize ?? 48) * cameraView.zoom,
                   height: (layout?.world.grid.tileSize ?? 48) * cameraView.zoom,
-                  background: '#14b8a633',
-                  border: '1px solid #0d948866',
+                  background,
+                  border,
                 }}
               />
-            ))}
+            )))}
           </div>
         ) : null}
         {placementPreview && cameraView ? (
@@ -841,11 +901,12 @@ export default function ObservatoryGameCanvas({
               .map((object) => {
                 const asset = previewAssets?.get(object.assetId);
                 if (!asset) return null;
-                const bounds = observatoryObjectVisibleBounds(
+                const visible = observatoryObjectVisibleBounds(
                   object,
                   asset,
                   layout?.world.grid.tileSize
                 );
+                const bounds = (object.render?.quarterTurns ?? 0) % 2 ? swapCenteredBounds(visible) : visible;
                 const source = observatoryAssetSourceSize(asset);
                 const size = object.render?.sizePx ?? source;
                 const crop = object.render?.sourceCrop;
@@ -858,6 +919,7 @@ export default function ObservatoryGameCanvas({
                       top: (bounds.y - (cameraView.viewY ?? cameraView.scrollY)) * cameraView.zoom,
                       width: bounds.width * cameraView.zoom,
                       height: bounds.height * cameraView.zoom,
+                      transform: object.render?.quarterTurns ? `rotate(${object.render.quarterTurns * 90}deg)` : undefined,
                       overflow: 'hidden',
                       outline: `2px solid ${placementPreview.valid ? '#16a34a' : '#dc2626'}`,
                       background: placementPreview.valid ? '#22c55e22' : '#ef444433',
@@ -892,41 +954,45 @@ export default function ObservatoryGameCanvas({
         ) : null}
         <div
           ref={containerRef}
+          onDragOver={(event) => {
+            const point = dropPoint(event);
+            if (!point) return;
+            event.dataTransfer.dropEffect = 'copy';
+            if (point.x !== dropTile?.x || point.y !== dropTile?.y) setDropTile(point);
+          }}
+          onDragLeave={() => setDropTile(null)}
+          onDrop={(event) => {
+            setDropTile(null);
+            const point = dropPoint(event);
+            if (point) onAssetDrop?.(event.dataTransfer.getData(paletteDragType), point);
+          }}
           className={styles.viewport}
           style={viewportStyle}
           tabIndex={liveCamera ? 0 : undefined}
           role={liveCamera ? 'region' : undefined}
           aria-label={liveCamera ? 'Office camera' : undefined}
-          aria-description={liveCamera ? 'Select a room or agent. Drag or use arrows to move, pinch, scroll or press plus and minus to zoom. Home fits the floor. Tap the stairs or press Page Up and Page Down to switch floors. D toggles automatic camera direction.' : undefined}
+          aria-description={liveCamera ? 'Select an item, room or agent. Drag or use arrows to move, pinch, scroll or press plus and minus to zoom. Home fits the floor. Tap the stairs or press Page Up and Page Down to switch floors. D toggles automatic camera direction.' : undefined}
         />
         {allowZoom ? (
-          <div className={styles.cameraHud} aria-live="polite">
+          <div className={styles.cameraHud} role="group" aria-label="Camera controls">
             {presentation === 'builder' || viewportHeight ? (
-              <button
-                type="button"
-                aria-label="Zoom out"
-                onClick={() => gameRef.current?.adjustCamera('out')}
-              >
-                −
-              </button>
+              <Button variant="ghost" size="icon" type="button" aria-label="Zoom out" onClick={() => gameRef.current?.adjustCamera('out')}>
+                <Minus />
+              </Button>
             ) : null}
-            <span>Zoom {cameraZoom ? cameraZoom.toFixed(2) : 'fit'}x</span>
+            <span aria-live="polite">{cameraZoom ? Math.round(cameraZoom * 100) + '%' : 'Fit'}</span>
             {presentation === 'builder' || viewportHeight ? (
               <>
-                <button
-                  type="button"
-                  aria-label="Zoom in"
-                  onClick={() => gameRef.current?.adjustCamera('in')}
-                >
-                  +
-                </button>
-                <button type="button" onClick={() => gameRef.current?.adjustCamera('fit')}>
-                  Fit floor
-                </button>
+                <Button variant="ghost" size="icon" type="button" aria-label="Zoom in" onClick={() => gameRef.current?.adjustCamera('in')}>
+                  <Plus />
+                </Button>
+                <Button variant="ghost" size="icon" type="button" title="Fit floor" aria-label="Fit floor" onClick={() => gameRef.current?.adjustCamera('fit')}>
+                  <Scan />
+                </Button>
                 {selectedObjectId || selectedRoomId ? (
-                  <button type="button" onClick={() => gameRef.current?.adjustCamera('selection')}>
-                    Inspect selection
-                  </button>
+                  <Button variant="ghost" size="icon" type="button" title="Inspect selection" aria-label="Inspect selection" onClick={() => gameRef.current?.adjustCamera('selection')}>
+                    <ScanSearch />
+                  </Button>
                 ) : null}
               </>
             ) : null}
@@ -969,7 +1035,9 @@ export default function ObservatoryGameCanvas({
                     <span className={styles.objectHudBadge}>
                       {selectedObjectBlocksMovement ? 'Blocks movement' : 'Pass-through'}
                     </span>
-                    <span className={styles.objectHudBadge}>Selected on canvas</span>
+                    <span className={styles.objectHudBadge}>
+                      {batchObjects?.length ? `${batchObjects.length} parts · move, duplicate or remove together` : 'Selected on canvas'}
+                    </span>
                   </div>
                   <div className={styles.objectHudEditor}>
                     {selectedSetupSize > 1 ? (
@@ -1174,7 +1242,7 @@ export default function ObservatoryGameCanvas({
                         onClick={onSelectedObjectDuplicate}
                         type="button"
                       >
-                        Duplicate
+                        {batchObjects?.length ? `Duplicate ${batchObjects.length}` : 'Duplicate'}
                       </button>
                       <button
                         className={styles.objectHudActionSecondary}
@@ -1219,7 +1287,7 @@ export default function ObservatoryGameCanvas({
                       onClick={onSelectedObjectDelete}
                       type="button"
                     >
-                      Remove
+                      {batchObjects?.length ? `Remove ${batchObjects.length}` : 'Remove'}
                     </button>
                   </div>
                 </div>
@@ -1489,7 +1557,9 @@ export default function ObservatoryGameCanvas({
                     </div>
                     <p className={styles.roomHudHint}>
                       {showWallEditOverlay
-                        ? activeWallEditTool === 'floor'
+                        ? activeWallEditTool === 'door'
+                          ? 'Click a shared wall to review a connection or a fitted panel to remove it.'
+                          : activeWallEditTool === 'floor'
                           ? 'Click cells inside the selected room to paint floor overrides with the current floor selection.'
                           : activeWallEditTool === 'tile'
                             ? 'Click north wall tiles to hide or restore the wall tile while keeping the white room border.'

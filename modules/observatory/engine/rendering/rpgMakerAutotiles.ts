@@ -1,3 +1,4 @@
+import { getRoomPerimeterSides } from '../world/roomWalls';
 import type Phaser from 'phaser';
 
 import type { ObservatoryAssetDefinition } from '@/modules/observatory/engine/assets/assetRegistry';
@@ -1174,15 +1175,7 @@ function getRoomWallBitmask(
 }
 
 function isVisibleWallCell(room: ObservatoryRoom, point: { x: number; y: number }) {
-  const minX = room.bounds.x;
-  const maxX = room.bounds.x + room.bounds.width - 1;
-  const minY = room.bounds.y;
-  const maxY = room.bounds.y + room.bounds.height - 1;
-  const onPerimeter = point.x === minX || point.x === maxX || point.y === minY || point.y === maxY;
-
-  if (point.x < minX || point.x > maxX || point.y < minY || point.y > maxY || !onPerimeter) {
-    return false;
-  }
+  if (!getRoomPerimeterSides(room, point).length) return false;
 
   return !(room.wallOpenings ?? []).some(
     (opening) => opening.x === point.x && opening.y === point.y

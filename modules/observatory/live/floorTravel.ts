@@ -1,6 +1,7 @@
 import type { ObservatoryAssetDefinition } from '../engine/assets/assetRegistry';
 import type { ObservatoryAgentVisualState as State } from '../engine/rendering/agentVisualState';
 import type { ObservatoryAgent, ObservatoryMap } from '../engine/world/layoutTypes';
+import { crossings, walkToStairs } from '../engine/world/stairJourney';
 import type { StairFlight } from '../engine/world/stairs';
 import type { ObservatoryGridPoint as Point } from '../engine/world/grid';
 import {
@@ -34,8 +35,11 @@ type Route = {
   automatic: boolean;
   handoff?: string;
   paths: Record<Phase, Point[]>;
+  outward: ReturnType<typeof walkToStairs>;
+  inward: ReturnType<typeof walkToStairs>;
+  turnarounds: Point[][];
 };
-export type Trip = { route: Route; phase: Phase; since: number; arrived?: number };
+export type Trip = { route: Route; phase: Phase; since: number; leg?: number; arrived?: number };
 export type Pulse = { now: number; elapsed: number; reduced: boolean };
 const stepMs = 450;
 
@@ -82,8 +86,9 @@ export function buildingRoutes(
     const seat = seats.get(id);
     const from = maps.find((m) => m.id === seat?.floorId),
       to = maps.find((m) => m.id === destination);
-    const out = from?.stairs?.find((s) => s.destination === destination);
-    const back = to?.stairs?.find((s) => s.destination === from?.id);
+    const outward = from && to ? crossings(maps, from, to) : [];
+    const out = outward[0]?.depart;
+    const back = outward.at(-1)?.arrive;
     const edge = task && activeHandoff(task, clock.now);
     if (
       !seat ||
@@ -124,8 +129,8 @@ export function buildingRoutes(
         map.agents.filter((a) => a.id !== seat.agent.id).map((a) => a.position),
         tile
       );
-    const leaving = path(from, seat.agent.position, out.entry);
-    if (!leaving.length) return;
+    const outbound = walkToStairs(outward, seat.agent.position, path);
+    if (outbound.some((leg) => !leg.path.length)) return;
     const guest = {
       ...seat.agent,
       roomId: undefined,
@@ -152,10 +157,16 @@ export function buildingRoutes(
     if (edge && (!host || host.speechGroupKey !== handoff || ids.get(host.agentId) !== edge.to))
       return;
     const companion = outing && host ? ids.get(host.agentId) : undefined;
+    const inbound = walkToStairs(crossings(maps, to, from), visit.targetPoint, path);
+    if (inbound.some((leg) => !leg.path.length)) return;
+    const turnarounds = outbound
+      .slice(1)
+      .map(({ map, start }, i) => path(map, start, inbound[inbound.length - 1 - i].depart.entry));
+    if (turnarounds.some((p) => !p.length)) return;
     const paths = {
-      leaving,
+      leaving: outbound[0].path,
       visiting: path(to, back.exit, visit.targetPoint),
-      returning: path(to, visit.targetPoint, back.entry),
+      returning: inbound[0].path,
       home: path(from, out.exit, seat.agent.position),
     };
     if (Object.values(paths).some((p) => !p.length)) return;
@@ -178,7 +189,8 @@ export function buildingRoutes(
       edge &&
       clock.now -
         Date.parse(edge.timestamp) +
-        (leaving.length + paths.visiting.length) * stepMs +
+        (outbound.reduce((n, leg) => n + leg.path.length, 0) + paths.visiting.length) * stepMs +
+        (outbound.length - 1) * 1000 +
         4000 >=
         handoffWindow
     )
@@ -196,14 +208,26 @@ export function buildingRoutes(
       hostPath,
       handoff,
       paths,
+      outward: outbound,
+      inward: inbound,
+      turnarounds,
       companion,
       automatic: !!outing,
     };
   };
 }
 
-export const away = (trip: Trip) => trip.phase === 'visiting' || trip.phase === 'returning';
-export const travelTarget = (trip: Trip) => trip.route.paths[trip.phase].at(-1)!;
+function crossing({ route, phase, leg = 0 }: Trip) {
+  if (phase === 'leaving') return route.outward[leg];
+  if (phase === 'returning') return route.inward[leg];
+}
+
+export function tripFloor(trip: Trip) {
+  return crossing(trip)?.map ?? (trip.phase === 'visiting' ? trip.route.to : trip.route.from);
+}
+export const away = (trip: Trip) => tripFloor(trip) !== trip.route.from;
+const tripPath = (trip: Trip) => crossing(trip)?.path ?? trip.route.paths[trip.phase];
+export const travelTarget = (trip: Trip) => tripPath(trip).at(-1)!;
 
 export function advanceTrip(
   trip: Trip,
@@ -230,7 +254,26 @@ export function advanceTrip(
       work.filter((w) => w !== edge),
       clock.now
     );
-  if (phase === 'leaving' && (interrupted || age > 35000)) return;
+  if (phase === 'leaving' && (interrupted || age > 35000)) {
+    if (!trip.leg) return;
+    // Already upstairs. Turn around on this landing, then follow the booked
+    // chain home. A visible sprite walks from its actual current position.
+    const leg = r.inward.length - trip.leg;
+    const inward = r.inward.slice();
+    const here = inward[leg];
+    const outbound = r.outward[trip.leg];
+    const consumed = Math.min(outbound.path.length - 1, Math.floor(age / stepMs));
+    const walked = [outbound.start, ...outbound.path.slice(0, consumed)];
+    const start = walked.pop()!;
+    // Backtrack to the foot of the arrival flight. Do not re-enter its exit tile.
+    const turn = r.turnarounds[trip.leg - 1];
+    inward[leg] = {
+      ...here,
+      start,
+      path: consumed ? [...walked.slice(1).reverse(), ...turn.slice(1)] : turn,
+    };
+    return { ...next('returning'), route: { ...r, inward }, leg };
+  }
   // Keep the desk booked on the walk back, even for a very short run.
   // A review has its own destination, so release the route after spawning.
   if (
@@ -241,7 +284,7 @@ export function advanceTrip(
   if (phase === 'visiting' && (interrupted || age > 35000)) return next('returning');
   const target = travelTarget(trip);
   const steps = Math.max(
-    r.paths[phase].length,
+    tripPath(trip).length,
     phase === 'visiting' ? (r.hostPath?.length ?? 0) : 0
   );
   // Only one floor is mounted. Wait for a real tile arrival on screen, and
@@ -250,6 +293,12 @@ export function advanceTrip(
     ? !!settled && settled.x === target.x && settled.y === target.y
     : age >= steps * stepMs + 1000;
   if (!at) return trip;
+  const index = (trip.leg ?? 0) + 1;
+  if (
+    (phase === 'leaving' && index < r.outward.length) ||
+    (phase === 'returning' && index < r.inward.length)
+  )
+    return { ...next(phase), leg: index };
   if (phase === 'leaving') return next('visiting');
   if (phase === 'returning') return next('home');
   if (phase === 'home') return;
@@ -272,7 +321,7 @@ export function advanceTrips(
   const result: Trip[] = [];
   for (const trip of trips) {
     const { route: r } = trip;
-    const visible = floor === (away(trip) ? r.to : r.from);
+    const visible = floor === tripFloor(trip);
     const hostPoint = r.companion && r.host && camera.settledTile?.(r.host.agentId);
     const ready =
       !r.companion ||
@@ -284,9 +333,12 @@ export function advanceTrips(
       );
     const next = advanceTrip(trip, work, clock, visible, camera.settledTile?.(r.guest.id), ready);
     if (!next) continue;
-    if (away(trip) !== away(next)) {
-      const receiving = away(next) ? r.back : r.out;
-      if (claimed.has(receiving) || (!visible && camera.landingFree?.(receiving.exit) === false)) {
+    if (tripFloor(trip) !== tripFloor(next)) {
+      const receiving = crossing(trip)!.arrive;
+      if (
+        claimed.has(receiving) ||
+        (floor === tripFloor(next) && camera.landingFree?.(receiving.exit) === false)
+      ) {
         result.push(trip);
         continue;
       }
@@ -305,7 +357,11 @@ export function travelFloor(floor: ObservatoryMap, trips: Trip[]) {
     ...floor,
     agents: [
       ...floor.agents.filter((a) => !absent.has(a.id)),
-      ...visitors.filter(({ route }) => route.to === floor).map(({ route }) => route.guest),
+      ...visitors
+        .filter((trip) => tripFloor(trip) === floor)
+        .map((trip) =>
+          trip.leg ? { ...trip.route.guest, position: crossing(trip)!.start } : trip.route.guest
+        ),
     ],
   };
 }
@@ -316,13 +372,14 @@ function resumePoint(trip: Trip, elapsed: number, occupied: Set<string>, host?: 
   const { route: r, phase } = trip;
   const start =
     host?.position ??
+    crossing(trip)?.start ??
     {
       leaving: r.seat.agent.position,
       visiting: r.back.exit,
       returning: r.visit.targetPoint!,
       home: r.out.exit,
     }[phase];
-  const path = [start, ...(host ? r.hostPath! : r.paths[phase])];
+  const path = [start, ...(host ? r.hostPath! : tripPath(trip))];
   const index =
     trip.arrived !== undefined
       ? path.length - 1
@@ -350,7 +407,7 @@ export function floorStates(
     const { route: r, phase } = trip;
     const id = r.guest.id;
     if (away(trip) && map === r.from) present.delete(id);
-    if (map !== (away(trip) ? r.to : r.from)) continue;
+    if (map !== tripFloor(trip)) continue;
     const entry = { ...r.guest, position: resumePoint(trip, clock.elapsed, occupied) };
     const task =
       work.find((w) => w.agentId === r.id && w.approval) ?? work.find((w) => w.agentId === r.id);
@@ -379,7 +436,7 @@ export function floorStates(
       present.set(id, { ...state, entry });
       continue;
     }
-    const flight = away(trip) ? r.back : r.out;
+    const flight = crossing(trip)!.depart;
     present.set(id, {
       agentId: id,
       entry,

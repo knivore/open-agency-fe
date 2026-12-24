@@ -112,6 +112,9 @@ export async function createObservatoryGame({
     office: `ObservatoryOfficeScene:${sceneKeySuffix}`,
     preload: `ObservatoryPreloadScene:${sceneKeySuffix}`,
   };
+  // Keep the same canvas while rebuilding hit zones, but mark the
+  // surface busy until the latest queued edit has installed its handlers.
+  parent.setAttribute('aria-busy', 'true');
   let officeSceneReady = false;
   // Keep updates scoped to this canvas. Phaser can still be preloading when a run changes.
   let liveStates: ObservatoryAgentVisualState[] | undefined;
@@ -145,6 +148,10 @@ export async function createObservatoryGame({
       return;
     }
 
+    // Phaser registers interactive zones on its first input update.
+    game.events.once('postrender', () => {
+      if (officeSceneReady) parent.setAttribute('aria-busy', 'false');
+    });
     if (queuedSelection) {
       const nextSelection = queuedSelection;
       queuedSelection = null;
@@ -248,6 +255,7 @@ export async function createObservatoryGame({
   const applyUpdate = (
     nextOptions: Omit<ObservatoryGameOptions, 'parent' | 'width' | 'height'>
   ) => {
+    parent.setAttribute('aria-busy', 'true');
     officeSceneReady = false;
     const nextLayout = nextOptions.layout ?? layout;
     const activeOfficeScene = game.scene.getScene(sceneKeys.office) as Phaser.Scene | null;
@@ -315,6 +323,19 @@ export async function createObservatoryGame({
     ],
   });
 
+  // Scrolling a workspace or opening an inspector can move the canvas
+  // without resizing it. Refresh the cached origin before Phaser hit-tests
+  // the pointer, including clicks made before the next scale manager poll.
+  const refreshBounds = () => {
+    if (game.scale.canvas) game.scale.updateBounds();
+  };
+  const onScroll = (event: Event) => {
+    if (event.target instanceof Element && event.target.contains(parent)) refreshBounds();
+  };
+  parent.ownerDocument.addEventListener('scroll', onScroll, true);
+  parent.addEventListener('pointerenter', refreshBounds, true);
+  parent.addEventListener('pointerdown', refreshBounds, true);
+
   return {
     updateLiveStates(states) {
       liveStates = states;
@@ -340,6 +361,11 @@ export async function createObservatoryGame({
     },
     game,
     destroy() {
+      officeSceneReady = false;
+      parent.ownerDocument.removeEventListener('scroll', onScroll, true);
+      parent.removeEventListener('pointerenter', refreshBounds, true);
+      parent.removeEventListener('pointerdown', refreshBounds, true);
+      parent.removeAttribute('aria-busy');
       game.destroy(true);
     },
     getSelectionOverlayState() {

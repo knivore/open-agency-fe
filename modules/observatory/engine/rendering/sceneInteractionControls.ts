@@ -1,3 +1,4 @@
+import { pointInRoom } from '../world/roomShape';
 import type Phaser from 'phaser';
 import { clampObservatoryCameraScroll, observatoryCameraViewOrigin } from './cameraGeometry';
 
@@ -64,7 +65,7 @@ export function setupObservatorySceneInteractions(
   const worldWidth = map.size.width * grid.tileSize;
   const worldHeight = map.size.height * grid.tileSize + 96;
   const fittedZoom = camera.zoom;
-  const minCameraZoom = Math.max(0.25, Math.min(fittedZoom, 0.6));
+  const minCameraZoom = Math.min(fittedZoom, 0.6);
   const maxCameraZoom = Math.max(2.2, fittedZoom * 4);
   let lastHoverKey = '';
   let lastClickAt = 0;
@@ -96,6 +97,12 @@ export function setupObservatorySceneInteractions(
     pointer.updateWorldPoint(camera);
     const gridPoint = worldToGrid({ x: pointer.worldX, y: pointer.worldY }, grid);
     renderedMap.setWallEditHover(gridPoint);
+    if (!placementActive && !wallEditActive) {
+      const hovered = renderedMap.hoverAt?.(
+        pointer.primaryDown ? null : { x: pointer.worldX, y: pointer.worldY }
+      );
+      scene.input.setDefaultCursor?.(hovered ? 'pointer' : 'default');
+    }
     const hoverKey = `${gridPoint.x}:${gridPoint.y}`;
     if (hoverKey !== lastHoverKey) {
       lastHoverKey = hoverKey;
@@ -128,13 +135,8 @@ export function setupObservatorySceneInteractions(
 
     didDrag = true;
 
-    if (!dragTarget && onSelectionDrag) {
-      dragTarget = resolveDragTarget(gridPoint);
-      if (dragTarget && !dragStartGridPoint) {
-        dragStartGridPoint = gridPoint;
-      }
-    }
-
+    // Capture the target only on pointer-down. Panning across a selected
+    // sprite must never turn into a furniture move partway through a drag.
     if (dragTarget && onSelectionDrag) {
       const movedGridCell = dragStartGridPoint
         ? dragStartGridPoint.x !== gridPoint.x || dragStartGridPoint.y !== gridPoint.y
@@ -196,7 +198,7 @@ export function setupObservatorySceneInteractions(
     }
 
     dragStartGridPoint = gridPoint;
-    dragTarget = resolveDragTarget(gridPoint);
+    dragTarget = resolveDragTarget(gridPoint, pointer);
   });
 
   scene.input.on('wheel', (pointer: Phaser.Input.Pointer) => {
@@ -322,6 +324,8 @@ export function setupObservatorySceneInteractions(
   });
 
   scene.input.on('gameout', () => {
+    renderedMap.hoverAt?.(null);
+    scene.input.setDefaultCursor?.('default');
     renderedMap.setWallEditHover(null);
     dragTarget = null;
     dragStartGridPoint = null;
@@ -418,15 +422,18 @@ export function setupObservatorySceneInteractions(
     );
   }
 
-  function resolveDragTarget(gridPoint: ObservatoryCanvasGridClick) {
+  function resolveDragTarget(gridPoint: ObservatoryCanvasGridClick, pointer: Phaser.Input.Pointer) {
     const selectedObjectId = renderedMap.getSelectedObjectId();
     const selectedObject = map.objects?.find((object) => object.id === selectedObjectId);
+    // Tall and rotated artwork can extend outside the collision tiles.
+    const art = selectedObject && renderedMap.getSelectedObjectBounds?.();
     if (
       selectedObject &&
-      pointInGridRect(gridPoint, {
-        ...selectedObject.position,
-        ...(selectedObject.size ?? { width: 1, height: 1 }),
-      })
+      ((art && pointInGridRect({ x: pointer.worldX, y: pointer.worldY }, art)) ||
+        pointInGridRect(gridPoint, {
+          ...selectedObject.position,
+          ...(selectedObject.size ?? { width: 1, height: 1 }),
+        }))
     ) {
       return { id: selectedObject.id, kind: 'object' as const };
     }
@@ -440,7 +447,7 @@ export function setupObservatorySceneInteractions(
       return null;
     }
 
-    return pointInGridRect(gridPoint, selectedRoom.bounds)
+    return pointInRoom(gridPoint, selectedRoom)
       ? { id: selectedRoomId, kind: 'room' as const }
       : null;
   }

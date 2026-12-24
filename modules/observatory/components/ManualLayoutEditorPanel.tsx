@@ -1,5 +1,7 @@
 'use client';
 
+import WorkspaceSearch from '@/components/app-shell/WorkspaceSearch';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/library/shadcn/tabs';
 import { Textarea } from '@/components/library/shadcn/textarea';
 import { Input } from '@/components/library/shadcn/input';
 import { NativeSelect } from '@/components/library/shadcn/select';
@@ -34,6 +36,8 @@ import {
   createObservatoryRoom,
   type ObservatoryLayoutEditResult,
   placeObservatoryObject,
+  setObservatoryRoomFloorAsset,
+  setObservatoryRoomWallAsset,
 } from '@/modules/observatory/engine/world/layoutEditing';
 import {
   exportObservatoryLayoutJson,
@@ -50,6 +54,7 @@ import type { ObservatoryGridRect } from '@/modules/observatory/engine/world/gri
 import type { ObservatoryLayoutDocument } from '@/modules/observatory/engine/world/layoutTypes';
 
 import styles from './ManualLayoutEditorPanel.module.css';
+import { navigationMaps, stairIssues } from '../engine/world/stairs';
 import { inspectObservatoryMap } from '../engine/world/layoutInspection';
 import { observatoryLayoutContentKey } from '../engine/world/layoutContentKey';
 import { observatoryAssetPlacement } from '@/modules/observatory/engine/world/objectGeometry';
@@ -64,7 +69,10 @@ import {
 } from '../engine/world/officeAssemblies';
 import { SetupLibrary } from './SetupLibrary';
 import { furnitureCombination, furnitureGroups } from '../engine/world/furnitureCombinations';
-import type { ObservatoryPlacementRequest } from '../engine/world/placementPreview';
+import {
+  paletteDragType,
+  type ObservatoryPlacementRequest,
+} from '../engine/world/placementPreview';
 
 export interface ManualLayoutEditorPanelProps {
   createDefaultLayout?: () => ObservatoryLayoutDocument;
@@ -98,7 +106,8 @@ export interface ManualLayoutEditorPanelProps {
 
 export default function ManualLayoutEditorPanel({
   createDefaultLayout,
-  draftSaveStatus,
+  onOpenAssetPack,
+  canvasEditResult,
   hasPlacementErrors = false,
   mapId,
   onPlacementRequest,
@@ -124,7 +133,8 @@ export default function ManualLayoutEditorPanel({
   const [assetRole, setAssetRole] = useState<ObservatoryPaletteRoleId>('all');
   const [assetSort, setAssetSort] = useState<ObservatoryPaletteSortId>('recommended');
   const [includeUnreviewedAssets, setIncludeUnreviewedAssets] = useState(false);
-  const [selectedPaletteAssetId, setSelectedPaletteAssetId] = useState('');
+  const [pickedAsset, setPickedAsset] = useState<ObservatoryPaletteAsset | null>(null);
+  const assetActions = useRef<HTMLDivElement>(null);
   const expandedAssetGroupsKey = JSON.stringify({
     assetRole,
     assetSearch,
@@ -255,8 +265,19 @@ export default function ManualLayoutEditorPanel({
     layoutLibrary.find((entry) => entry.fileId === managedLayoutActionId) ?? null;
   const selectedManagedLibrarySummary =
     layoutLibrarySummaries.find((entry) => entry.fileId === managedLayoutActionId) ?? null;
-  const selectedPaletteAsset =
-    paletteAssets.find((asset) => asset.assetId === selectedPaletteAssetId) ?? paletteAssets[0];
+  // A search can hide a selection. Keep the explicit pick until the user replaces it.
+  const selectedPaletteAsset = pickedAsset ?? paletteAssets[0];
+  const selectionHidden =
+    pickedAsset && !paletteAssets.some((asset) => asset.assetId === pickedAsset.assetId);
+  const chooseAsset = (assetId: string) => {
+    setPickedAsset(paletteAssets.find((asset) => asset.assetId === assetId) ?? null);
+  };
+  useEffect(() => {
+    // The placement actions can be above the viewport after browsing long groups.
+    if (pickedAsset) assetActions.current?.scrollIntoView?.({ block: 'nearest' });
+  }, [pickedAsset]);
+  const surfaceAsset =
+    selectedPaletteAsset?.category === 'floor' || selectedPaletteAsset?.category === 'wall';
 
   useEffect(() => {
     initialLayout.current = layout;
@@ -554,10 +575,16 @@ export default function ManualLayoutEditorPanel({
 
   const publishManagedLayoutRequest = async (managedLayout?: ObservatoryLayoutDocument) => {
     const layoutToPublish = managedLayout ?? currentManagedLayout();
-    const errors = layoutToPublish.world.maps.flatMap((floor) =>
+    const floors = navigationMaps(
+      layoutToPublish.world.maps,
+      registryAssetsById,
+      layoutToPublish.world.grid.tileSize
+    );
+    const errors = floors.flatMap((floor, index) =>
       inspectObservatoryMap(floor, registryAssetsById, layoutToPublish.world.grid.tileSize)
         .issues.filter((issue) => issue.severity === 'error')
         .map((issue) => ({ path: floor.name, reason: issue.message }))
+        .concat(stairIssues(floors, index).map((reason) => ({ path: floor.name, reason })))
     );
     if (errors.length) {
       setLastResult({
@@ -827,256 +854,278 @@ export default function ManualLayoutEditorPanel({
   return (
     <section className={styles.panel} aria-label="Observatory manual layout editor">
       <div className={styles.header}>
-        <div>
-          <h3 className={styles.title}>Manual Layout Editor</h3>
-          <p className={styles.description}>
-            Choose a preset or an asset, then place it on the grid. Click furniture to edit its
-            setup.
-          </p>
-        </div>
+        <h2 className={styles.title}>Floor tools</h2>
+        <span className={styles.meta}>
+          {map.rooms.length} rooms · {map.objects.length} objects · {map.size.width} ×{' '}
+          {map.size.height}
+        </span>
       </div>
-      <p role="status" className={styles.status}>
-        {draftSaveStatus}
-      </p>
+      <SetupLibrary
+        layout={layout}
+        map={map}
+        room={selectedRoom}
+        assets={registryAssetsById}
+        selected={canvasSelectedObject ?? undefined}
+        disabled={disabled}
+        onPlace={onPlacementRequest}
+        onEdit={applyEdit}
+      />
 
-      <div className={styles.stats}>
-        <div className={styles.stat}>
-          <span>Canvas selection</span>
-          <strong>{canvasSelection?.kind ?? 'none'}</strong>
+      {lastResult || canvasEditResult ? (
+        <div role="status" className={styles.status}>
+          {(canvasEditResult ?? lastResult)?.message}
+          {(canvasEditResult ?? lastResult)?.issues.map((issue) => (
+            <span className={styles.issue} key={issue.path + issue.reason}>
+              {issue.path} · {issue.reason}
+            </span>
+          ))}
         </div>
-        <div className={styles.stat}>
-          <span>Rooms</span>
-          <strong>{map.rooms.length}</strong>
-        </div>
-        <div className={styles.stat}>
-          <span>Objects</span>
-          <strong>{map.objects.length}</strong>
-        </div>
-        <div className={styles.stat}>
-          <span>Map</span>
-          <strong>
-            {map.size.width}x{map.size.height}
-          </strong>
-        </div>
-      </div>
-
-      <SetupLibrary layout={layout} map={map} room={selectedRoom} assets={registryAssetsById}
-        selected={canvasSelectedObject ?? undefined} disabled={disabled}
-        onPlace={onPlacementRequest} onEdit={applyEdit} />
-      <details className={styles.accordion} open>
-        <summary className={styles.summary}>Office presets</summary>
-        <div className={styles.assetPaletteHeader}>
-          <label className={styles.field}>
-            <span>Setup</span>
-            <NativeSelect
-              value={presetId}
-              onChange={(event) => setPresetId(event.target.value as OfficePresetId)}
-            >
-              <optgroup label="Configurable setups">
-                {officePresetOptions.map((option) => (
-                  <option key={option.id} value={option.id}>{option.label}</option>
-                ))}
-              </optgroup>
-              {furnitureGroups.map(({ group, options }) => (
-                <optgroup key={group} label={group}>
-                  {options.map((option) => (
-                    <option key={option.id} value={option.id}>{option.label}</option>
+      ) : null}
+      <Tabs defaultValue="assets" className="mt-2">
+        <TabsList aria-label="Floor tools" className="grid grid-cols-3">
+          <TabsTrigger value="assets">Assets</TabsTrigger>
+          <TabsTrigger value="setups">Presets</TabsTrigger>
+          <TabsTrigger value="layout">Layout</TabsTrigger>
+        </TabsList>
+        <TabsContent value="setups">
+          <div className={styles.assetPaletteHeader}>
+            <label className={styles.field}>
+              <span>Setup</span>
+              <NativeSelect
+                value={presetId}
+                onChange={(event) => setPresetId(event.target.value as OfficePresetId)}
+              >
+                <optgroup label="Configurable setups">
+                  {officePresetOptions.map((option) => (
+                    <option key={option.id} value={option.id}>
+                      {option.label}
+                    </option>
                   ))}
                 </optgroup>
-              ))}
-            </NativeSelect>
-          </label>
-          {combination ? (
-            <div className={styles.setupInfo}>
-              <strong>{combination.width} × {combination.height} tiles · {combination.parts.length} parts</strong>
-              <span>{combination.purpose}</span>
-              <small>{combination.actions.join(' · ')}</small>
-            </div>
-          ) : (
-            <label className={styles.field}>
-              <span>Desk finish</span>
-              <NativeSelect
-                value={presetStyle}
-                onChange={(event) => setPresetStyle(event.target.value as OfficePresetStyle)}
-              >
-                <option value="beige">Beige wood</option>
-                <option value="white">White</option>
+                {furnitureGroups.map(({ group, options }) => (
+                  <optgroup key={group} label={group}>
+                    {options.map((option) => (
+                      <option key={option.id} value={option.id}>
+                        {option.label}
+                      </option>
+                    ))}
+                  </optgroup>
+                ))}
               </NativeSelect>
             </label>
-          )}
-          {!combination && presetId !== 'meeting' && (
-            <label className={styles.field}>
-              <span>Chair position</span>
-              <NativeSelect
-                value={seatSide}
-                onChange={(event) => setSeatSide(event.target.value as OfficeSeatSide)}
-              >
-                <option value="above">Above desk · facing down</option>
-                <option value="below">Below desk · facing up</option>
-              </NativeSelect>
-            </label>
-          )}
-          <button
-            type="button"
-            className={styles.button}
-            disabled={disabled || !selectedRoom}
-            onClick={() => {
-              if (onPlacementRequest) {
-                onPlacementRequest({
-                  kind: 'preset',
-                  presetId,
-                  style: presetStyle,
-                  seatSide,
-                  label: combination?.label ?? officePresetOptions.find((option) => option.id === presetId)!.label,
-                });
-                return;
-              }
-              if (!selectedRoom) return;
-              for (
-                let y = selectedRoom.bounds.y + 2;
-                y < selectedRoom.bounds.y + selectedRoom.bounds.height;
-                y++
-              ) {
+            {combination ? (
+              <div className={styles.setupInfo}>
+                <strong>
+                  {combination.width} × {combination.height} tiles · {combination.parts.length}{' '}
+                  parts
+                </strong>
+                <span>{combination.purpose}</span>
+                <small>{combination.actions.join(' · ')}</small>
+              </div>
+            ) : (
+              <label className={styles.field}>
+                <span>Desk finish</span>
+                <NativeSelect
+                  value={presetStyle}
+                  onChange={(event) => setPresetStyle(event.target.value as OfficePresetStyle)}
+                >
+                  <option value="beige">Beige wood</option>
+                  <option value="white">White</option>
+                </NativeSelect>
+              </label>
+            )}
+            {!combination && presetId !== 'meeting' && (
+              <label className={styles.field}>
+                <span>Chair position</span>
+                <NativeSelect
+                  value={seatSide}
+                  onChange={(event) => setSeatSide(event.target.value as OfficeSeatSide)}
+                >
+                  <option value="above">Above desk · facing down</option>
+                  <option value="below">Below desk · facing up</option>
+                </NativeSelect>
+              </label>
+            )}
+            <button
+              type="button"
+              className={styles.button}
+              disabled={disabled || !selectedRoom}
+              onClick={() => {
+                if (onPlacementRequest) {
+                  onPlacementRequest({
+                    kind: 'preset',
+                    presetId,
+                    style: presetStyle,
+                    seatSide,
+                    label:
+                      combination?.label ??
+                      officePresetOptions.find((option) => option.id === presetId)!.label,
+                  });
+                  return;
+                }
+                if (!selectedRoom) return;
                 for (
-                  let x = selectedRoom.bounds.x + 1;
-                  x < selectedRoom.bounds.x + selectedRoom.bounds.width;
-                  x++
+                  let y = selectedRoom.bounds.y + 2;
+                  y < selectedRoom.bounds.y + selectedRoom.bounds.height;
+                  y++
                 ) {
-                  const result = placeOfficeAssembly(
-                    layout,
-                    map.id,
-                    createOfficePreset(
-                      presetId,
-                      presetStyle,
-                      { x, y },
-                      layout.world.grid.tileSize,
-                      seatSide
-                    ),
-                    selectedRoom.id
-                  );
-                  if (result.changed) {
-                    applyEdit(result);
-                    return;
+                  for (
+                    let x = selectedRoom.bounds.x + 1;
+                    x < selectedRoom.bounds.x + selectedRoom.bounds.width;
+                    x++
+                  ) {
+                    const result = placeOfficeAssembly(
+                      layout,
+                      map.id,
+                      createOfficePreset(
+                        presetId,
+                        presetStyle,
+                        { x, y },
+                        layout.world.grid.tileSize,
+                        seatSide
+                      ),
+                      selectedRoom.id
+                    );
+                    if (result.changed) {
+                      applyEdit(result);
+                      return;
+                    }
                   }
                 }
-              }
-              setLastResult({
-                changed: false,
-                issues: [],
-                layout,
-                message: 'No space for this complete setup in the selected room.',
-              });
-            }}
-          >
-            {onPlacementRequest
-              ? 'Place setup on canvas'
-              : `Add setup to ${selectedRoom?.name ?? 'selected room'}`}
-          </button>
-        </div>
-      </details>
-      <details className={styles.accordion} open>
-        <summary className={styles.summary}>Assets Palette</summary>
-        <div className={styles.assetPaletteHeader}>
-          <label className={styles.field}>
-            <span>Search manifest assets</span>
-            <Input
-              className={styles.input}
+                setLastResult({
+                  changed: false,
+                  issues: [],
+                  layout,
+                  message: 'No space for this complete setup in the selected room.',
+                });
+              }}
+            >
+              {onPlacementRequest
+                ? 'Place setup on canvas'
+                : `Add setup to ${selectedRoom?.name ?? 'selected room'}`}
+            </button>
+          </div>
+        </TabsContent>
+        <TabsContent value="assets">
+          <div className={styles.assetPaletteHeader}>
+            <WorkspaceSearch
+              label="Search manifest assets"
               disabled={disabled}
-              onChange={(event) => setAssetSearch(event.target.value)}
-              placeholder="server, monitor, whiteboard, chair, desk"
+              onChange={setAssetSearch}
+              placeholder="Search desks, lights, floors…"
               value={assetSearch}
             />
-          </label>
-          <div className={styles.filterRow}>
-            <label className={styles.field}>
-              <span>Theme</span>
-              <NativeSelect
-                className={styles.select}
+            <div className={styles.filterRow}>
+              <label className={styles.field}>
+                <span>Theme</span>
+                <NativeSelect
+                  className={styles.select}
+                  disabled={disabled}
+                  onChange={(event) =>
+                    setAssetTheme(event.target.value as ObservatoryPaletteThemeId)
+                  }
+                  value={assetTheme}
+                >
+                  {observatoryPaletteThemeOptions.map((option) => (
+                    <option key={option.id} value={option.id}>
+                      {option.label}
+                    </option>
+                  ))}
+                </NativeSelect>
+              </label>
+              <label className={styles.field}>
+                <span>Role</span>
+                <NativeSelect
+                  className={styles.select}
+                  disabled={disabled}
+                  onChange={(event) => setAssetRole(event.target.value as ObservatoryPaletteRoleId)}
+                  value={assetRole}
+                >
+                  {observatoryPaletteRoleOptions.map((option) => (
+                    <option key={option.id} value={option.id}>
+                      {option.label}
+                    </option>
+                  ))}
+                </NativeSelect>
+              </label>
+              <label className={styles.field}>
+                <span>Sort</span>
+                <NativeSelect
+                  className={styles.select}
+                  disabled={disabled}
+                  onChange={(event) => setAssetSort(event.target.value as ObservatoryPaletteSortId)}
+                  value={assetSort}
+                >
+                  {observatoryPaletteSortOptions.map((option) => (
+                    <option key={option.id} value={option.id}>
+                      {option.label}
+                    </option>
+                  ))}
+                </NativeSelect>
+              </label>
+            </div>
+            <label className={styles.checkboxField}>
+              <Input
+                checked={includeUnreviewedAssets}
                 disabled={disabled}
-                onChange={(event) => setAssetTheme(event.target.value as ObservatoryPaletteThemeId)}
-                value={assetTheme}
-              >
-                {observatoryPaletteThemeOptions.map((option) => (
-                  <option key={option.id} value={option.id}>
-                    {option.label}
-                  </option>
-                ))}
-              </NativeSelect>
-            </label>
-            <label className={styles.field}>
-              <span>Role</span>
-              <NativeSelect
-                className={styles.select}
-                disabled={disabled}
-                onChange={(event) => setAssetRole(event.target.value as ObservatoryPaletteRoleId)}
-                value={assetRole}
-              >
-                {observatoryPaletteRoleOptions.map((option) => (
-                  <option key={option.id} value={option.id}>
-                    {option.label}
-                  </option>
-                ))}
-              </NativeSelect>
-            </label>
-            <label className={styles.field}>
-              <span>Sort</span>
-              <NativeSelect
-                className={styles.select}
-                disabled={disabled}
-                onChange={(event) => setAssetSort(event.target.value as ObservatoryPaletteSortId)}
-                value={assetSort}
-              >
-                {observatoryPaletteSortOptions.map((option) => (
-                  <option key={option.id} value={option.id}>
-                    {option.label}
-                  </option>
-                ))}
-              </NativeSelect>
+                onChange={(event) => setIncludeUnreviewedAssets(event.target.checked)}
+                type="checkbox"
+              />
+              Include unreviewed assets
             </label>
           </div>
-          <label className={styles.checkboxField}>
-            <Input
-              checked={includeUnreviewedAssets}
+          <div className={styles.results}>
+            <span role="status">
+              {paletteAssets.length ? paletteAssets.length + ' matches' : 'No matching assets'}
+            </span>
+            <button
+              type="button"
               disabled={disabled}
-              onChange={(event) => setIncludeUnreviewedAssets(event.target.checked)}
-              type="checkbox"
-            />
-            Include unreviewed assets
-          </label>
-        </div>
-        {selectedPaletteAsset ? (
-          <div className={styles.selectedAssetCard}>
-            <AssetPreview
-              asset={selectedPaletteAsset}
-              src={registryAssetsById.get(selectedPaletteAsset.assetId)?.source.uri}
-            />
-            <div>
-              <strong>
-                Selected {selectedPaletteAsset.category}: {selectedPaletteAsset.label}
-              </strong>
-              <span>
-                {selectedPaletteAsset.category === 'floor'
-                  ? selectedRoom
-                    ? `Ready to apply to room "${selectedRoom.name}".`
-                    : 'Ready to apply as the map default floor.'
-                  : selectedPaletteAsset.category === 'wall'
-                    ? selectedRoom
-                      ? `Ready to apply to room "${selectedRoom.name}".`
-                      : 'Select a room, then apply this wall.'
-                    : `${selectedPaletteAsset.roleLabel} • ${selectedPaletteAsset.footprint.width}x${selectedPaletteAsset.footprint.height}`}
-              </span>
-              {!!selectedPaletteAsset.interactions?.length && (
-                <span>{selectedPaletteAsset.interactions.map(action => action.label).join(' · ')}</span>
-              )}
-              {selectedPaletteAsset.category !== 'floor' &&
-              selectedPaletteAsset.category !== 'wall' ? (
-                <div className={styles.selectedAssetActions}>
+              onClick={() => {
+                setAssetSearch('');
+                setAssetTheme('office');
+                setAssetRole('all');
+                setAssetSort('recommended');
+                setIncludeUnreviewedAssets(false);
+              }}
+            >
+              Reset filters
+            </button>
+          </div>
+          {selectedPaletteAsset ? (
+            <div className={styles.selectedAssetCard} ref={assetActions}>
+              <AssetPreview
+                asset={selectedPaletteAsset}
+                src={registryAssetsById.get(selectedPaletteAsset.assetId)?.source.uri}
+              />
+              <div>
+                <strong>{selectedPaletteAsset.label}</strong>
+                {selectionHidden && (
+                  <div className={styles.results}>
+                    Outside current filters
+                    <button type="button" onClick={() => setPickedAsset(null)}>
+                      Clear selection
+                    </button>
+                  </div>
+                )}
+                <span>
+                  {selectedPaletteAsset.roleLabel} · {selectedPaletteAsset.footprint.width} ×{' '}
+                  {selectedPaletteAsset.footprint.height} tiles
+                </span>
+                {!!selectedPaletteAsset.interactions?.length && (
+                  <span>
+                    {selectedPaletteAsset.interactions.map((action) => action.label).join(' · ')}
+                  </span>
+                )}
+              </div>
+              <div className={styles.selectedAssetActions}>
+                {onPlacementRequest && !surfaceAsset && (
                   <button
                     type="button"
                     className={styles.button}
                     disabled={disabled}
                     onClick={() =>
-                      onPlacementRequest?.({
+                      onPlacementRequest({
                         kind: 'asset',
                         assetId: selectedPaletteAsset.assetId,
                         label: selectedPaletteAsset.label,
@@ -1085,405 +1134,420 @@ export default function ManualLayoutEditorPanel({
                   >
                     Place on canvas
                   </button>
-                  <label className={styles.field}>
-                    <span>Add to</span>
-                    <NativeSelect
-                      className={styles.select}
-                      disabled={disabled || map.rooms.length === 0}
-                      onChange={(event) => {
-                        // Selecting a destination must not silently add furniture.
-                        setSelectedRoomId(event.target.value);
-                        onCanvasSelectionClear?.();
-                      }}
-                      value={assetTargetRoomId}
-                    >
-                      <option value="">Select room…</option>
-                      {map.rooms.map((room) => (
-                        <option key={room.id} value={room.id}>
-                          {room.name} ({room.bounds.width}x{room.bounds.height})
-                        </option>
-                      ))}
-                    </NativeSelect>
-                  </label>
-                  <button
-                    type="button"
-                    className={`${styles.button} ${styles.buttonSecondary}`}
-                    disabled={disabled || !assetTargetRoomId}
-                    onClick={() => placeObjectInRoom(assetTargetRoomId)}
-                  >
-                    Auto-place in room
-                  </button>
-                </div>
-              ) : null}
-            </div>
-          </div>
-        ) : null}
-        <div className={styles.assetGroupStack}>
-          {paletteGroups.map((group) => (
-            <details
-              className={styles.assetGroup}
-              key={group.id}
-              open={group.id === 'furniture' || group.id === 'animations'}
-            >
-              <summary className={styles.assetGroupSummary}>
-                {group.label} <span>{group.assets.length}</span>
-              </summary>
-              <p className={styles.meta}>{group.description}</p>
-              {group.id === 'floors' || group.id === 'walls'
-                ? renderSurfacePaletteGroup({
-                    disabled,
-                    expanded: Boolean(expandedAssetGroups[group.id]),
-                    group,
-                    onExpandChange: (expanded) =>
-                      setExpandedAssetGroups((current) => ({
-                        ...current,
-                        [group.id]: expanded,
-                      })),
-                    onSelectAsset: setSelectedPaletteAssetId,
-                    registryAssetsById,
-                    selectedAssetId: selectedPaletteAsset?.assetId,
-                  })
-                : renderPaletteAssetGrid({
-                    disabled,
-                    expanded: Boolean(expandedAssetGroups[group.id]),
-                    groupId: group.id,
-                    assets: group.assets,
-                    onExpandChange: (expanded) =>
-                      setExpandedAssetGroups((current) => ({
-                        ...current,
-                        [group.id]: expanded,
-                      })),
-                    onSelectAsset: setSelectedPaletteAssetId,
-                    registryAssetsById,
-                    selectedAssetId: selectedPaletteAsset?.assetId,
-                  })}
-            </details>
-          ))}
-        </div>
-      </details>
-
-      <details className={styles.accordion}>
-        <summary className={styles.summary}>Procedural and prompt generation</summary>
-        <label className={styles.field}>
-          <span>Prompt-to-layout</span>
-          <Textarea
-            className={`${styles.textarea} ${styles.textareaCompact}`}
-            disabled={disabled}
-            onChange={(event) => setLayoutPrompt(event.target.value)}
-            rows={2}
-            value={layoutPrompt}
-          />
-        </label>
-        <div className={styles.buttons}>
-          <button
-            className={`${styles.button} ${styles.buttonSecondary}`}
-            disabled={disabled}
-            onClick={generateCorridor}
-            type="button"
-          >
-            Generate corridor
-          </button>
-          <button
-            className={`${styles.button} ${styles.buttonSecondary}`}
-            disabled={disabled}
-            onClick={applyProceduralRules}
-            type="button"
-          >
-            Apply procedural rules
-          </button>
-          <button
-            className={`${styles.button} ${styles.buttonSecondary}`}
-            disabled={disabled || layoutPrompt.trim().length === 0}
-            onClick={previewPromptLayout}
-            type="button"
-          >
-            Generate prompt preview
-          </button>
-        </div>
-      </details>
-
-      <p className={styles.status}>
-        {lastResult?.message ?? 'No layout edits applied yet.'}
-        {lastResult?.issues.map((issue) => (
-          <span className={styles.issue} key={`${issue.path}:${issue.reason}`}>
-            {' '}
-            {issue.path}: {issue.reason}
-          </span>
-        ))}
-      </p>
-      <details className={styles.accordion}>
-        <summary className={styles.summary}>Layout management</summary>
-        <div className={styles.managementSectionStack}>
-          <section className={styles.managementCard}>
-            <div className={styles.managementCardHeader}>
-              <div>
-                <strong>Current layout</strong>
-                <p className={styles.meta}>
-                  Save the current builder state, deploy it to the viewer, or export a JSON copy.
-                </p>
-              </div>
-              <span className={styles.controlCardBadge}>
-                {busy
-                  ? 'Saving…'
-                  : savedContentKey === contentKey
-                    ? 'Saved to server'
-                    : 'Unsaved changes'}
-              </span>
-            </div>
-            <div className={styles.managementGrid}>
-              <label className={styles.field}>
-                <span>Layout name</span>
-                <Input
-                  className={styles.input}
-                  disabled={disabled || busy}
-                  onChange={(event) => setLayoutName(event.target.value)}
-                  placeholder="Observatory Office Variant A"
-                  value={layoutName}
-                />
-              </label>
-              <label className={styles.field}>
-                <span>Layout notes</span>
-                <Textarea
-                  className={`${styles.textarea} ${styles.textareaCompact}`}
-                  disabled={disabled || busy}
-                  onChange={(event) => setLayoutNotes(event.target.value)}
-                  rows={2}
-                  value={layoutNotes}
-                />
-              </label>
-            </div>
-            <div className={styles.managementStatusRow}>
-              <span className={styles.positionBadge}>
-                {deployedContentKey === contentKey
-                  ? 'Matches deployment'
-                  : 'Draft differs from deployment'}
-              </span>
-              <span className={styles.positionBadge}>
-                Saved layouts {layoutLibrarySummaries.length}
-              </span>
-              <span className={styles.positionBadge}>
-                {lastPublishedAt
-                  ? `Last deploy ${new Date(lastPublishedAt).toLocaleString()}`
-                  : 'No deploy yet'}
-              </span>
-            </div>
-            <div className={styles.managementPrimaryActions}>
-              <button
-                className={styles.button}
-                disabled={disabled || busy}
-                onClick={() => void saveManagedLayoutPrimary()}
-                type="button"
-              >
-                {selectedManagedLayoutId ? 'Save changes' : 'Save as new'}
-              </button>
-              <button
-                className={styles.button}
-                disabled={disabled || busy || hasPlacementErrors}
-                title={hasPlacementErrors ? 'Fix layout errors before deploying' : undefined}
-                onClick={() => void publishLayout()}
-                type="button"
-              >
-                Deploy
-              </button>
-              <button
-                className={`${styles.button} ${styles.buttonSecondary}`}
-                disabled={disabled || busy}
-                onClick={exportLayout}
-                type="button"
-              >
-                Export JSON
-              </button>
-              <label className={styles.field}>
-                <span>Import JSON</span>
-                <Input
-                  type="file"
-                  accept=".json,application/json"
-                  disabled={disabled || busy}
-                  onChange={async (event) => {
-                    const file = event.target.files?.[0];
-                    event.target.value = '';
-                    if (!file) return;
-                    try {
-                      const validation = validateObservatoryLayout(JSON.parse(await file.text()));
-                      if (!validation.layout) {
-                        setLastResult({
-                          changed: false,
-                          issues: validation.issues,
-                          layout,
-                          message: 'Imported layout failed validation.',
-                        });
-                        return;
-                      }
-                      setLastResult({
-                        changed: true,
-                        issues: [],
-                        layout: validation.layout,
-                        message: `Imported ${file.name}. Save or deploy when ready.`,
-                      });
-                      onLayoutChange(cloneObservatoryLayout(validation.layout));
-                    } catch (error) {
-                      setLastResult({
-                        changed: false,
-                        issues: [],
-                        layout,
-                        message: `Import failed: ${error instanceof Error ? error.message : 'Invalid JSON'}`,
-                      });
-                    }
-                  }}
-                />
-              </label>
-            </div>
-            <div className={styles.managementSecondaryActions}>
-              <button
-                className={`${styles.button} ${styles.buttonSecondary}`}
-                disabled={disabled || busy}
-                onClick={() => void saveManagedLayout('create')}
-                type="button"
-              >
-                Save copy
-              </button>
-              <button
-                className={`${styles.button} ${styles.buttonSecondary}`}
-                disabled={disabled || busy}
-                onClick={createRoom}
-                type="button"
-              >
-                Create room
-              </button>
-              <button
-                className={`${styles.button} ${styles.buttonSecondary}`}
-                disabled={disabled || busy}
-                onClick={loadRepoLayout}
-                type="button"
-              >
-                Load deployed
-              </button>
-              {createDefaultLayout ? (
-                <button
-                  className={`${styles.button} ${styles.buttonSecondary}`}
-                  disabled={disabled || busy}
-                  onClick={loadDefaultOffice}
-                  type="button"
-                >
-                  Load bundled office
-                </button>
-              ) : null}
-              <button
-                className={`${styles.button} ${styles.buttonDanger}`}
-                disabled={disabled || busy}
-                onClick={resetBlankCanvas}
-                type="button"
-              >
-                Blank selected floor
-              </button>
-            </div>
-          </section>
-
-          <section className={styles.managementCard}>
-            <div className={styles.managementCardHeader}>
-              <div>
-                <strong>Saved layouts</strong>
-                <button
-                  className={styles.button}
-                  type="button"
-                  disabled={busy || layoutLibraryLoading}
-                  onClick={() => setLibraryReloadKey((key) => key + 1)}
-                >
-                  Refresh library
-                </button>
-                {removedFileId ? (
-                  <button
-                    className={styles.button}
-                    type="button"
-                    disabled={busy}
-                    onClick={() => void restoreRemovedLayout()}
-                  >
-                    Restore removed layout
-                  </button>
-                ) : null}
-                <p className={styles.meta}>
-                  Pick a saved layout when you need to load, deploy, or delete it.
-                </p>
-              </div>
-              <span className={styles.controlCardBadge}>{layoutLibrarySummaries.length}</span>
-            </div>
-            {layoutLibraryLoading ? (
-              <p className={styles.meta}>Loading saved layouts…</p>
-            ) : layoutLibrarySummaries.length === 0 ? (
-              <p className={styles.meta}>No saved server layouts yet.</p>
-            ) : (
-              <div className={styles.savedLayoutPicker}>
+                )}
                 <label className={styles.field}>
-                  <span>Saved layout</span>
+                  <span>Add to</span>
                   <NativeSelect
                     className={styles.select}
-                    disabled={disabled || busy}
-                    onChange={(event) => setManagedLayoutActionId(event.target.value)}
-                    value={managedLayoutActionId}
+                    disabled={disabled || map.rooms.length === 0}
+                    onChange={(event) => {
+                      // Selecting a destination must not silently add furniture.
+                      setSelectedRoomId(event.target.value);
+                      onCanvasSelectionClear?.();
+                    }}
+                    value={assetTargetRoomId}
                   >
-                    {layoutLibrarySummaries.map((entry) => (
-                      <option key={entry.fileId} value={entry.fileId}>
-                        {entry.name}
+                    <option value="">Select room…</option>
+                    {map.rooms.map((room) => (
+                      <option key={room.id} value={room.id}>
+                        {room.name} ({room.bounds.width}x{room.bounds.height})
                       </option>
                     ))}
                   </NativeSelect>
                 </label>
-                {selectedManagedLibraryEntry && selectedManagedLibrarySummary ? (
-                  <>
-                    <div className={styles.managementStatusRow}>
-                      <span className={styles.positionBadge}>
-                        {selectedManagedLayoutId === selectedManagedLibraryEntry.fileId
-                          ? 'Loaded in builder'
-                          : 'Saved on server'}
-                      </span>
-                      <span className={styles.positionBadge}>
-                        {selectedManagedLibrarySummary.updatedAt
-                          ? `Updated ${new Date(selectedManagedLibrarySummary.updatedAt).toLocaleString()}`
-                          : 'Updated unknown'}
-                      </span>
-                      <span className={styles.positionBadge}>
-                        v{selectedManagedLibrarySummary.version ?? 0}
-                      </span>
-                    </div>
-                    <p className={styles.meta}>
-                      {selectedManagedLibrarySummary.notes?.trim() ||
-                        selectedManagedLibraryEntry.fileName}
-                    </p>
-                    <div className={styles.managementPrimaryActions}>
-                      <button
-                        className={`${styles.button} ${selectedManagedLayoutId === selectedManagedLibraryEntry.fileId ? '' : styles.buttonSecondary}`}
-                        disabled={disabled || busy}
-                        onClick={() => loadManagedLayout(selectedManagedLibraryEntry)}
-                        type="button"
-                      >
-                        Load into builder
-                      </button>
-                      <button
-                        className={`${styles.button} ${styles.buttonSecondary}`}
-                        disabled={disabled || busy}
-                        onClick={() =>
-                          void publishManagedLayout(selectedManagedLibraryEntry.layout)
-                        }
-                        type="button"
-                      >
-                        Deploy saved
-                      </button>
-                      <button
-                        className={`${styles.button} ${styles.buttonDanger}`}
-                        disabled={disabled || busy}
-                        onClick={() => void deleteManagedLayout(selectedManagedLibraryEntry.fileId)}
-                        type="button"
-                      >
-                        Delete
-                      </button>
-                    </div>
-                  </>
-                ) : null}
+                <button
+                  type="button"
+                  className={`${styles.button} ${styles.buttonSecondary}`}
+                  disabled={disabled || !assetTargetRoomId}
+                  onClick={() => {
+                    if (!surfaceAsset) return placeObjectInRoom(assetTargetRoomId);
+                    const applySurface =
+                      selectedPaletteAsset.category === 'floor'
+                        ? setObservatoryRoomFloorAsset
+                        : setObservatoryRoomWallAsset;
+                    applyEdit(
+                      applySurface(layout, map.id, assetTargetRoomId, selectedPaletteAsset.assetId)
+                    );
+                  }}
+                >
+                  {surfaceAsset
+                    ? 'Apply ' + selectedPaletteAsset.category + ' to room'
+                    : 'Auto-place in room'}
+                </button>
               </div>
-            )}
-          </section>
-        </div>
-      </details>
+            </div>
+          ) : null}
+          <div className={styles.assetGroupStack}>
+            {paletteGroups.map((group) => (
+              <details
+                className={styles.assetGroup}
+                key={group.id}
+                open={
+                  Boolean(assetSearch.trim()) ||
+                  group.id === 'furniture' ||
+                  group.id === 'animations'
+                }
+              >
+                <summary className={styles.assetGroupSummary}>
+                  {group.label} <span>{group.assets.length}</span>
+                </summary>
+                <p className={styles.meta}>{group.description}</p>
+                {group.id === 'floors' || group.id === 'walls'
+                  ? renderSurfacePaletteGroup({
+                      disabled,
+                      expanded: Boolean(expandedAssetGroups[group.id]),
+                      group,
+                      onExpandChange: (expanded) =>
+                        setExpandedAssetGroups((current) => ({
+                          ...current,
+                          [group.id]: expanded,
+                        })),
+                      onSelectAsset: chooseAsset,
+                      registryAssetsById,
+                      selectedAssetId: selectedPaletteAsset?.assetId,
+                    })
+                  : renderPaletteAssetGrid({
+                      disabled,
+                      expanded: Boolean(expandedAssetGroups[group.id]),
+                      groupId: group.id,
+                      assets: group.assets,
+                      onExpandChange: (expanded) =>
+                        setExpandedAssetGroups((current) => ({
+                          ...current,
+                          [group.id]: expanded,
+                        })),
+                      onSelectAsset: chooseAsset,
+                      registryAssetsById,
+                      selectedAssetId: selectedPaletteAsset?.assetId,
+                    })}
+              </details>
+            ))}
+          </div>
+          {onOpenAssetPack && (
+            <button
+              type="button"
+              className={styles.buttonSecondary + ' ' + styles.button}
+              onClick={onOpenAssetPack}
+            >
+              Inspect asset pack
+            </button>
+          )}
+        </TabsContent>
+        <TabsContent value="layout">
+          <details className={styles.accordion}>
+            <summary className={styles.summary}>Generate a layout</summary>
+            <label className={styles.field}>
+              <span>Prompt-to-layout</span>
+              <Textarea
+                className={`${styles.textarea} ${styles.textareaCompact}`}
+                disabled={disabled}
+                onChange={(event) => setLayoutPrompt(event.target.value)}
+                rows={2}
+                value={layoutPrompt}
+              />
+            </label>
+            <div className={styles.buttons}>
+              <button
+                className={`${styles.button} ${styles.buttonSecondary}`}
+                disabled={disabled}
+                onClick={generateCorridor}
+                type="button"
+              >
+                Generate corridor
+              </button>
+              <button
+                className={`${styles.button} ${styles.buttonSecondary}`}
+                disabled={disabled}
+                onClick={applyProceduralRules}
+                type="button"
+              >
+                Apply procedural rules
+              </button>
+              <button
+                className={`${styles.button} ${styles.buttonSecondary}`}
+                disabled={disabled || layoutPrompt.trim().length === 0}
+                onClick={previewPromptLayout}
+                type="button"
+              >
+                Generate prompt preview
+              </button>
+            </div>
+          </details>
+
+          <div className={styles.managementSectionStack}>
+            <section className={styles.managementCard}>
+              <div className={styles.managementCardHeader}>
+                <div>
+                  <strong>Current layout</strong>
+                  <p className={styles.meta}>
+                    Save the current builder state, deploy it to the viewer, or export a JSON copy.
+                  </p>
+                </div>
+                <span className={styles.controlCardBadge}>
+                  {busy
+                    ? 'Saving…'
+                    : savedContentKey === contentKey
+                      ? 'Saved to server'
+                      : 'Unsaved changes'}
+                </span>
+              </div>
+              <div className={styles.managementGrid}>
+                <label className={styles.field}>
+                  <span>Layout name</span>
+                  <Input
+                    className={styles.input}
+                    disabled={disabled || busy}
+                    onChange={(event) => setLayoutName(event.target.value)}
+                    placeholder="Observatory Office Variant A"
+                    value={layoutName}
+                  />
+                </label>
+                <label className={styles.field}>
+                  <span>Layout notes</span>
+                  <Textarea
+                    className={`${styles.textarea} ${styles.textareaCompact}`}
+                    disabled={disabled || busy}
+                    onChange={(event) => setLayoutNotes(event.target.value)}
+                    rows={2}
+                    value={layoutNotes}
+                  />
+                </label>
+              </div>
+              <div className={styles.managementStatusRow}>
+                <span className={styles.positionBadge}>
+                  {deployedContentKey === contentKey
+                    ? 'Matches deployment'
+                    : 'Draft differs from deployment'}
+                </span>
+                <span className={styles.positionBadge}>
+                  Saved layouts {layoutLibrarySummaries.length}
+                </span>
+                <span className={styles.positionBadge}>
+                  {lastPublishedAt
+                    ? `Last deploy ${new Date(lastPublishedAt).toLocaleString()}`
+                    : 'No deploy yet'}
+                </span>
+              </div>
+              <div className={styles.managementPrimaryActions}>
+                <button
+                  className={styles.button}
+                  disabled={disabled || busy}
+                  onClick={() => void saveManagedLayoutPrimary()}
+                  type="button"
+                >
+                  {selectedManagedLayoutId ? 'Save changes' : 'Save as new'}
+                </button>
+                <button
+                  className={styles.button}
+                  disabled={disabled || busy || hasPlacementErrors}
+                  title={hasPlacementErrors ? 'Fix layout errors before deploying' : undefined}
+                  onClick={() => void publishLayout()}
+                  type="button"
+                >
+                  Deploy
+                </button>
+                <button
+                  className={`${styles.button} ${styles.buttonSecondary}`}
+                  disabled={disabled || busy}
+                  onClick={exportLayout}
+                  type="button"
+                >
+                  Export JSON
+                </button>
+                <label className={styles.field}>
+                  <span>Import JSON</span>
+                  <Input
+                    type="file"
+                    accept=".json,application/json"
+                    disabled={disabled || busy}
+                    onChange={async (event) => {
+                      const file = event.target.files?.[0];
+                      event.target.value = '';
+                      if (!file) return;
+                      try {
+                        const validation = validateObservatoryLayout(JSON.parse(await file.text()));
+                        if (!validation.layout) {
+                          setLastResult({
+                            changed: false,
+                            issues: validation.issues,
+                            layout,
+                            message: 'Imported layout failed validation.',
+                          });
+                          return;
+                        }
+                        setLastResult({
+                          changed: true,
+                          issues: [],
+                          layout: validation.layout,
+                          message: `Imported ${file.name}. Save or deploy when ready.`,
+                        });
+                        onLayoutChange(cloneObservatoryLayout(validation.layout));
+                      } catch (error) {
+                        setLastResult({
+                          changed: false,
+                          issues: [],
+                          layout,
+                          message: `Import failed: ${error instanceof Error ? error.message : 'Invalid JSON'}`,
+                        });
+                      }
+                    }}
+                  />
+                </label>
+              </div>
+              <div className={styles.managementSecondaryActions}>
+                <button
+                  className={`${styles.button} ${styles.buttonSecondary}`}
+                  disabled={disabled || busy}
+                  onClick={() => void saveManagedLayout('create')}
+                  type="button"
+                >
+                  Save copy
+                </button>
+                <button
+                  className={`${styles.button} ${styles.buttonSecondary}`}
+                  disabled={disabled || busy}
+                  onClick={createRoom}
+                  type="button"
+                >
+                  Create room
+                </button>
+                <button
+                  className={`${styles.button} ${styles.buttonSecondary}`}
+                  disabled={disabled || busy}
+                  onClick={loadRepoLayout}
+                  type="button"
+                >
+                  Load deployed
+                </button>
+                {createDefaultLayout ? (
+                  <button
+                    className={`${styles.button} ${styles.buttonSecondary}`}
+                    disabled={disabled || busy}
+                    onClick={loadDefaultOffice}
+                    type="button"
+                  >
+                    Load bundled office
+                  </button>
+                ) : null}
+                <button
+                  className={`${styles.button} ${styles.buttonDanger}`}
+                  disabled={disabled || busy}
+                  onClick={resetBlankCanvas}
+                  type="button"
+                >
+                  Blank selected floor
+                </button>
+              </div>
+            </section>
+
+            <section className={styles.managementCard}>
+              <div className={styles.managementCardHeader}>
+                <div>
+                  <strong>Saved layouts</strong>
+                  <button
+                    className={styles.button}
+                    type="button"
+                    disabled={busy || layoutLibraryLoading}
+                    onClick={() => setLibraryReloadKey((key) => key + 1)}
+                  >
+                    Refresh library
+                  </button>
+                  {removedFileId ? (
+                    <button
+                      className={styles.button}
+                      type="button"
+                      disabled={busy}
+                      onClick={() => void restoreRemovedLayout()}
+                    >
+                      Restore removed layout
+                    </button>
+                  ) : null}
+                  <p className={styles.meta}>
+                    Pick a saved layout when you need to load, deploy, or delete it.
+                  </p>
+                </div>
+                <span className={styles.controlCardBadge}>{layoutLibrarySummaries.length}</span>
+              </div>
+              {layoutLibraryLoading ? (
+                <p className={styles.meta}>Loading saved layouts…</p>
+              ) : layoutLibrarySummaries.length === 0 ? (
+                <p className={styles.meta}>No saved server layouts yet.</p>
+              ) : (
+                <div className={styles.savedLayoutPicker}>
+                  <label className={styles.field}>
+                    <span>Saved layout</span>
+                    <NativeSelect
+                      className={styles.select}
+                      disabled={disabled || busy}
+                      onChange={(event) => setManagedLayoutActionId(event.target.value)}
+                      value={managedLayoutActionId}
+                    >
+                      {layoutLibrarySummaries.map((entry) => (
+                        <option key={entry.fileId} value={entry.fileId}>
+                          {entry.name}
+                        </option>
+                      ))}
+                    </NativeSelect>
+                  </label>
+                  {selectedManagedLibraryEntry && selectedManagedLibrarySummary ? (
+                    <>
+                      <div className={styles.managementStatusRow}>
+                        <span className={styles.positionBadge}>
+                          {selectedManagedLayoutId === selectedManagedLibraryEntry.fileId
+                            ? 'Loaded in builder'
+                            : 'Saved on server'}
+                        </span>
+                        <span className={styles.positionBadge}>
+                          {selectedManagedLibrarySummary.updatedAt
+                            ? `Updated ${new Date(selectedManagedLibrarySummary.updatedAt).toLocaleString()}`
+                            : 'Updated unknown'}
+                        </span>
+                        <span className={styles.positionBadge}>
+                          v{selectedManagedLibrarySummary.version ?? 0}
+                        </span>
+                      </div>
+                      <p className={styles.meta}>
+                        {selectedManagedLibrarySummary.notes?.trim() ||
+                          selectedManagedLibraryEntry.fileName}
+                      </p>
+                      <div className={styles.managementPrimaryActions}>
+                        <button
+                          className={`${styles.button} ${selectedManagedLayoutId === selectedManagedLibraryEntry.fileId ? '' : styles.buttonSecondary}`}
+                          disabled={disabled || busy}
+                          onClick={() => loadManagedLayout(selectedManagedLibraryEntry)}
+                          type="button"
+                        >
+                          Load into builder
+                        </button>
+                        <button
+                          className={`${styles.button} ${styles.buttonSecondary}`}
+                          disabled={disabled || busy}
+                          onClick={() =>
+                            void publishManagedLayout(selectedManagedLibraryEntry.layout)
+                          }
+                          type="button"
+                        >
+                          Deploy saved
+                        </button>
+                        <button
+                          className={`${styles.button} ${styles.buttonDanger}`}
+                          disabled={disabled || busy}
+                          onClick={() =>
+                            void deleteManagedLayout(selectedManagedLibraryEntry.fileId)
+                          }
+                          type="button"
+                        >
+                          Delete
+                        </button>
+                      </div>
+                    </>
+                  ) : null}
+                </div>
+              )}
+            </section>
+          </div>
+        </TabsContent>
+      </Tabs>
     </section>
   );
 }
@@ -1573,8 +1637,21 @@ function renderPaletteAssetGrid({
             className={`${styles.assetButton} ${selectedAssetId === asset.assetId ? styles.assetButtonActive : ''}`}
             disabled={disabled}
             key={asset.assetId}
+            aria-pressed={selectedAssetId === asset.assetId}
+            draggable={!disabled && asset.category !== 'floor' && asset.category !== 'wall'}
+            onDragStart={(event) => {
+              if (disabled || asset.category === 'floor' || asset.category === 'wall') {
+                event.preventDefault();
+                return;
+              }
+              event.dataTransfer.effectAllowed = 'copy';
+              event.dataTransfer.setData(paletteDragType, asset.assetId);
+            }}
             onClick={() => onSelectAsset(asset.assetId)}
-            title={[`${asset.label} (${asset.roleLabel})`, ...(asset.interactions?.map(action => action.label) ?? [])].join(' · ')}
+            title={[
+              `${asset.label} (${asset.roleLabel})`,
+              ...(asset.interactions?.map((action) => action.label) ?? []),
+            ].join(' · ')}
             type="button"
           >
             <AssetPreview asset={asset} src={registryAssetsById.get(asset.assetId)?.source.uri} />

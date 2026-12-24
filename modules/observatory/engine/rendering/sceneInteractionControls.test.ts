@@ -187,6 +187,34 @@ describe('setupObservatorySceneInteractions', () => {
       { from: { x: 2, y: 2 }, id: 'desk', kind: 'object', to: { x: 4, y: 2 } },
     ]);
   });
+  it('drags by visible art outside its footprint without stealing an existing pan', () => {
+    const harness = createSceneHarness();
+    const movements: unknown[] = [];
+    setupObservatorySceneInteractions(harness.scene as never, {
+      grid: { tileSize: 16 },
+      map: {
+        ...map,
+        rooms: [],
+        objects: [{ id: 'plant', assetId: 'plant', position: { x: 2, y: 2 } }],
+      } as ObservatoryMap,
+      onSelectionDrag: (movement) => movements.push(movement),
+      renderedMap: {
+        ...renderedMap,
+        getSelectedObjectId: () => 'plant',
+        getSelectedObjectBounds: () => ({ x: 32, y: 16, width: 16, height: 32 }),
+      } as never,
+    });
+    for (const worldX of [0, 32]) {
+      harness.handlers.get('pointerdown')?.(createPointer({ worldX, worldY: 16 }));
+      harness.handlers.get('pointermove')?.(createPointer({ worldX: 32, worldY: 32 }));
+      harness.handlers.get('pointerup')?.(
+        createPointer({ primaryDown: false, worldX: 64, worldY: 32 })
+      );
+    }
+    expect(movements).toEqual([
+      { from: { x: 2, y: 1 }, id: 'plant', kind: 'object', to: { x: 4, y: 2 } },
+    ]);
+  });
   it('ignores drag panning and wheel zooming when camera controls are locked', () => {
     const harness = createSceneHarness();
 

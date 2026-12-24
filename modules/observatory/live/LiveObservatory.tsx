@@ -5,13 +5,15 @@ import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import { useSession } from 'next-auth/react';
 import { useQuery } from '@tanstack/react-query';
-import { ArrowLeft, Radio } from 'lucide-react';
+import { ArrowLeft, ArrowUpRight, Maximize, Minimize, PanelsTopLeft, Radio } from 'lucide-react';
 import PageHeader from '@/components/app-shell/PageHeader';
 import { AppInlineState } from '@/components/app-shell/AppState';
 import { useWorkspaceActivity } from '@/components/workspace/useDashboard';
 import { agentsApi } from '@/lib/api/backend/agents';
 import { queryKeys } from '@/lib/react-query/queryKeys';
 
+import { Button } from '@/components/library/shadcn/button';
+import { useFloorFullscreen } from './useFloorFullscreen';
 import { recentWork } from './history';
 import { officeActivity } from './activity';
 import styles from './live.module.css';
@@ -25,6 +27,8 @@ type Props = { activity: ReturnType<typeof useWorkspaceActivity>; expanded?: boo
 
 export function LiveObservatory({ activity, expanded = false }: Props) {
   const { data: session } = useSession();
+  const { panel, active: fullscreen, toggle, error: fullscreenError } = useFloorFullscreen();
+  const screenLabel = fullscreen ? 'Exit fullscreen' : 'Enter fullscreen';
   const { workflows, active, reviews } = activity;
   const agents = useQuery({
     queryKey: [...queryKeys.backendAgentCatalog(), session?.user.id],
@@ -58,9 +62,14 @@ export function LiveObservatory({ activity, expanded = false }: Props) {
     [agents.data, workflows.data, executions, reviews.data, events]
   );
   return (
-    <div className={styles.panel} data-expanded={expanded || undefined}>
+    <div
+      ref={panel}
+      className={styles.panel}
+      data-expanded={expanded || fullscreen || undefined}
+      data-fullscreen={fullscreen || undefined}
+    >
       <div className={styles.header}>
-        {!expanded && (
+        {(!expanded || fullscreen) && (
           <h2>
             <Link href="/observatory">Observatory</Link>
           </h2>
@@ -79,7 +88,28 @@ export function LiveObservatory({ activity, expanded = false }: Props) {
                 ? 'Reconnecting'
                 : 'Live'}
         </span>
+        {!expanded && !fullscreen && (
+          <Link
+            className={styles.expand}
+            href="/observatory"
+            aria-label="Open full Observatory"
+            title="Open full Observatory"
+          >
+            <ArrowUpRight size={18} />
+          </Link>
+        )}
+        <Button
+          className={styles.fullscreen}
+          variant="outline"
+          size="icon"
+          title={screenLabel}
+          aria-label={screenLabel}
+          onClick={toggle}
+        >
+          {fullscreen ? <Minimize /> : <Maximize />}
+        </Button>
       </div>
+      {fullscreenError && <p role="status">Fullscreen is unavailable in this browser.</p>}
       {expanded && error && (
         <AppInlineState
           variant="error"
@@ -93,6 +123,7 @@ export function LiveObservatory({ activity, expanded = false }: Props) {
         office={office}
         recent={recent}
         expanded={expanded}
+        fullscreen={fullscreen}
         loading={loading || error || delayed}
       />
     </div>
@@ -112,9 +143,14 @@ function ExpandedOffice() {
       <PageHeader
         title="Observatory"
         actions={
-          <Link className={styles.open} href="/workspace">
-            <ArrowLeft size={16} /> My workspace
-          </Link>
+          <div className={styles.actions}>
+            <Link className={styles.open} href="/workspace">
+              <ArrowLeft size={16} /> My workspace
+            </Link>
+            <Link className={styles.build} href="/observatory/builder">
+              <PanelsTopLeft size={16} /> Edit layout
+            </Link>
+          </div>
         }
       />
       <LiveObservatory activity={activity} expanded />

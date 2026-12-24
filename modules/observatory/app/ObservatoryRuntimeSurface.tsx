@@ -2,6 +2,9 @@
 
 import { advance, assignedAgent, type Progress } from '../live/activity';
 
+import { DoorwayGuide } from '../components/DoorwayGuide';
+import { planDoorway, type DoorwayPlan } from '../engine/world/doorGuide';
+import { navigationMaps, stairIssues } from '../engine/world/stairs';
 import { inspectObservatoryMap } from '../engine/world/layoutInspection';
 import { observatoryLayoutContentKey } from '../engine/world/layoutContentKey';
 import {
@@ -11,9 +14,22 @@ import {
 import { useLayoutHistory } from '../components/useLayoutHistory';
 import { Input } from '@/components/library/shadcn/input';
 import { NativeSelect } from '@/components/library/shadcn/select';
-import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
+import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import dynamic from 'next/dynamic';
-import Link from 'next/link';
+import { Button } from '@/components/library/shadcn/button';
+import {
+  Copy,
+  Footprints,
+  Lock,
+  Unlock,
+  Pause,
+  Play,
+  Undo2,
+  Redo2,
+  RotateCw,
+  SquareMousePointer,
+} from 'lucide-react';
+import builder from './BuilderToolbar.module.css';
 import { Search } from 'lucide-react';
 
 import ObservatoryGameCanvas from '@/modules/observatory/components/ObservatoryGameCanvas';
@@ -35,7 +51,7 @@ import {
   observatoryRoomInteriorBounds,
   pickObservatoryObjectAdjacentWalkablePoint,
 } from '@/modules/observatory/engine/rendering/agentBehaviorTargets';
-import { pointInGridRect } from '@/modules/observatory/engine/world/grid';
+import { pointInRoom } from '@/modules/observatory/engine/world/roomShape';
 import type { ObservatoryAssetDefinition } from '@/modules/observatory/engine/assets/assetRegistry';
 import { getObservatoryFullModuleAssetRegistry as getObservatoryModuleAssetRegistry } from '@/modules/observatory/engine/assets/moduleFullAssetRegistry';
 import {
@@ -54,6 +70,8 @@ import {
   duplicateOfficeAssembly,
   moveOfficeAssembly,
   observatoryObjectGroup,
+  rotateOfficeArtwork,
+  selectedOfficeObjects,
 } from '../engine/world/officeAssemblies';
 import type {
   ObservatoryCanvasGridClick,
@@ -71,6 +89,7 @@ import {
   setObservatoryRoomFloorCellAsset,
   setObservatoryRoomWallAsset,
   setObservatoryRoomWallCellAsset,
+  applyDoorwayPlan,
   toggleObservatoryRoomWallCellKind,
   toggleObservatoryRoomWallTile,
   updateObservatoryObject,
@@ -216,7 +235,14 @@ export default function ObservatoryRuntimeSurface({
   const ambientSocialStateRef = useRef<AmbientSocialState>(createAmbientSocialState());
   const [debugPanelOpen, setDebugPanelOpen] = useState(false);
   const [assetPackOpen, setAssetPackOpen] = useState(false);
-  const [canvasSelection, setCanvasSelection] = useState<ObservatoryCanvasSelection | null>(null);
+  const [canvasSelection, setPrimarySelection] = useState<ObservatoryCanvasSelection | null>(null);
+  // The primary item owns the detailed inspector. Other picks participate
+  // only in explicit batch operations, never individual collision edits.
+  const [batch, setBatch] = useState<string[] | null>(null);
+  const setCanvasSelection = (selection: ObservatoryCanvasSelection | null) => {
+    setBatch(null);
+    setPrimarySelection(selection);
+  };
   const [canvasWallEditRoom, setCanvasWallEditRoom] = useState<{
     id: string;
     label: string;
@@ -225,6 +251,7 @@ export default function ObservatoryRuntimeSurface({
   const [canvasWallEditTool, setCanvasWallEditTool] = useState<
     'door' | 'floor' | 'opening' | 'paint' | 'tile'
   >('opening');
+  const [doorPlan, setDoorPlan] = useState<DoorwayPlan | null>(null);
   const [canvasEditResult, setCanvasEditResult] = useState<ObservatoryLayoutEditResult | null>(
     null
   );
@@ -256,7 +283,15 @@ export default function ObservatoryRuntimeSurface({
   const [draftSaveStatus, setDraftSaveStatus] = useState('Loading draft…');
   const [newerDeployment, setNewerDeployment] = useState<ObservatoryLayoutDocument | null>(null);
   const [showWalkability, setShowWalkability] = useState(false);
+  const canvasColumn = useRef<HTMLDivElement>(null);
   const [inspectorTarget, setInspectorTarget] = useState<HTMLDivElement | null>(null);
+  useEffect(() => {
+    // A deep palette scroll must not hide the inspector when the selection changes.
+    // Only scroll the tools pane so selecting a tile never moves the canvas.
+    if (canvasSelection?.kind === 'object' || canvasSelection?.kind === 'room') {
+      inspectorTarget?.parentElement?.scrollTo?.({ top: 0 });
+    }
+  }, [canvasSelection?.kind, canvasSelection?.id, inspectorTarget]);
   const [editWholeSetup, setEditWholeSetup] = useState(true);
   const [pendingPlacement, setPendingPlacement] = useState<ObservatoryPlacementRequest | null>(
     null
@@ -369,13 +404,28 @@ export default function ObservatoryRuntimeSurface({
       ),
     [effectiveRuns, effectiveRuntimePreviewMode, selectedViewerMapId, workflowMapAssignments]
   );
+  const registryAssetsById = useMemo(
+    () => new Map(getObservatoryModuleAssetRegistry().assets.map((asset) => [asset.id, asset])),
+    []
+  );
+  // Derive the links before selecting a floor. Only the canvas receives
+  // navigation geometry so saving, undo and reordering cannot persist stale links.
+  const builderMaps = useMemo(
+    () => isBuilderMode && layout
+      ? navigationMaps(layout.world.maps, registryAssetsById, layout.world.grid.tileSize)
+      : undefined,
+    [isBuilderMode, layout, registryAssetsById]
+  );
   const activeLayout = useMemo(() => {
     if (!runtimeViewerLayout || (!isRuntimeCanvasMode && !isBuilderMode)) {
       return runtimeViewerLayout;
     }
 
-    return selectObservatoryLayoutMap(runtimeViewerLayout, selectedViewerMapId);
-  }, [isBuilderMode, isRuntimeCanvasMode, runtimeViewerLayout, selectedViewerMapId]);
+    const view = builderMaps
+      ? { ...runtimeViewerLayout, world: { ...runtimeViewerLayout.world, maps: builderMaps } }
+      : runtimeViewerLayout;
+    return selectObservatoryLayoutMap(view, selectedViewerMapId);
+  }, [builderMaps, isBuilderMode, isRuntimeCanvasMode, runtimeViewerLayout, selectedViewerMapId]);
   const renderedLayout = useMemo(() => {
     if (!activeLayout || !isRuntimeCanvasMode) {
       return activeLayout;
@@ -420,10 +470,6 @@ export default function ObservatoryRuntimeSurface({
       ),
     [effectiveRuntimeContext, effectiveRuntimePreviewMode, renderedLayout, selectedRuntimeContext]
   );
-  const registryAssetsById = useMemo(
-    () => new Map(getObservatoryModuleAssetRegistry().assets.map((asset) => [asset.id, asset])),
-    []
-  );
   const placementObjects = useMemo(() => {
     if (!pendingPlacement || !placementPoint || !layout) return [];
     if (pendingPlacement.kind === 'setup')
@@ -447,7 +493,7 @@ export default function ObservatoryRuntimeSurface({
       : [];
   }, [pendingPlacement, placementPoint, layout, registryAssetsById]);
   const placementRoom = editingMap?.rooms.find(
-    (room) => placementPoint && pointInGridRect(placementPoint, room.bounds)
+    (room) => placementPoint && pointInRoom(placementPoint, room)
   );
   const placementIssue =
     editingMap && placementObjects.length
@@ -456,19 +502,41 @@ export default function ObservatoryRuntimeSurface({
           placementObjects.map((object) => ({ ...object, roomId: placementRoom?.id }))
         )
       : null;
-  const layoutInspections = useMemo(
-    () =>
-      new Map(
-        isBuilderMode && layout
-          ? layout.world.maps.map((map) => [
-              map.id,
-              inspectObservatoryMap(map, registryAssetsById, layout.world.grid.tileSize),
-            ])
-          : []
-      ),
-    [isBuilderMode, layout, registryAssetsById]
-  );
-  const layoutInspection = editingMap ? layoutInspections.get(editingMap.id) : undefined;
+  const layoutInspection = useMemo(() => {
+    if (!builderMaps || !editingMap || !layout) return;
+    const inspection = inspectObservatoryMap(
+      editingMap, registryAssetsById, layout.world.grid.tileSize
+    );
+    for (const message of stairIssues(builderMaps, layout.world.maps.indexOf(editingMap))) {
+      inspection.issues.push({ message, severity: 'error' });
+    }
+    return inspection;
+  }, [builderMaps, editingMap, layout, registryAssetsById]);
+  const canEditDoor = isBuilderMode && !paused && !readOnly && !builderRuntimeDemo;
+  const guide =
+    canEditDoor &&
+    doorPlan &&
+    doorPlan.map === editingMap &&
+    canvasWallEditEnabled &&
+    canvasWallEditTool === 'door' &&
+    canvasWallEditRoom?.id === doorPlan.roomId &&
+    !pendingPlacement
+      ? doorPlan
+      : null;
+
+  const commitDoor = (single: boolean) => {
+    if (!guide || !layout) return;
+    const result = single
+      ? toggleObservatoryRoomWallCellKind(layout, guide.map.id, guide.roomId,
+          { ...guide.point, wallSide: guide.side }, 'door')
+      : applyDoorwayPlan(layout, guide);
+    setCanvasEditResult(result);
+    if (result.changed) {
+      setLayout(result.layout);
+      setDoorPlan(null);
+      setCanvasSelection({kind:'room', id:guide.roomId, label:guide.from});
+    }
+  };
   const roomFloorOptions = useMemo(
     () =>
       Array.from(registryAssetsById.values())
@@ -778,7 +846,10 @@ export default function ObservatoryRuntimeSurface({
     setCanvasWallEditRoom({ id: room.id, label: room.name });
   };
 
-  const moveSelectedObjectToGrid = (point: ObservatoryCanvasGridClick) => {
+  const moveSelectedObjectToGrid = (
+    point: ObservatoryCanvasGridClick,
+    request: ObservatoryPlacementRequest | null = pendingPlacement
+  ) => {
     if (!isBuilderMode || !layout) {
       return;
     }
@@ -789,32 +860,32 @@ export default function ObservatoryRuntimeSurface({
       return;
     }
 
-    if (pendingPlacement) {
+    if (request) {
       const objects =
-        pendingPlacement.kind === 'setup'
-          ? placeParts(pendingPlacement.setup, point, layout.world.grid.tileSize)
-          : pendingPlacement.kind === 'preset'
-          ? createOfficePreset(
-              pendingPlacement.presetId,
-              pendingPlacement.style,
-              point,
-              layout.world.grid.tileSize,
-              pendingPlacement.seatSide
-            )
-          : (() => {
-              const asset = registryAssetsById.get(pendingPlacement.assetId);
-              return asset
-                ? createOfficeAssetAssembly(
-                    asset,
-                    point,
-                    registryAssetsById,
-                    layout.world.grid.tileSize
-                  )
-                : [];
-            })();
+        request.kind === 'setup'
+          ? placeParts(request.setup, point, layout.world.grid.tileSize)
+          : request.kind === 'preset'
+            ? createOfficePreset(
+                request.presetId,
+                request.style,
+                point,
+                layout.world.grid.tileSize,
+                request.seatSide
+              )
+            : (() => {
+                const asset = registryAssetsById.get(request.assetId);
+                return asset
+                  ? createOfficeAssetAssembly(
+                      asset,
+                      point,
+                      registryAssetsById,
+                      layout.world.grid.tileSize
+                    )
+                  : [];
+              })();
       if (!objects.length) return;
-      const room = map.rooms.find((candidate) => pointInGridRect(point, candidate.bounds));
-      if (pendingPlacement.kind === 'asset')
+      const room = map.rooms.find((candidate) => pointInRoom(point, candidate));
+      if (request.kind === 'asset')
         objects[0] = attachOfficeAccessory(objects[0], map, registryAssetsById);
       const result = placeOfficeAssembly(layout, map.id, objects, room?.id);
       setCanvasEditResult(result);
@@ -825,12 +896,25 @@ export default function ObservatoryRuntimeSurface({
         setCanvasSelection({
           id: result.selectedObjectId!,
           kind: 'object',
-          label: pendingPlacement.label,
+          label: request.label,
         });
       }
       return;
     }
     if (canvasWallEditEnabled && canvasWallEditRoom) {
+      if (canvasWallEditTool === 'door' && point.wallSide) {
+        if (!canEditDoor) return;
+        const plan = planDoorway(map, {
+          roomId: canvasWallEditRoom.id,
+          point: { x: point.x, y: point.y },
+          side: point.wallSide,
+        }, registryAssetsById, layout.world.grid.tileSize);
+        setDoorPlan(plan);
+        if (plan) {
+          setCanvasEditResult(null);
+          return;
+        }
+      }
       if (canvasWallEditTool === 'floor' && !roomHudFloorAssetId) {
         setCanvasEditResult({
           changed: false,
@@ -905,6 +989,8 @@ export default function ObservatoryRuntimeSurface({
       return;
     }
 
+    // A click between sprites must not discard a batch in progress.
+    if (batch) return;
     const clickedObject = findObservatoryObjectAtGrid(map, point);
     if (clickedObject) {
       setCanvasWallEditEnabled(false);
@@ -966,7 +1052,8 @@ export default function ObservatoryRuntimeSurface({
         x: Math.max(0, Math.min(map.size.width - width, object.position.x + delta.x)),
         y: Math.max(0, Math.min(map.size.height - height, object.position.y + delta.y)),
       },
-      editWholeSetup
+      editWholeSetup,
+      batch ?? []
     );
     setCanvasEditResult(result);
 
@@ -975,7 +1062,7 @@ export default function ObservatoryRuntimeSurface({
     }
 
     setLayout(cloneObservatoryLayout(result.layout));
-    setCanvasSelection({
+    setPrimarySelection({
       id: object.id,
       kind: 'object',
       label: object.assetId,
@@ -994,7 +1081,7 @@ export default function ObservatoryRuntimeSurface({
       return;
     }
 
-    const result = deleteOfficeAssembly(layout, map.id, object.id, editWholeSetup);
+    const result = deleteOfficeAssembly(layout, map.id, object.id, editWholeSetup, batch ?? []);
     setCanvasEditResult(result);
 
     if (!result.changed) {
@@ -1223,6 +1310,7 @@ export default function ObservatoryRuntimeSurface({
   };
 
   const toggleSelectedRoomWallEditFromDrawer = () => {
+    setDoorPlan(null);
     if (!isBuilderMode || !layout || !activeRoomHudState) {
       return;
     }
@@ -1239,6 +1327,7 @@ export default function ObservatoryRuntimeSurface({
   };
 
   const returnToRoomSelectModeFromCanvas = () => {
+    setDoorPlan(null);
     setCanvasWallEditEnabled(false);
     setCanvasWallEditTool('opening');
     setCanvasEditResult(null);
@@ -1382,7 +1471,7 @@ export default function ObservatoryRuntimeSurface({
       return;
     }
 
-    const result = duplicateOfficeAssembly(layout, map.id, object.id, editWholeSetup);
+    const result = duplicateOfficeAssembly(layout, map.id, object.id, editWholeSetup, batch ?? []);
     setCanvasEditResult(result);
 
     if (!result.changed) {
@@ -1394,6 +1483,18 @@ export default function ObservatoryRuntimeSurface({
     const duplicatedObject = result.layout.world.maps
       .find((candidate) => candidate.id === map.id)
       ?.objects.find((candidate) => candidate.id === duplicatedId);
+    if (batch) {
+      const copies = result.layout.world.maps
+        .find((m) => m.id === map.id)!
+        .objects.slice(map.objects.length);
+      const original = selectedOfficeObjects(map, [object.id, ...batch], editWholeSetup);
+      const ids = original.flatMap((part, index) =>
+        part.id === object.id || batch.includes(part.id) ? [copies[index].id] : []
+      );
+      setBatch(ids.slice(1));
+      setPrimarySelection({ kind: 'object', id: ids[0], label: object.assetId });
+      return;
+    }
     setCanvasSelection({
       id: duplicatedId,
       kind: 'object',
@@ -1421,7 +1522,39 @@ export default function ObservatoryRuntimeSurface({
     });
   };
 
+  // Selections and placement coordinates belong to one floor and history entry.
+  const clearBuilderSelection = useCallback(() => {
+    setDoorPlan(null);
+    setBatch(null);
+    setPrimarySelection(null);
+    setCanvasWallEditRoom(null);
+    setCanvasWallEditEnabled(false);
+    setPendingPlacement(null);
+    setPlacementPoint(null);
+    setCanvasEditResult(null);
+  }, []);
+
   const handleCanvasSelectionChange = (selection: ObservatoryCanvasSelection) => {
+    setDoorPlan(null);
+    if (batch && selection.kind === 'object') {
+      const others = new Set(batch);
+      if (canvasSelection?.kind === 'object') others.add(canvasSelection.id);
+      const removing = others.delete(selection.id);
+      const ids = [...others];
+      const id = removing ? ids.pop() : selection.id;
+      setBatch(ids);
+      setPrimarySelection(
+        id
+          ? {
+              kind: 'object',
+              id,
+              label: editingMap?.objects.find((o) => o.id === id)?.assetId ?? id,
+            }
+          : null
+      );
+      setCanvasEditResult(null);
+      return;
+    }
     setCanvasSelection(selection);
     setCanvasEditResult(null);
 
@@ -1467,22 +1600,17 @@ export default function ObservatoryRuntimeSurface({
         event.preventDefault();
         if (event.shiftKey || event.key.toLowerCase() === 'y') redo();
         else undo();
-        setCanvasSelection(null);
-        setCanvasWallEditEnabled(false);
-        setCanvasWallEditRoom(null);
-        setPendingPlacement(null);
-        setPlacementPoint(null);
+        clearBuilderSelection();
       }
-      if (event.key === 'Escape') {
-        setPendingPlacement(null);
-        setPlacementPoint(null);
-        setCanvasSelection(null);
-      }
+      if (event.key === 'Escape') clearBuilderSelection();
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [isBuilderMode, undo, redo]);
+  }, [isBuilderMode, undo, redo, clearBuilderSelection]);
 
+  const picks = selectedCanvasObjectState ? [selectedCanvasObjectState.id, ...(batch ?? [])] : [];
+  const batchObjects =
+    batch && editingMap ? selectedOfficeObjects(editingMap, picks, editWholeSetup) : undefined;
   return (
     <section
       className={`${styles.shell} ${compact || isEmbedMode ? styles.compact : ''} ${isViewerMode || isEmbedMode ? styles.viewerShell : ''}`}
@@ -1491,56 +1619,6 @@ export default function ObservatoryRuntimeSurface({
       onPointerCancelCapture={isBuilderMode ? endGesture : undefined}
       aria-label="Observatory runtime surface"
     >
-      {isViewerMode || isEmbedMode ? null : (
-        <div className={`${styles.hero} ${compact ? styles.heroCompact : ''}`}>
-          <p className={styles.eyebrow}>Observatory layout</p>
-          <h1 className={styles.title}>
-            {compact || isEmbedMode ? 'Observable runtime office' : 'Observatory Builder'}
-          </h1>
-          <p className={styles.description}>
-            {compact || isEmbedMode
-              ? 'Compact embed surface for same-origin postMessage runtime events.'
-              : 'Design the live Observatory view used by Runs. Arrange rooms and agents, preview sample activity, then save or deploy the layout.'}
-          </p>
-          {readOnly ? <p className={styles.modeBadge}>Read-only embed mode</p> : null}
-          {isBuilderMode ? (
-            <div className={styles.actions}>
-              <button
-                className={styles.button}
-                type="button"
-                onClick={() => {
-                  if (!paused) {
-                    runtimeStore.reduceEvents(normalizedSampleEvents);
-                    appendReplayEvents(normalizedSampleEvents);
-                    setAcceptedEventCount((count) => count + normalizedSampleEvents.length);
-                    setBridgeIssues([]);
-                    setRawEventIssues([]);
-                  }
-                }}
-              >
-                Replay sample events
-              </button>
-              <button
-                className={`${styles.button} ${styles.buttonSecondary}`}
-                type="button"
-                onClick={() => {
-                  runtimeStore.reset();
-                  setAcceptedEventCount(0);
-                  clearReplayEvents();
-                  setBridgeIssues([]);
-                  setRawEventIssues([]);
-                }}
-              >
-                Reset runtime state
-              </button>
-              <Link className={`${styles.button} ${styles.buttonSecondary}`} href="/runs">
-                Back to Runs
-              </Link>
-            </div>
-          ) : null}
-        </div>
-      )}
-
       {isViewerMode ? (
         <ObservatoryViewerControls
           layerFilter={viewerLayerFilter}
@@ -1556,7 +1634,7 @@ export default function ObservatoryRuntimeSurface({
       ) : null}
 
       {isBuilderMode && pendingPlacement ? (
-        <div role="status" className={styles.canvasTuner}>
+        <div role="status" className={builder.placement}>
           Placing {pendingPlacement.label}.{' '}
           {placementIssue ?? 'Move over the grid and click to place.'}{' '}
           <button
@@ -1572,20 +1650,15 @@ export default function ObservatoryRuntimeSurface({
         </div>
       ) : null}
       {isBuilderMode ? (
-        <div className={styles.actions} aria-label="Editing history">
-          <label>
-            Floor{' '}
+        <div className={builder.toolbar} role="group" aria-label="Editing history">
+          <label className={builder.floor}>
+            Floor
             <NativeSelect
               aria-label="Editing floor"
               value={selectedViewerMapId ?? ''}
               onChange={(event) => {
                 setViewerMapId(event.target.value);
-                setCanvasSelection(null);
-                setCanvasWallEditRoom(null);
-                setCanvasWallEditEnabled(false);
-                setPendingPlacement(null);
-                setPlacementPoint(null);
-                setCanvasEditResult(null);
+                clearBuilderSelection();
               }}
             >
               {viewerMaps.map((map) => (
@@ -1595,14 +1668,66 @@ export default function ObservatoryRuntimeSurface({
               ))}
             </NativeSelect>
           </label>
-          <label>
-            <Input
-              type="checkbox"
-              checked={showWalkability}
-              onChange={(event) => setShowWalkability(event.target.checked)}
-            />{' '}
-            Show walkable tiles
-          </label>
+          <Button
+            size="sm"
+            variant="ghost"
+            title="Undo · Ctrl Z"
+            disabled={!canUndo}
+            onClick={() => {
+              undo();
+              clearBuilderSelection();
+            }}
+          >
+            <Undo2 />
+            Undo
+          </Button>
+          <Button
+            size="sm"
+            variant="ghost"
+            title="Redo · Ctrl Shift Z"
+            disabled={!canRedo}
+            onClick={() => {
+              redo();
+              clearBuilderSelection();
+            }}
+          >
+            <Redo2 />
+            Redo
+          </Button>
+          <Button
+            size="sm"
+            variant={showWalkability ? 'secondary' : 'ghost'}
+            aria-pressed={showWalkability}
+            onClick={() => setShowWalkability(!showWalkability)}
+          >
+            <Footprints />
+            Walkable tiles
+          </Button>
+          <Button
+            size="sm"
+            variant={builderCameraLocked ? 'secondary' : 'ghost'}
+            aria-pressed={builderCameraLocked}
+            onClick={() => setBuilderCameraLocked(!builderCameraLocked)}
+          >
+            {builderCameraLocked ? <Lock /> : <Unlock />} Lock camera
+          </Button>
+          <Button
+            size="sm"
+            variant="ghost"
+            onClick={() => setBuilderAgentActivityEnabled(!builderAgentActivityEnabled)}
+          >
+            {builderAgentActivityEnabled ? (
+              <>
+                <Pause />
+                Pause roaming
+              </>
+            ) : (
+              <>
+                <Play />
+                Resume roaming
+              </>
+            )}
+          </Button>
           <span role="status">{draftSaveStatus}</span>
           {newerDeployment &&
           layout?.world.id === newerDeployment.world.id &&
@@ -1615,141 +1740,198 @@ export default function ObservatoryRuntimeSurface({
               Load newer deployment · v{newerDeployment.metadata?.version}
             </button>
           ) : null}
-          <button
-            className={styles.button}
-            type="button"
-            disabled={!canUndo}
-            onClick={() => {
-              undo();
-              setCanvasSelection(null);
-              setCanvasWallEditEnabled(false);
-              setCanvasWallEditRoom(null);
-              setPendingPlacement(null);
-              setPlacementPoint(null);
-            }}
-          >
-            Undo · Ctrl Z
-          </button>
-          <button
-            className={styles.button}
-            type="button"
-            disabled={!canRedo}
-            onClick={() => {
-              redo();
-              setCanvasSelection(null);
-              setCanvasWallEditEnabled(false);
-              setCanvasWallEditRoom(null);
-              setPendingPlacement(null);
-              setPlacementPoint(null);
-            }}
-          >
-            Redo · Ctrl Shift Z
-          </button>
         </div>
       ) : null}
-      <div className={`${styles.grid} ${isViewerMode || isEmbedMode ? styles.viewerGrid : ''}`}>
-        {renderedLayout ? (
-          <div className={styles.canvasColumn}>
+      <div
+        className={`${styles.grid} ${isViewerMode || isEmbedMode ? styles.viewerGrid : builder.grid}`}
+      >
+        {/* The saved draft can reuse the bundled map ID. Resolve it before
+            Phaser starts so a late import cannot mount the original hit zones. */}
+        {isBuilderMode && !layoutHydrated ? (
+          <div className={styles.emptyState} role="status">Loading building…</div>
+        ) : renderedLayout ? (
+          <div className={styles.canvasColumn} ref={canvasColumn}>
             {isBuilderMode ? (
-              <section
-                className={styles.canvasTuner}
-                aria-label="Observatory canvas presentation controls"
-              >
-                <div>
-                  <h3 className={styles.canvasTunerTitle}>Canvas preview</h3>
-                  <p className={styles.canvasTunerDescription}>
-                    Switch between editor framing and the compact runtime framing used in /runs.
-                  </p>
-                </div>
-                <div className={styles.canvasTunerActions}>
-                  <button
-                    className={`${styles.button} ${builderCanvasPresentation === 'builder' ? '' : styles.buttonSecondary}`}
-                    onClick={() => setBuilderCanvasPresentation('builder')}
-                    type="button"
-                  >
-                    Builder
-                  </button>
-                  <button
-                    className={`${styles.button} ${builderCanvasPresentation === 'viewerCompact' ? '' : styles.buttonSecondary}`}
-                    onClick={() => setBuilderCanvasPresentation('viewerCompact')}
-                    type="button"
-                  >
-                    Runtime compact
-                  </button>
-                  <button
-                    className={`${styles.button} ${builderCanvasPresentation === 'viewerFull' ? '' : styles.buttonSecondary}`}
-                    onClick={() => setBuilderCanvasPresentation('viewerFull')}
-                    type="button"
-                  >
-                    Full 1024
-                  </button>
-                  <button
-                    aria-pressed={builderCameraLocked}
-                    className={`${styles.button} ${builderCameraLocked ? '' : styles.buttonSecondary}`}
-                    onClick={() => setBuilderCameraLocked((locked) => !locked)}
-                    type="button"
-                  >
-                    {builderCameraLocked ? 'Camera locked' : 'Pan/zoom enabled'}
-                  </button>
-                  <button
-                    aria-pressed={!builderAgentActivityEnabled}
-                    className={`${styles.button} ${styles.buttonSecondary}`}
-                    onClick={() => setBuilderAgentActivityEnabled((enabled) => !enabled)}
-                    type="button"
-                  >
-                    {builderAgentActivityEnabled ? 'Pause roaming' : 'Resume roaming'}
-                  </button>
-                </div>
-              </section>
-            ) : null}
-            {isBuilderMode ? (
-              <section className={styles.canvasTuner} aria-label="Runs agent visibility default">
-                <div>
-                  <h3 className={styles.canvasTunerTitle}>Runs agent default</h3>
-                  <p className={styles.canvasTunerDescription}>
-                    Choose which agent set /runs uses when it opens.
-                  </p>
-                </div>
-                <div className={styles.checkboxGroup}>
+              <div className={builder.preview}>
+                <div role="group" aria-label="Canvas framing">
                   {(
                     [
-                      ['workflow', 'Workflow agents'],
-                      ['executedWorkflow', 'Executed workflows'],
-                      ['all', 'All agents'],
+                      ['builder', 'Builder'],
+                      ['viewerCompact', 'Compact'],
+                      ['viewerFull', 'Full 1024'],
                     ] as const
                   ).map(([mode, label]) => (
-                    <label key={mode} className={styles.checkboxOption}>
-                      <Input
-                        checked={builderAgentVisibilityDefault === mode}
-                        onChange={() => {
+                    <Button
+                      key={mode}
+                      size="sm"
+                      variant={builderCanvasPresentation === mode ? 'default' : 'ghost'}
+                      aria-pressed={builderCanvasPresentation === mode}
+                      onClick={() => setBuilderCanvasPresentation(mode)}
+                    >
+                      {label}
+                    </Button>
+                  ))}
+                </div>
+                <details className={builder.settings}>
+                  <summary>
+                    Runtime preview{builderRuntimeDemo && ' · ' + builderRuntimeDemo.label}
+                  </summary>
+                  <div className={builder.fields}>
+                    <label>
+                      Scenario
+                      <NativeSelect
+                        value={builderRuntimeDemoId}
+                        onChange={(event) => {
+                          setBuilderRuntimeDemoId(event.target.value);
+                          setViewerMapId(null);
+                          clearBuilderSelection();
+                        }}
+                      >
+                        <option value="none">No active demo</option>
+                        {observatoryRuntimeDemoFixtures.map((fixture) => (
+                          <option key={fixture.id} value={fixture.id}>
+                            {fixture.label}
+                          </option>
+                        ))}
+                      </NativeSelect>
+                    </label>
+                    <label>
+                      Default agents in Runs
+                      <NativeSelect
+                        value={builderAgentVisibilityDefault}
+                        onChange={(event) => {
+                          const mode = event.target.value as typeof builderAgentVisibilityDefault;
                           setBuilderAgentVisibilityDefault(mode);
                           writeObservatoryAgentVisibilityMode(mode);
                         }}
-                        type="checkbox"
-                      />
-                      <span>{label}</span>
+                      >
+                        <option value="workflow">Workflow agents</option>
+                        <option value="executedWorkflow">Executed workflows</option>
+                        <option value="all">All agents</option>
+                      </NativeSelect>
                     </label>
-                  ))}
+                  </div>
+                  {builderRuntimeDemo && <p>{builderRuntimeDemo.description}</p>}
+                  <div className={styles.demoMetricRow}>
+                    <RuntimeStatusMetric label="Runs" value={runtimeStatus.previewRunCount} />
+                    <RuntimeStatusMetric label="Workflows" value={runtimeStatus.workflowCount} />
+                    <RuntimeStatusMetric label="Events" value={runtimeStatus.eventCount} />
+                    <RuntimeStatusMetric label="Logs" value={runtimeStatus.logCount} />
+                  </div>
+                  <div className={styles.actions}>
+                    <button
+                      disabled={paused}
+                      className={styles.button}
+                      type="button"
+                      onClick={() => {
+                        if (!paused) {
+                          runtimeStore.reduceEvents(normalizedSampleEvents);
+                          appendReplayEvents(normalizedSampleEvents);
+                          setAcceptedEventCount((count) => count + normalizedSampleEvents.length);
+                          setBridgeIssues([]);
+                          setRawEventIssues([]);
+                        }
+                      }}
+                    >
+                      Replay sample events
+                    </button>
+                    <button
+                      className={`${styles.button} ${styles.buttonSecondary}`}
+                      type="button"
+                      onClick={() => {
+                        runtimeStore.reset();
+                        setAcceptedEventCount(0);
+                        clearReplayEvents();
+                        setBridgeIssues([]);
+                        setRawEventIssues([]);
+                      }}
+                    >
+                      Reset runtime state
+                    </button>
+                  </div>
+                </details>
+              </div>
+            ) : null}
+            {isBuilderMode &&
+              !builderRuntimeDemo &&
+              !canvasWallEditEnabled &&
+              !pendingPlacement && (
+                <div className={builder.tools} role="group" aria-label="Furniture tools">
+                  <Button
+                    size="sm"
+                    variant={batch ? 'secondary' : 'ghost'}
+                    aria-pressed={!!batch}
+                    disabled={!layoutHydrated || paused}
+                    onClick={() => {
+                      if (!batch && canvasSelection?.kind !== 'object') setPrimarySelection(null);
+                      setBatch(batch ? null : []);
+                    }}
+                  >
+                    <SquareMousePointer />
+                    Multi-select
+                  </Button>
+                  {picks.length > 0 && (
+                    <>
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        disabled={!layoutHydrated || paused}
+                        onClick={duplicateSelectedObjectFromCanvas}
+                      >
+                        <Copy />
+                        Duplicate selection
+                      </Button>
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        title="Turn the selected artwork 90° clockwise without changing navigation tiles"
+                        disabled={!layoutHydrated || paused}
+                        onClick={() => {
+                          if (!layout || !editingMap) return;
+                          const result = rotateOfficeArtwork(layout, editingMap.id, picks);
+                          if (result.changed) setLayout(result.layout);
+                          setCanvasEditResult(result);
+                        }}
+                      >
+                        <RotateCw />
+                        Rotate artwork
+                      </Button>
+                    </>
+                  )}
+                  <span role="status">
+                    {batch
+                      ? `${picks.length} selected · ${batchObjects?.length ?? 0} parts. Click to add or remove.`
+                      : picks.length
+                        ? `Drag to snap to tiles · Artwork ${(selectedCanvasObjectState?.render?.quarterTurns ?? 0) * 90}°`
+                        : 'Drag furniture from Assets or click to select.'}
+                  </span>
+                  {canvasEditResult && !canvasEditResult.changed && (
+                    <span role="alert">{canvasEditResult.message}</span>
+                  )}
                 </div>
-              </section>
-            ) : null}
-            {isBuilderMode ? (
-              <BuilderRuntimeDemoControls
-                demoId={builderRuntimeDemoId}
-                maps={viewerMaps.map((map) => ({ id: map.id, name: map.name }))}
-                onDemoChange={(nextDemoId) => {
-                  setBuilderRuntimeDemoId(nextDemoId);
-                  setViewerMapId(null);
-                  setCanvasSelection(null);
-                  setCanvasEditResult(null);
-                }}
-                onMapChange={setViewerMapId}
-                selectedDemo={builderRuntimeDemo}
-                selectedMapId={selectedViewerMapId}
-                status={runtimeStatus}
-              />
-            ) : null}
+              )}
             <ObservatoryGameCanvas
+              batchObjects={batchObjects}
+              onAssetDrop={
+                isBuilderMode &&
+                !paused &&
+                layoutHydrated &&
+                !canvasWallEditEnabled &&
+                !builderRuntimeDemo
+                  ? (assetId, point) => {
+                      // Never deserialize a dropped object. Resolve the local pack entry
+                      // and run the same collision and attachment rules as click placement.
+                      const asset = registryAssetsById.get(assetId);
+                      if (!asset || (asset.category !== 'decor' && asset.category !== 'furniture'))
+                        return;
+                      moveSelectedObjectToGrid(point, {
+                        kind: 'asset',
+                        assetId,
+                        label: asset.label,
+                      });
+                    }
+                  : undefined
+              }
               enableMovementTest={isBuilderMode && !builderRuntimeDemo}
               key={selectedViewerMapId}
               activeWallEditRoomId={canvasWallEditEnabled ? (canvasWallEditRoom?.id ?? null) : null}
@@ -1775,10 +1957,13 @@ export default function ObservatoryRuntimeSurface({
               allowPan={isEmbedMode ? false : isViewerMode ? true : !builderCameraLocked}
               allowZoom={isEmbedMode ? false : isViewerMode ? true : !builderCameraLocked}
               enableAmbientAutoplay={false}
-              initialZoom={isViewerMode ? 0.85 : null}
+              initialZoom={isBuilderMode ? 'fit' : isViewerMode ? 0.85 : null}
               layout={renderedLayout}
               onActiveWallEditClose={returnToRoomSelectModeFromCanvas}
-              onActiveWallEditToolChange={setCanvasWallEditTool}
+              onActiveWallEditToolChange={(tool) => {
+                setDoorPlan(null);
+                setCanvasWallEditTool(tool);
+              }}
               onGridClick={isBuilderMode ? moveSelectedObjectToGrid : undefined}
               onSelectedObjectClose={isBuilderMode ? () => setCanvasSelection(null) : undefined}
               onSelectedObjectDuplicate={
@@ -1860,6 +2045,7 @@ export default function ObservatoryRuntimeSurface({
                   : undefined
               }
               onGridHover={isBuilderMode ? setPlacementPoint : undefined}
+              doorwayPreview={guide}
               walkabilityCells={showWalkability ? layoutInspection?.walkable : undefined}
               placementActive={Boolean(pendingPlacement)}
               placementPreview={
@@ -1885,7 +2071,8 @@ export default function ObservatoryRuntimeSurface({
                                 x: object.position.x + to.x - from.x,
                                 y: object.position.y + to.y - from.y,
                               },
-                              editWholeSetup
+                              editWholeSetup,
+                              batch ?? []
                             )
                           : room
                             ? moveObservatoryRoom(layout, map.id, id, {
@@ -2038,26 +2225,57 @@ export default function ObservatoryRuntimeSurface({
           <PublishedLayoutEmptyState issues={viewerLayoutIssues} status={viewerLayoutStatus} />
         )}
         {isBuilderMode && layout && editingMap ? (
-          <div className={styles.sidePanel}>
+          <div className={[styles.sidePanel, builder.side].join(' ')}>
+            {guide && (
+              <DoorwayGuide
+                plan={guide}
+                onApply={() => commitDoor(false)}
+                onSingle={() => commitDoor(true)}
+                onCancel={() => setDoorPlan(null)}
+              />
+            )}
+            <div ref={setInspectorTarget} className={styles.inspectorHost} />
             {layoutInspection ? (
               <details
                 className={`${styles.canvasTuner} ${styles.layoutChecks}`}
                 open={layoutInspection.issues.some((issue) => issue.severity === 'error')}
               >
-                <summary>Layout checks · {layoutInspection.issues.length} alerts</summary>
+                <summary>
+                  Layout checks · {layoutInspection.issues.length}{' '}
+                  {layoutInspection.issues.length === 1 ? 'alert' : 'alerts'}
+                </summary>
                 <p>
                   {layoutInspection.reachableWorkstations} of {layoutInspection.workstations}{' '}
                   workstations reachable · {layoutInspection.seats} chairs
+                  {activeLayout?.world.maps[0]?.stairs?.map((flight) => (
+                    <span key={flight.destination}> · Stairs {flight.step === 1 ? 'up' : 'down'} to level {flight.level}</span>
+                  ))}
                 </p>
                 {layoutInspection.issues.length === 0 ? (
                   <p>Entrances are clear and all workstations and chairs are reachable.</p>
                 ) : (
-                  layoutInspection.issues.map((issue, index) => (
+                  layoutInspection.issues.map((issue, index) => !issue.roomId && !issue.objectId ? (
+                    <p key={index}>{issue.message}</p>
+                  ) : (
                     <button
                       key={index}
                       type="button"
                       className={styles.button}
                       onClick={() => {
+                        if (issue.doorTarget && canEditDoor) {
+                          const plan = planDoorway(editingMap, issue.doorTarget, registryAssetsById,
+                            layout.world.grid.tileSize, true);
+                          if (plan) {
+                            clearBuilderSelection();
+                            const selection = { id: plan.roomId, label: plan.from };
+                            setCanvasSelection({ ...selection, kind: 'room' });
+                            setCanvasWallEditRoom(selection);
+                            setCanvasWallEditTool('door');
+                            setCanvasWallEditEnabled(true);
+                            setDoorPlan(plan);
+                            return;
+                          }
+                        }
                         const object = editingMap.objects.find(
                           (candidate) => candidate.id === issue.objectId
                         );
@@ -2076,13 +2294,12 @@ export default function ObservatoryRuntimeSurface({
                         }
                       }}
                     >
-                      {issue.severity === 'error' ? 'Fix' : 'Check'}: {issue.message}
+                      {issue.doorTarget && canEditDoor ? 'Review doorway' : issue.severity === 'error' ? 'Fix' : 'Check'}: {issue.message}
                     </button>
                   ))
                 )}
               </details>
             ) : null}
-            <div ref={setInspectorTarget} className={styles.inspectorHost} />
             {
               <ManualLayoutEditorPanel
                 createDefaultLayout={createRepoPublishedLayout}
@@ -2099,15 +2316,24 @@ export default function ObservatoryRuntimeSurface({
                 layout={layout}
                 mapId={editingMap.id}
                 onCanvasWallEditEnabledChange={(enabled) => {
+                  setDoorPlan(null);
                   setCanvasWallEditEnabled(enabled);
                 }}
-                onCanvasWallEditRoomChange={setCanvasWallEditRoom}
-                onCanvasWallEditToolChange={setCanvasWallEditTool}
+                onCanvasWallEditRoomChange={(room) => {
+                  setDoorPlan(null);
+                  setCanvasWallEditRoom(room);
+                }}
+                onCanvasWallEditToolChange={(tool) => {
+                  setDoorPlan(null);
+                  setCanvasWallEditTool(tool);
+                }}
                 onCanvasSelectionClear={() => {
                   setCanvasSelection(null);
                   setCanvasEditResult(null);
                 }}
                 onPlacementRequest={(request) => {
+                  // Stacked tools may be several screens below the placement surface.
+                  canvasColumn.current?.scrollIntoView?.({ block: 'nearest' });
                   setPendingPlacement(request);
                   setPlacementPoint(null);
                   setCanvasSelection(null);
@@ -2329,7 +2555,7 @@ function findObservatoryRoomAtGrid(
   for (let index = map.rooms.length - 1; index >= 0; index -= 1) {
     const room = map.rooms[index]!;
 
-    if (pointInGridRect(point, room.bounds)) {
+    if (pointInRoom(point, room)) {
       return room;
     }
   }
@@ -2453,75 +2679,6 @@ function ObservatoryViewerControls({
         </div>
       </div>
     </div>
-  );
-}
-
-function BuilderRuntimeDemoControls({
-  demoId,
-  maps,
-  onDemoChange,
-  onMapChange,
-  selectedDemo,
-  selectedMapId,
-  status,
-}: {
-  demoId: string;
-  maps: { id: string; name: string }[];
-  onDemoChange: (demoId: string) => void;
-  onMapChange: (mapId: string) => void;
-  selectedDemo: (typeof observatoryRuntimeDemoFixtures)[number] | null;
-  selectedMapId: string | null;
-  status: RuntimeStatusSummary;
-}) {
-  return (
-    <section className={styles.demoControls} aria-label="Observatory active runtime demo controls">
-      <div>
-        <h3 className={styles.demoControlsTitle}>Active runtime demo</h3>
-        <p className={styles.demoControlsDescription}>
-          {selectedDemo?.description ??
-            'Use a deterministic fixture to test live workflow rooms, agents, laptops, events, logs, and overflow floors.'}
-        </p>
-      </div>
-      <div className={styles.demoControlsFields}>
-        <label className={styles.demoSelectLabel}>
-          <span>Scenario</span>
-          <NativeSelect
-            className={styles.demoSelect}
-            onChange={(event) => onDemoChange(event.target.value)}
-            value={demoId}
-          >
-            <option value="none">No active demo</option>
-            {observatoryRuntimeDemoFixtures.map((fixture) => (
-              <option key={fixture.id} value={fixture.id}>
-                {fixture.label}
-              </option>
-            ))}
-          </NativeSelect>
-        </label>
-        {selectedDemo && maps.length > 1 ? (
-          <label className={styles.demoSelectLabel}>
-            <span>Floor</span>
-            <NativeSelect
-              className={styles.demoSelect}
-              onChange={(event) => onMapChange(event.target.value)}
-              value={selectedMapId ?? maps[0]?.id ?? ''}
-            >
-              {maps.map((map) => (
-                <option key={map.id} value={map.id}>
-                  {map.name}
-                </option>
-              ))}
-            </NativeSelect>
-          </label>
-        ) : null}
-      </div>
-      <div className={styles.demoMetricRow}>
-        <RuntimeStatusMetric label="Runs" value={status.previewRunCount} />
-        <RuntimeStatusMetric label="Workflows" value={status.workflowCount} />
-        <RuntimeStatusMetric label="Events" value={status.eventCount} />
-        <RuntimeStatusMetric label="Logs" value={status.logCount} />
-      </div>
-    </section>
   );
 }
 

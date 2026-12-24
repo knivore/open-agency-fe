@@ -88,40 +88,46 @@
 
 .cameraHud {
   position: absolute;
-  top: 12px;
-  right: 14px;
+  top: 10px;
+  right: 10px;
   z-index: 5;
   display: inline-flex;
   align-items: center;
-  border: 1px solid rgba(15, 23, 42, 0.16);
-  border-radius: 999px;
-  background: rgba(248, 250, 252, 0.9);
-  box-shadow: 0 8px 18px rgba(15, 23, 42, 0.12);
-  color: #0f172a;
-  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-  font-size: 12px;
-  font-weight: 800;
-  letter-spacing: 0.02em;
-  line-height: 1;
-  padding: 8px 10px;
+  border: 1px solid var(--agency-shell-border, #cbd5e1);
+  border-radius: 12px;
+  background: var(--agency-shell-panel, white);
+  box-shadow: 0 3px 10px #0f172a16;
+  color: var(--agency-shell-text, #0f172a);
+  font-size: 13px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  padding: 3px;
   pointer-events: auto;
 }
-
-.cameraHud button {
-  padding: 6px 8px;
-  border: 0;
-  border-radius: 999px;
-  color: inherit;
-  background: transparent;
-  font: inherit;
-  cursor: pointer;
+.cameraHud span {
+  min-width: 46px;
+  text-align: center;
 }
-
+.cameraHud button {
+  width: 34px;
+  height: 34px;
+}
 .cameraHud button:hover {
   background: rgba(100, 116, 139, 0.14);
 }
 .cameraHud button:focus-visible {
   outline: 2px solid #6366f1;
+}
+
+/* Leave corner tiles reachable without shifting the canvas overlay coordinates. */
+@media (max-width: 760px) {
+  .viewportFrame:has(> .cameraHud) {
+    margin-bottom: 50px;
+  }
+  .cameraHud {
+    top: calc(100% + 8px);
+    right: 0;
+  }
 }
 
 .hudDock {
@@ -254,44 +260,35 @@
   backdrop-filter: blur(6px);
 }
 
-.roomHud {
-  position: relative;
-  display: flex;
-  width: 100%;
-  min-width: 0;
-  max-width: 100%;
-  max-height: min(78vh, 760px);
-  flex-direction: column;
-  gap: 10px;
-  overflow-y: auto;
-  border: 1px solid rgba(15, 23, 42, 0.26);
-  border-radius: 18px;
-  background: rgba(15, 23, 42, 0.92);
-  box-shadow: 0 18px 38px rgba(15, 23, 42, 0.32);
-  padding: 12px 14px;
-  backdrop-filter: blur(8px);
-  overscroll-behavior: contain;
-  scrollbar-gutter: stable;
-}
-
+.roomHud,
 .objectHud {
   position: relative;
   display: flex;
   width: 100%;
   min-width: 0;
-  max-width: 100%;
   max-height: min(78vh, 760px);
   flex-direction: column;
-  gap: 10px;
+  gap: 12px;
   overflow-y: auto;
-  border: 1px solid rgba(15, 23, 42, 0.26);
-  border-radius: 18px;
-  background: rgba(15, 23, 42, 0.92);
-  box-shadow: 0 18px 38px rgba(15, 23, 42, 0.32);
-  padding: 12px 14px;
-  backdrop-filter: blur(8px);
+  border: 1px solid var(--agency-shell-border);
+  border-radius: 14px;
+  background: var(--agency-shell-panel);
+  color: var(--agency-shell-text);
+  padding: 14px;
   overscroll-behavior: contain;
   scrollbar-gutter: stable;
+}
+.roomHud button,
+.objectHud button {
+  min-height: 34px;
+  font-size: 13px;
+  border-radius: 9px;
+  font-weight: 600;
+}
+.roomHud :focus-visible,
+.objectHud :focus-visible {
+  outline: 2px solid hsl(var(--primary));
+  outline-offset: 2px;
 }
 
 .wallEditHudHeader {
@@ -330,85 +327,37 @@
   border-color: rgba(248, 113, 113, 0.24);
 }
 
-.roomHudHeader {
-  display: flex;
-  align-items: flex-start;
-  gap: 10px;
-}
-
-.roomHudTitleGroup {
-  display: flex;
-  min-width: 0;
-  flex-direction: column;
-  gap: 2px;
-}
-
-.roomHudTitleGroup strong {
-  color: #f8fafc;
-  font-size: 13px;
-  letter-spacing: 0.01em;
-}
-
-.roomHudTitleGroup span {
-  color: rgba(226, 232, 240, 0.86);
-  font-family: monospace;
-  font-size: 12px;
-}
-
-.roomHudClose {
-  margin-left: auto;
-  border: 1px solid rgba(226, 232, 240, 0.18);
-  border-radius: 999px;
-  background: rgba(255, 255, 255, 0.08);
-  color: #f8fafc;
-  cursor: pointer;
-  font: inherit;
-  font-size: 11px;
-  font-weight: 700;
-  padding: 4px 8px;
-}
-
-.roomHudClose:hover {
-  background: rgba(56, 189, 248, 0.18);
-  border-color: rgba(56, 189, 248, 0.3);
-}
-
+.roomHudHeader,
 .objectHudHeader {
   display: flex;
   align-items: flex-start;
   gap: 10px;
 }
-
+.roomHudTitleGroup,
 .objectHudTitleGroup {
-  display: flex;
+  display: grid;
   min-width: 0;
-  flex-direction: column;
-  gap: 2px;
+  gap: 3px;
+  overflow-wrap: anywhere;
 }
-
+.roomHudTitleGroup strong,
 .objectHudTitleGroup strong {
-  color: #f8fafc;
-  font-size: 13px;
-  letter-spacing: 0.01em;
+  font-size: 15px;
 }
-
+.roomHudTitleGroup span,
 .objectHudTitleGroup span {
-  color: rgba(226, 232, 240, 0.86);
-  font-family: monospace;
-  font-size: 12px;
+  color: var(--agency-shell-muted);
+  font-size: 13px;
 }
-
+.roomHudClose,
 .objectHudClose {
   margin-left: auto;
-  border: 1px solid rgba(226, 232, 240, 0.18);
-  border-radius: 999px;
-  background: rgba(255, 255, 255, 0.08);
-  color: #f8fafc;
+  border: 1px solid var(--agency-shell-border);
+  padding: 5px 10px;
   cursor: pointer;
-  font: inherit;
-  font-size: 11px;
-  font-weight: 700;
-  padding: 4px 8px;
+}
+.roomHudClose:hover {
+  background: var(--agency-active-bg);
 }
 
 .objectHudMeta {
@@ -421,16 +370,16 @@
   display: flex;
   flex-direction: column;
   gap: 10px;
-  border: 1px solid rgba(226, 232, 240, 0.12);
+  border: 1px solid var(--agency-shell-border);
   border-radius: 14px;
-  background: rgba(255, 255, 255, 0.05);
+  background: var(--agency-surface-subtle);
   padding: 10px;
 }
 
 .objectHudSectionLabel {
-  color: rgba(186, 230, 253, 0.92);
-  font-size: 10px;
-  font-weight: 800;
+  color: var(--agency-shell-muted);
+  font-size: 12px;
+  font-weight: 650;
   letter-spacing: 0.08em;
   text-transform: uppercase;
 }
@@ -459,8 +408,8 @@
 
 .objectHudField span,
 .objectHudScaleLabel {
-  color: rgba(226, 232, 240, 0.82);
-  font-size: 10px;
+  color: var(--agency-shell-muted);
+  font-size: 12px;
   font-weight: 700;
   letter-spacing: 0.03em;
   text-transform: uppercase;
@@ -469,10 +418,10 @@
 .objectHudInput {
   width: 75px;
   min-width: 75px;
-  border: 1px solid rgba(226, 232, 240, 0.16);
+  border: 1px solid var(--agency-shell-border);
   border-radius: 10px;
-  background: rgba(15, 23, 42, 0.52);
-  color: #f8fafc;
+  background: var(--agency-shell-panel);
+  color: var(--agency-shell-text);
   font: inherit;
   font-size: 12px;
   line-height: 1;
@@ -482,12 +431,12 @@
 .objectHudScaleSlider {
   width: 100%;
   flex: 1 1 100%;
-  accent-color: #38bdf8;
+  accent-color: hsl(var(--primary));
 }
 
 .objectHudInput:focus {
   border-color: rgba(56, 189, 248, 0.46);
-  outline: none;
+  outline: 2px solid hsl(var(--primary));
 }
 
 .objectHudButtonRow,
@@ -504,11 +453,11 @@
 .objectHudAction,
 .objectHudActionSecondary,
 .objectHudScaleButton {
-  border: 1px solid rgba(226, 232, 240, 0.16);
+  border: 1px solid var(--agency-shell-border);
   border-radius: 999px;
   cursor: pointer;
   font: inherit;
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 700;
   line-height: 1;
   padding: 7px 11px;
@@ -526,15 +475,15 @@
 }
 
 .objectHudAction {
-  background: rgba(56, 189, 248, 0.18);
+  background: var(--agency-active-bg);
   border-color: rgba(56, 189, 248, 0.32);
-  color: #e0f2fe;
+  color: hsl(var(--primary));
 }
 
 .objectHudActionSecondary,
 .objectHudScaleButton {
-  background: rgba(255, 255, 255, 0.08);
-  color: #e2e8f0;
+  background: var(--agency-surface-subtle);
+  color: var(--agency-shell-text);
 }
 
 .objectHudAction:disabled {
@@ -544,9 +493,9 @@
 
 .objectHudBadge {
   border-radius: 999px;
-  background: rgba(56, 189, 248, 0.16);
-  color: #e0f2fe;
-  font-size: 11px;
+  background: var(--agency-active-bg);
+  color: hsl(var(--primary));
+  font-size: 12px;
   font-weight: 700;
   padding: 4px 8px;
 }
@@ -559,7 +508,7 @@
 
 .objectHudMoveButton,
 .objectHudRemove {
-  border: 1px solid rgba(226, 232, 240, 0.16);
+  border: 1px solid var(--agency-shell-border);
   border-radius: 12px;
   cursor: pointer;
   font: inherit;
@@ -569,8 +518,8 @@
 }
 
 .objectHudMoveButton {
-  background: rgba(255, 255, 255, 0.1);
-  color: #e2e8f0;
+  background: var(--agency-surface-subtle);
+  color: var(--agency-shell-text);
 }
 
 .objectHudMoveUp {
@@ -590,9 +539,9 @@
 }
 
 .objectHudRemove {
-  background: rgba(220, 38, 38, 0.18);
+  background: var(--agency-danger-bg);
   border-color: rgba(248, 113, 113, 0.34);
-  color: #fee2e2;
+  color: var(--agency-danger-text);
   grid-column: span 3;
 }
 
@@ -604,9 +553,9 @@
 
 .roomHudBadge {
   border-radius: 999px;
-  background: rgba(56, 189, 248, 0.16);
-  color: #e0f2fe;
-  font-size: 11px;
+  background: var(--agency-active-bg);
+  color: hsl(var(--primary));
+  font-size: 12px;
   font-weight: 700;
   padding: 4px 8px;
 }
@@ -615,9 +564,9 @@
   display: flex;
   flex-direction: column;
   gap: 10px;
-  border: 1px solid rgba(226, 232, 240, 0.12);
+  border: 1px solid var(--agency-shell-border);
   border-radius: 14px;
-  background: rgba(255, 255, 255, 0.05);
+  background: var(--agency-surface-subtle);
   padding: 10px;
 }
 
@@ -631,21 +580,21 @@
   display: flex;
   flex-direction: column;
   gap: 4px;
-  border: 1px solid rgba(226, 232, 240, 0.12);
+  border: 1px solid var(--agency-shell-border);
   border-radius: 12px;
-  background: rgba(15, 23, 42, 0.34);
+  background: var(--agency-shell-panel);
   padding: 8px 9px;
 }
 
 .roomHudSurface strong {
-  color: #e2e8f0;
-  font-size: 11px;
+  color: var(--agency-shell-text);
+  font-size: 12px;
   text-transform: uppercase;
 }
 
 .roomHudSurface span {
-  color: rgba(226, 232, 240, 0.82);
-  font-size: 11px;
+  color: var(--agency-shell-muted);
+  font-size: 12px;
   font-weight: 600;
   line-height: 1.35;
 }
@@ -659,36 +608,36 @@
 .roomHudAction,
 .roomHudActionSecondary,
 .roomHudActionMuted {
-  border: 1px solid rgba(226, 232, 240, 0.16);
+  border: 1px solid var(--agency-shell-border);
   border-radius: 999px;
   cursor: pointer;
   font: inherit;
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 700;
   padding: 6px 10px;
 }
 
 .roomHudAction {
-  background: rgba(56, 189, 248, 0.18);
+  background: var(--agency-active-bg);
   border-color: rgba(56, 189, 248, 0.32);
-  color: #e0f2fe;
+  color: hsl(var(--primary));
 }
 
 .roomHudActionSecondary {
   background: rgba(148, 163, 184, 0.14);
   border-color: rgba(148, 163, 184, 0.26);
-  color: #e2e8f0;
+  color: var(--agency-shell-text);
 }
 
 .roomHudActionMuted {
-  background: rgba(255, 255, 255, 0.08);
-  color: #e2e8f0;
+  background: var(--agency-surface-subtle);
+  color: var(--agency-shell-text);
 }
 
 .roomHudAction:hover,
 .roomHudActionSecondary:hover,
 .roomHudActionMuted:hover {
-  background: rgba(56, 189, 248, 0.18);
+  background: var(--agency-active-bg);
   border-color: rgba(56, 189, 248, 0.3);
 }
 
@@ -696,7 +645,7 @@
 .objectHudClose:hover,
 .objectHudActionSecondary:hover,
 .objectHudScaleButton:hover {
-  background: rgba(56, 189, 248, 0.18);
+  background: var(--agency-active-bg);
   border-color: rgba(56, 189, 248, 0.3);
 }
 
@@ -711,8 +660,8 @@
 
 .roomHudHint {
   margin: 0;
-  color: rgba(226, 232, 240, 0.82);
-  font-size: 11px;
+  color: var(--agency-shell-muted);
+  font-size: 12px;
   line-height: 1.4;
 }
 

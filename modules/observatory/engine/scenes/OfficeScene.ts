@@ -1,4 +1,5 @@
 import type { OfficeWalkthroughProgress } from '../rendering/officeWalkthrough';
+import { drawFlight } from '../rendering/stairArtwork';
 import type Phaser from 'phaser';
 import {
   clampObservatoryCameraScroll,
@@ -79,7 +80,7 @@ export function createOfficeScene(
     private cameraAction: ((action: 'in' | 'out' | 'fit' | 'selection') => void) | null = null;
 
     updateLiveStates(states: ObservatoryAgentVisualState[]) {
-      this.renderedMapHandle?.syncTravellers(states);
+      if (options.liveCamera) this.renderedMapHandle?.syncTravellers(states);
       this.renderedMapHandle?.applyAgentVisualStates(states);
     }
 
@@ -322,6 +323,7 @@ export function createOfficeScene(
         activeWallEditWallAssetId: options.activeWallEditWallAssetId,
         assetRegistry,
         debugGrid: !options.liveCamera,
+        liveInspection: Boolean(options.liveCamera),
         enableDirectSelection: !options.liveCamera && !options.onGridClick,
         onWallEditCellClick: options.onGridClick,
         showWallEditOverlay: options.showWallEditOverlay,
@@ -418,6 +420,7 @@ export function createOfficeScene(
         this.events.once('shutdown', detach);
         this.events.once('destroy', detach);
       } else {
+        for (const flight of map.stairs ?? []) drawFlight(this, flight, grid.tileSize);
         setupObservatorySceneInteractions(this, {
           placementActive: options.placementActive,
           allowPan: options.allowPan,

@@ -39,7 +39,7 @@ export interface ObservatoryWorld {
 }
 
 export interface ObservatoryMap {
-  /** Derived for live floors only. The builder's saved layout stays unchanged. */
+  /** Derived for navigation and builder previews. Never persist links in the draft. */
   stairs?: import('./stairs').StairFlight[];
   visitorAssetIds?: string[];
   id: string;
@@ -56,6 +56,8 @@ export interface ObservatoryRoom {
   name: string;
   kind: ObservatoryRoomKind;
   bounds: ObservatoryGridRect;
+  /** Cut out lower corners while retaining one continuous north wall. */
+  recess?: { side: 'west' | 'east' | 'both'; width: number; depth: number };
   floorAssetId?: string;
   floorAssetOverrides?: ObservatoryRoomFloorAssetOverride[];
   runtime?: ObservatoryRuntimeLayoutMetadata;
@@ -80,6 +82,8 @@ export interface ObservatoryObject {
 }
 
 export interface ObservatoryObjectRenderOptions {
+  /** Clockwise visual rotation. Navigation and seat contacts use the separate grid footprint. */
+  quarterTurns?: 0 | 1 | 2 | 3;
   /** Part of an empty chair tucked under a desk, outside its walkable tile. */
   seatInsetPx?: number;
   depth?: number;

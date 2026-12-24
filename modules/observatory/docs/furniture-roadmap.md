@@ -2,7 +2,7 @@
 
 ## Goal and current state
 
-Use the same furniture definitions in the builder, live office and a future game. Phases 1–10 are implemented and checked locally in Open Agency FE. This document is the handoff for the next session. Game packs are local downloads. No external repository is required.
+Use the same furniture definitions in the builder, live office and a future game. Phases 1–10 and shared phases 15–20 are implemented and checked locally in Open Agency FE. This document is the handoff for the next session. Game packs are local downloads. No external repository is required.
 
 | Phase | Status | Evidence |
 | --- | --- | --- |
@@ -16,6 +16,12 @@ Use the same furniture definitions in the builder, live office and a future game
 | 8. Shared activities | Complete | Separate sofa cushions and table seats, synchronized replies, visual effects and immediate work priority. |
 | 9. Room furnishing | Complete | Preview up to three additions and apply the whole proposal to a draft as one undoable edit. |
 | 10. Game packs | Complete | Export one setup or the filtered collection. A full built-in export contains 44 setups and 65 asset records. |
+| 15. Guided doorway corrections | Complete | Seven office templates, 49 ordered pairs and two-way agent routes. |
+| 16. Intelligent room furnishing | Complete | Rank missing facilities and preview routes from entrances to new furniture. |
+| 17. Whole-room redesign | Complete | Compare grouped moves, missing facilities and matching decor while preserving agent access. |
+| 18. Whole-floor redesign | Complete | Compare all rooms, reserve passageways and check stairs in both directions between levels. |
+| 19. Whole-building redesign | Complete | Distribute spare rooms, plan every level in one draft edit and trace visits across multiple flights. |
+| 20. Whole-building generation | Complete | Generate a furnished building and check agent journeys through connected levels. |
 
 Use only this repository’s tracked open inventory. Keep the public pack self-contained and office-only. Never merge a registry or generated combination list from another pack.
 
@@ -91,3 +97,64 @@ Open **Setup library** in the manual layout editor. Filter a collection or searc
 - Chromium on desktop and mobile emulation covered the library and setup preview. A desktop run picked the sofa and flower table, saved and reloaded a named group, placed it, previewed a print station and applied and undid the edit. Unzipped both the single and full downloads and verified each referenced art file.
 - The local harness read eight real agents and advanced its own clock to a shared break. Two agents reached different cushions, exchanged separate replies and walked back to their original destinations. The work recall test uses a local fixture. No tasks or approvals were sent to the backend.
 - The production build completed with a file tracing warning for the layout storage route. Before distributing a standalone build, review its traced files. For a future game, load a small ZIP into a separate test scene and verify draw order, contacts and pathing before adding more art.
+
+## Phase 15 office room combinations and guided doorways
+
+- Select a room in **/observatory/builder**, choose **Door tool**, then click a straight shared wall. The [guide](../engine/world/doorGuide.ts) previews both tiles in teal. A dashed red tile marks a blocked choice. If the same wall offers a clear approach, **Use nearby opening** shows where the door will move. The guide stops at corners and other rooms. It never moves a chair or another fixture.
+- **Connect rooms** adds one door and opens the opposite face. **This side only** keeps the original manual behavior. Click the warning in **Layout checks** to review a one-sided door, even if another panel is usable. **Open opposite wall** keeps the original panel. **Cancel** leaves the draft unchanged. One **Undo** reverses the entire correction. Selecting an existing panel directly still removes it.
+- [Doorway tests](../engine/world/doorGuide.test.ts) cover all four wall directions, outer edges, corners, blocked approaches, stale previews, two-panel repairs and 49 ordered pairs of office templates. Each pair uses the agent pathfinder in both directions with seat reservations enabled. These checks cover the doorway and nearby approaches. The layout inspector checks the rest of the floor.
+
+- The [browser tests](../../../e2e/observatory.spec.ts) connect Reception to Common Work Area and exercise cancellation, manual single-side editing, correction and undo. Try the east wall at (6, 6). The chair and sofa obstruct the approach, so the guide proposes (6, 4) and (7, 4). The correction clears both the closed wall and the isolated tile. Only the browser draft changes.
+- Local verification passed 448 tests and six Chromium checks. Repeated the doorway click scenarios three times with scrolling. The canvas refreshes its pointer coordinates when the workspace moves. Tests use a local account and isolated browser drafts. The production build retains the layout storage tracing warning.
+
+## Phase 16 intelligent room furnishing
+
+Open **Setup library → Furnish room**. Leave **Match room purpose** selected for automatic suggestions, or choose a collection. **Preview arrangement** keeps existing items in place and looks for up to three useful additions. Orange markers indicate clear entrances. Green lines show sample agent routes to new seats and standing points. The faint furniture is already in the draft. Preview again to try alternatives where space allows. **Apply to draft** is a single edit, reversible with **Undo**.
+
+- [Room needs](../generation/furnishingNeeds.ts) use the room name and kind, agent count, dimensions, furniture roles and supported actions. The planner reassesses what is missing after each setup. A shared office can repeat desks. A lab that already has a printer does not need another print station.
+- [Placement](../generation/furnishRoom.ts) checks full sprites as well as collision footprints. It scores open space, nearby furniture and existing paths. The search tries up to eight positions per candidate and 48 checks per preview. If nothing fits, the draft stays unchanged. A different style or more space may help.
+- [Access checks](../generation/furnishingRoutes.ts) reserve door lanes on both sides, keep existing connected areas intact with chairs occupied, and check that agents can reach seats and standing contacts within the room. A single-room template without doors uses an interior starting point. The preview illustrates static routes, so moving agents may take different paths.
+- [Regression tests](../generation/furnishRoom.test.ts) cover both office levels, hand-placed items, desk counts, table sizes and sealed entrances. A local sweep of 110 empty, partially furnished and complete office cases verified 571 routes with the agent pathfinder. [Chromium tests](../../../e2e/observatory.spec.ts) exercise desktop and mobile previews, applying a partial pantry and undoing it in an isolated browser draft.
+
+## Phase 17 whole-room redesign
+
+In **Setup library → Furnish room**, change **Plan** from **Add furniture** to **Redesign room**. Pick a room, style and density, then choose **Preview arrangement**. Compare **Current room** with **Proposed layout**. The preview lists the groups that moved, new setups and decorations. Faded items stay in place, orange markers identify entrances and green lines trace example walks to changed furniture. **Apply to draft** records one edit for **Undo** and **Redo**. Previewing or closing the dialog leaves the draft intact.
+
+| Density | Maximum new setups | Maximum decorations | Floor space reserved when adding obstacles |
+| --- | ---: | ---: | ---: |
+| Open | 1 | 1 | 68% |
+| Balanced | 2 | 2 | 53% |
+| Detailed | 3 | 3 | 42% |
+
+- [Rearrangement](../generation/rearrangeRoom.ts) keeps existing IDs, offsets, seat links and grouped props. It protects assigned desks, agent homes, fixed appliances, wall fixtures and seating anchored to rugs. It leaves ambiguous assemblies in place and never deletes items to meet a density target.
+- [Spacing](../generation/furnishingSpace.ts) rewards covering large empty areas while keeping approaches clear. It considers the visible artwork, collision tiles, chair clearance and routes. The search checks at most 32 moves, accepts improvements over the current position, then looks for missing services and [decorations](../generation/roomDecorations.ts). A crowded room may get only a wall accent or no change.
+- [Validation](../generation/furnishRoom.ts) compares each step with both the original room and the last accepted layout. It rejects new inspection issues, obstructed entrances, split walking areas, lost interactions and excessive detours. The path check treats other chairs as occupied. Routes are estimates for the draft and do not predict live traffic.
+- [Planner tests](../generation/furnishRoom.test.ts) cover crowded workstations, assigned seats, fixed appliances, grouped props, rugs, movement without additions and closed rooms. A local sweep exercised 11 rooms on both office levels in three states and three densities, with 300 proposed routes checked across 99 cases. [Chromium tests](../../../e2e/observatory.spec.ts) cover desktop and mobile comparisons, changes of density, draft isolation, Undo and Redo.
+
+## Phase 18 whole-floor redesign
+
+Select the level in the builder and open **Setup library → Redesign floor**. Choose **Open**, **Balanced** or **Detailed**, then **Preview arrangement**. Compare the two floor plans, follow the green walking routes and check the destinations marked on the stairs. Expand a room in the change list to highlight it in both plans. **Apply to draft** updates the selected floor in one edit. **Undo** and **Redo** cover the entire edit.
+
+- The [floor planner](../generation/redesignFloor.ts) works through the rooms by purpose. Each room sees the changes accepted so far. It favours different compatible setups across the floor while keeping existing room boundaries, doorways and corridor furniture intact.
+- [Route checks](../generation/floorRoutes.ts) use the live grid pathfinder. The planner protects routes through connecting rooms, reserves occupied seats and stair tiles, and checks the proposed furniture approaches again after rebuilding the floor. A disconnected layout needs correction before Apply. These checks cannot predict traffic or restore every previously inaccessible interaction.
+- [Stairs](../engine/world/stairs.ts) follow the level order in the layout. A single floor has none. Each pair of adjacent floors needs a flight in each direction, so middle floors have both up and down stairs. The builder and live view derive these links from the layout, keeping generated stairs and short fallback halls out of saved furniture. If no safe landing fits, the builder identifies the affected levels and blocks deployment.
+- [Planner tests](../generation/redesignFloor.test.ts) and [browser tests](../../../e2e/observatory.spec.ts) cover navigation, comparison and draft history. A local sweep checked 18 floor configurations and 858 routes with simulated agents across both office levels, three densities and empty, partially furnished and populated rooms.
+
+## Phase 19 whole-building redesign
+
+Open **Setup library → Redesign building**, choose the density and select **Preview building**. Switch levels to compare each floor and expand a room to inspect its changes. Open **Trace a room-to-room walk** and select the two rooms. The green line follows the selected level of the trip. The total counts horizontal grid steps between room entrances and reports stair flights separately. **Apply building to draft** records one reversible change. Previewing, changing levels and closing the library leave the draft intact.
+
+- The [building planner](../generation/redesignBuilding.ts) checks the original and rebuilt navigation maps. It shares setup choices across floors, prioritises missing services and preserves through routes. Blocked entrances, isolated stations or a missing return flight prevent a partial edit. The saved layout keeps the original floor order, room footprints, doorways, corridor furniture and agent assignments.
+- [Room distribution](../generation/buildingRooms.ts) considers room size, walking distance to the landing, agent counts and the location of similar rooms. Only unoccupied, empty rooms with generic names such as “Manual Room 4” and no runtime metadata can be reassigned. A new room name appears in the report only when a setup fits.
+- [Stair journeys](../engine/world/stairJourney.ts) link neighbouring flights in level order. [Live travel](../live/floorTravel.ts) checks outward and return paths with residents in place, then advances the sprite and following camera one level at a time. A new assignment can turn a traveller back on a transfer floor. Landing reservations keep simultaneous journeys separate. [Roster placement](../live/placement.ts) protects routes to stairs when extra agents need standing positions.
+- [Planner tests](../generation/redesignBuilding.test.ts), [trip tests](../live/floorTravel.test.ts) and [browser tests](../../../e2e/observatory.spec.ts) cover draft isolation, Undo and Redo, blocked stairs and following an agent from level 1 through level 2 to level 3 and back. A local sweep using 14 simulated residents checked 36 building configurations, 7,866 directed room pairs, 960 home/stair paths and 54 round trips. Walk previews estimate paths with reserved seats. Live traffic can change the route and time taken.
+
+## Phase 20 whole-building generation
+
+Open **Setup library → Generate building**. Choose the team workstation count and leave **Levels** on Automatic for up to six desks per level. A manual choice supports one to five levels with up to twelve team desks per level and thirty in total. The existing draft roster sets the minimum. Reception desks and other activity stations are additional.
+
+- **Preview building** creates a fresh floor plan. Each level has four or six rooms, with extra space for opposing desk rows. **Varied floors** rotates between a gallery, parallel wings and offset halls. The planner sizes the rooms around their purposes, cuts L and T shapes and opens paired doors into connected passages. The generator uses the Open Agency office collection.
+- Switch floors or expand a room to inspect its footprint and furniture. **Trace a room-to-room walk** shows the route between entrances. **Generate another** varies the arrangement. **Replace draft building** replaces the floors, walls, room assignments and contents together, retaining draft agents and assigning them new desks. Undo restores the previous building in the current editing session. Publishing remains a separate action.
+- [Floor planning](../generation/buildingPlan.ts) and [generation](../generation/generateBuilding.ts) build new maps from the workstation brief. The planner reserves chair approaches before adding facilities and decorations. It uses the same route checks and stair derivation as building redesign. The saved draft contains corridor geometry, and the viewer derives the flights from the order and clearances on those floors.
+- [Generator tests](../generation/generateBuilding.test.ts) cover empty worlds, capacity, shared floors, live seating and return paths. [Builder tests](../../../e2e/observatory.spec.ts) exercise preview isolation, regeneration, mobile layout, replacement, history and reload. A local simulation checked 64 buildings across 140 floors, 704 rooms and 1,344 occupied desk and stair routes.
+- Live check with isolated layout storage and eight backend agents. Generated 15 workstations on three levels. A visitor crossed level 2, sat at the pantry table for tea on level 3 and returned to the assigned desk. An idle agent independently visited a meeting room on level 2 and returned. The inspector confirmed occupancy at each stop. The mini-map tracks feet while walking so the room history excludes rooms above a corridor.

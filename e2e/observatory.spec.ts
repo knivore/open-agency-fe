@@ -1,0 +1,769 @@
+import { expect, test, type Page, type Locator } from '@playwright/test';
+import { readFileSync } from 'node:fs';
+
+const layout = JSON.parse(readFileSync('modules/observatory/layouts/publishedLayout.json', 'utf8'));
+
+test.use({ viewport: { width: 1440, height: 960 } });
+test.setTimeout(90000);
+
+async function open(page: Page, path: string, published = layout) {
+  // Exercise the real canvas against known furniture without publishing a test layout.
+  await page.route('**/api/observatory/published-layout', (route) =>
+    route.fulfill({ json: { layout: published } })
+  );
+  await page.route('**/agents', (route) =>
+    route.fulfill({
+      json: { items: [{ id: '000-office-e2e', name: 'Office tester', role: 'Assistant' }] },
+    })
+  );
+  page.setDefaultTimeout(12000);
+  await page.goto('/login?callbackUrl=' + encodeURIComponent(path), { waitUntil: 'networkidle' });
+  if (new URL(page.url()).pathname === '/login') {
+    await page
+      .getByLabel('Email')
+      .fill(process.env.E2E_DEV_AUTH_EMAIL ?? process.env.DEV_AUTH_EMAIL ?? 'dev@example.com');
+    await page
+      .getByLabel('Password')
+      .fill(process.env.E2E_DEV_AUTH_PASSWORD ?? process.env.DEV_AUTH_PASSWORD ?? 'change-me');
+    await page.getByRole('button', { name: 'Sign in' }).click();
+  }
+  await expect(page).toHaveURL((url) => url.pathname === path, { timeout: 30000 });
+  await expect(page.getByLabel('Observatory Phaser canvas').locator('canvas')).toBeVisible({
+    timeout: 30000,
+  });
+}
+
+async function capture(page: Page, name: string) {
+  if (process.env.OFFICE_SCREENSHOTS)
+    await page.screenshot({ path: process.env.OFFICE_SCREENSHOTS + '/' + name + '.png' });
+}
+
+const button = (scope: Page | Locator, name: string) =>
+  scope.getByRole('button', { name, exact: true });
+
+// Fit centers the 27 by 22 tile floor, including when the frame is letterboxed.
+async function tile(canvas: Locator, x: number, y: number) {
+  const box = await canvas.boundingBox();
+  if (!box) throw Error('Missing canvas');
+  const { width, height } = layout.world.maps[0].size;
+  // The builder reserves 64 world pixels under the grid for the debug readout.
+  const drawHeight =
+    height +
+    ((await canvas.evaluate((node) => node.tagName === 'CANVAS'))
+      ? 64 / layout.world.grid.tileSize
+      : 0);
+  const scale = Math.min(box.width / width, box.height / drawHeight);
+  return {
+    x: box.width / 2 + (x - width / 2) * scale,
+    y: box.height / 2 + (y - drawHeight / 2) * scale,
+  };
+}
+
+test('inspects furniture, follows a seated agent, and preserves the scene in fullscreen', async ({
+  page,
+}) => {
+  await open(page, '/observatory');
+  const camera = page.getByLabel('Office camera', { exact: true });
+  const details = page.getByRole('region', { name: 'Selection details' });
+  await expect(page.getByRole('button', { name: /Office tester Level 1/ })).toBeVisible({
+    timeout: 15000,
+  });
+  await expect(
+    page
+      .getByRole('group', { name: 'Floor mini-map' })
+      .getByRole('button', { name: 'Follow Office tester' })
+  ).toBeVisible({ timeout: 15000 });
+  await expect(camera).toHaveAttribute('data-camera-zoom', '1.000');
+  await camera.click({ position: await tile(camera, 4.6, 6.3) });
+  await expect(details).toContainText(/sofa/i);
+  await button(details, 'Room').click();
+  await expect(button(details, 'Room')).toHaveAttribute('aria-pressed', 'true');
+  await capture(page, 'furniture');
+  await button(details, 'Next item').click();
+  await expect(details.getByRole('heading')).not.toContainText(/sofa/i);
+  await button(details, 'View room').click();
+  await expect(details.getByRole('heading')).toHaveText('Reception');
+  const map = page.getByRole('group', { name: 'Floor mini-map' });
+  await button(page, 'Enlarge mini-map').click();
+  await button(map, 'View Pantry').press('Enter');
+  await expect(details.getByRole('heading')).toHaveText('Pantry');
+  await button(map, 'Follow Office tester').click({ timeout: 15000 });
+  await button(details, 'Pause follow').click();
+  await expect(camera).toHaveAttribute('data-camera-mode', 'free');
+  await button(details, 'Follow agent').click();
+  await expect(camera).toHaveAttribute('data-camera-mode', 'agent');
+  await details.getByText(/Movement history \([1-9]/).click();
+  await expect(details).toContainText('Last seen');
+  const canvas = await camera.locator('canvas').elementHandle();
+  await button(page, 'Enter fullscreen').click();
+  await expect(button(page, 'Exit fullscreen')).toBeVisible();
+  await expect(details).toContainText('Office tester');
+  await capture(page, 'fullscreen');
+  await button(page, 'Exit fullscreen').click();
+  await expect(button(page, 'Enter fullscreen')).toBeVisible();
+  expect(await canvas?.evaluate((node) => node.isConnected)).toBe(true);
+  await button(details, 'View station').click();
+  await expect(details.getByRole('group', { name: 'Preview scope' })).toBeVisible();
+  await button(page, 'Level 2').click();
+  await expect(details).toHaveCount(0);
+});
+
+test('dashboard remembers compact height and mini-map and supports mobile item inspection', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  // Never write dashboard settings into the developer's signed-in account.
+  let settingsData = { lighting: 'day', ambient: false, bookmarks: [] };
+  await page.route('**/api/observatory/views?*', (route) => {
+    if (route.request().method() === 'PUT') settingsData = route.request().postDataJSON();
+    return route.fulfill({ json: settingsData });
+  });
+  await open(page, '/workspace');
+  const camera = page.getByLabel('Office camera', { exact: true });
+  const settings = page.getByText(/^My views/);
+  await settings.click();
+  const height = (await camera.boundingBox())!.height;
+  await page.getByLabel('Save current view').fill('Morning desk');
+  await button(page, 'Save').click();
+  await expect(button(page, 'Morning desk · Level 1')).toBeVisible();
+  await button(page, 'Compact').click();
+  await expect.poll(async () => (await camera.boundingBox())!.height).toBeLessThan(height);
+  await button(page, 'Mini-map · Off').click();
+  await page.reload();
+  await expect(page.getByRole('group', { name: 'Floor mini-map' })).toBeVisible({ timeout: 20000 });
+  await settings.click();
+  await button(page, 'Morning desk · Level 1').click();
+  await expect(camera).toHaveAttribute('data-camera-mode', 'free');
+  await expect(button(page, 'Compact')).toHaveAttribute('aria-pressed', 'true');
+  await settings.click();
+  await button(page, 'Browse').click();
+  await button(page, 'Items').click();
+  await page.getByLabel('Search items').fill('rug');
+  await page.getByRole('button', { name: /rug/i }).first().click();
+  await expect(page.getByRole('region', { name: 'Selection details' })).toContainText(/rug/i);
+  await capture(page, 'dashboard-item');
+  await button(page, 'Close selection').click();
+  await button(page, 'Fit whole floor').click();
+  await expect(camera).toHaveAttribute('data-camera-zoom', '1.000');
+  await camera.scrollIntoViewIfNeeded();
+  await capture(page, 'dashboard');
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+});
+
+test('builder selects two items, rotates, undoes and redoes without publishing', async ({
+  page,
+}) => {
+  await open(page, '/observatory/builder');
+  const canvas = page.getByLabel('Observatory Phaser canvas').locator('canvas');
+  await button(page, 'Fit floor').click();
+  await button(page, 'Multi-select').click();
+  const tools = page.getByRole('group', { name: 'Furniture tools' });
+  await expect(button(page, 'Multi-select')).toHaveAttribute('aria-pressed', 'true');
+  await canvas.click({ position: await tile(canvas, 2.4, 5.3) });
+  await expect(button(page, 'Multi-select')).toHaveAttribute('aria-pressed', 'true');
+  await expect(tools).toContainText('0 selected');
+  await canvas.click({ position: await tile(canvas, 1.5, 6.25) });
+  await expect(tools).toContainText('1 selected');
+  await canvas.click({ position: await tile(canvas, 18.5, 8.25) });
+  await expect(tools).toContainText('2 selected');
+  await button(tools, 'Duplicate selection').click();
+  await expect(tools.getByRole('alert')).toHaveCount(0);
+  await expect(button(page, 'Undo')).toBeEnabled();
+  await button(tools, 'Rotate artwork').click();
+  await expect(button(page, 'Undo')).toBeEnabled();
+  await expect(page.getByText(/Rotated artwork 90°/)).toBeVisible();
+  await capture(page, 'builder');
+  await button(page, 'Undo').click();
+  await expect(button(page, 'Redo')).toBeEnabled();
+  await button(page, 'Redo').click();
+  await expect(button(page, 'Undo')).toBeEnabled();
+  await page.setViewportSize({ width: 390, height: 844 });
+  await button(page, 'Fit floor').click();
+  await capture(page, 'builder-small');
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+});
+
+test('builder snaps a palette drop and undoes it', async ({ page }) => {
+  await open(page, '/observatory/builder');
+  const canvas = page.getByLabel('Observatory Phaser canvas').locator('canvas');
+  await button(page, 'Fit floor').click();
+  const search = page.getByPlaceholder(/Search desks/);
+  await search.fill('Small Office Plant');
+  const plant = page
+    .locator('[data-group-id] button[draggable=true]')
+    .filter({ hasText: /small office plant/i })
+    .first();
+  await expect(plant).toBeVisible();
+  await plant.dragTo(canvas, { targetPosition: await tile(canvas, 2.4, 5.4) });
+  await capture(page, 'drop');
+  await expect(button(page, 'Undo')).toBeEnabled();
+  await expect(page.getByText('2,5', { exact: true })).toBeVisible();
+  await canvas.dragTo(canvas, {
+    sourcePosition: await tile(canvas, 2.5, 5.4),
+    targetPosition: await tile(canvas, 2.5, 4.4),
+  });
+  await expect(page.getByText('2,4', { exact: true })).toBeVisible();
+  await button(page, 'Undo').click();
+  await expect(button(page, 'Redo')).toBeEnabled();
+});
+
+test('builder previews both sides, cancels and undoes a shared doorway in one step', async ({
+  page,
+}) => {
+  await open(page, '/observatory/builder');
+  const canvas = page
+    .getByLabel('Observatory Phaser canvas')
+    .locator('[aria-busy="false"] > canvas');
+  await button(page, 'Fit floor').click();
+  const checks = page.locator('summary').filter({ hasText: 'Layout checks' });
+  const preview = page.getByRole('group', { name: 'Doorway preview' });
+  await canvas.click({ position: await tile(canvas, 0.9, 2.4) });
+  await button(page, 'Door tool').click();
+  const edge = await tile(canvas, 6.85, 4.6);
+  await canvas.click({ position: edge });
+  await expect(preview).toContainText('Reception');
+  await expect(preview).toContainText('Common Work Area');
+  await expect(preview).toContainText('(7, 4)');
+  await expect(button(page, 'Undo')).toBeDisabled();
+  await button(preview, 'Cancel').click();
+  await expect(preview).toBeHidden();
+  await expect(button(page, 'Undo')).toBeDisabled();
+  await canvas.click({ position: edge });
+  await button(preview, 'Connect rooms').click();
+  await expect(preview).toBeHidden();
+  await expect(checks).toContainText('0 alerts');
+  await button(page, 'Undo').click();
+  await expect(button(page, 'Undo')).toBeDisabled();
+  await expect(button(page, 'Redo')).toBeEnabled();
+  await expect(checks).toContainText('0 alerts');
+});
+
+test('builder reroutes a blocked one-sided doorway through layout checks', async ({ page }) => {
+  await open(page, '/observatory/builder');
+  const canvas = page
+    .getByLabel('Observatory Phaser canvas')
+    .locator('[aria-busy="false"] > canvas');
+  await button(page, 'Fit floor').click();
+  const checks = page.locator('summary').filter({ hasText: 'Layout checks' });
+  const preview = page.getByRole('group', { name: 'Doorway preview' });
+  await canvas.click({ position: await tile(canvas, 0.9, 2.4) });
+  await button(page, 'Door tool').click();
+  // A scrolled workspace changes the canvas origin without firing ResizeObserver.
+  await canvas.evaluate((node) => node.scrollIntoView({ block: 'center', behavior: 'instant' }));
+  await canvas.click({ position: await tile(canvas, 6.85, 6.6) });
+  await expect(preview).toContainText('Blocked by');
+  await expect(preview).toContainText('(6, 4)');
+  await capture(page, 'door-guide0');
+  await button(preview, 'This side only').click();
+  await expect(checks).toContainText('2 alerts');
+  // The unfinished door also leaves one isolated walkable tile behind the sofa.
+  await checks.click();
+  await expect(page.getByText(/Reception has an isolated walkable area/)).toBeVisible();
+  await page.getByRole('button', { name: /Open the west wall of Common Work Area/ }).click();
+  await expect(preview).toContainText('Move the door to (6, 4)');
+  await capture(page, 'door-repair0');
+  await button(preview, 'Use nearby opening').click();
+  await expect(checks).toContainText('0 alerts');
+  await button(page, 'Undo').click();
+  await expect(checks).toContainText('2 alerts');
+  await button(page, 'Undo').click();
+  await expect(checks).toContainText('0 alerts');
+  await expect(button(page, 'Undo')).toBeDisabled();
+});
+
+test('furnishes a partial pantry, previews walking routes and undoes the whole arrangement', async ({
+  page,
+}) => {
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  const key = 'observatory:layout:draft:v1';
+  const draft = structuredClone(layout);
+  const floor = draft.world.maps[0];
+  const pantry = 'room:level-1-pantry';
+  type Item = { roomId?: string; runtime?: { role?: string } };
+  floor.objects = floor.objects.filter(
+    (o: Item) =>
+      o.roomId !== pantry ||
+      ['pantry-counter', 'pantry-fridge', 'floor-covering'].includes(o.runtime?.role ?? '')
+  );
+  floor.agents = floor.agents.filter((a: Item) => a.roomId !== pantry);
+  await page.addInitScript(
+    ([key, raw]) => {
+      if (!localStorage.getItem(key)) localStorage.setItem(key, raw);
+    },
+    [key, JSON.stringify(draft)]
+  );
+  await open(page, '/observatory/builder');
+  await expect(page).toHaveTitle(/.+/);
+  const count = () =>
+    page.evaluate((k) => JSON.parse(localStorage.getItem(k)!).world.maps[0].objects.length, key);
+  await button(page, 'Setup library').click();
+  const dialog = page.getByRole('dialog');
+  await button(dialog, 'Furnish room').click();
+  const room = dialog.getByLabel('Room', { exact: true });
+  await room.selectOption({ label: 'Pantry' });
+  const preview = button(dialog, 'Preview arrangement');
+  const apply = button(dialog, 'Apply to draft');
+  await preview.click();
+  await expect(dialog).toContainText('Breakfast table for two');
+  await expect(dialog).not.toContainText('Compact coffee bar');
+  await expect(dialog.getByText('Walking path', { exact: true })).toBeVisible();
+  await expect(dialog.locator('polyline').first()).toBeVisible();
+  await expect(apply).toBeEnabled();
+  await capture(page, 'open-furnish');
+  await room.selectOption({ label: 'Runtime Lab' });
+  await expect(apply).toHaveCount(0);
+  await preview.click();
+  await expect(dialog.getByRole('status')).toContainText('already has');
+  await room.selectOption({ label: 'Pantry' });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await preview.click();
+  await preview.click();
+  await expect(dialog).toContainText('Breakfast table for two');
+  await expect(apply).toBeVisible();
+  expect(await dialog.evaluate((el) => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
+  await capture(page, 'open-furnish-small');
+  expect(await count()).toBe(floor.objects.length);
+  await apply.click();
+  await expect(dialog).toHaveCount(0);
+  await page.setViewportSize({ width: 1440, height: 960 });
+  await expect.poll(count).toBeGreaterThan(floor.objects.length);
+  await button(page, 'Fit floor').click();
+  await capture(page, 'open-furnished');
+  await button(page, 'Undo').click();
+  await expect.poll(count).toBe(floor.objects.length);
+  await expect(button(page, 'Undo')).toBeDisabled();
+  expect(errors).toEqual([]);
+});
+
+test('redesigns a room as one reversible edit with a responsive comparison', async ({ page }) => {
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  // Simulate a hand-assembled draft with three full desks along the back
+  // wall. Leave the middle workstation assigned and the lower half empty.
+  const draft = structuredClone(layout);
+  const first = draft.world.maps[0];
+  const roomId = first.rooms.find((r: { name: string }) => r.name === 'Common Work Area').id;
+  type Part = {
+    roomId?: string;
+    id: string;
+    runtime?: { role?: string; targetObjectId?: string };
+    position: { x: number; y: number };
+  };
+  const outside = (o: Part) => o.roomId !== roomId;
+  const desks = first.objects
+    .filter((o: Part) => !outside(o) && o.runtime?.role === 'workstation')
+    .slice(0, 3);
+  first.objects = first.objects.filter(
+    (o: Part) =>
+      outside(o) || desks.some((d: Part) => d.id === o.id || d.id === o.runtime?.targetObjectId)
+  );
+  for (const o of first.objects.filter((o: Part) => !outside(o))) {
+    const index = desks.findIndex((d: Part) => d.id === o.id || d.id === o.runtime?.targetObjectId);
+    o.position.x -= index;
+  }
+  first.agents = first.agents.filter(
+    (a: Part) => outside(a) || a.runtime?.targetObjectId === desks[1].id
+  );
+  for (const a of first.agents.filter((o: Part) => !outside(o))) a.position.x--;
+  const key = 'observatory:layout:draft:v1';
+  await page.addInitScript(
+    ([k, raw]) => {
+      if (!localStorage.getItem(k)) localStorage.setItem(k, raw);
+    },
+    [key, JSON.stringify(draft)]
+  );
+  await open(page, '/observatory/builder');
+  await expect(page).toHaveTitle(/Observatory/);
+  await button(page, 'Setup library').click();
+  const dialog = page.getByRole('dialog');
+  await button(dialog, 'Furnish room').click();
+  const plan = dialog.getByLabel('Plan', { exact: true });
+  await expect(plan).toHaveValue('add');
+  await plan.selectOption('redesign');
+  await dialog.getByLabel('Room', { exact: true }).selectOption({ label: 'Common Work Area' });
+  const preview = button(dialog, 'Preview arrangement');
+  const apply = button(dialog, 'Apply to draft');
+  const density = dialog.getByLabel('Density', { exact: true });
+  await density.selectOption('open');
+  await preview.click();
+  await expect(dialog.getByText('Current room')).toBeVisible();
+  await density.selectOption('balanced');
+  await expect(apply).toHaveCount(0);
+  await preview.click();
+  await expect(dialog.getByText('Proposed layout')).toBeVisible();
+  await expect(dialog.getByText('Moved', { exact: true })).toBeVisible();
+  await expect(dialog.getByText('Decor', { exact: true })).toBeVisible();
+  // A straight vertical SVG line has a zero-width bounding box in Chromium.
+  const proposed = dialog.locator('figure').last();
+  expect(await proposed.locator('polyline').count()).toBeGreaterThan(1);
+  await expect(proposed.locator('circle').first()).toBeVisible();
+
+  await capture(page, 'open-redesign');
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(apply).toBeInViewport();
+  await expect
+    .poll(() =>
+      dialog.evaluate(
+        (el) =>
+          el.scrollWidth <= el.clientWidth + 1 &&
+          el.getBoundingClientRect().right <= window.innerWidth
+      )
+    )
+    .toBe(true);
+  await capture(page, 'open-redesign-small');
+  expect(
+    await page.evaluate((k) => JSON.parse(localStorage.getItem(k)!).world.maps[0].objects, key)
+  ).toEqual(first.objects);
+  await apply.click();
+  await expect(dialog).toHaveCount(0);
+  await page.setViewportSize({ width: 1440, height: 960 });
+  const objects = () =>
+    page.evaluate((k) => JSON.parse(localStorage.getItem(k) ?? 'null')?.world.maps[0].objects, key);
+  await expect.poll(async () => (await objects())?.length).toBeGreaterThan(first.objects.length);
+  const after = await objects();
+  expect(after.filter(outside)).toEqual(first.objects.filter(outside));
+  expect(
+    after.some(
+      (o: { id: string; position: { x: number; y: number } }, i: number) =>
+        i < first.objects.length &&
+        o.id === first.objects[i].id &&
+        (o.position.x !== first.objects[i].position.x ||
+          o.position.y !== first.objects[i].position.y)
+    )
+  ).toBe(true);
+  await expect(page.locator('summary').filter({ hasText: 'Layout checks' })).toContainText(
+    '0 alerts'
+  );
+  await button(page, 'Fit floor').click();
+  await capture(page, 'open-redesigned');
+  await button(page, 'Undo').click();
+  await expect.poll(objects).toEqual(first.objects);
+  await expect(button(page, 'Undo')).toBeDisabled();
+  await button(page, 'Redo').click();
+  await expect.poll(objects).toEqual(after);
+  expect(errors).toEqual([]);
+});
+
+test('redesigns one floor, checks stairs and restores the entire draft in one step', async ({
+  page,
+}) => {
+  const errors: string[] = [];
+  page.on('pageerror', (error) => errors.push(error.message));
+  await open(page, '/observatory/builder');
+  await expect(page).toHaveTitle(/Observatory/);
+  const key = 'observatory:layout:draft:v1';
+  const draft = () =>
+    page.evaluate((k) => JSON.parse(localStorage.getItem(k) ?? 'null')?.world.maps, key);
+  const start = (await draft()) ?? layout.world.maps;
+  await button(page, 'Fit floor').click();
+  await capture(page, 'open-floor-start');
+  await button(page, 'Setup library').click();
+  const dialog = page.getByRole('dialog');
+  await button(dialog, 'Redesign floor').click();
+  await expect(dialog).toContainText(start[0].name);
+  const preview = button(dialog, 'Preview arrangement');
+  const apply = button(dialog, 'Apply to draft');
+  await preview.click();
+  await expect(dialog.getByText('Current floor', { exact: true })).toBeVisible();
+  await expect(dialog).toContainText('Stairs up to level 2');
+  await expect(dialog).toContainText('All levels connected');
+  await dialog.getByLabel('Density').selectOption('detailed');
+  await expect(apply).toHaveCount(0);
+  await preview.click();
+  await expect(dialog.getByText('Proposed floor', { exact: true })).toBeVisible();
+  await expect(dialog.locator('figure').last().locator('polyline').first()).toBeAttached();
+  await expect(dialog).toContainText('Executive Work Room');
+  await dialog.locator('summary').first().click();
+  await expect(dialog.locator('details[open] p').first()).toBeVisible();
+  await expect(dialog.locator('polygon[fill="#fef0cf"]')).toHaveCount(2);
+  await capture(page, 'open-floor');
+  await dialog.locator('summary').first().click();
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(apply).toBeInViewport();
+  await expect
+    .poll(() =>
+      dialog.evaluate(
+        (el) =>
+          el.scrollWidth <= el.clientWidth + 1 && el.getBoundingClientRect().right <= innerWidth
+      )
+    )
+    .toBe(true);
+  await capture(page, 'open-floor-small');
+  expect((await draft()) ?? start).toEqual(start);
+  await apply.click();
+  await expect(dialog).toHaveCount(0);
+  await page.setViewportSize({ width: 1440, height: 960 });
+  await expect.poll(draft).not.toEqual(start);
+  const edited = await draft();
+  expect(edited[1]).toEqual(start[1]);
+  expect(edited[0].objects).not.toEqual(start[0].objects);
+  expect(edited[0].agents).toEqual(start[0].agents);
+  await button(page, 'Fit floor').click();
+  const checks = page.locator('summary').filter({ hasText: 'Layout checks' });
+  await expect(checks).toContainText('0 alerts');
+  await checks.click();
+  await expect(page.getByText(/Stairs up to level 2/)).toBeVisible();
+  await capture(page, 'open-floor-applied');
+  await button(page, 'Undo').click();
+  await expect.poll(draft).toEqual(start);
+  await button(page, 'Redo').click();
+  await expect.poll(draft).toEqual(edited);
+  await page.getByLabel('Editing floor').selectOption(start[1].id);
+  await button(page, 'Setup library').click();
+  await button(dialog, 'Furnish room').click();
+  await dialog.getByLabel('Plan', { exact: true }).selectOption('floor');
+  await preview.click();
+  await expect(dialog).toContainText('Stairs down to level 1');
+  await expect(dialog).toContainText('Medium Meeting Room');
+  await capture(page, 'open-floor-2');
+  await dialog.getByLabel('Close library').click();
+  expect(await draft()).toEqual(edited);
+  expect(errors).toEqual([]);
+});
+
+test('previews the whole building, traces walks and applies every floor as one draft edit', async ({
+  page,
+}) => {
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  await open(page, '/observatory/builder');
+  await expect(page).toHaveTitle(/Observatory/);
+  const key = 'observatory:layout:draft:v1';
+  const read = () =>
+    page.evaluate((k) => JSON.parse(localStorage.getItem(k) ?? 'null')?.world.maps, key);
+  const start = (await read()) ?? layout.world.maps;
+  await button(page, 'Setup library').click();
+  const dialog = page.getByRole('dialog');
+  await button(dialog, 'Redesign building').click();
+  const preview = button(dialog, 'Preview building');
+  const apply = button(dialog, 'Apply building to draft');
+  await preview.click();
+  await expect(dialog).toContainText('1 stair connection checked both ways');
+  await dialog.getByLabel('Density').selectOption('detailed');
+  await expect(apply).toHaveCount(0);
+  await preview.click();
+  const levels = dialog.getByRole('navigation', { name: 'Building levels' }).getByRole('button');
+  await expect(levels).toHaveCount(2);
+  await expect(dialog).toContainText('Stairs up to level 2');
+  await dialog.getByText('Trace a room-to-room walk').click();
+  await expect(dialog).toContainText('walking tiles · 1 flight');
+  await dialog
+    .getByLabel('To room', { exact: true })
+    .selectOption({ label: 'L2 · Medium Meeting Room' });
+  await expect(levels.nth(1)).toHaveAttribute('aria-pressed', 'true');
+  await expect(dialog).toContainText('Stairs down to level 1');
+  const path = dialog.locator('figure').last().locator('polyline');
+  await expect(path).toHaveCount(1);
+  await capture(page, 'open-building-route');
+  await levels.first().click();
+  await expect(dialog).toContainText('Stairs up to level 2');
+  await dialog.getByText('Trace a room-to-room walk').click();
+  await expect(path.nth(2)).toBeAttached();
+  await dialog.locator('summary').filter({ hasText: 'Reception' }).first().click();
+  await expect(dialog.locator('polygon[fill="#fef0cf"]')).toHaveCount(2);
+  await capture(page, 'open-building');
+  await dialog.locator('summary').filter({ hasText: 'Reception' }).first().click();
+  expect((await read()) ?? start).toEqual(start);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await levels.last().click();
+  await expect
+    .poll(() =>
+      dialog.evaluate(
+        (el) =>
+          el.scrollWidth <= el.clientWidth + 1 && el.getBoundingClientRect().right <= innerWidth
+      )
+    )
+    .toBe(true);
+  await apply.scrollIntoViewIfNeeded();
+  await capture(page, 'open-building-small');
+  await apply.click();
+  await expect(dialog).toHaveCount(0);
+  await expect.poll(read).not.toEqual(start);
+  const after = await read();
+  for (const [i, m] of start.entries()) {
+    expect(after[i].objects).not.toEqual(m.objects);
+    expect(after[i].agents).toEqual(m.agents);
+    expect(after[i].rooms).toEqual(m.rooms);
+    expect(after[i].stairs).toBeUndefined();
+  }
+  await page.setViewportSize({ width: 1440, height: 960 });
+  await button(page, 'Undo').click();
+  await expect.poll(read).toEqual(start);
+  await button(page, 'Redo').click();
+  await expect.poll(read).toEqual(after);
+  await page.reload();
+  await page.getByLabel('Editing floor').selectOption(after[1].id);
+  await expect(page.locator('summary').filter({ hasText: 'Layout checks' })).toContainText(
+    '0 alerts'
+  );
+  expect(await read()).toEqual(after);
+  expect(errors).toEqual([]);
+});
+
+test('follows an agent through a transfer floor to level three and back home', async ({ page }) => {
+  test.setTimeout(125000);
+  const [first, second] = layout.world.maps;
+  const third = {
+    ...first,
+    id: 'map:top',
+    name: 'Level 3 - Studio',
+    rooms: first.rooms.map((r: { name: string }) => ({
+      ...r,
+      name: r.name.replace('Level 1', 'Level 3'),
+    })),
+  };
+  const building = { ...layout, world: { ...layout.world, maps: [first, second, third] } };
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  await open(page, '/observatory', building);
+  const details = page.getByRole('region', { name: 'Selection details' });
+  const map = page.getByRole('group', { name: 'Floor mini-map' });
+  await button(map, 'Follow Office tester').click({ timeout: 20000 });
+  await button(details, 'Visit Level 3').click();
+  await expect(details).toContainText('Taking the stairs to Level 3');
+  const floor = (n: number) =>
+    button(page.getByRole('group', { name: 'Floor', exact: true }), 'Level ' + n);
+  for (const n of [2, 3, 2, 1]) {
+    await expect(floor(n)).toHaveAttribute('aria-pressed', 'true', { timeout: 40000 });
+    await expect(button(map, 'Follow Office tester')).toBeAttached();
+    if (n === 3) {
+      await expect(details).toContainText('Visiting');
+      await capture(page, 'open-building-visit');
+    }
+  }
+  await expect(button(details, 'Visit Level 3')).toBeVisible({ timeout: 38000 });
+  expect(errors).toEqual([]);
+});
+
+test('mounts the restored building on the canvas when the floor id matches the bundled office', async ({
+  page,
+}) => {
+  const [first, second] = layout.world.maps;
+  const empty = {
+    ...first,
+    agents: [],
+    objects: [],
+    rooms: first.rooms.map((r: { name: string }, index: number) =>
+      index ? r : { ...r, name: 'Reading lounge' }
+    ),
+  };
+  const draft = { ...layout, world: { ...layout.world, maps: [empty, second] } };
+  await page.addInitScript(
+    (value) => localStorage.setItem('observatory:layout:draft:v1', JSON.stringify(value)),
+    draft
+  );
+  await open(page, '/observatory/builder');
+  await page.reload();
+  const canvas = page
+    .getByLabel('Observatory Phaser canvas')
+    .locator('[aria-busy="false"] > canvas');
+  await expect(canvas).toBeVisible();
+  await button(page, 'Fit floor').click();
+  // The default office has a selectable sofa here. The restored draft has
+  // bare floor, so the same click must select the new room instead.
+  await canvas.click({ position: await tile(canvas, 1.5, 6.25) });
+  await expect(page.getByLabel('Selected room canvas guide')).toContainText('Reading lounge', {
+    timeout: 4000,
+  });
+});
+
+test('generates a new building from scratch and can restore the previous draft', async ({
+  page,
+}) => {
+  test.setTimeout(135000);
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  await open(page, '/observatory/builder');
+  await expect(page).toHaveTitle(/Observatory/);
+  const read = () =>
+    page.evaluate(
+      () => JSON.parse(localStorage.getItem('observatory:layout:draft:v1') ?? 'null')?.world
+    );
+  const start = (await read()) ?? layout.world;
+  const dialog = page.getByRole('dialog');
+  const launch = async () => {
+    await button(page, 'Setup library').click();
+    await button(dialog, 'Generate building').click();
+    await dialog.getByLabel('Workstations', { exact: true }).selectOption('15');
+    await expect(dialog.getByLabel('Theme', { exact: true })).toHaveCount(0);
+  };
+  const preview = button(dialog, 'Preview building');
+  const replace = button(dialog, 'Replace draft building');
+  const tabs = dialog.getByRole('navigation', { name: 'Building levels' }).getByRole('button');
+  await launch();
+  await dialog.getByLabel('Levels', { exact: true }).selectOption('1');
+  await preview.click();
+  await expect(dialog).toContainText('Choose at least 2 levels');
+  await expect(replace).toHaveCount(0);
+  await dialog.getByLabel('Levels', { exact: true }).selectOption('0');
+  await preview.click();
+  await expect(tabs).toHaveCount(3, { timeout: 25000 });
+  await expect(dialog).toContainText('2 stair connections checked both ways');
+  await expect(dialog).toContainText('15 team workstations');
+  await expect(dialog).toContainText('Central corridor');
+  await button(dialog, 'Generate another').click();
+  await expect(dialog).toContainText('Central passage', { timeout: 25000 });
+  await dialog.getByLabel('Layout', { exact: true }).selectOption('split');
+  await expect(replace).toHaveCount(0);
+  await button(dialog, 'Close library').click();
+  expect((await read()) ?? start).toEqual(start);
+  await launch();
+  await dialog.getByLabel('Density').selectOption('detailed');
+  await preview.click();
+  await expect(tabs).toHaveCount(3, { timeout: 25000 });
+  await expect(tabs.first()).toContainText('Welcome');
+  await dialog.locator('summary').filter({ hasText: 'Team workspace' }).first().click();
+  await expect(dialog.locator('polygon[fill="#fef0cf"]')).toHaveCount(1);
+  await capture(page, 'open-generated');
+  await dialog.getByText('Trace a room-to-room walk').click();
+  await expect(dialog).toContainText('walking tiles · 2 flights');
+  await tabs.nth(1).click();
+  await expect(dialog.locator('figure polyline')).toHaveCount(1);
+  await expect(dialog).toContainText('Stairs up to level 3');
+  await expect(dialog).toContainText('Stairs down to level 1');
+  await capture(page, 'open-generated-transfer');
+  await page.setViewportSize({ width: 390, height: 844 });
+  await tabs.last().click();
+  await expect(dialog).toContainText('Connecting hall');
+  await expect
+    .poll(() =>
+      dialog.evaluate(
+        (el) =>
+          el.scrollWidth <= el.clientWidth + 1 && el.getBoundingClientRect().right <= innerWidth
+      )
+    )
+    .toBe(true);
+  await replace.scrollIntoViewIfNeeded();
+  await capture(page, 'open-generated-mobile');
+  await replace.click();
+  await expect(dialog).toHaveCount(0);
+  await expect.poll(async () => (await read())?.maps.length).toBe(3);
+  const saved = await read();
+  expect(saved.grid.size).toEqual(saved.maps[0].size);
+  for (const m of saved.maps) {
+    expect(m.objects.length).toBeGreaterThan(12);
+    expect(m.stairs).toBeUndefined();
+  }
+  await page.setViewportSize({ width: 1440, height: 960 });
+  await button(page, 'Undo').click();
+  await expect.poll(read).toEqual(start);
+  await button(page, 'Redo').click();
+  await expect.poll(read).toEqual(saved);
+  await page.reload();
+  const canvas = page
+    .getByLabel('Observatory Phaser canvas')
+    .locator('[aria-busy="false"] > canvas');
+  for (const [i, m] of saved.maps.entries()) {
+    await page.getByLabel('Editing floor').selectOption(m.id);
+    await expect(canvas).toBeVisible({ timeout: 20000 });
+    await expect(page.locator('summary').filter({ hasText: 'Layout checks' })).toContainText(
+      '0 alerts'
+    );
+    await button(page, 'Fit floor').click();
+    await capture(page, 'open-generated-' + i);
+  }
+  expect(await read()).toEqual(saved);
+  expect(errors).toEqual([]);
+});
