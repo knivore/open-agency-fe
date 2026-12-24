@@ -4,6 +4,8 @@ import { pointInGridRect } from '../world/grid';
 import type { ObservatoryRenderedOfficeMap } from './officeMapRenderer';
 import { cameraGeometry, readFocus, type Focus, type Point, type View } from './liveCameraGeometry';
 import { cameraInput } from './liveCameraInput';
+import { flightAt, type StairFlight } from '../world/stairs';
+import { drawFlight } from './stairArtwork';
 
 export function readPreference(key: string) {
   try {
@@ -24,6 +26,7 @@ export function remember(key: string, value: string) {
 type Hooks = {
   inspect: (agentId?: string) => void;
   changeFloor: (step: number) => void;
+  takeStairs?: (flight: StairFlight, zoom: number) => void;
   toggleDirector?: () => void;
 };
 
@@ -35,6 +38,8 @@ export class LiveCamera {
   private hooks?: Hooks;
   private dots = new Map<string, Point>();
   markers = () => this.dots;
+  settledTile?: ObservatoryRenderedOfficeMap['settledTile'];
+  landingFree?: ObservatoryRenderedOfficeMap['landingFree'];
 
   connect(hooks: Hooks) {
     this.hooks = hooks;
@@ -90,7 +95,12 @@ export class LiveCamera {
     renderer: ObservatoryRenderedOfficeMap
   ) {
     const camera = scene.cameras.main;
+    this.settledTile = renderer.settledTile;
+    this.landingFree = renderer.landingFree;
     const element = scene.game.canvas.parentElement!;
+    element.dataset.floor = map.id;
+    const flights = map.stairs ?? [];
+    const artwork = flights.map((flight) => drawFlight(scene, flight, tile));
     const motion = window.matchMedia('(prefers-reduced-motion: reduce)');
     // Each canvas owns its own Phaser game. Pause decorative sprites and
     // idle loops as well as disabling camera interpolation and walking.
@@ -99,6 +109,8 @@ export class LiveCamera {
     motion.addEventListener('change', syncMotion);
     let geometry = cameraGeometry(map.size, camera);
     let shown = geometry.view(geometry.floor);
+    const stairsAt = (x: number, y: number) =>
+      flightAt(flights, { x, y }, Math.min(0.45, 3 / (geometry.fit * shown.zoom)));
     let target = shown;
     let animating = false;
     const resolve = () => {
@@ -158,6 +170,7 @@ export class LiveCamera {
         }
       }
       if (this.focus.kind === 'agent') {
+        if (renderer.getSelectedAgentId() !== this.focus.id) renderer.selectAgent(this.focus.id);
         target = resolve();
         if (target.x !== shown.x || target.y !== shown.y || target.zoom !== shown.zoom)
           animating = true;
@@ -182,6 +195,11 @@ export class LiveCamera {
     const tap = (at: Point) => {
       const x = shown.x + at.x * shown.width,
         y = shown.y + at.y * shown.height;
+      const stair = stairsAt(x, y);
+      if (stair) {
+        this.hooks?.takeStairs?.(stair, shown.zoom);
+        return;
+      }
       const id = renderer.agentAt?.({ x: x * tile, y: y * tile });
       if (id && !(this.focus.kind === 'agent' && this.focus.id === id)) {
         this.go({ kind: 'agent', id });
@@ -218,15 +236,34 @@ export class LiveCamera {
       this.compact
     );
     const events = scene.events;
+    const hover = (event: PointerEvent) => {
+      const r = scene.game.canvas.getBoundingClientRect();
+      const stair =
+        event.type === 'pointermove' &&
+        !event.buttons &&
+        stairsAt(
+          shown.x + ((event.clientX - r.left) / r.width - 0.5) * shown.width,
+          shown.y + ((event.clientY - r.top) / r.height - 0.5) * shown.height
+        );
+      element.style.cursor = stair ? 'pointer' : '';
+      artwork.forEach((art, i) => art.setAlpha(stair === flights[i] ? 0.84 : 1));
+    };
+    element.addEventListener('pointermove', hover);
+    element.addEventListener('pointerleave', hover);
     events.on('postupdate', update);
     scene.scale.on('resize', resize);
     const scale = scene.scale;
     return () => {
       unsubscribe();
+      element.removeEventListener('pointermove', hover);
+      element.removeEventListener('pointerleave', hover);
+      element.style.cursor = '';
       motion.removeEventListener('change', syncMotion);
       events.off('postupdate', update);
       scale.off('resize', resize);
       if (this.redraw === redraw) this.redraw = undefined;
+      if (this.settledTile === renderer.settledTile) this.settledTile = undefined;
+      if (this.landingFree === renderer.landingFree) this.landingFree = undefined;
     };
   }
 }

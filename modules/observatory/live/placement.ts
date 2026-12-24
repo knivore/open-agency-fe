@@ -8,6 +8,7 @@ import {
   resolveObservatoryObjectInteraction,
 } from '../engine/rendering/agentBehaviorTargets';
 import type { Person } from './activity';
+import { connectFloors, passage } from '../engine/world/stairs';
 
 const sprites = ['human:atlas', 'human:byte', 'human:clio', 'human:delta', 'human:echo'];
 
@@ -20,6 +21,9 @@ export function placeRoster(
   const floors = layout.world.maps.map((source) => {
     // The published layout supplies the furniture only. Never leak builder stand-ins into live mode.
     const map = { ...source, agents: [] as ObservatoryAgent[] };
+    // Navigation and sprite preloads come only from the trusted roster here.
+    delete map.stairs;
+    delete map.visitorAssetIds;
     const occupiedPoints: { x: number; y: number }[] = [];
     // Use one desk per room before filling neighboring chairs. Some themed layouts
     // also have tightly clustered lounge seats which should only be used last.
@@ -77,7 +81,7 @@ export function placeRoster(
         } else {
           for (let i = 0; i < map.rooms.length; i++) {
             const room = map.rooms[(index + i) % map.rooms.length];
-            if (/corridor|connector/i.test(room.name)) continue;
+            if (passage(room)) continue;
             position = pickObservatoryRoomRoamPoint(map, room, {
               ...options,
               avoidTransitions: true,
@@ -113,5 +117,7 @@ export function placeRoster(
       if (seats.has(person.id)) break;
     }
   }
-  return { maps: floors.map((f) => f.map), seats, ids };
+  const maps = floors.map((f) => f.map);
+  connectFloors(maps, assetsById, tileSize);
+  return { maps, seats, ids };
 }

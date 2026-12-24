@@ -5,12 +5,14 @@ import type {
 import type { ObservatoryAgentStatus } from '@/modules/observatory/engine/world/layoutTypes';
 
 export interface ObservatoryAgentVisualState {
+  /** Initial position on a new floor, including progress made while off screen. */
+  entry?: import('../world/layoutTypes').ObservatoryAgent;
   // Live visits already own a specific interaction slot. Re-resolving a shared table
   // during rendering could move both participants to the first chair.
   visit?: {
     interaction?: import('./agentBehaviorTargets').ObservatoryObjectInteraction;
     reducedMotion: boolean;
-    purpose: 'desk' | 'break' | 'review' | 'handoff' | 'remote';
+    purpose: 'desk' | 'break' | 'review' | 'handoff' | 'remote' | 'stairs' | 'visit';
   };
   action?: ObservatoryCharacterActionName;
   attention?: 'approval' | 'error' | 'thinking';

@@ -19,7 +19,13 @@ The last camera position stays in browser storage separately for each account, p
 
 `live/activity.ts` reduces snapshots and execution events to attributed work. `live/placement.ts` assigns the real roster. `live/simulation.ts` takes a layout, roster, asset metadata, timestamps and work, then returns visual intentions. It has no browser or Phaser dependency. A separate renderer can consume the same intentions. The builder's example agents stay out of live mode.
 
-The actions represent workflow state. A character's physical position is simulated locally. Only an explicit source and target handoff can bring two agents to a shared table. A short exchange can finish before they arrive. Cross-floor handoffs and unavailable seats use a remote exchange. Idle trips are staggered. A blocked path waits for a free route.
+The actions represent workflow state. A character's physical position is simulated locally. Idle trips are staggered. A blocked path waits for a free route.
+
+### Travelling between levels
+
+Tap the stairs in the dashboard or Observatory to move one level in the direction of the sign. Page Up and Page Down stop at the ends of the building. Single floors have no stairs. Live layouts derive reciprocal flights from the published floor order. The builder's saved furniture stays unchanged.
+
+In the Observatory, select an idle agent and choose **Visit Level** to follow a round trip to a shared space. Pan to stop following. This visual visit does not start a task or change the agent's assigned desk. Select another idle agent to start a second trip while the first is underway. Each traveller keeps their own destination and home desk. Opposite directions use separate lanes. Travellers headed the same way follow as soon as the landing clears. A fresh handoff between neighbouring levels can send the source agent to join the recipient at a shared table. Short transfers, inaccessible routes, busy agents and reduced motion use the remote exchange. Only the visible floor is rendered. Other floors estimate progress from the path length.
 
 For a regression check, run the Observatory, dashboard, run, review and route tests, then try these interactions on desktop and touch.
 

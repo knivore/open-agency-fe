@@ -79,6 +79,7 @@ export function createOfficeScene(
     private cameraAction: ((action: 'in' | 'out' | 'fit' | 'selection') => void) | null = null;
 
     updateLiveStates(states: ObservatoryAgentVisualState[]) {
+      this.renderedMapHandle?.syncTravellers(states);
       this.renderedMapHandle?.applyAgentVisualStates(states);
     }
 

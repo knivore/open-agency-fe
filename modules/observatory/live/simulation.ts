@@ -142,11 +142,26 @@ export function createFloorSimulation(
     }
     return lengths.get(key)!;
   }
-  return (work: Work[], now: number, elapsed: number, reducedMotion: boolean) => {
+  return (
+    work: Work[],
+    now: number,
+    elapsed: number,
+    reducedMotion: boolean,
+    {
+      visitor,
+      travellers,
+      reserved,
+    }: {
+      visitor?: string;
+      travellers?: ReadonlySet<string>;
+      reserved?: Slot[];
+    } = {}
+  ) => {
     const tasks = people.map(
       (id) => work.find((w) => w.agentId === id && w.approval) ?? work.find((w) => w.agentId === id)
     );
-    const taken: Slot[] = [];
+    // A later departure must not move an earlier guest to a different chair.
+    const taken: Slot[] = [...(reserved ?? [])];
     const visits = new Map<
       number,
       { purpose: Intention; slot?: Slot; message?: string; key?: string; group?: string }
@@ -185,7 +200,8 @@ export function createFloorSimulation(
         to = people.indexOf(edge.to);
       if (from === -1 && to === -1) continue;
       const key = task.key + ':' + edge.sequence;
-      const available = (i: number) => i >= 0 && !visits.has(i) && (!tasks[i] || tasks[i] === task);
+      const available = (i: number) =>
+        i >= 0 && !travellers?.has(people[i]) && !visits.has(i) && (!tasks[i] || tasks[i] === task);
       const local = available(from) && available(to);
       let paired = false;
       if (local && !reducedMotion && !edge.completed) {
@@ -241,6 +257,24 @@ export function createFloorSimulation(
           });
       }
     }
+    // A guest uses a real unassigned contact, after approvals and handoffs.
+    // They never acquire a workstation or displace its owner.
+    if (visitor && !reducedMotion) {
+      const i = people.indexOf(visitor);
+      if (i >= 0 && !tasks[i] && !visits.has(i)) {
+        const shared = options(i, new Set([...breakRoles, ...reviewRoles]), 32).filter(
+          (s) => steps(i, s) <= 32
+        );
+        const place =
+          shared.find((s) => s.slot.seatId && role(s.object) === 'break-table') ??
+          shared.find((s) => s.slot.seatId) ??
+          shared[0];
+        if (place) {
+          visits.set(i, { purpose: 'visit', slot: place.slot });
+          taken.push(place.slot);
+        }
+      }
+    }
     // Reconstruct bookings in departure order. If an earlier visitor leaves
     // midway through a later break, the later visitor must keep their original
     // destination. Resolve work and reviews first so they can preempt a break.
@@ -258,7 +292,7 @@ export function createFloorSimulation(
       }
       for (const [i, id] of people.entries()) {
         if (phase < i * stagger) break;
-        if (tasks[i] || visits.has(i)) continue;
+        if (tasks[i] || visits.has(i) || id === visitor || travellers?.has(id)) continue;
         // Test availability at this agent's departure, even when the UI
         // first opens partway through a cycle or skips a clock tick.
         taken.length = prioritySlots;

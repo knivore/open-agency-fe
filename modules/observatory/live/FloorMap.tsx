@@ -104,8 +104,8 @@ export function FloorMap({
         })}
       </svg>
       <p>
-        Choose active work to follow a run. Drag to pan, scroll or pinch to zoom. Press Home for the
-        floor.
+        {floor.stairs?.length ? 'Tap the stairs to change levels. ' : ''}
+        Drag to pan, scroll or pinch to zoom. Press Home for the whole floor.
       </p>
     </div>
   );

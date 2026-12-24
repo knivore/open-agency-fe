@@ -10,6 +10,14 @@ it('keeps crossing names readable without moving horizontally separate labels', 
   expect([seated.y, walking.y, third.y, neighbour.y]).toEqual([370, 410, 450, 370]);
 });
 
+it('keeps a visiting pair readable at the bottom table without clipping the second label', () => {
+  const guest = { x: 828, y: 1010, width: 156, height: 30 };
+  const host = { x: 920, y: 1010, width: 98, height: 30 };
+  arrangeNameplates([guest, host], { width: 1296, height: 1056 });
+  expect(host.x - guest.x).toBeGreaterThanOrEqual((guest.width + host.width) / 2 + 3);
+  expect(host.y).toBe(guest.y);
+});
+
 const size = { width: 27, height: 22 };
 const geometry = cameraGeometry(size, { width: 810, height: 660 });
 describe('live office camera', () => {

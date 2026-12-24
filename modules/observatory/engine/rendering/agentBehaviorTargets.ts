@@ -230,8 +230,14 @@ export function resolveObservatoryGridPath(
   // Seats are valid destinations, but through traffic should use the aisles.
   // Keep a fallback for narrow custom layouts or briefly occupied doorways.
   const reserved = new Set(avoid.map(gridPointKey));
-  // Live traffic must wait for a free route. The builder can still preview narrow layouts.
+  // Live traffic waits if another agent has already claimed the destination.
   if (liveTileSize && reserved.has(gridPointKey(to))) return [];
+  // A flight is a destination, never a shortcut across the corridor.
+  for (const flight of map.stairs ?? []) {
+    for (let x = flight.x; x < flight.x + flight.width; x++) {
+      reserved.add(gridPointKey({ x, y: flight.y }));
+    }
+  }
   for (const seat of map.objects) {
     if (isObservatorySeat(seat)) {
       reserved.add(gridPointKey(observatorySeatContact(seat, assetsById, liveTileSize).point));
@@ -251,6 +257,10 @@ function findGridPath(
 ) {
   const startKey = gridPointKey(from);
   const targetKey = gridPointKey(to);
+  // Approach the foot of the steps from the corridor, never through the
+  // railing or the back wall. Apply the same rule on the way out.
+  const entrance = map.stairs?.find(s => isSameGridPoint(s.entry, to));
+  const exit = map.stairs?.find(s => isSameGridPoint(s.entry, from) || isSameGridPoint(s.exit, from));
   const queue = [from];
   const cameFrom = new Map<string, string | null>([[startKey, null]]);
 
@@ -267,6 +277,8 @@ function findGridPath(
 
     for (const neighbor of getGridNeighbors(current)) {
       const neighborKey = gridPointKey(neighbor);
+      if (exit && current === from && neighbor.y !== from.y + 1) continue;
+      if (entrance && neighborKey === targetKey && current.y !== to.y + 1) continue;
 
       if (
         cameFrom.has(neighborKey) ||

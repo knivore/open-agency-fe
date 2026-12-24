@@ -177,7 +177,7 @@ describe('floor simulation', () => {
       expect(states[0].attention).toBe('approval');
     });
   }
-  it('keeps cross-floor transfers at desks and releases the sender after completion', () => {
+  it('uses a remote exchange when no travelling guest is present', () => {
     const edge = { ...transfer, handoff: { ...transfer.handoff, from: 'a_1' } };
     for (const map of maps) {
       const plan = createFloorSimulation(map, ids, assets, tile);

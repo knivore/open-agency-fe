@@ -6,6 +6,8 @@ import type { ObservatoryMap } from '@/modules/observatory/engine/world/layoutTy
 
 export function collectObservatoryMapAssetIds(map: ObservatoryMap): Set<string> {
   const assetIds = new Set<string>();
+  // A visitor can arrive without reloading the current scene.
+  for (const id of map.visitorAssetIds ?? []) assetIds.add(id);
 
   if (map.defaultFloorAssetId) {
     assetIds.add(map.defaultFloorAssetId);

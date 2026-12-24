@@ -39,6 +39,9 @@ export interface ObservatoryWorld {
 }
 
 export interface ObservatoryMap {
+  /** Derived for live floors only. The builder's saved layout stays unchanged. */
+  stairs?: import('./stairs').StairFlight[];
+  visitorAssetIds?: string[];
   id: string;
   name: string;
   size: ObservatoryGridSize;

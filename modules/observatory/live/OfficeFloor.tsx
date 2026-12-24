@@ -20,6 +20,16 @@ import { useOfficeClock } from './useOfficeClock';
 import bundled from '../layouts/publishedLayout.json';
 import type { OfficeActivity, Work } from './activity';
 import { placeRoster } from './placement';
+import {
+  advanceTrips,
+  away,
+  buildingRoutes,
+  busy,
+  floorStates,
+  travelFloor,
+  type Pulse,
+  type Trip,
+} from './floorTravel';
 import styles from './live.module.css';
 
 const assets = new Map(getObservatoryFullModuleAssetRegistry().assets.map((a) => [a.id, a]));
@@ -68,7 +78,12 @@ export default function OfficeFloor(props: Props) {
   );
 }
 
-type Choice = { floor?: string; key?: string; bookmark?: Bookmark };
+type Choice = {
+  floor?: string;
+  key?: string;
+  bookmark?: Bookmark;
+  landing?: { x: number; y: number; zoom: number };
+};
 
 // A deep link is only authoritative until the user takes over. Do not replay a stale
 // run when a page is refreshed or the viewer is mounted for another layout.
@@ -97,7 +112,7 @@ function LoadedOffice({
       floor: params.get('floor') ?? readPreference(preference) ?? undefined,
     };
   });
-  const clock = useOfficeClock();
+  const clock = useOfficeClock(updateTravel);
   const views = useViews(accountId);
   const hour = new Date(clock.now).getHours();
   const night =
@@ -126,13 +141,25 @@ function LoadedOffice({
   }, []);
   // The seat plan must not change with each SSE update or React Query refresh.
   const roster = JSON.stringify(office.people.map(({ id, name }) => ({ id, name })));
-  const { maps, seats, ids } = useMemo(
-    () => placeRoster(layout, JSON.parse(roster), assets),
-    [layout, roster]
+  const plan = useMemo(() => placeRoster(layout, JSON.parse(roster), assets), [layout, roster]);
+  const { maps, seats, ids } = plan;
+  const routes = useMemo(
+    () => buildingRoutes(plan, assets, layout.world.grid.tileSize),
+    [plan, layout]
   );
+  const [trips, setTrips] = useState<Trip[]>([]);
+  // A new seating plan invalidates paths and reservations from the old one.
+  if (trips.length && (clock.reduced || !maps.includes(trips[0].route.from))) setTrips([]);
   const { work, people } = office;
   const personKey = (id: string) => 'person:' + id;
-  const seatFor = (id?: string) => (id ? seats.get(id) : undefined);
+  const byAgent = new Map(trips.map((trip) => [trip.route.id, trip]));
+  const seatFor = (id?: string) => {
+    if (!id) return;
+    const trip = byAgent.get(id);
+    return trip && away(trip)
+      ? { ...trip.route.seat, floorId: trip.route.to.id, room: undefined }
+      : seats.get(id);
+  };
   const live = work.find((w) => w.key === choice.key);
   const current = live ?? recent.find((w) => w.key === choice.key);
   const targets = directorTargets(work, clock.now).filter((id) => seats.has(id));
@@ -153,6 +180,7 @@ function LoadedOffice({
     setChoice({ ...choice, floor: requestedSeat.floorId });
   }
   const floor = maps.find((m) => m.id === (requestedSeat?.floorId ?? choice.floor)) ?? maps[0];
+  const present = useMemo(() => travelFloor(floor, trips), [floor, trips]);
   const here = (id?: string) => seatFor(id)?.floorId === floor.id;
   // Roster refreshes can rebuild Phaser, but only a different layout should reset the camera.
   const roomIds = JSON.stringify(floor.rooms.map((room) => room.id));
@@ -174,6 +202,29 @@ function LoadedOffice({
     [preference, expanded, floor.id, defaultRoom?.id, roomIds]
   );
   const focus = useSyncExternalStore(camera.subscribe, camera.current);
+  // Route independent handoffs in the same pulse, including any reservations
+  // just made by an earlier task. Only the selected agent moves the camera.
+  function updateTravel(clock: Pulse) {
+    if (clock.reduced) return;
+    const next = advanceTrips(trips, work, clock, floor, camera);
+    for (const task of work) {
+      const edge = activeHandoff(task, clock.now);
+      if (!edge || edge.completed) continue;
+      const destination = seats.get(edge.to)?.floorId;
+      if (!destination || destination === seats.get(edge.from)?.floorId) continue;
+      const route = routes(edge.from, destination, work, clock, next, task);
+      if (route) next.push({ route, phase: 'leaving', since: clock.elapsed });
+    }
+    if (next.length !== trips.length || next.some((t, i) => t !== trips[i])) setTrips(next);
+  }
+  useEffect(() => {
+    if (choice.landing && choice.floor === floor.id)
+      camera.go(
+        choice.landing.zoom <= 1.001 ? { kind: 'floor' } : { kind: 'free', pose: choice.landing },
+        true,
+        true
+      );
+  }, [choice.landing, choice.floor, camera, floor.id]);
   // A bookmark may switch levels. Restore its tile coordinates only after
   // constructing the correct camera, without saving the previous level's pose.
   useEffect(() => {
@@ -185,7 +236,7 @@ function LoadedOffice({
     );
   }, [camera, choice.bookmark, floor.id]);
   const following =
-    focus.kind === 'agent' && floor.agents.some((a) => a.id === focus.id)
+    focus.kind === 'agent' && present.agents.some((a) => a.id === focus.id)
       ? ids.get(focus.id)
       : undefined;
   const personId = current && !live ? undefined : (focusId ?? following);
@@ -210,8 +261,16 @@ function LoadedOffice({
         remember(preference, floor.id);
         choose({ floor: floor.id, key: id ? personKey(id) : undefined });
       },
+      takeStairs: (flight, zoom) => {
+        const next = maps.find((m) => m.id === flight.destination);
+        const back = next?.stairs?.find((f) => f.destination === floor.id);
+        if (!next || !back) return;
+        remember(preference, next.id);
+        choose({ floor: next.id, landing: { x: back.x + back.width / 2, y: back.y + 0.5, zoom } });
+      },
       changeFloor: (step) => {
-        const next = maps[(maps.indexOf(floor) + step + maps.length) % maps.length];
+        const next = maps[maps.indexOf(floor) + step];
+        if (!next) return;
         remember(preference, next.id);
         choose({ floor: next.id });
         // A keyboard floor switch replaces the canvas. Keep the next shortcut in the office.
@@ -275,8 +334,23 @@ function LoadedOffice({
       saved.kind === 'room' ? map.rooms.find((r) => r.id === saved.id)?.name : saved.name;
     if (title) return title + ' · ' + map.name.split(' - ')[0];
   };
-  const floorTitle = (id?: string) =>
-    maps.find((m) => m.id === seatFor(id)?.floorId)?.name.split(' - ')[0];
+  const floorTitle = (id: string) => {
+    const trip = byAgent.get(id);
+    if (trip) {
+      const { from, to } = trip.route;
+      switch (trip.phase) {
+        case 'leaving':
+          return 'To ' + to.name.split(' - ')[0];
+        case 'visiting':
+          return 'Visiting ' + to.name.split(' - ')[0];
+        case 'returning':
+          return 'Back to ' + from.name.split(' - ')[0];
+        case 'home':
+          return 'To desk · ' + from.name.split(' - ')[0];
+      }
+    }
+    return maps.find((m) => m.id === seats.get(id)?.floorId)?.name.split(' - ')[0];
+  };
   const label = (w: Work) =>
     [people.find((p) => p.id === w.agentId)?.name || w.agentId, w.title, w.status]
       .filter(Boolean)
@@ -298,8 +372,8 @@ function LoadedOffice({
     [floor, ids, layout]
   );
   const states = useMemo(
-    () => simulate(work, clock.now, clock.elapsed, clock.reduced),
-    [work, simulate, clock]
+    () => floorStates(floor, simulate, work, clock, trips),
+    [floor, work, simulate, clock, trips]
   );
   const transfer = work.find(
     (w) => activeHandoff(w, clock.now) && (here(w.handoff?.from) || here(w.handoff?.to))
@@ -308,6 +382,16 @@ function LoadedOffice({
   const taskState = states.find((s) => s.agentId === seat?.agent.id);
   const destination = floor.objects.find((o) => o.id === taskState?.targetObjectId)?.roomId;
   const visiting = floor.rooms.find((room) => room.id === destination)?.name;
+  const travelling = personId ? byAgent.get(personId) : undefined;
+  const travelLabel =
+    travelling &&
+    {
+      leaving: 'Taking the stairs to ' + travelling.route.to.name.split(' - ')[0],
+      visiting: 'Visiting ' + (visiting ?? floor.name.split(' - ')[0]),
+      returning: 'Returning to ' + travelling.route.from.name.split(' - ')[0],
+      home: 'Returning to desk',
+    }[travelling.phase];
+  const [visitError, setVisitError] = useState<string>();
   return (
     <>
       {expanded && (
@@ -335,14 +419,14 @@ function LoadedOffice({
             </div>
             <RoomPicker
               camera={camera}
-              floor={floor}
+              floor={present}
               auto={auto}
               reduced={clock.reduced}
               onAuto={toggleDirector}
             />
             <span className={styles.population}>
               <Users size={15} />
-              {floor.agents.length} on floor
+              {present.agents.length} on floor
             </span>
           </div>
 
@@ -381,7 +465,7 @@ function LoadedOffice({
         </div>
         {expanded && (
           <div className={styles.details}>
-            <FloorMap floor={floor} camera={camera} states={states} />
+            <FloorMap floor={present} camera={camera} states={states} />
             {accountId && (
               <SavedViews
                 views={views}
@@ -409,12 +493,44 @@ function LoadedOffice({
                     item?.endedAt && Number.isFinite(Date.parse(item.endedAt))
                       ? new Date(item.endedAt).toLocaleString()
                       : undefined,
-                    visiting && visiting !== seat?.room ? 'Destination · ' + visiting : seat?.room,
-                    item?.status ?? 'Idle',
+                    travelLabel ??
+                      (visiting && visiting !== seat?.room
+                        ? 'Destination · ' + visiting
+                        : seat?.room),
+                    item?.status ?? (travelling ? undefined : 'Idle'),
                   ]
                     .filter(Boolean)
                     .join(' · ')}
                 </p>
+                {personId &&
+                  !item &&
+                  !travelling &&
+                  !clock.reduced &&
+                  !busy(personId, work, clock.now) && (
+                    <>
+                      {floor.stairs?.map((flight) => (
+                        <Button
+                          key={flight.destination}
+                          type="button"
+                          size="sm"
+                          variant="ghost"
+                          className={styles.open}
+                          onClick={() => {
+                            const route = routes(personId, flight.destination, work, clock, trips);
+                            setVisitError(route ? undefined : personId);
+                            if (!route) return;
+                            inspect(personKey(personId), personId);
+                            setTrips([...trips, { route, phase: 'leaving', since: clock.elapsed }]);
+                          }}
+                        >
+                          Visit Level {flight.level}
+                        </Button>
+                      ))}
+                      {visitError === personId && (
+                        <p role="status">No shared space is reachable right now.</p>
+                      )}
+                    </>
+                  )}
                 {item && (
                   <Link
                     href={

@@ -5,15 +5,39 @@ export type Point = { x: number; y: number };
 // Live nameplates have a top-centre origin. Start each pass at the natural
 // foot position so labels separate again as soon as two agents finish crossing.
 type Nameplate = Point & { width: number; height: number };
-export function arrangeNameplates(labels: Nameplate[]) {
+export function arrangeNameplates(labels: Nameplate[], bounds?: { width: number; height: number }) {
   labels.sort((a, b) => a.y - b.y);
   for (let i = 1; i < labels.length; i++) {
     const label = labels[i];
+    const naturalY = label.y;
     for (let j = 0; j < i; j++) {
       const other = labels[j];
       if (Math.abs(label.x - other.x) < (label.width + other.width) / 2 + 3) {
         label.y = Math.max(label.y, other.y + other.height + 3);
       }
+    }
+    // A pair sitting at the south wall has no space for a second row.
+    // Slide the later name beside its neighbour, keeping both near their seats.
+    if (!bounds || label.y + label.height + 4 <= bounds.height) continue;
+    const row = labels
+      .slice(0, i)
+      .filter(
+        (other) => naturalY < other.y + other.height + 3 && other.y < naturalY + label.height + 3
+      );
+    const gap = (other: Nameplate) => (label.width + other.width) / 2 + 3;
+    const x = row
+      .flatMap((other) => [other.x - gap(other), other.x + gap(other)])
+      .sort((a, b) => Math.abs(a - label.x) - Math.abs(b - label.x))
+      .find(
+        (x) =>
+          x >= label.width / 2 &&
+          x + label.width / 2 <= bounds.width &&
+          Math.abs(x - label.x) <= label.width / 2 &&
+          row.every((other) => Math.abs(x - other.x) >= gap(other))
+      );
+    if (x !== undefined) {
+      label.x = x;
+      label.y = naturalY;
     }
   }
 }

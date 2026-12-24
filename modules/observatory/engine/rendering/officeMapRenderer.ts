@@ -79,6 +79,9 @@ export interface ObservatoryOfficeMapViewFilter {
 }
 
 export interface ObservatoryRenderedOfficeMap {
+  syncTravellers(states: ObservatoryAgentVisualState[]): void;
+  settledTile(id: string): { x: number; y: number } | undefined;
+  landingFree(point: { x: number; y: number }): boolean;
   arrangeAgentLabels?(): void;
   frameRoomLabels?(view: { x: number; y: number; width: number; height: number }): void;
   agentFocus?(id: string): { x: number; y: number } | undefined;
@@ -389,7 +392,61 @@ export function renderObservatoryOfficeMap(
   }
 
   applyViewFilter();
-  const nameplates = [...agentHandles.values()].filter((h) => h.agent.runtime?.showNameplate);
+  let nameplates = [...agentHandles.values()].filter((h) => h.agent.runtime?.showNameplate);
+  const residents = new Map(map.agents.map((a) => [a.id, a]));
+  function landingFree(point: { x: number; y: number }) {
+    return ![...agentHandles.values()].some(
+      (h) =>
+        isSameGridPoint(h.agent.position, point) ||
+        (h.route?.[0] && isSameGridPoint(h.route[0], point))
+    );
+  }
+
+  // Rebuilding the scene on a crossing would reset every neighbour's walk,
+  // pulled chair and camera position. Change only the affected sprites.
+  function syncTravellers(states: ObservatoryAgentVisualState[]) {
+    if (!map.stairs?.length) return;
+    const present = new Set(states.map((s) => s.agentId));
+    let changed = false;
+    for (const [id, h] of agentHandles) {
+      if (present.has(id)) continue;
+      changed = true;
+      if (selectedAgentId === id) selectAgent(null);
+      h.movementTween?.stop();
+      h.speechTimer?.remove(false);
+      leaveSeat(h);
+      for (const node of [
+        h.sprite, h.hitZone, h.label, h.badge, h.speechBubble, h.attentionSprite,
+        h.progressFill, h.progressLabel, h.progressBackground,
+      ]) node?.destroy();
+      agentHandles.delete(id);
+    }
+    for (const state of states) {
+      const id = state.agentId;
+      const existing = agentHandles.get(id);
+      if (existing) {
+        // A newly mounted floor places all residents at desks. Resume
+        // travellers once, then keep the renderer's actual position.
+        if (!existing.liveIntent && state.entry)
+          moveAgentHandleToGrid(existing, state.entry.position, false);
+        continue;
+      }
+      const agent = state.entry ?? residents.get(id);
+      if (!agent) continue;
+      // A slow walker can still be clearing the landing on the next pulse.
+      // Retry only this arrival, including when its tile is in mid-tween.
+      if (state.entry && !landingFree(agent.position)) continue;
+      const h = renderAgent(scene, agent, grid, assetsById, () => selectAgent(id));
+      h.hitZone.disableInteractive();
+      agentHandles.set(id, h);
+      changed = true;
+    }
+    if (changed) {
+      map.agents = [...agentHandles.values()].map((h) => h.agent);
+      nameplates = [...agentHandles.values()];
+      for (const h of nameplates) h.nameplateSettled = false;
+    }
+  }
   renderWallEditOverlay();
 
   function selectRoom(roomId: string | null) {
@@ -519,10 +576,10 @@ export function renderObservatoryOfficeMap(
 
     if (handle) {
       const width = handle.sprite.displayWidth + 10;
-      const height = (handle.seat ? handle.hitZone.height : handle.sprite.displayHeight) + 10;
+      const visibleHeight = handle.sprite.displayHeight * (handle.seat?.pose.visibleFraction ?? 1);
+      const height = visibleHeight + 10;
       const x = handle.sprite.x - width / 2;
-      const y =
-        (handle.seat ? handle.hitZone.y : handle.sprite.y - handle.sprite.displayHeight) - 5;
+      const y = handle.sprite.y - visibleHeight - 5;
       agentSelectionOutline.fillStyle(0x22d3ee, 0.12);
       agentSelectionOutline.fillRoundedRect(x, y, width, height, 8);
       agentSelectionOutline.lineStyle(3, 0x22d3ee, 0.95);
@@ -1668,13 +1725,17 @@ export function renderObservatoryOfficeMap(
       }
     },
     arrangeAgentLabels() {
-      if (nameplates.length < 2 || nameplates.every((h) => h.nameplateSettled)) return;
+      if (nameplates.every((h) => h.nameplateSettled)) return;
       const labels = nameplates.map((h) => {
+        h.label.x = h.center.x;
         h.label.y = h.center.y + (h.seat?.labelOffset ?? 0) + 4;
         h.nameplateSettled = true;
         return h.label;
       });
-      arrangeNameplates(labels);
+      arrangeNameplates(labels, {
+        width: map.size.width * grid.tileSize,
+        height: map.size.height * grid.tileSize,
+      });
     },
     // Follow the tweened sprite, including its seated offset, rather than its last grid tile.
     agentFocus(id) {
@@ -1691,6 +1752,12 @@ export function renderObservatoryOfficeMap(
           handle.sprite.getBounds().contains(point.x, point.y)
         ) return handle.agent.id;
       }
+    },
+    syncTravellers,
+    landingFree,
+    settledTile(id) {
+      const handle = agentHandles.get(id);
+      return handle && !handle.movementTween ? handle.agent.position : undefined;
     },
     startOfficeWalkthrough,
     stopOfficeWalkthrough,

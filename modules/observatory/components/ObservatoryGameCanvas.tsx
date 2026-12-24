@@ -885,7 +885,7 @@ export default function ObservatoryGameCanvas({
           tabIndex={liveCamera ? 0 : undefined}
           role={liveCamera ? 'region' : undefined}
           aria-label={liveCamera ? 'Office camera' : undefined}
-          aria-description={liveCamera ? 'Select a room or agent. Drag or use arrows to move, pinch, scroll or press plus and minus to zoom. Home fits the floor. Page Up and Page Down switch floors. D toggles automatic camera direction.' : undefined}
+          aria-description={liveCamera ? 'Select a room or agent. Drag or use arrows to move, pinch, scroll or press plus and minus to zoom. Home fits the floor. Tap the stairs or press Page Up and Page Down to switch floors. D toggles automatic camera direction.' : undefined}
         />
         {allowZoom ? (
           <div className={styles.cameraHud} aria-live="polite">
