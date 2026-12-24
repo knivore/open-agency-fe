@@ -5,6 +5,7 @@ import {
   topWindow,
   updateWindows,
   windowCommand,
+  windowReceipt,
   type PageWindow,
 } from './voiceWindowState';
 
@@ -17,7 +18,22 @@ const size = { width: 1240, height: 720 };
 const apply = (text: string, items: PageWindow[] = []) =>
   updateWindows(items, windowCommand(text, routes, items, [], 'Nova')!, size);
 
+it('records the dispatched target before closing and excludes query data and external URLs', () => {
+  const windows = apply('Open the Observatory');
+  expect(windowReceipt({ type: 'close' }, windows)).toEqual({
+    action: 'close',
+    targets: ['/observatory/embed'],
+  });
+  const paths = ['/runs', '/runs?secret=x', 'https://example.com', '//example.com'];
+  const opened = paths.map((path) => ({ ...windows[0].route, path }));
+  expect(windowReceipt({ type: 'open', routes: opened }, [])).toEqual({
+    action: 'open',
+    targets: ['/runs'],
+  });
+});
+
 it('resolves only explicit local page requests, including a dynamic wake name', () => {
+  expect(apply('Can you bring up the observatory?')[0].route.path).toBe('/observatory/embed');
   const opened = apply('Hey Nova, could you please show me the Observatory page?');
   expect(opened[0].route.path).toBe('/observatory/embed');
   expect(apply('Open the activity page in a new window.')[0].route.path).toBe('/runs');

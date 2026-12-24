@@ -19,6 +19,8 @@ import type {
 } from '@/types/conversations';
 import type {CrudListResponse} from '@/types/api';
 
+export type TranscriptDecision = boolean | {action: string; targets: string[]};
+
 const FALLBACK_MAIN_AGENT_ID = 'main-agent';
 const CONVERSATION_LLM_REQUEST_TIMEOUT_MS = 180_000;
 const MISSING_MAIN_AGENT_ROUTE_DETAILS = [
@@ -187,8 +189,9 @@ export const conversationsApi = {
       {timeoutMs: CONVERSATION_LLM_REQUEST_TIMEOUT_MS}
     );
   },
-  postAudioMessage(conversationId: string, audio: File, options: {
+  async postAudioMessage(conversationId: string, audio: File, options: {
     recordingId: string; stopTarget?: string; allowFollowup?: boolean; pageContext?: JsonObject;
+    routeTranscript?: (text: string) => TranscriptDecision;
   }) {
     const body = new FormData();
     body.set('audio', audio);
@@ -196,10 +199,18 @@ export const conversationsApi = {
     if (options.pageContext) body.set('page_context', JSON.stringify(options.pageContext));
     if (options.stopTarget) body.set('stop_target', options.stopTarget);
     if (options.allowFollowup) body.set('allow_followup', 'true');
+    if (options.routeTranscript) body.set('client_routing', 'true');
+    const path = `${backendRoutes.conversations.messages(conversationId)}/audio`;
+    const timeoutMs = CONVERSATION_LLM_REQUEST_TIMEOUT_MS;
+    const result = await agencyApiClient.post<ConversationPostMessageResponse | {routing_id: string; transcript: string}>(
+      path, body, {timeoutMs}
+    );
+    // Stops, upload replays and older servers already return a committed message.
+    if ('message' in result) return result;
+    const decision = options.routeTranscript?.(result.transcript) ?? false;
+    const dispatch = typeof decision === 'boolean' ? {handled: decision} : {handled: true, window: decision};
     return agencyApiClient.post<ConversationPostMessageResponse>(
-      `${backendRoutes.conversations.messages(conversationId)}/audio`,
-      body,
-      {timeoutMs: CONVERSATION_LLM_REQUEST_TIMEOUT_MS}
+      `${path}/${encodeURIComponent(result.routing_id)}/dispatch`, dispatch, {timeoutMs}
     );
   },
   prepareLiveVoice(conversationId?: string) {

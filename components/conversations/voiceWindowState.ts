@@ -56,6 +56,19 @@ export type WindowAction =
     }
   | { type: 'place'; path: string; box: Box };
 
+// Dispatch does not prove the page loaded. Omit external URLs and query data.
+export function windowReceipt(command: WindowAction, windows: PageWindow[]) {
+  let paths: (string | undefined)[];
+  if (command.type === 'open') paths = command.routes.map((route) => route.path);
+  else if (command.type === 'closeAll' || command.type === 'hideAll' || command.type === 'tile')
+    paths = windows.map((item) => item.route.path);
+  else paths = [('path' in command && command.path) || topWindow(windows)?.route.path];
+  const targets = paths.filter(
+    (path): path is string => !!path && /^\/[a-zA-Z0-9_-][a-zA-Z0-9_/-]{0,158}$/.test(path)
+  );
+  return { action: command.type, targets: targets.slice(0, 16) };
+}
+
 const normalize = (value: string) =>
   value
     .trim()

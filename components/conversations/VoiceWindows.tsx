@@ -32,6 +32,7 @@ import {
   topWindow,
   updateWindows,
   windowCommand,
+  windowReceipt,
   type PageWindow,
   type WindowAction,
   type Size,
@@ -64,7 +65,7 @@ export function useVoiceWindows(enabled: boolean, destinations: VoiceRoute[], ag
     const command = windowCommand(text, routes, windows, workflows, agent);
     if (!command) return false;
     dispatch(command);
-    return true;
+    return windowReceipt(command, windows);
   };
   // A receipt may arrive after a different page was focused or the voice view was left.
   const latest = useRef(accept);

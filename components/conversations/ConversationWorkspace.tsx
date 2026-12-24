@@ -83,7 +83,7 @@ import {
 } from '@/components/library/shadcn/tooltip';
 import UploadedDocumentsList from '@/components/memory-app/UploadedDocumentsList';
 import {goalMentionHandle} from '@/types/goals';
-import {conversationsApi} from '@/lib/api/backend/conversations';
+import {conversationsApi, type TranscriptDecision} from '@/lib/api/backend/conversations';
 import {isApiError} from '@/lib/api/errors';
 import {documentsApi} from '@/lib/api/backend/documents';
 import {logsApi} from '@/lib/api/backend/logs';
@@ -125,6 +125,7 @@ const DOCUMENT_UPLOAD_ACCEPT = '.txt,.md,.markdown,.csv,.json,.log,.html,.htm,.p
 const CHAT_AUDIO_EXTENSIONS = /\.(wav|webm|ogg|opus|mp3|m4a|mp4|flac|aac)$/i;
 
 type VoiceUpload = {
+  clientDecision?: {text: string; result: TranscriptDecision};
   pageContext?: JsonObject;
   file: File;
   conversationId: string;
@@ -135,7 +136,7 @@ type VoiceUpload = {
 
 function canRetryVoiceUpload(error: unknown) {
   return isApiError(error) && (error.code === 'NETWORK_ERROR' || error.code === 'REQUEST_ABORTED' ||
-    [502, 504].includes(error.status));
+    [410, 502, 504].includes(error.status));
 }
 const conversationUploadModes: Array<{ value: DocumentUploadMode; label: string }> = [
   {value: 'context', label: 'Use in this chat'},
@@ -5696,7 +5697,24 @@ export default function ConversationWorkspace({
       }
       const {conversationId, recordingId, stopTarget: activeStopTarget, viaLive: liveUpload, pageContext: recordedPage} = upload;
       if (activeConversationIdRef.current !== conversationId) return;
+      const recording = upload;
+      const routeTranscript = (text: string) => {
+        if (!isCurrent() || activeConversationIdRef.current !== conversationId ||
+            liveVoiceTurnIdsRef.current !== liveVoiceTurnIds) throw new Error('Live voice ended.');
+        // A lost dispatch response can retry the same recording. Never act twice.
+        if (recording.clientDecision) {
+          if (recording.clientDecision.text !== text) throw new Error('Transcript changed. Please repeat your request.');
+          return recording.clientDecision.result;
+        }
+        const catalog = queryClient.getQueryData<Awaited<ReturnType<typeof workflowsApi.listWorkflows>>>(
+          queryKeys.backendWorkflowList()
+        );
+        const result = desktop.latest.current(text, catalog?.items);
+        recording.clientDecision = {text, result};
+        return result;
+      };
       const send = () => conversationsApi.postAudioMessage(conversationId, file, {
+        ...(liveUpload && voiceFirst && !companion ? {routeTranscript} : {}),
         ...(recordedPage ? {pageContext: recordedPage} : {}),
         recordingId, stopTarget: activeStopTarget, ...(activeStopTarget && liveUpload ? {allowFollowup: true} : {}),
       });
@@ -5712,7 +5730,7 @@ export default function ConversationWorkspace({
       setVoiceFile(null);
       if (upload.viaLive && liveVoiceTurnIdsRef.current === liveVoiceTurnIds) {
         liveVoiceTurnIds.add(`turn:${response.message.id}`);
-        if (voiceFirst && !response.stopped_turn_id && response.message.role === 'user') {
+        if (!upload.clientDecision && voiceFirst && !response.stopped_turn_id && response.message.role === 'user') {
           const catalog = queryClient.getQueryData<Awaited<ReturnType<typeof workflowsApi.listWorkflows>>>(
             queryKeys.backendWorkflowList()
           );

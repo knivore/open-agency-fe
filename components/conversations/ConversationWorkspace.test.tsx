@@ -2426,7 +2426,8 @@ describe('ConversationWorkspace', () => {
     expect(tracks[0].stop).not.toHaveBeenCalled();
   });
 
-  it('opens and closes the observatory from fresh speech without restarting the microphone', async () => {
+  it.each(['Show me the Observatory page.', 'Can you bring up the observatory?'])(
+    'opens and closes the observatory without restarting the microphone for "%s"', async request => {
     const {tracks, speak, wake} = mockLiveVoiceInput();
     localStorage.setItem('agency:voice:v1:dev-user', '{"enabled":true}');
     const receipt = (id:string, text:string) => ({
@@ -2434,15 +2435,31 @@ describe('ConversationWorkspace', () => {
         plain_text:text,metadata:{input_modality:'voice'},created_at:'2026-05-06T00:00:04Z'},
       stream_url:'/stream',
     });
-    conversationsApi.postAudioMessage.mockResolvedValueOnce(receipt('open-page','Show me the Observatory page.'))
-      .mockResolvedValueOnce(receipt('close-page','Close this window.'));
-    renderConversationWorkspace({voiceFirst:true,interfaceMode:'basic'});
+    const decisions: unknown[] = [];
+    conversationsApi.postAudioMessage.mockImplementationOnce(async (_id, _file, opts) => {
+      decisions.push(opts.routeTranscript(request));
+      return receipt('open-page',request);
+    }).mockImplementationOnce(async (_id, _file, opts) => {
+      decisions.push(opts.routeTranscript('Close this window.'));
+      return receipt('close-page','Close this window.');
+    });
+    renderConversationWorkspace({voiceFirst:true,interfaceMode:'basic',
+      voiceRoutes:[{name:'Workflows',path:'/workflows',description:'Manage workflows'}]});
     await screen.findByText('Say “Hey Main”');
     wake();
     speak(3);
     expect(await screen.findByTitle('Observatory')).toHaveAttribute('src','/observatory/embed');
+    expect(conversationsApi.postAudioMessage).toHaveBeenCalledOnce();
+    expect(conversationsApi.postAudioMessage).toHaveBeenCalledWith('conversation-1', expect.any(File),
+      expect.objectContaining({pageContext:expect.objectContaining({
+        surface:'voice', summary:expect.objectContaining({availablePages:expect.arrayContaining(['Observatory'])}),
+      })}));
     speak(4);
     await waitFor(()=>expect(screen.queryByTitle('Observatory')).toBeNull());
+    expect(decisions).toEqual([
+      {action:'open', targets:['/observatory/embed']},
+      {action:'close', targets:['/observatory/embed']},
+    ]);
     expect(navigator.mediaDevices.getUserMedia).toHaveBeenCalledOnce();
     expect(tracks[0].stop).not.toHaveBeenCalled();
   });
@@ -3150,6 +3167,7 @@ describe('ConversationWorkspace', () => {
     await waitFor(() => expect(conversationsApi.postAudioMessage).toHaveBeenCalledWith(
       'conversation-1', expect.any(File), {
         recordingId: expect.stringMatching(/^[a-f0-9]{32}$/), stopTarget: prior.id, allowFollowup: true,
+        routeTranscript: expect.any(Function),
       }));
     expect(conversationsApi.approveApprovalRequest).not.toHaveBeenCalled();
   });
@@ -3209,9 +3227,12 @@ describe('ConversationWorkspace', () => {
       const [firstUpload] = uploads;
       const followupUpload = uploads.at(-1)!;
       expect(firstUpload[2].stopTarget).toBeUndefined();
-      if (action === 'retry') expect(uploads[1]).toEqual(firstUpload);
+      if (action === 'retry') expect(uploads[1]).toEqual([
+        firstUpload[0], firstUpload[1], {...firstUpload[2], routeTranscript: expect.any(Function)},
+      ]);
       expect(followupUpload).toEqual(['conversation-1', expect.any(File), {
         recordingId: expect.stringMatching(/^[a-f0-9]{32}$/), stopTarget: first.id, allowFollowup: true,
+        routeTranscript: expect.any(Function),
       }]);
       expect(followupUpload[2].recordingId).not.toBe(firstUpload[2].recordingId);
     } else {
