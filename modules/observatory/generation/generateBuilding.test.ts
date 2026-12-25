@@ -9,6 +9,8 @@ import {
   resolveObservatoryGridPath,
   isObservatoryGridWalkable,
 } from '../engine/rendering/agentBehaviorTargets';
+import { organize } from '../live/organization';
+import { workstations } from '../live/stations';
 import { placeRoster } from '../live/placement';
 import { buildingSize, type Brief } from './buildingPlan';
 import { generateBuilding, residentsOf } from './generateBuilding';
@@ -102,11 +104,14 @@ describe('new building', () => {
       const stop = (level: number) => ({ level, room: p.levels[level].changes[0].id });
       expect(traceWalk(p.levels, assets, tile, stop(a), stop(2 - a))?.flights).toBe(2);
     }
-    const roster = placeRoster(
-      saved,
-      Array.from({ length: 15 }, (_, j) => ({ id: String(j), name: 'Test ' + j })),
-      assets
-    );
+    const people = Array.from({ length: 15 }, (_, j) => ({
+      id: String(j),
+      name: 'Test ' + j,
+      department: 'General' as const,
+    }));
+    const stations = workstations(saved, assets);
+    const assignments = organize(people, stations, []);
+    const roster = placeRoster(saved, people, assets, { assignments, stations });
     expect(roster.seats.size).toBe(15);
     for (const m of roster.maps)
       for (const a of m.agents) {

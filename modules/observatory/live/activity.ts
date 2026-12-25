@@ -1,5 +1,6 @@
 import { milestone, mergeHistory, type Milestone } from './history';
-import type { Agent } from '@/types/agents';
+import type { Agent, AgentDefinition } from '@/types/agents';
+import { departmentFor, type Department } from './departments';
 import type { ApprovalRequest } from '@/types/conversations';
 import type { AgentRun, ExecutionEventRecord } from '@/types/runtime';
 import type { Workflow } from '@/types/workflows';
@@ -98,9 +99,12 @@ export interface Work {
   approval: boolean;
 }
 
-export type Person = Pick<Agent, 'id' | 'name' | 'role'>;
+export type Person = Pick<Agent, 'id' | 'name' | 'role' | 'description'> &
+  Pick<AgentDefinition, 'objective' | 'metadata'> & { config?: Agent['config'] };
+export type Resident = { id: string; department: Department };
 export interface OfficeActivity {
   people: Person[];
+  residents: Resident[];
   work: Work[];
 }
 
@@ -175,6 +179,14 @@ export function officeActivity(
     const id = profile.agent_id;
     people.set(id, { ...people.get(id), id, name: profile.name });
   }
+  // Workflow-local agents and reviewers come and go with their runs. Only
+  // catalog staff and the enabled main profile should own permanent desks.
+  const residents = [...people.values()]
+    .map((person) => ({
+      id: person.id,
+      department: departmentFor(person, person.id === profile?.agent_id),
+    }))
+    .sort((a, b) => a.id.localeCompare(b.id));
   const definitions = new Map(workflows.map((w) => [w.id, w]));
   const pending = requests.filter((a) => a.status === 'pending');
   const work: Work[] = [];
@@ -234,5 +246,5 @@ export function officeActivity(
       Number(b.approval) - Number(a.approval) ||
       Number(b.key.startsWith('approval:')) - Number(a.key.startsWith('approval:'))
   );
-  return { people: [...people.values()].sort((a, b) => a.id.localeCompare(b.id)), work };
+  return { residents, people: [...people.values()].sort((a, b) => a.id.localeCompare(b.id)), work };
 }

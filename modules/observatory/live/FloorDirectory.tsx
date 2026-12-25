@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { Fragment, useState } from 'react';
 import { Armchair, BriefcaseBusiness, ChevronRight, Users } from 'lucide-react';
 import WorkspaceSearch from '@/components/app-shell/WorkspaceSearch';
 import { Button } from '@/components/library/shadcn/button';
@@ -6,14 +6,29 @@ import styles from './live.module.css';
 
 const sections = { Agents: Users, Work: BriefcaseBusiness, Items: Armchair };
 type Section = keyof typeof sections;
-type Row = { id: string; title: string; detail: string; selected: boolean; select: () => void };
+type Row = {
+  group?: string;
+  id: string;
+  title: string;
+  detail: string;
+  selected: boolean;
+  select: () => void;
+};
 
 export function FloorDirectory({ groups }: { groups: Record<Section, () => Row[]> }) {
   const [section, setSection] = useState<Section>('Agents');
   const [query, setQuery] = useState('');
   const rows = groups[section]().filter((row) =>
-    (row.title + ' ' + row.detail).toLowerCase().includes(query.trim().toLowerCase())
+    [row.group, row.title, row.detail]
+      .filter(Boolean)
+      .join(' ')
+      .toLowerCase()
+      .includes(query.trim().toLowerCase())
   );
+  if (section === 'Agents')
+    rows.sort(
+      (a, b) => (a.group ?? '').localeCompare(b.group ?? '') || a.title.localeCompare(b.title)
+    );
   return (
     <div className={styles.directory}>
       <div role="group" aria-label="Browse office" className={styles.sections}>
@@ -62,21 +77,25 @@ export function FloorDirectory({ groups }: { groups: Record<Section, () => Row[]
                   : 'No items on this floor.'}
           </p>
         )}
-        {rows.map((row) => (
-          <Button
-            key={row.id}
-            aria-label={[row.title, row.detail].filter(Boolean).join(' ')}
-            variant="ghost"
-            type="button"
-            aria-pressed={row.selected}
-            onClick={row.select}
-          >
-            <span>
-              <b>{row.title}</b>
-              {row.detail}
-            </span>
-            <ChevronRight size={16} aria-hidden />
-          </Button>
+        {rows.map((row, index) => (
+          <Fragment key={row.id}>
+            {row.group && row.group !== rows[index - 1]?.group && (
+              <h4 className={styles.department}>{row.group}</h4>
+            )}
+            <Button
+              aria-label={[row.title, row.detail].filter(Boolean).join(' ')}
+              variant="ghost"
+              type="button"
+              aria-pressed={row.selected}
+              onClick={row.select}
+            >
+              <span>
+                <b>{row.title}</b>
+                {row.detail}
+              </span>
+              <ChevronRight size={16} aria-hidden />
+            </Button>
+          </Fragment>
         ))}
       </div>
     </div>

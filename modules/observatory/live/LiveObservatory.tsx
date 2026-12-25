@@ -124,6 +124,13 @@ export function LiveObservatory({ activity, expanded = false }: Props) {
         recent={recent}
         expanded={expanded}
         fullscreen={fullscreen}
+        rosterPending={agents.isLoading || reviews.isLoading}
+        rosterReady={
+          agents.isSuccess &&
+          reviews.isSuccess &&
+          !agents.isPlaceholderData &&
+          !reviews.isPlaceholderData
+        }
         loading={loading || error || delayed}
       />
     </div>

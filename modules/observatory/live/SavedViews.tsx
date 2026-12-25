@@ -1,4 +1,4 @@
-import { type ReactNode, useId, useState } from 'react';
+import { type ReactNode, useId, useState, useSyncExternalStore } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Star, Trash2 } from 'lucide-react';
 import { Button } from '@/components/library/shadcn/button';
@@ -72,6 +72,13 @@ type Props = {
 export function SavedViews({ children, views, camera, floor, favourite, label, open }: Props) {
   const id = useId();
   const [name, setName] = useState('');
+  // Phaser creates the canvas before the first camera frame. Only subscribe
+  // to readiness so a moving agent does not rerender the form on every tick.
+  const ready = useSyncExternalStore(
+    camera.subscribe,
+    () => !!camera.viewport(),
+    () => false
+  );
   const { settings, save, disabled } = views;
   const { bookmarks } = settings;
   const contains = (item: Bookmark) => bookmarks.some((b) => bookmarkKey(b) === bookmarkKey(item));
@@ -159,7 +166,7 @@ export function SavedViews({ children, views, camera, floor, favourite, label, o
         <Button
           type="submit"
           variant="outline"
-          disabled={disabled || !name.trim() || duplicate || full}
+          disabled={!ready || disabled || !name.trim() || duplicate || full}
         >
           Save
         </Button>

@@ -23,6 +23,8 @@ import { useOfficeClock } from './useOfficeClock';
 import bundled from '../layouts/publishedLayout.json';
 import type { OfficeActivity, Work } from './activity';
 import { placeRoster } from './placement';
+import { HomeStation } from './HomeStation';
+import { useSeating } from './useSeating';
 import {
   advanceTrips,
   away,
@@ -54,6 +56,8 @@ type Props = {
   recent: Work[];
   accountId?: string;
   office: OfficeActivity;
+  rosterReady: boolean;
+  rosterPending: boolean;
   expanded: boolean;
   fullscreen: boolean;
   loading: boolean;
@@ -68,7 +72,17 @@ export default function OfficeFloor(props: Props) {
     retry: 1,
   });
   const layout = published.data ?? fallback;
-  if (published.isPending) return <AppInlineState variant="loading" title="Opening floor" />;
+  const offline = published.isError;
+  const opening = published.isPending;
+  const seating = useSeating(
+    layout,
+    assets,
+    props.office.residents,
+    props.rosterReady && !offline && !opening,
+    accountId
+  );
+  if (opening || seating.opening || (props.rosterPending && !offline))
+    return <AppInlineState variant="loading" title="Opening floor" />;
   const preference = JSON.stringify([
     'open-agency',
     'camera',
@@ -81,7 +95,8 @@ export default function OfficeFloor(props: Props) {
       {...props}
       layout={layout}
       preference={preference}
-      offline={published.isError}
+      offline={offline}
+      seating={seating}
     />
   );
 }
@@ -108,6 +123,7 @@ function clearCameraLink() {
 function LoadedOffice({
   accountId,
   recent,
+  seating,
   office,
   expanded,
   fullscreen,
@@ -115,7 +131,12 @@ function LoadedOffice({
   layout,
   preference,
   offline,
-}: Props & { layout: typeof fallback; preference: string; offline: boolean }) {
+}: Props & {
+  layout: typeof fallback;
+  preference: string;
+  offline: boolean;
+  seating: ReturnType<typeof useSeating>;
+}) {
   const [choice, setChoice] = useState<Choice>(() => {
     const params = new URLSearchParams(expanded ? window.location.search : '');
     return {
@@ -162,7 +183,15 @@ function LoadedOffice({
   }, []);
   // The seat plan must not change with each SSE update or React Query refresh.
   const roster = JSON.stringify(office.people.map(({ id, name }) => ({ id, name })));
-  const plan = useMemo(() => placeRoster(layout, JSON.parse(roster), assets), [layout, roster]);
+  const organization = seating.data;
+  const plan = useMemo(
+    () => placeRoster(layout, JSON.parse(roster), assets, organization),
+    [layout, roster, organization]
+  );
+  const assignments = useMemo(
+    () => new Map(organization.assignments.map((a) => [a.id, a])),
+    [organization]
+  );
   const { maps, seats, ids } = plan;
   const routes = useMemo(
     () => buildingRoutes(plan, assets, layout.world.grid.tileSize),
@@ -274,6 +303,7 @@ function LoadedOffice({
   const personId = current && !live ? undefined : (focusId ?? following);
   const person = people.find((p) => p.id === personId);
   const seat = seatFor(personId);
+  const assignment = personId && assignments.get(personId);
   const item = current ?? (personId ? work.find((w) => w.agentId === personId) : undefined);
   const selectedKey = current?.key ?? (personId ? personKey(personId) : '');
   const requestedAgent = requestedSeat?.agent.id;
@@ -397,6 +427,14 @@ function LoadedOffice({
     const title =
       saved.kind === 'room' ? map.rooms.find((r) => r.id === saved.id)?.name : saved.name;
     if (title) return title + ' · ' + map.name.split(' - ')[0];
+  };
+  const homeLabel = (id: string) => {
+    const assignment = assignments.get(id);
+    if (!assignment) return;
+    if (!assignment.home) return 'No desk';
+    // A travel label may refer to a different level from the permanent room.
+    const seat = seats.get(id);
+    return seat?.room ? 'Home in ' + seat.room : undefined;
   };
   const floorTitle = (id: string) => {
     if (hosts.get(id)?.phase === 'visiting') return 'On break';
@@ -549,6 +587,20 @@ function LoadedOffice({
       </div>
 
       {offline && <p role="status">Published floor unavailable. Showing the bundled office.</p>}
+      {seating.failed && (
+        <AppInlineState
+          variant="error"
+          title="Saved seating unavailable"
+          actionLabel="Retry"
+          onAction={seating.retry}
+        />
+      )}
+      {wide && organization.assignments.some((a) => !a.home) && (
+        <p role="status" className={styles.hint}>
+          {organization.assignments.filter((a) => !a.home).length} without a permanent workstation.
+          Add desks in the layout builder.
+        </p>
+      )}
       <div className={styles.body}>
         <div
           key={floor.id}
@@ -558,7 +610,13 @@ function LoadedOffice({
           data-ambient={views.settings.ambient || undefined}
         >
           <ObservatoryGameCanvas
-            key={JSON.stringify([floor.id, defaultRoom?.id, roomIds, roster])}
+            key={JSON.stringify([
+              floor.id,
+              defaultRoom?.id,
+              roomIds,
+              roster,
+              organization.revision,
+            ])}
             liveCamera={camera}
             layout={scene}
             initialZoom="fit"
@@ -647,6 +705,20 @@ function LoadedOffice({
               if (personId) inspect(personKey(personId), personId);
             }}
           >
+            {assignment && !auto && (
+              <HomeStation
+                key={JSON.stringify([assignment.id, organization.revision])}
+                assignment={assignment}
+                suggested={
+                  office.residents.find((r) => r.id === assignment.id)?.department ??
+                  assignment.department
+                }
+                data={organization}
+                edit={expanded && seating.editable}
+                pending={seating.saving}
+                save={seating.save}
+              />
+            )}
             {wide &&
               personId &&
               !item &&
@@ -684,7 +756,9 @@ function LoadedOffice({
           {wide && item?.runId && (
             <WorkHistory key={item.runId} item={item} accountId={accountId} name={name} />
           )}
-          {(wide || mapVisible) && <FloorMap floor={present} camera={camera} states={states} />}
+          {(wide || mapVisible) && (
+            <FloorMap key={floor.id} floor={present} camera={camera} states={states} />
+          )}
           {accountId && (
             <SavedViews
               views={views}
@@ -741,7 +815,10 @@ function LoadedOffice({
                   people.map((p) => ({
                     id: p.id,
                     title: p.name,
-                    detail: floorTitle(p.id) ?? 'Off floor',
+                    group: assignments.get(p.id)?.department ?? 'Visiting agents',
+                    detail: [floorTitle(p.id) ?? 'Off floor', homeLabel(p.id), p.role]
+                      .filter(Boolean)
+                      .join(' · '),
                     selected: personId === p.id,
                     select: () => selectFromList(() => inspect(personKey(p.id), p.id)),
                   })),

@@ -47,6 +47,7 @@ export interface Agent extends JsonObject {
   name: string;
   description?: string | null;
   role?: string | null;
+  objective?: string | null;
   backstory?: string | null;
   config: AgentConfig;
 }

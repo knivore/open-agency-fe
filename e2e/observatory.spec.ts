@@ -1,5 +1,8 @@
 import { expect, test, type Page, type Locator } from '@playwright/test';
 import { readFileSync } from 'node:fs';
+import type { ObservatoryAssetDefinition } from '../modules/observatory/engine/assets/assetRegistry';
+import { organize, type Assignment } from '../modules/observatory/live/organization';
+import { workstations } from '../modules/observatory/live/stations';
 
 const layout = JSON.parse(readFileSync('modules/observatory/layouts/publishedLayout.json', 'utf8'));
 
@@ -16,6 +19,28 @@ async function open(page: Page, path: string, published = layout) {
       json: { items: [{ id: '000-office-e2e', name: 'Office tester', role: 'Assistant' }] },
     })
   );
+  // Keep synthetic rosters out of the signed-in account's permanent plan.
+  if (!path.includes('/builder')) {
+    const inventory = JSON.parse(
+      readFileSync(
+        'modules/observatory/assets/furnitures/furniture-manifest.generated.json',
+        'utf8'
+      )
+    );
+    const assets = new Map<string, ObservatoryAssetDefinition>(
+      inventory.assets.map((a: ObservatoryAssetDefinition) => [a.id, a])
+    );
+    const stations = workstations(published, assets);
+    let saved: Assignment[] = [];
+    let revision = 0;
+    await page.route('**/api/observatory/seating?*', (route) => {
+      const { residents, change } = route.request().postDataJSON();
+      saved = organize(residents, stations, saved, change);
+      return route.fulfill({
+        json: { revision: String(++revision), stations, assignments: saved },
+      });
+    });
+  }
   page.setDefaultTimeout(12000);
   await page.goto('/login?callbackUrl=' + encodeURIComponent(path), { waitUntil: 'networkidle' });
   if (new URL(page.url()).pathname === '/login') {
@@ -58,6 +83,27 @@ async function tile(canvas: Locator, x: number, y: number) {
     y: box.height / 2 + (y - drawHeight / 2) * scale,
   };
 }
+
+test('pins a workstation across floors and finds the agent by department after reload', async ({
+  page,
+}) => {
+  await open(page, '/observatory');
+  const details = page.getByRole('region', { name: 'Selection details' });
+  await page.getByRole('button', { name: /Office tester Level 1/ }).click();
+  await button(details, 'Edit seating').click();
+  await details.getByLabel('Department', { exact: true }).selectOption({ label: 'Operations' });
+  const target = 'Level 2 · Small Meeting B · Station 1';
+  await details.getByLabel('Home workstation', { exact: true }).selectOption({ label: target });
+  await button(details, 'Save seating').click();
+  await expect(details).toContainText('Pinned · ' + target);
+  await page.reload();
+  await page.getByLabel('Search agents').fill('Operations');
+  await page
+    .getByRole('button', { name: /Office tester Level 2 · Home in Small Meeting B/ })
+    .click();
+  await expect(details).toContainText('Pinned · ' + target);
+  await expect(details).toContainText('Operations');
+});
 
 test('inspects furniture, follows a seated agent, and preserves the scene in fullscreen', async ({
   page,

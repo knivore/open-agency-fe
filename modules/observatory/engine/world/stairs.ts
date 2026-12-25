@@ -108,6 +108,23 @@ function addLanding(map: ObservatoryMap, assets: Map<string, ObservatoryAssetDef
   return false;
 }
 
+// Desks and stairs must connect to the same component even when every chair is occupied.
+export function mainAisle(open: ReadonlySet<string>) {
+  const remaining = new Set(open);
+  let main = new Set<string>();
+  for (const id of remaining) {
+    const [x, y] = id.split(',').map(Number);
+    const queue = [{ x, y }];
+    remaining.delete(id);
+    for (const p of queue)
+      for (const next of neighbours(p)) {
+        if (remaining.delete(key(next))) queue.push(next);
+      }
+    if (queue.length > main.size) main = new Set(queue.map(key));
+  }
+  return main;
+}
+
 function landing(
   map: ObservatoryMap,
   assets: Map<string, ObservatoryAssetDefinition>,
@@ -167,18 +184,7 @@ function landing(
   }
   // A disconnected strip of hallway may have enough empty tiles for
   // steps but no route from the rooms. Only use the main walking area.
-  const remaining = new Set(open);
-  let main = new Set<string>();
-  for (const id of remaining) {
-    const [x, y] = id.split(',').map(Number);
-    const queue = [{ x, y }];
-    remaining.delete(id);
-    for (const p of queue)
-      for (const next of neighbours(p)) {
-        if (remaining.delete(key(next))) queue.push(next);
-      }
-    if (queue.length > main.size) main = new Set(queue.map(key));
-  }
+  const main = mainAisle(open);
   return (step: -1 | 1, other: ObservatoryMap, level: number): StairFlight | undefined => {
     for (const room of rooms) {
       const b = room.bounds;

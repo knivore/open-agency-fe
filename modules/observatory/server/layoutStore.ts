@@ -1,6 +1,7 @@
 import { mkdir, readFile, readdir, rename, unlink, writeFile } from 'node:fs/promises';
 import { createHash, randomUUID } from 'node:crypto';
 import path from 'node:path';
+import { seatingRecord, type SeatingRecord } from './seatingRecord';
 import { initialViews, parseViews, type ViewPreferences } from '../live/preferences';
 import type { ObservatoryLayoutDocument } from '../engine/world/layoutTypes';
 import type { ObservatoryLayoutLibraryEntry } from '../engine/world/layoutLibrary';
@@ -61,10 +62,10 @@ export function createObservatoryLayoutStore(
   seedDirectory = path.join(process.cwd(), 'modules', 'observatory', 'layouts')
 ) {
   // Auth provider IDs can include path separators. Never interpolate them into a filename.
-  const viewsFile = (id: string, environment: string) =>
+  const personalFile = (folder: string, id: string, environment: string) =>
     path.join(
       dataDirectory,
-      'views',
+      folder,
       createHash('sha256')
         .update(JSON.stringify([id, environment]))
         .digest('hex') + '.json'
@@ -72,15 +73,24 @@ export function createObservatoryLayoutStore(
   const library = path.join(dataDirectory, 'library');
   const deleted = path.join(dataDirectory, 'deleted');
   return {
+    async readSeating(id: string, environment: string): Promise<SeatingRecord> {
+      const source = await optionalRead(personalFile('seating', id, environment));
+      return source
+        ? seatingRecord.parse(JSON.parse(source))
+        : { revision: 'new', assignments: [] };
+    },
+    async saveSeating(id: string, environment: string, record: SeatingRecord) {
+      await atomicWrite(personalFile('seating', id, environment), record);
+    },
     async readViews(id: string, environment: string) {
-      const source = await optionalRead(viewsFile(id, environment));
+      const source = await optionalRead(personalFile('views', id, environment));
       if (!source) return initialViews;
       const views = parseViews(JSON.parse(source));
       if (!views) throw new Error('Invalid stored views.');
       return views;
     },
     async saveViews(id: string, environment: string, views: ViewPreferences) {
-      await atomicWrite(viewsFile(id, environment), views);
+      await atomicWrite(personalFile('views', id, environment), views);
     },
     async readLibrary(): Promise<ObservatoryLayoutLibraryEntry[]> {
       const entries = new Map<string, ObservatoryLayoutLibraryEntry>();

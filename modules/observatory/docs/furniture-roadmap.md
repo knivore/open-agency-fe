@@ -2,7 +2,7 @@
 
 ## Goal and current state
 
-Use the same furniture definitions in the builder, live office and a future game. Phases 1–10 and shared phases 15–20 are implemented and checked locally in Open Agency FE. This document is the handoff for the next session. Game packs are local downloads. No external repository is required.
+Use the same furniture definitions in the builder, live office and a future game. Phases 1–10 and shared phases 15–21 are implemented and checked locally in Open Agency FE. This document is the handoff for the next session. Game packs are local downloads. No external repository is required.
 
 | Phase | Status | Evidence |
 | --- | --- | --- |
@@ -22,6 +22,7 @@ Use the same furniture definitions in the builder, live office and a future game
 | 18. Whole-floor redesign | Complete | Compare all rooms, reserve passageways and check stairs in both directions between levels. |
 | 19. Whole-building redesign | Complete | Distribute spare rooms, plan every level in one draft edit and trace visits across multiple flights. |
 | 20. Whole-building generation | Complete | Generate a furnished building and check agent journeys through connected levels. |
+| 21. Departments and permanent workstations | Complete | Match staff to rooms, keep desks across visits and repair displaced assignments. |
 
 Use only this repository’s tracked open inventory. Keep the public pack self-contained and office-only. Never merge a registry or generated combination list from another pack.
 
@@ -158,3 +159,11 @@ Open **Setup library → Generate building**. Choose the team workstation count 
 - [Floor planning](../generation/buildingPlan.ts) and [generation](../generation/generateBuilding.ts) build new maps from the workstation brief. The planner reserves chair approaches before adding facilities and decorations. It uses the same route checks and stair derivation as building redesign. The saved draft contains corridor geometry, and the viewer derives the flights from the order and clearances on those floors.
 - [Generator tests](../generation/generateBuilding.test.ts) cover empty worlds, capacity, shared floors, live seating and return paths. [Builder tests](../../../e2e/observatory.spec.ts) exercise preview isolation, regeneration, mobile layout, replacement, history and reload. A local simulation checked 64 buildings across 140 floors, 704 rooms and 1,344 occupied desk and stair routes.
 - Live check with isolated layout storage and eight backend agents. Generated 15 workstations on three levels. A visitor crossed level 2, sat at the pantry table for tea on level 3 and returned to the assigned desk. An idle agent independently visited a meeting room on level 2 and returned. The inspector confirmed occupancy at each stop. The mini-map tracks feet while walking so the room history excludes rooms above a corridor.
+
+## Phase 21 departments and permanent workstations
+
+- [Department rules](../live/departments.ts) match declared department or team, role, responsibilities, runtime role, agent kind, purpose, objective, description and name, in that order. Evaluation and test harness roles belong to Quality Assurance. Embedding workers join Engineering, voice companions join Support and source verification joins Research. Unrecognised roles default to General and the main profile defaults to Leadership. Temporary reviewers and workflow visitors can appear without acquiring a desk.
+- [Station discovery](../live/stations.ts) checks linked staff chairs, room boundaries, transitions, occupied seats and reachable aisles. [The planner](../live/organization.ts) preserves valid homes, fits groups near their peers and favours rooms that match their duties. It uses floor, room and object IDs, so moving a desk within its room does not break a pin. Replacing a desk or moving it out of the room releases the pin.
+- The dashboard and Observatory share [one seating API](../../../app/api/observatory/seating/route.ts). It validates edits against the current floor plan and rejects stale revisions or occupied desks. Only identifiers and department choices are needed to assign desks. No prompts, conversations or task contents belong in the seating record.
+- Plans belong to the signed-in user and building. Use a persistent `AGENCY_OBSERVATORY_DATA_DIR` to retain plans through deployments. The fallback directory is `.next/observatory-data`. Updates are serialized within one server process.
+- [Seating tests](../live/organization.test.ts) cover grouping, role changes, moves, vacancies, overflow and route checks. [API tests](../../../app/api/observatory/seating/route.test.ts) cover account separation and conflicting edits. [Browser tests](../../../e2e/observatory.spec.ts) keep synthetic rosters in memory and check that a pinned station survives a reload.

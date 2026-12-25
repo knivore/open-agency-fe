@@ -5,6 +5,12 @@ The dashboard and Observatory share the same roster, camera and movement planner
 See the [furniture roadmap](furniture-roadmap.md) for setup editing, idle interactions,
 placement rules and verification steps.
 
+## Departments and home workstations
+
+In **Observatory → Agents**, search by department, role, name or room. Select a resident to see their home floor, room and station. Choose **Edit seating** to change their department or pin an available workstation. Set both fields to **Automatic** to follow the agent’s role again. These choices affect your office view only. Work routing, capabilities and approvals stay unchanged.
+
+Your dashboard shows the same assignments. A visit to another room or floor leaves the home desk reserved. If all usable desks are occupied, extra residents can stand in an available spot. Add workstations in the builder and publish the layout to seat them.
+
 ## Camera
 
 - Tap a room or agent to focus. Drag to pan. Pinch to zoom around your fingers. On a dashboard, click inside the office before using the wheel to zoom.
