@@ -125,6 +125,8 @@ export interface ObservatoryRuntimeLayoutMetadata {
   description?: string;
   logs?: string[];
   recentEvents?: string[];
+  /** Stable home for a team even when the builder renames the room. */
+  department?: string;
   role?: string | null;
   runId?: string;
   targetObjectId?: string;

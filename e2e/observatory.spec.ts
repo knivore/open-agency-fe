@@ -715,6 +715,65 @@ test('mounts the restored building on the canvas when the floor id matches the b
   });
 });
 
+test('sizes a building for live departments and discards stale previews', async ({ page }) => {
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  await page.route('**/api/main-agent/monitor', (route) =>
+    route.fulfill({ json: { active_profile: { agent_id: 'main-sample', name: 'Lead' } } })
+  );
+  const methods: string[] = [];
+  await page.route('**/api/observatory/seating?*', (route) => {
+    methods.push(route.request().method());
+    return route.fulfill({ json: { overrides: [{ id: 'role-1', department: 'Support' }] } });
+  });
+  await open(page, '/observatory/builder');
+  const people = [
+    { id: 'role-1', name: 'Override', role: 'Designer' },
+    { id: 'role-2', name: 'Developer', role: 'Engineer' },
+    { id: 'role-3', name: 'Inactive', role: 'Researcher', enabled: false },
+  ];
+  await page.route('**/agents', (route) => route.fulfill({ json: { items: people } }));
+  const d = page.getByRole('dialog');
+  await button(page, 'Setup library').click();
+  await button(d, 'Generate building').click();
+  await d.getByLabel('Plan for', { exact: true }).selectOption('live');
+  const summary = d.getByRole('region', { name: 'Department assignments' });
+  await expect(summary).toContainText('3 agents · 3 departments');
+  await expect(summary).toContainText('Support');
+  await expect(summary).toContainText('Engineering');
+  await expect(summary).toContainText('Leadership');
+  await d.getByLabel('Spares per team').selectOption('1');
+  await expect(summary).toContainText('6 dedicated desks');
+  await button(d, 'Preview building').click();
+  const apply = button(d, 'Replace draft building');
+  await expect(apply).toBeVisible({ timeout: 25000 });
+  await expect(summary).toContainText('2 desks');
+  people.push({ id: 'role-4', name: 'Extra', role: 'Engineer' });
+  await button(d, 'Refresh roster').click();
+  await expect(summary).toContainText('4 agents · 3 departments');
+  await expect(apply).toHaveCount(0);
+  await expect(d.getByLabel('Spares per team')).toHaveValue('1');
+  await expect(summary).toContainText('7 dedicated desks');
+  await button(d, 'Preview building').click();
+  await expect(apply).toBeVisible({ timeout: 25000 });
+  await apply.click();
+  await expect
+    .poll(() =>
+      page.evaluate(() => {
+        const raw = localStorage.getItem('observatory:layout:draft:v1') ?? '{}';
+        if (raw.includes('role-1') || raw.includes('main-sample')) return [];
+        return JSON.parse(raw)
+          .world?.maps.flatMap((m: { rooms: { runtime?: { department?: string } }[] }) =>
+            m.rooms.map((r) => r.runtime?.department).filter(Boolean)
+          )
+          .sort();
+      })
+    )
+    .toEqual(['Engineering', 'Leadership', 'Support']);
+  expect([...new Set(methods)]).toEqual(['GET']);
+  expect(errors).toEqual([]);
+});
+
 test('generates a new building from scratch and can restore the previous draft', async ({
   page,
 }) => {

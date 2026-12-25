@@ -11,6 +11,12 @@ In **Observatory → Agents**, search by department, role, name or room. Select 
 
 Your dashboard shows the same assignments. A visit to another room or floor leaves the home desk reserved. If all usable desks are occupied, extra residents can stand in an available spot. Add workstations in the builder and publish the layout to seat them.
 
+## Generate rooms for your roster
+
+Open **Observatory → Edit layout → Setup library → Generate building** and set **Plan for** to **Live departments**. The planner reads current staff and the enabled main profile, then applies your saved department choices for this published world. Temporary visitors do not need permanent desks. Choose zero, one or two spare desks per team. Any extra draft characters use flex capacity.
+
+Choose **Preview building** to inspect department sizes, desk counts, walking routes and stairs. The builder refreshes headcounts while this option is open. A changed distribution clears the old preview. **Replace draft building** makes one undoable edit. **Deploy** publishes it separately. Refresh the plan after staffing changes if you want to resize the building.
+
 ## Camera
 
 - Tap a room or agent to focus. Drag to pan. Pinch to zoom around your fingers. On a dashboard, click inside the office before using the wheel to zoom.

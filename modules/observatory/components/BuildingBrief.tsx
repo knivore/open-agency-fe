@@ -18,21 +18,37 @@ export function BuildingBrief({
 }) {
   return (
     <div className={styles.brief}>
-      <label>
-        Workstations
-        <NativeSelect
-          aria-label="Workstations"
-          value={brief.desks}
-          disabled={disabled}
-          onChange={(e) => onChange({ ...brief, desks: Number(e.target.value) })}
-        >
-          {Array.from({ length: maxDesks }, (_, j) => j + 1).map((n) => (
-            <option key={n} value={n} disabled={n < residents}>
-              {n}
-            </option>
-          ))}
-        </NativeSelect>
-      </label>
+      {brief.teams ? (
+        <label>
+          Spares per team
+          <NativeSelect
+            aria-label="Spares per team"
+            value={brief.spare ?? 0}
+            disabled={disabled}
+            onChange={(e) => onChange({ ...brief, spare: Number(e.target.value) })}
+          >
+            <option value={0}>None</option>
+            <option value={1}>1 desk</option>
+            <option value={2}>2 desks</option>
+          </NativeSelect>
+        </label>
+      ) : (
+        <label>
+          Workstations
+          <NativeSelect
+            aria-label="Workstations"
+            value={brief.desks}
+            disabled={disabled}
+            onChange={(e) => onChange({ ...brief, desks: Number(e.target.value) })}
+          >
+            {Array.from({ length: maxDesks }, (_, j) => j + 1).map((n) => (
+              <option key={n} value={n} disabled={n < residents}>
+                {n}
+              </option>
+            ))}
+          </NativeSelect>
+        </label>
+      )}
       <label>
         Levels
         <NativeSelect

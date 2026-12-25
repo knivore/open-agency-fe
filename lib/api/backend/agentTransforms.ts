@@ -43,6 +43,7 @@ export function toAgent(definition: AgentDefinition): Agent {
   return {
     id: definition.id,
     name: definition.name,
+    ...(definition.enabled === false ? { enabled: false } : {}),
     description: definition.description ?? null,
     role: definition.role ?? null,
     ...(definition.objective ? { objective: definition.objective } : {}),

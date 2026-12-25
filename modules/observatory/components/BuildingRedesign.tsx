@@ -2,6 +2,8 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { NativeSelect } from '@/components/library/shadcn/select';
 import { buildingSize, maxDesks, type Brief } from '../generation/buildingPlan';
 import { generateBuilding, residentsOf } from '../generation/generateBuilding';
+import { useBuildingTeams } from './useBuildingTeams';
+import { DepartmentSummary } from './DepartmentSummary';
 import { BuildingBrief } from './BuildingBrief';
 import { passage } from '../engine/world/stairs';
 import { redesignBuilding, traceWalk, type BuildingProposal } from '../generation/redesignBuilding';
@@ -15,7 +17,45 @@ function paint() {
   );
 }
 
-export function BuildingRedesign({
+type Props = RedesignProps & { generate?: boolean };
+export function BuildingRedesign(props: Props) {
+  const [live, setLive] = useState(false);
+  const roster = useBuildingTeams(props.layout.world.id, live && !!props.generate);
+  const [settings, setBrief] = useState<Brief>(() => ({
+    desks: Math.min(maxDesks, Math.max(residentsOf(props.layout).length, 6)),
+    levels: 0,
+    arrangement: 'auto',
+  }));
+  const [density, setDensity] = useState<FurnishingDensity>('balanced');
+  const brief = useMemo(
+    () => ({ ...settings, teams: live ? (roster.teams ?? []) : undefined }),
+    [settings, live, roster.teams]
+  );
+  // Refreshes with unchanged headcounts keep the active preview. A different
+  // distribution must cancel even an in-flight plan before it can be applied.
+  return (
+    <BuildingPlanner
+      key={live ? JSON.stringify(roster.teams ?? []) : 'manual'}
+      {...props}
+      live={live}
+      onLive={setLive}
+      roster={roster}
+      brief={brief}
+      setBrief={setBrief}
+      density={density}
+      setDensity={setDensity}
+    />
+  );
+}
+
+function BuildingPlanner({
+  live,
+  onLive,
+  roster,
+  brief,
+  setBrief,
+  density,
+  setDensity,
   layout,
   map,
   assets,
@@ -24,15 +64,17 @@ export function BuildingRedesign({
   onEdit,
   close,
   generate = false,
-}: RedesignProps & { generate?: boolean }) {
+}: Props & {
+  live: boolean;
+  onLive: (live: boolean) => void;
+  roster: ReturnType<typeof useBuildingTeams>;
+  brief: Brief;
+  setBrief: (brief: Brief) => void;
+  density: FurnishingDensity;
+  setDensity: (density: FurnishingDensity) => void;
+}) {
   const { grid } = layout.world;
   const residents = residentsOf(layout).length;
-  const [brief, setBrief] = useState<Brief>(() => ({
-    desks: Math.min(maxDesks, Math.max(residents, 6)),
-    levels: 0,
-    arrangement: 'auto',
-  }));
-  const [density, setDensity] = useState<FurnishingDensity>('balanced');
   const [preview, setPreview] = useState<BuildingProposal>();
   const [level, setLevel] = useState(() =>
     generate ? 0 : layout.world.maps.findIndex((m) => m.id === map.id)
@@ -128,6 +170,11 @@ export function BuildingRedesign({
     close();
   }
   const busy = !!status;
+  const missingRoster = live && !roster.teams?.length;
+  const size = useMemo(
+    () => (generate && plan ? buildingSize(brief, residents) : undefined),
+    [generate, plan, brief, residents]
+  );
   const densityPicker = (
     <label>
       Density
@@ -152,18 +199,68 @@ export function BuildingRedesign({
       className={styles.form + ' ' + styles.redesign + ' ' + styles.building}
     >
       {generate && (
+        <div className={styles.planningMode}>
+          <label>
+            Plan for
+            <NativeSelect
+              aria-label="Plan for"
+              disabled={busy}
+              value={live ? 'live' : 'manual'}
+              onChange={(e) => onLive(e.target.value === 'live')}
+            >
+              <option value="manual">Manual headcount</option>
+              <option value="live">Live departments</option>
+            </NativeSelect>
+          </label>
+          {live ? (
+            <p>
+              Uses current roles and your saved department choices. Live agent identities stay out
+              of the draft.
+            </p>
+          ) : (
+            <p>Choose your own capacity or use live departments to give each team its own space.</p>
+          )}
+          {live && (
+            <button
+              type="button"
+              disabled={busy || roster.refreshing}
+              onClick={() => void roster.refresh()}
+            >
+              Refresh roster
+            </button>
+          )}
+        </div>
+      )}
+      {generate && (
         <BuildingBrief
           brief={brief}
           residents={residents}
           disabled={busy}
           onChange={(b) => {
-            setBrief(b);
+            setBrief({ ...b, teams: undefined });
             reset();
           }}
         >
           {densityPicker}
         </BuildingBrief>
       )}
+      {live &&
+        (missingRoster ? (
+          <p role="status" className={styles.feedback}>
+            {roster.unavailable
+              ? 'Could not load the complete roster. Refresh to try again.'
+              : roster.teams
+                ? 'No active agents. Choose manual headcount to plan an empty office.'
+                : 'Reading live departments…'}
+          </p>
+        ) : (
+          <DepartmentSummary
+            teams={brief.teams!}
+            spare={brief.spare ?? 0}
+            residents={residents}
+            programs={size?.programs}
+          />
+        ))}
       {(!generate || floor) && (
         <div className={generate ? styles.briefStats : styles.floorControls}>
           <div>
@@ -172,8 +269,14 @@ export function BuildingRedesign({
               {rooms.length === 1 ? 'room' : 'rooms'}
               {generate
                 ? ' · ' +
-                  brief.desks +
-                  (brief.desks === 1 ? ' team workstation' : ' team workstations')
+                  (size?.desks ?? brief.desks) +
+                  (live
+                    ? size?.desks === 1
+                      ? ' planned desk'
+                      : ' planned desks'
+                    : brief.desks === 1
+                      ? ' team workstation'
+                      : ' team workstations')
                 : floor
                   ? ' · ' + changed.length + ' changed'
                   : ''}
@@ -297,7 +400,14 @@ export function BuildingRedesign({
         </>
       ) : (
         !busy &&
-        (generate ? (
+        (live ? (
+          !missingRoster && (
+            <p className={styles.feedback}>
+              Large teams get multiple rooms. Each room fits up to six desks, with up to four team
+              rooms and twelve desks per level.
+            </p>
+          )
+        ) : generate ? (
           <p className={styles.feedback}>
             {residents
               ? 'The ' +
@@ -328,7 +438,11 @@ export function BuildingRedesign({
         </p>
       )}
       <div className={styles.row}>
-        <button type="button" onClick={prepare} disabled={busy || (!generate && !rooms.length)}>
+        <button
+          type="button"
+          onClick={prepare}
+          disabled={busy || missingRoster || (!generate && !rooms.length)}
+        >
           {busy ? 'Planning…' : generate && floor ? 'Generate another' : 'Preview building'}
         </button>
         {floor && plan && plan.layout !== layout && (

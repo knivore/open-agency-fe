@@ -1,3 +1,4 @@
+import { departments, type Department } from './departments';
 import type { ObservatoryAssetDefinition } from '../engine/assets/assetRegistry';
 import type { ObservatoryLayoutDocument, ObservatoryMap } from '../engine/world/layoutTypes';
 import type { ObservatoryGridPoint as Point } from '../engine/world/grid';
@@ -20,6 +21,7 @@ export type Station = {
   level: string;
   number: number;
   team: boolean;
+  department?: Department;
   position: Point;
 };
 export const stationKey = (s: Pick<Station, 'floor' | 'desk'>) => JSON.stringify([s.floor, s.desk]);
@@ -81,7 +83,12 @@ function floorStations(map: ObservatoryMap, assets: Assets, tile: number): Stati
     )
       continue;
     reserved.push(position);
+    const department =
+      room.runtime?.role === 'team-workspace'
+        ? departments.find((d) => d === room.runtime?.department)
+        : undefined;
     result.push({
+      ...(department && { department }),
       floor: map.id,
       room: room.id,
       desk: desk.id,

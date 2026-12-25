@@ -100,7 +100,7 @@ export interface Work {
 }
 
 export type Person = Pick<Agent, 'id' | 'name' | 'role' | 'description'> &
-  Pick<AgentDefinition, 'objective' | 'metadata'> & { config?: Agent['config'] };
+  Pick<AgentDefinition, 'objective' | 'metadata'> & { config?: Agent['config']; enabled?: boolean };
 export type Resident = { id: string; department: Department };
 export interface OfficeActivity {
   people: Person[];
@@ -160,15 +160,8 @@ export function assignedAgent(run: AgentRun, workflow?: Workflow | null, progres
   );
 }
 
-export function officeActivity(
-  agents: Person[],
-  workflows: Workflow[],
-  runs: AgentRun[],
-  requests: ApprovalRequest[],
-  events: ReadonlyMap<string, Progress>,
-  profile?: Record<string, unknown> | null
-): OfficeActivity {
-  const people = new Map(agents.map((a) => [a.id, a]));
+export function residentRoster(agents: Person[], profile?: Record<string, unknown> | null) {
+  const people = new Map(agents.filter((a) => a.enabled !== false).map((a) => [a.id, a]));
   // The monitor can identify the main agent even when the catalog omits that profile.
   if (
     profile?.enabled !== false &&
@@ -187,6 +180,18 @@ export function officeActivity(
       department: departmentFor(person, person.id === profile?.agent_id),
     }))
     .sort((a, b) => a.id.localeCompare(b.id));
+  return { people, residents };
+}
+
+export function officeActivity(
+  agents: Person[],
+  workflows: Workflow[],
+  runs: AgentRun[],
+  requests: ApprovalRequest[],
+  events: ReadonlyMap<string, Progress>,
+  profile?: Record<string, unknown> | null
+): OfficeActivity {
+  const { people, residents } = residentRoster(agents, profile);
   const definitions = new Map(workflows.map((w) => [w.id, w]));
   const pending = requests.filter((a) => a.status === 'pending');
   const work: Work[] = [];

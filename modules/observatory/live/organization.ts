@@ -36,6 +36,7 @@ function scoreStation(
   // Restore the same room after furniture edits. Otherwise prefer nearby
   // teammates, then the smallest suitable room that fits the rest of the team.
   return (
+    (station.department === department ? 2500 : 0) +
     (repair?.floor === station.floor && repair.room === station.room ? 1000 : 0) +
     (distance !== undefined ? 360 - distance : 0) +
     (fit ? 160 - room.free : Math.min(room.free, 12) * 7) +
@@ -87,6 +88,9 @@ export function organize(
     available.delete(stationKey(station));
   }
 
+  // A regenerated level can reuse an old object ID. Automatic homes may
+  // carry over only if they still belong to the right department.
+  const shared: [Assignment, Station][] = [];
   // Protect continuing staff before seating new hires. A role change only
   // releases an automatic seat. Renames and coordinate edits preserve IDs.
   for (const person of staff) {
@@ -98,7 +102,25 @@ export function organize(
     )
       continue;
     const station = available.get(stationKey(old.home));
-    if (station && station.room === old.home.room) assign(person, station, old.pinned);
+    if (!station || station.room !== old.home.room) continue;
+    if (old.pinned || station.department === person.department) assign(person, station, old.pinned);
+    else if (!station.department) shared.push([person, station]);
+  }
+  // A shared overflow desk stays permanent until a team desk actually
+  // opens up. Preserve seniority even if a new hire sorts first by ID.
+  const vacancies = new Map<Department, number>();
+  for (const station of available.values()) {
+    if (station.department && stationKey(station) !== change?.station)
+      vacancies.set(station.department, (vacancies.get(station.department) ?? 0) + 1);
+  }
+  const returning = new Set<Assignment>();
+  for (const [person, station] of shared) {
+    const free = vacancies.get(person.department) ?? 0;
+    if (!free) assign(person, station);
+    else {
+      vacancies.set(person.department, free - 1);
+      returning.add(person);
+    }
   }
   if (change?.station) {
     const station = available.get(change.station);
@@ -108,7 +130,7 @@ export function organize(
   }
 
   const pending = new Map<Department, Assignment[]>();
-  for (const person of staff) {
+  for (const person of [...returning, ...staff.filter((a) => !returning.has(a))]) {
     if (person.home) continue;
     const group = pending.get(person.department) ?? [];
     group.push(person);
@@ -128,6 +150,8 @@ export function organize(
       const repair =
         change?.id !== person.id && old?.department === department ? old.home : undefined;
       for (const station of available.values()) {
+        // Only an explicit pin can borrow another team's reserved capacity.
+        if (station.department && station.department !== department) continue;
         const score = scoreStation(
           station,
           byStation.get(station)!,

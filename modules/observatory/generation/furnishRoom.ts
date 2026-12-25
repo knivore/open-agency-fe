@@ -141,7 +141,8 @@ export function furnishRoom(
     return true;
   };
   // A new building reserves complete desk rows to meet a capacity brief.
-  // Leave their chair lanes in place while adding storage and accents.
+  // Keep desk rows intact. Department spaces may add specialist equipment
+  // but never another workstation that would skew the reserved headcount.
   if (redesign && !fittedOffice) {
     moved.push(
       ...rearrange(
@@ -161,7 +162,11 @@ export function furnishRoom(
   let checks = 0;
   const pool = setups.filter(
     (s) =>
-      (!fittedOffice || s.group === 'Storage') &&
+      (!fittedOffice ||
+        s.group === 'Storage' ||
+        (room.runtime?.department &&
+          s.id.startsWith('combination:') &&
+          !s.parts.some((p) => p.runtime?.role === 'workstation'))) &&
       s.parts.some((p) => p.blocksMovement || isObservatorySeat(p))
   );
   // Reassess missing functions after each addition. A single combination may

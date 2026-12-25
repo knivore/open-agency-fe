@@ -5,6 +5,38 @@ import type { AssetIndex } from '../engine/world/setupCapture';
 
 // A named room is more specific than the three broad kinds used by the simulation.
 function profile(room: ObservatoryRoom) {
+  // A team keeps its equipment even if someone renames its room.
+  if (room.runtime?.role === 'team-workspace') {
+    switch (room.runtime.department) {
+      case 'Engineering':
+      case 'Operations':
+        return { groups: ['Technology', 'Storage'], needs: ['server', 'repair', 'print', 'files'] };
+      case 'Quality Assurance':
+        return {
+          groups: ['Technology', 'Meetings', 'Storage'],
+          needs: ['repair', 'meeting', 'presentation', 'files'],
+        };
+      case 'Leadership':
+      case 'People':
+        return { groups: ['Meetings', 'Storage', 'Lounge'], needs: ['meeting', 'files', 'sofa'] };
+      case 'Creative':
+      case 'Marketing':
+        return {
+          groups: ['Meetings', 'Lounge', 'Storage'],
+          needs: ['presentation', 'meeting', 'reference', 'print'],
+        };
+      case 'Research':
+        return { groups: ['Lounge', 'Storage'], needs: ['reference', 'files', 'print', 'sofa'] };
+      case 'Support':
+      case 'Healthcare':
+        return {
+          groups: ['Welcome', 'Lounge', 'Storage'],
+          needs: ['sofa', 'reference', 'files', 'print'],
+        };
+      case 'Finance':
+        return { groups: ['Storage'], needs: ['files', 'print'] };
+    }
+  }
   const name = room.name;
   if (/pantry|kitchen|caf[eé]|break room/i.test(name))
     return { groups: ['Pantry', 'Lounge'], needs: ['kitchen', 'dining', 'drinks', 'sofa'] };

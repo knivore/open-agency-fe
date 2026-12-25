@@ -1,3 +1,9 @@
+import {
+  planDepartments,
+  type TeamDemand,
+  type TeamRoom,
+  type BuildingSize,
+} from './departmentPlan';
 import type { ObservatoryMap, ObservatoryRoom } from '../engine/world/layoutTypes';
 
 export const arrangements = {
@@ -10,19 +16,23 @@ export type Arrangement = keyof typeof arrangements;
 
 export type Brief = {
   desks: number;
+  teams?: TeamDemand[];
+  spare?: number;
   levels: number; // Zero lets the planner choose.
   arrangement: Arrangement;
 };
 
 export const maxLevels = 5;
 export const maxDesks = 30;
-export function buildingSize(brief: Brief, residents: number) {
+export function buildingSize(brief: Brief, residents: number): BuildingSize {
+  if (!Number.isInteger(brief.levels) || brief.levels < 0 || brief.levels > maxLevels)
+    throw Error('Choose automatic sizing or 1 to ' + maxLevels + ' levels.');
+  if (brief.teams)
+    return planDepartments(brief.teams, brief.spare ?? 0, brief.levels, residents, maxLevels);
   const desks = Math.max(residents, brief.desks);
   const levels = brief.levels || Math.ceil(desks / 6);
   if (!Number.isInteger(brief.desks) || brief.desks < 1 || desks > maxDesks)
     throw Error('Choose 1 to ' + maxDesks + ' workstations. Each draft agent needs a desk.');
-  if (!Number.isInteger(brief.levels) || brief.levels < 0 || levels > maxLevels)
-    throw Error('Choose automatic sizing or 1 to ' + maxLevels + ' levels.');
   if (desks > levels * 12)
     throw Error(
       'Choose at least ' + Math.ceil(desks / 12) + ' levels for ' + desks + ' workstations.'
@@ -40,6 +50,7 @@ type Use = {
   width: number;
   height: number;
   desks?: number;
+  department?: TeamRoom['department'];
   recipe?: string;
 };
 function office(
@@ -61,25 +72,42 @@ const archive = office('Records archive', 'workspace', 3, 4, 10, 9);
 const director = office('Director’s office', 'workspace', 5, 1, 10, 10);
 const operations = office('Operations', 'runtime', 11, 2, 12, 11);
 
-function program(level: number, levels: number, desks: number, variant: number) {
+function program(
+  level: number,
+  levels: number,
+  desks: number,
+  variant: number,
+  programRooms?: TeamRoom[]
+) {
   // Prefer a staffed front desk on the entry level. Spread shared services
   // between neighbouring floors so a short trip is useful to the residents.
-  const teams: Use[] = [];
-  for (let j = 0; j < Math.ceil(desks / 6); j++) {
-    const count = Math.ceil((desks - j) / Math.ceil(desks / 6));
-    const name = j ? 'Project studio' : 'Team workspace';
-    teams.push({
+  const banks =
+    programRooms ??
+    Array.from(
+      { length: Math.ceil(desks / 6) },
+      (_, j): TeamRoom => ({
+        desks: Math.ceil((desks - j) / Math.ceil(desks / 6)),
+        name: j ? 'Project studio' : 'Team workspace',
+      })
+    );
+  const teams: Use[] = banks.map(({ name, department, desks: count }, j) => {
+    const lab =
+      department && ['Engineering', 'Quality Assurance', 'Operations'].includes(department);
+    const studio = department && ['Creative', 'Marketing', 'Research'].includes(department);
+    const suite = department && ['Leadership', 'Finance', 'People'].includes(department);
+    return {
       ...office(
         name,
-        'workspace',
-        j ? 3 : 6,
-        2,
+        lab ? 'runtime' : 'workspace',
+        lab ? 4 : suite ? 5 : studio ? 14 : j ? 3 : 6,
+        suite ? 1 : studio ? 3 : 2,
         count === 3 || count >= 5 ? 12 : 10,
         count > 3 ? 13 : 10
       ),
       desks: count,
-    });
-  }
+      department,
+    };
+  });
   const groundFloor = !level;
   const title = ['Welcome & work', 'Collaboration', 'Operations', 'Project studios', 'Leadership'][
     level
@@ -96,8 +124,21 @@ function program(level: number, levels: number, desks: number, variant: number) 
         ][level];
   // Floors above the last team can be entirely shared facilities. They
   // still need complete pairs of rooms on opposite sides of each hall.
-  const size = desks > 0 && (levels === 1 || desks > 6 || (level + variant) % 3 === 2) ? 6 : 4;
+  const size =
+    teams.length > 2 || (desks > 0 && (levels === 1 || desks > 6 || (level + variant) % 3 === 2))
+      ? 6
+      : 4;
   let rooms = facilities.slice(0, size - teams.length);
+  if (programRooms) {
+    // Preserve two shared destinations and a clear entrance on every level.
+    const names = [...new Set(programRooms.flatMap((r) => (r.department ? [r.department] : [])))];
+    const heading = names.length > 2 ? names[0] + ' & teams' : names.join(' & ');
+    return {
+      title: heading || 'Shared spaces',
+      hall: ground(2),
+      uses: groundFloor ? [rooms[0], ...teams, ...rooms.slice(1)] : [...teams, ...rooms],
+    };
+  }
   // A mostly empty storey still has four destinations and a clear landing.
   if (groundFloor && teams.length) rooms.splice(1, 0, teams[0]);
   else rooms = [...teams.slice(0, 1), ...rooms];
@@ -110,10 +151,13 @@ export function planLevel(
   level: number,
   levels: number,
   total: number,
-  variant: number
+  variant: number,
+  programRooms?: TeamRoom[]
 ) {
-  const assigned = Math.floor(total / levels) + Number(level < total % levels);
-  const { title, hall, uses } = program(level, levels, assigned, variant);
+  const assigned =
+    programRooms?.reduce((n, room) => n + room.desks, 0) ??
+    Math.floor(total / levels) + Number(level < total % levels);
+  const { title, hall, uses } = program(level, levels, assigned, variant, programRooms);
   const shape =
     brief.arrangement === 'auto'
       ? (['gallery', 'wings', 'split'] as const)[(level + variant) % 3]
@@ -136,7 +180,13 @@ export function planLevel(
   const slots = uses.map((use, j) => {
     const { name, kind, floorAssetId, wallAssetId } = use;
     const room: ObservatoryRoom = {
-      id: 'room:' + id + ':' + (use.recipe ?? 'space') + '-' + (j + 1),
+      id:
+        'room:' +
+        id +
+        ':' +
+        (use.department
+          ? use.name.toLowerCase().replaceAll(' ', '-')
+          : (use.recipe ?? 'space') + '-' + (j + 1)),
       name,
       kind,
       floorAssetId,
@@ -152,7 +202,10 @@ export function planLevel(
     };
     if (use.desks) {
       desks.set(room.id, use.desks);
-      room.runtime = { role: 'team-workspace' };
+      room.runtime = {
+        role: 'team-workspace',
+        ...(use.department && { department: use.department }),
+      };
     }
     rooms.push(room);
     return room;

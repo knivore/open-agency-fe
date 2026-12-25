@@ -27,6 +27,49 @@ const initial = organize(staff, stations, []);
 const assigned = (id: string) => initial.find((a) => a.id === id)!;
 const room = (id: string) => stations.find((s) => s.desk === assigned(id).home?.desk)?.label;
 describe('department seating', () => {
+  it('reserves team rooms independently of labels and honors explicit pins', () => {
+    const [shared, tech, design] = stations
+      .slice(0, 3)
+      .map((s, i) => ({ ...s, room: 'room' + i, label: 'Renamed' }));
+    const offices = [
+      shared,
+      { ...tech, department: 'Engineering' as const },
+      { ...design, department: 'Creative' as const },
+    ];
+    const engineer = staff[0];
+    const other: Resident = { id: 'other', department: 'Marketing' };
+    const previous = organize([engineer], [shared], []);
+    const next = organize([engineer, other], offices, previous);
+    expect(next[0].home?.desk).toBe(tech.desk);
+    expect(next[1].home?.desk).toBe(shared.desk);
+    const changed = organize([{ ...engineer, department: 'Creative' }, other], offices, next);
+    expect(changed[0].home?.desk).toBe(design.desk);
+    const pinned = organize([engineer, other], offices, next, {
+      id: other.id,
+      department: null,
+      station: stationKey(design),
+    });
+    expect(pinned[1].home?.desk).toBe(design.desk);
+    expect(organize([engineer, other], offices, pinned)).toEqual(pinned);
+  });
+  it('keeps shared overflow stable and gives returning staff first choice of free team desks', () => {
+    const [first, second, shared] = stations;
+    const team = { ...first, department: 'Engineering' as const };
+    const staff = ['b', 'c'].map((id) => ({ id, department: 'Engineering' as const }));
+    const seated = organize(staff, [team, shared], []);
+    expect(seated[1].home?.desk).toBe(shared.desk);
+    const hire = { id: 'a', department: 'Engineering' as const };
+    const next = organize([hire, ...staff], [team, shared], seated);
+    expect(next[0].home).toBeUndefined();
+    expect(next[2].home).toEqual(seated[1].home);
+    const expanded = organize(
+      [hire, ...staff],
+      [team, { ...second, department: 'Engineering' }, shared],
+      next
+    );
+    expect(expanded[2].home?.desk).toBe(second.desk);
+    expect(expanded[0].home?.desk).toBe(shared.desk);
+  });
   it('uses declared teams and roles before job duties and excludes temporary workers', () => {
     expect(
       departmentFor({

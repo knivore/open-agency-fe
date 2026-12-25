@@ -1,3 +1,4 @@
+import { workstations } from '../live/stations';
 import type { ObservatoryLayoutDocument, ObservatoryRoom } from '../engine/world/layoutTypes';
 import { placeParts, type FurnitureSetup } from '../engine/world/furnitureCombinations';
 import { placeOfficeAssembly } from '../engine/world/officeAssemblies';
@@ -12,6 +13,20 @@ import { buildingSize, planLevel, type Brief } from './buildingPlan';
 import { redesignBuilding, type BuildingProposal } from './redesignBuilding';
 import type { FurnishingDensity } from './furnishRoom';
 import { aisles, approaches } from './furnishingRoutes';
+
+const equipment: Record<string, RegExp> = {
+  Engineering: /terminal|dual-screen/,
+  'Quality Assurance': /dual-screen|task-desk/,
+  Operations: /terminal|dual-screen/,
+  Leadership: /executive/,
+  Support: /phone/,
+  Healthcare: /phone/,
+  Research: /writing|laptop/,
+  People: /flowers|phone/,
+  Creative: /flowers|writing/,
+  Marketing: /laptop|phone/,
+  Finance: /terminal|laptop/,
+};
 
 // Desk banks have their own circulation space. Opposing rows share a central
 // aisle, leaving the outside edge clear even with a side entrance.
@@ -45,9 +60,9 @@ export async function generateBuilding(
   progress?: (name: string, index: number) => Promise<void>
 ): Promise<BuildingProposal> {
   const residents = residentsOf(source);
-  const { desks, levels } = buildingSize(brief, residents.length);
+  const { desks, levels, programs } = buildingSize(brief, residents.length);
   const plans = Array.from({ length: levels }, (_, index) =>
-    planLevel(brief, index, levels, desks, variant)
+    planLevel(brief, index, levels, desks, variant, programs?.[index])
   );
   const grid = { ...source.world.grid, size: plans[0].floor.size };
   const tile = grid.tileSize;
@@ -73,7 +88,10 @@ export async function generateBuilding(
             (p) => p.runtime?.role === 'workstation-seat' && (p.position.y === 0) === face
           )
         );
-        const setup = styles[(variant + index + j) % styles.length];
+        const preference = equipment[room.runtime?.department ?? ''];
+        const matches = preference ? styles.filter((s) => preference.test(s.id)) : [];
+        const options = matches.length ? matches : styles;
+        const setup = options[(variant + index + j) % options.length];
         if (!setup) throw Error('Load the office workstation collection first.');
         const result = placeOfficeAssembly(
           draft,
@@ -94,8 +112,11 @@ export async function generateBuilding(
   const homes = shells.map((m) => m.objects.filter((o) => o.runtime?.role === 'workstation-seat'));
   const usedIds = new Set<string>();
   for (const [j, resident] of residents.entries()) {
-    const index = j % levels,
-      floor = shells[index],
+    // Department rooms can have unequal capacities and shared floors may have none.
+    let index = j % levels;
+    for (let offset = 1; offset < levels && !homes[index].length; offset++)
+      index = (j + offset) % levels;
+    const floor = shells[index],
       chair = homes[index].shift();
     if (!chair) throw Error('No seat available on ' + floor.name);
     const position = observatorySeatContact(chair, assets, tile).point;
@@ -147,5 +168,22 @@ export async function generateBuilding(
   }
   const invalid = validateObservatoryLayout(plan.layout).issues[0];
   if (invalid) throw Error(invalid.path + ' · ' + invalid.reason);
+  if (programs) {
+    // Validate the finished layout with the same linked-chair and aisle rules
+    // as live seating. A decorative chair or a reception desk cannot count.
+    const stations = workstations(plan.layout, assets);
+    for (const { floor, desks } of plans) {
+      for (const room of floor.rooms) {
+        const needed = desks.get(room.id);
+        if (!needed) continue;
+        const accessible = stations.filter(
+          (s) =>
+            s.floor === floor.id && s.room === room.id && s.department === room.runtime?.department
+        );
+        if (accessible.length < needed)
+          throw Error(room.name + ' needs ' + needed + ' reachable desks. Try a different layout.');
+      }
+    }
+  }
   return { ...plan, source, message: '' };
 }

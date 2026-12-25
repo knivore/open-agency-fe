@@ -625,6 +625,64 @@
   }
 }
 
+.planningMode,
+.departments > div {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.planningMode label {
+  flex: 0 1 202px;
+}
+.planningMode p {
+  flex: 1 1 240px;
+}
+.departments {
+  display: grid;
+  gap: 7px;
+  min-width: 0;
+}
+.departments > div {
+  justify-content: space-between;
+  gap: 4px;
+}
+.departments > div span {
+  color: var(--muted);
+  font-size: 12px;
+}
+.departments ul {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(145px, 100%), 1fr));
+  gap: 6px;
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+.departments li {
+  display: grid;
+  align-content: start;
+  padding: 7px 10px;
+  border-radius: 8px;
+  border: 1px solid var(--line);
+  background: var(--paper);
+  font-size: 12px;
+}
+.departments li span {
+  font-weight: 600;
+}
+@media (max-width: 680px) {
+  .planningMode label {
+    flex: 1;
+  }
+  .planningMode p {
+    flex-basis: 100%;
+    order: 1;
+  }
+  .departments ul {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
 .brief {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));

@@ -33,6 +33,27 @@ async function exclusive(key: string, run: () => Promise<Response>) {
   }
 }
 
+// Previewing a draft must never allocate desks or update the published
+// seating revision. Only explicit department choices affect demand.
+export async function GET(request: Request) {
+  const user = await getAuthenticatedUser();
+  if (!user) return unauthorizedResponse();
+  if (request.headers.get('X-Observatory-User') !== encodeURIComponent(user.id)) return conflict();
+  const world = new URL(request.url).searchParams.get('world')?.trim();
+  if (!world || world.length > 512)
+    return Response.json({ message: 'Invalid world.' }, { status: 400 });
+  try {
+    const store = createObservatoryLayoutStore();
+    const record = await store.readSeating(user.id, seatingScope('published', world));
+    const overrides = record.assignments.flatMap((a) =>
+      a.override ? [{ id: a.id, department: a.override }] : []
+    );
+    return Response.json({ overrides }, { headers: { 'Cache-Control': 'private, no-store' } });
+  } catch {
+    return Response.json({ message: 'Seating unavailable.' }, { status: 503 });
+  }
+}
+
 export async function POST(request: Request) {
   const user = await getAuthenticatedUser();
   if (!user) return unauthorizedResponse();

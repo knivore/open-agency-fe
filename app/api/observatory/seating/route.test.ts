@@ -2,7 +2,7 @@ import { mkdtemp, readFile, readdir, rm } from 'node:fs/promises';
 import path from 'node:path';
 import { tmpdir } from 'node:os';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { POST } from './route';
+import { GET, POST } from './route';
 import { stationKey } from '@/modules/observatory/live/stations';
 import type { Seating } from '@/modules/observatory/live/organization';
 import published from '@/modules/observatory/layouts/publishedLayout.json';
@@ -94,4 +94,29 @@ it('rejects invalid rosters, arbitrary locations, stale layouts and double booki
   expect((await send({ ...body, publishedAt: 'old' })).status).toBe(409);
   expect((await send(body, owner.id, 'invalid')).status).toBe(400);
   expect(await get()).toEqual(plan);
+});
+it('previews only the current account’s published department choices without changing seating', async () => {
+  const read = (world = body.world, id = owner.id) =>
+    GET(
+      new Request('http://localhost/api/observatory/seating?world=' + encodeURIComponent(world), {
+        headers: { 'X-Observatory-User': encodeURIComponent(id) },
+      })
+    );
+  expect((await read('')).status).toBe(400);
+  expect(await (await read()).json()).toEqual({ overrides: [] });
+  expect(await readdir(directory)).toEqual([]);
+  const { revision } = await get();
+  const updated = await (
+    await send({ ...body, change: { id: 'a', department: 'Creative', station: null, revision } })
+  ).json();
+  const response = await read();
+  expect(response.headers.get('cache-control')).toContain('no-store');
+  expect(await response.json()).toEqual({ overrides: [{ id: 'a', department: 'Creative' }] });
+  expect(await get()).toEqual(updated);
+  expect(await (await read('other')).json()).toEqual({ overrides: [] });
+  owner.id = 'second';
+  expect((await read(body.world, 'provider/user')).status).toBe(409);
+  expect(await (await read()).json()).toEqual({ overrides: [] });
+  owner.id = '';
+  expect((await read()).status).toBe(401);
 });
