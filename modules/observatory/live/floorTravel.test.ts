@@ -6,6 +6,7 @@ import {
   resolveObservatoryGridPath,
   resolvePassingPath,
 } from '../engine/rendering/agentBehaviorTargets';
+import { campusPlan, sites } from '../generation/campus';
 import { flightAt } from '../engine/world/stairs';
 import {
   advanceTrip,
@@ -487,4 +488,46 @@ describe('multi-level visits', () => {
       buildingRoutes({ ...building, maps }, assets, tile)('p0', maps[3].id, [], pulse())
     ).toBeUndefined();
   });
+});
+it('links campus entrances in both directions, preserving stairs within each site and all original furnishings', () => {
+  const third = { ...layout.world.maps[1], id: 'map:annex' };
+  const source = { ...layout, world: { ...layout.world, maps: [...layout.world.maps, third] } };
+  const proposed = campusPlan(source, ['Hub', 'Hub', 'Studio'], assets);
+  expect(proposed.message).toBe('');
+  expect(proposed.layout.world.maps.map((m) => m.objects)).toEqual(
+    source.world.maps.map((m) => m.objects)
+  );
+  expect(sites(proposed.layout.world.maps).map((s) => s.floors.length)).toEqual([2, 1]);
+  const campus = placeRoster(proposed.layout, people, assets);
+  expect(campus.maps[0].stairs?.[0].outdoor).toBeFalsy();
+  expect(campus.maps[1].stairs?.find((f) => f.step === 1)?.outdoor).toBe(true);
+  expect(campus.maps[2].stairs?.[0].outdoor).toBe(true);
+  expect(campusPlan(source, ['Hub', 'Studio', 'Hub'], assets).layout).toBe(source);
+  expect(campusPlan(source, ['Hub', ' ', 'Hub'], assets).layout).toBe(source);
+  expect(
+    validateObservatoryLayout({
+      ...layout,
+      world: { ...layout.world, maps: [{ ...layout.world.maps[0], building: 4 }] },
+    }).layout
+  ).toBeUndefined();
+});
+it('keeps a traveller outdoors only during the crossing, returns home and yields immediately to new work', () => {
+  const campus = placeRoster(campusPlan(layout, ['Hub', 'Studio'], assets).layout, people, assets);
+  const [a, b] = campus.maps;
+  const route = buildingRoutes(campus, assets, tile)('p0', b.id, [], pulse())!;
+  const leaving: Trip = { route, phase: 'leaving', since: 0 };
+  const outside = advanceTrip(leaving, [], pulse(12000), true, route.out.entry)!;
+  expect(outside.outsideSince).toBe(12000);
+  for (const f of campus.maps)
+    expect(travelFloor(f, [outside]).agents.some((p) => p.id === route.guest.id)).toBe(false);
+  expect(advanceTrip(outside, [], pulse(13000), true)).toBe(outside);
+  const work = [{ ...task, agentId: 'p0', handoff: undefined }];
+  expect(advanceTrip(outside, work, pulse(13000), false)?.phase ?? 'home').toBe('home');
+  const arrived = advanceTrip(outside, [], pulse(18000), true)!;
+  expect(arrived.phase).toBe('visiting');
+  expect(tripFloor(arrived)).toBe(b);
+  const returning = advanceTrip(arrived, work, pulse(19000), false)!;
+  const back = advanceTrip(returning, work, pulse(28000), true, route.back.entry)!;
+  expect(back.outsideSince).toBe(28000);
+  expect(tripFloor(advanceTrip(back, work, pulse(35000), false)!)).toBe(a);
 });

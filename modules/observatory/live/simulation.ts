@@ -255,6 +255,8 @@ export function createFloorSimulation(
         (a, b) => distance(homes[i], a.slot.point) - distance(homes[i], b.slot.point)
       );
     }
+    const inProject = (task: Work, s: Station) =>
+      task.project?.floor === map.id && task.project.room === s.object.roomId;
     function tablePair(from: number, to: number, tables: Station[]) {
       let best: { first: Station; second: Station; cost: number } | undefined;
       for (const first of tables) {
@@ -275,7 +277,10 @@ export function createFloorSimulation(
     // A pending decision takes priority over both meetings and ambient visits.
     for (const [i, task] of tasks.entries()) {
       if (!task?.approval || reducedMotion) continue;
-      const station = options(i, reviewRoles, 24).find((s) => steps(i, s) <= 24);
+      const available = options(i, reviewRoles, 24);
+      const station =
+        available.find((s) => inProject(task, s) && steps(i, s) <= 24) ??
+        available.find((s) => steps(i, s) <= 24);
       if (station) {
         visits.set(i, { purpose: 'review', slot: station.slot });
         taken.push(station.slot);
@@ -296,7 +301,12 @@ export function createFloorSimulation(
         // Reserve two contacts at the same table atomically. If it cannot seat both,
         // a remote exchange is more accurate than moving a single agent to a meeting.
         const tables = options(from, reviewRoles, meetingRange).filter((s) => s.slot.seatId);
-        const best = tablePair(from, to, tables);
+        const best =
+          tablePair(
+            from,
+            to,
+            tables.filter((s) => inProject(task, s))
+          ) ?? tablePair(from, to, tables);
         if (best) {
           const { first, second } = best;
           taken.push(first.slot, second.slot);

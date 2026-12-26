@@ -169,6 +169,38 @@
     padding: 0;
   }
 }
+.saved select.rooms {
+  flex: 0 0 auto;
+  min-height: 40px;
+  height: 40px;
+  max-width: none;
+}
+.projects {
+  display: grid;
+  gap: 6px;
+  margin: 10px 0;
+  border-block: 1px solid var(--line);
+  padding: 12px 0;
+  font-size: 13px;
+}
+.projects summary {
+  cursor: pointer;
+  padding: 5px 0;
+  overflow-wrap: anywhere;
+  color: var(--muted);
+}
+.projects button {
+  height: auto;
+  max-width: 100%;
+  white-space: normal;
+  text-align: left;
+  overflow-wrap: anywhere;
+  margin: 2px 4px 2px 0;
+}
+.projects span {
+  display: block;
+  font-size: 12px;
+}
 .department {
   font-size: 12px;
   color: var(--accent);
@@ -551,18 +583,12 @@
 .stage[data-night] [aria-label='Office camera'] canvas {
   filter: brightness(0.8) saturate(0.88) contrast(1.05);
 }
-.stage[data-night] [aria-label='Office camera']::before,
 .stage[data-ambient] [aria-label='Office camera']::after {
   content: '';
   position: absolute;
   inset: 0;
   pointer-events: none;
   z-index: 1;
-}
-.stage[data-night] [aria-label='Office camera']::before {
-  background:
-    radial-gradient(ellipse at 50% 50%, #24347a16 30%, #0f1b55a8 120%),
-    #101b5718;
 }
 .stage[data-ambient] [aria-label='Office camera']::after {
   background: linear-gradient(

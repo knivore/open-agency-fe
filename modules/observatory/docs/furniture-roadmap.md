@@ -2,7 +2,7 @@
 
 ## Goal and current state
 
-Use the same furniture definitions in the builder, live office and a future game. Phases 1–10 and shared phases 15–23 are implemented and checked locally in Open Agency FE. This document is the handoff for the next session. Game packs are local downloads. No external repository is required.
+Use the same furniture definitions in the builder, live office and a future game. Phases 1–10 and shared phases 15–29 are implemented and checked locally in Open Agency FE. This document is the handoff for the next session. Game packs are local downloads. No external repository is required.
 
 | Phase | Status | Evidence |
 | --- | --- | --- |
@@ -25,6 +25,12 @@ Use the same furniture definitions in the builder, live office and a future game
 | 21. Departments and permanent workstations | Complete | Match staff to rooms, keep desks across visits and repair displaced assignments. |
 | 22. Building generation by department | Complete | Size team rooms from the live roster and check reachable workstations before applying. |
 | 23. Adaptive building expansion | Complete | Add workstations, extend team rooms and connect new levels while keeping existing furniture and valid home desks. |
+| 24. Building optimization and consolidation | Complete | Review usable capacity, reuse vacant offices, protect assignments and restore furnished reserve levels. |
+| 25. Activity and movement | Complete | Observe local room usage and walking patterns without retaining agent histories. |
+| 26. Project collaboration | Complete | Connect project rooms with actual workflows while keeping home desks stable. |
+| 27. Furniture and composition | Complete | Select complete, coordinated setups and complementary decorations with path checks. |
+| 28. Living environments | Complete | Add time of day, lighting and weather with accessible controls. |
+| 29. Campus | Complete | Connect separate buildings and outdoor spaces with navigable paths. |
 
 Use only this repository’s tracked open inventory. Keep the public pack self-contained and office-only. Never merge a registry or generated combination list from another pack.
 
@@ -183,3 +189,29 @@ Open **Setup library → Generate building**. Choose the team workstation count 
 - Any remaining demand uses the smallest feasible number of new levels within the five-level limit. Before accepting a preview, the builder checks existing seat positions, capacity, room entrances and two-way stair travel.
 - The planner reads the current account’s seating revision without writing it. A roster or revision change clears stale previews. Expanded layouts keep valid shared homes through the `preserveHomes` flag. Fresh generation clears this setting. Identity and seating records stay separate from the layout.
 - [Expansion tests](../generation/expandBuilding.test.ts) and [browser checks](../../../e2e/observatory.spec.ts) cover existing offices, department growth, conflicting floor IDs, insufficient space, draft isolation and Undo.
+
+## Phase 24 building optimization and consolidation
+
+- [Optimization](../generation/optimizeBuilding.ts) measures occupancy from the signed-in roster and reachable workstations. The planner protects assigned homes, workflow bindings, authored characters and rooms locked during review. Reuse an empty department office only when the previous team can spare every desk. Generic empty rooms can gain a missing pantry, meeting space or lounge.
+- Surplus top floors go into `world.reserveFloors` in order, with their IDs and all furnishings. Active routes exclude them. Restoration and expansion reconnect stairs and check retained seat contacts. Generating a replacement building discards the previous reserve along with the active floors.
+- [Builder](../components/BuildingOptimization.tsx) previews the effects of a change before a single undoable draft edit. [Tests](../generation/optimizeBuilding.test.ts) check repeated IDs across floors, pins, spares, services, locks and round trips. [Browser coverage](../../../e2e/observatory.spec.ts) includes roster changes, mobile preview, restoration and undo.
+
+## Phase 25 room use and foot traffic
+
+[Floor activity](../live/FloorActivity.tsx) is an optional layer on the full Observatory mini-map. The [sampler](../live/usage.ts) counts observed person-time inside each room outline and tile entries from consecutive ground positions. It ignores hidden tabs, long gaps, scene switches and teleports. Only the last frame is held for comparison. Aggregates are separated by floor and discarded on clear, exit, layout change or account change. The dashboard stays compact. [Tests](../live/usage.test.ts) include stationary agents, missing markers, recesses and repeated room IDs.
+
+## Phase 26 workflow project rooms
+
+[Project rooms](../live/projects.ts) groups live runs by workflow ID, respects authored run and workflow bindings, and offers one shared room per project with a preference for matching team floors. Other work can continue remotely. [Simulation](../live/simulation.ts) prefers reachable project tables for paired handoffs and review furniture for approvals. All contacts still pass the existing occupancy and path checks. [Tests](../live/projects.test.ts) cover reservations, simultaneous projects and release.
+
+## Phase 27 furniture composition
+
+[Selection](../generation/furnishingNeeds.ts) rejects incomplete setups, favors a matching main surface and varies accessories among suitable assemblies. [Accents](../generation/roomDecorations.ts) align wall boards with planning tables and artwork with sofas when door clearance allows. **Decorate only** uses the normal path, occupancy and clearance checks while skipping moves and full setups. [Tests](../generation/furnishRoom.test.ts) cover incomplete catalogs, matching desks and exact furniture retention.
+
+## Phase 28 living environments
+
+[Local sky](../live/environment.ts) grades light through dawn and dusk or uses a fixed period. [Atmosphere](../live/Atmosphere.tsx) positions lamp glows from the camera and draws weather at the perimeter. Motion honors reduced-motion preferences. [Tests](../live/environment.test.ts) cover settings compatibility, invalid choices, automated sky changes and manual overrides.
+
+## Phase 29 campus and outdoor paths
+
+[Campus planning](../generation/campus.ts) groups consecutive maps into buildings. Existing map order, geometry and permanent stations stay intact. A building boundary converts reciprocal stair landings into a pair of gates. [Travel](../live/floorTravel.ts) uses the original collision checks and reserves a five-second outdoor leg between gates. The [campus map](../live/Campus.tsx) shows actual crossings, the selected building and simulated weather. Agents resume indoors at the receiving gate. [Tests](../live/floorTravel.test.ts) include return trips and interruption by work. [Browser checks](../../../e2e/observatory.spec.ts) cover draft undo, cross-building visits and camera follow.

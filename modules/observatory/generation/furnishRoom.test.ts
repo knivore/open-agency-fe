@@ -11,6 +11,7 @@ import { furnitureGroups } from '../engine/world/furnitureCombinations';
 import { validateObservatoryLayout } from '../engine/world/layoutValidation';
 import { passage } from '../engine/world/stairs';
 import type { ObservatoryMap, ObservatoryRoom } from '../engine/world/layoutTypes';
+import { furnishingOrder } from './furnishingNeeds';
 import { furnishRoom } from './furnishRoom';
 import { approaches } from './furnishingRoutes';
 
@@ -244,4 +245,59 @@ describe('whole-room redesign', () => {
     expect(p.layout).toBe(p.source);
     expect([...p.accents, ...p.placed, ...p.moved]).toEqual([]);
   });
+});
+it('pairs a new desk with the existing finish but varies accessories and rejects an incomplete set', () => {
+  const desk = (id: string) => catalog.find((s) => s.id === 'combination:' + id)!;
+  const existing = desk('white-desk-with-flowers');
+  const pair = desk('white-dual-screen-desk');
+  const room = {
+    ...rooms[0].room,
+    name: 'Team workspace',
+    kind: 'workspace' as const,
+    runtime: undefined,
+    bounds: { x: 0, y: 0, width: 18, height: 14 },
+  };
+  const incomplete = {
+    ...pair,
+    id: 'missing',
+    parts: pair.parts.map((p, i) => (i ? { ...p, assetId: 'missing:asset' } : p)),
+  };
+  const options = furnishingOrder(
+    room,
+    existing.parts,
+    3,
+    [desk('maple-task-desk'), incomplete, existing, pair],
+    assets,
+    'Workstations',
+    0
+  );
+  expect(options[0].id).toBe(pair.id);
+  expect(options).not.toContain(incomplete);
+});
+it('layers accents over a furnished office without moving existing fixtures or adding another workstation', () => {
+  const { map, room } = rooms.find((r) => r.room.name === 'Planning Lounge')!;
+  const floor = {
+    ...map,
+    objects: map.objects.filter(
+      (o) =>
+        o.roomId !== room.id ||
+        !(
+          o.render?.depth === 12 ||
+          (o.render?.depth ?? 18) <= 2 ||
+          /plant|fern|lamp/.test(o.assetId)
+        )
+    ),
+  };
+  const doc = { ...layout, world: { ...layout.world, maps: [floor] } };
+  const result = furnishRoom(doc, map.id, room, catalog, assets, 3, {
+    decorateOnly: true,
+    density: 'detailed',
+  });
+  expect(result.changed).toBe(true);
+  expect(result.accents.length).toBeGreaterThan(0);
+  expect(result.placed).toEqual([]);
+  expect(result.moved).toEqual([]);
+  expect(result.layout.world.maps[0].objects.slice(0, floor.objects.length)).toEqual(floor.objects);
+  expect(result.layout.world.maps[0].agents).toEqual(floor.agents);
+  expect(validateObservatoryLayout(result.layout).issues).toEqual([]);
 });

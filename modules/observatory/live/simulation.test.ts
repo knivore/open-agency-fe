@@ -116,6 +116,29 @@ describe('floor simulation', () => {
       expect(pair[0].targetPoint).not.toEqual(pair[1].targetPoint);
       expect(pair[0].speechGroupKey).toBe(pair[1].speechGroupKey);
     });
+    it('uses a project room for a reachable handoff and falls back safely on ' + map.id, () => {
+      const allocated = map.rooms.find((r) =>
+        map.objects.some((o) => o.roomId === r.id && o.runtime?.role === 'planning-surface')
+      )!;
+      const task = {
+        ...transfer,
+        agentId: second,
+        handoff: { ...transfer.handoff, from: first, to: second },
+        project: { floor: map.id, room: allocated.id },
+      };
+      const pair = plan([task], now, 0, false).slice(0, 2);
+      expect(pair.map((s) => s.visit?.purpose)).toEqual(['handoff', 'handoff']);
+      expect(pair[0].targetPoint).not.toEqual(pair[1].targetPoint);
+      const fallback = plan(
+        [{ ...task, project: { floor: 'other', room: allocated.id } }],
+        now,
+        0,
+        false
+      );
+      expect(fallback[0].visit?.purpose).toBe('handoff');
+      const matched = map.objects.find((o) => o.id === pair[0].targetObjectId);
+      if (map === maps[0]) expect(matched?.roomId).toBe(allocated.id);
+    });
     it('uses review furniture, then returns to the assigned desk on ' + map.id, () => {
       const review = plan([{ ...work, approval: true, agentId: first }], now, 7000, false)[0];
       expect(review.status).toBe('blocked');

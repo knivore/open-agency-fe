@@ -31,6 +31,8 @@ export type ObservatoryAgentStatus = 'idle' | 'working' | 'blocked' | 'complete'
 export interface ObservatoryWorld {
   /** Expansion keeps valid shared homes when a new department room opens. */
   preserveHomes?: boolean;
+  /** Whole upper levels kept out of active routing, in restoration order. */
+  reserveFloors?: ObservatoryMap[];
   id: string;
   name: string;
   grid: {
@@ -41,6 +43,8 @@ export interface ObservatoryWorld {
 }
 
 export interface ObservatoryMap {
+  /** Consecutive floors with the same name share stairs. Boundaries open onto campus paths. */
+  building?: string;
   /** Derived for navigation and builder previews. Never persist links in the draft. */
   stairs?: import('./stairs').StairFlight[];
   visitorAssetIds?: string[];

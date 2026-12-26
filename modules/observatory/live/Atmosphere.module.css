@@ -1,0 +1,146 @@
+.frame {
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+}
+.frame > section {
+  border: 0;
+  padding: 0;
+  box-shadow: none;
+  border-radius: 0;
+}
+.sky,
+.lamps,
+.sky > div {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  z-index: 1;
+}
+.sky {
+  isolation: isolate;
+}
+.twilight {
+  background:
+    radial-gradient(ellipse at 50% 40%, #24347a21 20%, #0c1a55a6 120%),
+    #101b5722;
+}
+.sun {
+  background:
+    linear-gradient(110deg, transparent 5%, #ffb17a24 54%, #ff996655),
+    linear-gradient(#e7947733, transparent 55%);
+  mix-blend-mode: screen;
+}
+.lamps {
+  z-index: 2;
+  mix-blend-mode: screen;
+}
+.lamps span {
+  position: absolute;
+  aspect-ratio: 1;
+  transform: translate(-50%, -50%);
+  background: radial-gradient(
+    closest-side,
+    #ffe8aa91,
+    #ffb84c3b 40%,
+    transparent
+  );
+}
+.sky[data-weather='rain'] {
+  background: #20325822;
+}
+.sky[data-weather='snow'] {
+  background: #b7ddff2b;
+}
+.sky[data-weather='clouds'] {
+  background: #3e557a1c;
+}
+.front {
+  mask-image:
+    linear-gradient(to bottom, black, transparent 21%, transparent 76%, #0008),
+    linear-gradient(to right, #000b, transparent 16%, transparent 84%, #000b);
+}
+.sky[data-outside] .front {
+  mask-image: none;
+}
+.front::before,
+.front::after {
+  content: '';
+  inset: -50%;
+  position: absolute;
+  opacity: 0.56;
+}
+.sky[data-weather='rain'] .front::before,
+.sky[data-weather='rain'] .front::after {
+  background:
+    radial-gradient(ellipse 1px 7px at 33% 50%, #e9f8ffcc 65%, transparent 90%)
+      0 0/43px 51px,
+    radial-gradient(ellipse 1px 6px at 70% 22%, #eff8ffb0 65%, transparent 92%)
+      0 0/61px 67px;
+  transform: skew(-12deg) drop-shadow(492px 15px 0 white)
+    drop-shadow(980px -35px 0 white);
+}
+.sky[data-weather='rain'] .front::after {
+  left: 32px;
+  opacity: 0.4;
+}
+.sky[data-weather='snow'] .front::before,
+.sky[data-weather='snow'] .front::after {
+  background:
+    radial-gradient(circle, #fff 1.6px, transparent 2px) 0 0/71px 63px,
+    radial-gradient(circle, #e9faff 1px, transparent 1.7px) 0 0/47px 98px;
+}
+.sky[data-weather='clouds'] .front {
+  background:
+    radial-gradient(ellipse at 20% 0%, #e8f6ff7a, transparent 60%),
+    radial-gradient(ellipse at 80% 0%, #263d6845, transparent 68%);
+  background-size: 150% 100%;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .sky[data-weather='rain'] .front::before {
+    animation: rain 1.2s linear infinite;
+  }
+  .sky[data-weather='rain'] .front::after {
+    animation: rain 1.8s linear infinite;
+    animation-delay: -0.4s;
+  }
+  .sky[data-weather='snow'] .front::before {
+    animation: snow 9s linear infinite;
+  }
+  .sky[data-weather='snow'] .front::after {
+    animation: snow 14s linear infinite;
+    animation-delay: -5s;
+  }
+  .sky[data-weather='clouds'] .front {
+    animation: clouds 24s ease-in-out alternate infinite;
+  }
+}
+@keyframes rain {
+  to {
+    background-position:
+      0 357px,
+      0 335px;
+  }
+}
+@keyframes snow {
+  to {
+    background-position:
+      71px 189px,
+      -47px 196px;
+  }
+}
+@keyframes clouds {
+  to {
+    background-position: 100% 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .sky,
+  .sky *,
+  .sky *::after,
+  .sky *::before {
+    animation: none !important;
+    transition: none !important;
+  }
+}

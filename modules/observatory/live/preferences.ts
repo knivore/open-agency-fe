@@ -6,7 +6,8 @@ export type Bookmark =
   | { kind: 'view'; floor: string; name: string; pose: Pose };
 
 export type ViewPreferences = {
-  lighting: 'day' | 'night' | 'local';
+  lighting: 'day' | 'dawn' | 'dusk' | 'night' | 'local';
+  weather?: 'clear' | 'rain' | 'snow' | 'clouds' | 'changing';
   ambient: boolean;
   bookmarks: Bookmark[];
 };
@@ -40,12 +41,28 @@ function parseBookmark(value: unknown): Bookmark | undefined {
 // floors from the signed-in viewer's roster, even when layouts have since changed.
 export function parseViews(input: unknown): ViewPreferences | undefined {
   if (!input || typeof input !== 'object') return;
-  const { lighting, ambient, bookmarks } = input as Record<string, unknown>;
-  if (lighting !== 'day' && lighting !== 'night' && lighting !== 'local') return;
+  const { lighting, ambient, bookmarks, weather } = input as Record<string, unknown>;
+  if (
+    lighting !== 'day' &&
+    lighting !== 'dawn' &&
+    lighting !== 'dusk' &&
+    lighting !== 'night' &&
+    lighting !== 'local'
+  )
+    return;
+  if (
+    weather !== undefined &&
+    weather !== 'clear' &&
+    weather !== 'rain' &&
+    weather !== 'snow' &&
+    weather !== 'clouds' &&
+    weather !== 'changing'
+  )
+    return;
   if (typeof ambient !== 'boolean' || !Array.isArray(bookmarks) || bookmarks.length > maxViews)
     return;
   const clean = bookmarks.map(parseBookmark);
   if (!clean.every((v): v is Bookmark => !!v)) return;
   if (new Set(clean.map(bookmarkKey)).size !== clean.length) return;
-  return { lighting, ambient, bookmarks: clean };
+  return { lighting, ambient, bookmarks: clean, ...(weather ? { weather } : {}) };
 }

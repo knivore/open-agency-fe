@@ -25,6 +25,40 @@ Choose **Preview expansion** to see changes by floor. The planner adds linked wo
 
 Use **Trace a room-to-room walk** to inspect the route. **Apply expansion to draft** makes one undoable edit. **Deploy** remains separate. Changes to the roster or saved seating invalidate an open preview. Existing furniture and valid assigned desks stay in place.
 
+## Optimize a building
+
+In the builder, choose **Setup library → Optimize building**. Check the active roster, desk usage and **Department capacity**. Choose up to two spares per team. Open **Room protection** to keep additional rooms in service for this review. Assigned desks, workflow rooms and authored agents are protected automatically.
+
+**Preview optimization** can reuse a vacant department office, furnish an empty generic room or put unnecessary top floors into reserve. Review each stored floor, trace routes and compare distances. The totals estimate one visit per seated agent to each available facility type, measured between room entrances. They describe the proposed layout, not observed activity.
+
+**Apply optimization to draft** is one undoable change. **Preview restoration** brings back the next stored floor intact. Expansion can also reuse reserve floors. A fresh replacement building replaces the reserve too. Roster or seating changes invalidate the preview. Deployment remains separate.
+
+## See room use and foot traffic
+
+On the full Observatory mini-map, change **Live agents** to **Room use** or **Foot traffic**. Warm colors show the most used areas on this floor. A person-second means one visible agent spent about one second there. Select one of the busiest rooms to focus the camera. Foot traffic counts arrivals on observed tiles, so standing still adds no traffic.
+
+Only the visible floor is sampled. Switch floors to compare observations collected during this session. **Clear activity** starts over on every floor. Choosing **Live agents** or leaving the page ends observation and discards the counts. There is no activity upload or historical tracking.
+
+## Project rooms
+
+When workflows are active, **Project rooms** lists their runs in the full Observatory. Select the room to focus its floor or a run to inspect it. An explicit room binding takes priority. Otherwise the office offers a suitable shared space, favoring the floor where the team works. Runs without an available room stay remote.
+
+Handoffs and reviews prefer reachable furniture in the project room. Agents keep their workstations. A busy table or a remote participant can use the usual fallback. These temporary reservations disappear with the active runs. They have no effect on execution or approval decisions.
+
+## Decorate a furnished room
+
+Choose **Setup library → Furnish room → Plan → Decorate only**. Select a room and use **Open**, **Balanced** or **Detailed** to try up to one, two or three accents. Review current and proposed layouts before applying. Every existing object stays in place. A room with no safe gaps can remain unchanged.
+
+## Lighting and weather
+
+In **My views**, choose **Local time** for gradual dawn and dusk or select a fixed lighting period. **Weather** can be clear, cloudy, rainy, snowy or changing. The changing setting uses a simulated half-hour cycle. No location lookup is required. Preferences use the signed-in account’s existing view settings. Reduced motion keeps weather still.
+
+## Create and visit a campus
+
+Choose **Setup library → Campus**. Name each floor’s building, keeping the floors of each building together. For example, use Main, Main, Studio for two levels in Main and a single level in Studio. **Join all levels** puts them back into Main. Existing room and furniture IDs stay intact. Review the garden path and apply to the draft, then deploy separately when ready.
+
+The full Observatory shows campus grounds for two or more active buildings. Select a building to enter its first level or choose a specific level from the toolbar. The global level numbers stay the same. Stairs connect levels within a building. Glass gates connect neighbors across the garden. Visiting agents appear outside for five seconds during each crossing. The outdoor map shows their route and uses the same weather and lighting settings. The dashboard keeps the compact camera.
+
 ## Camera
 
 - Tap a room or agent to focus. Drag to pan. Pinch to zoom around your fingers. On a dashboard, click inside the office before using the wheel to zoom.

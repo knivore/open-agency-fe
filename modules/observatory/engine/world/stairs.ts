@@ -18,6 +18,7 @@ export type StairFlight = Point & {
   step: -1 | 1;
   destination: string;
   level: number;
+  outdoor?: boolean;
 };
 
 export function flightAt(flights: StairFlight[], at: Point, padding = 0) {
@@ -337,6 +338,10 @@ export function connectFloors(
     const up = candidates[i - 1].find((f) => f.step === 1);
     const down = candidates[i].find((f) => f.step === -1);
     if (!up || !down) continue;
+    // Gateways use the same checked entry and exit lanes as stairs.
+    // A campus split must never displace a chair or change a doorway.
+    if ((maps[i - 1].building ?? 'Main') !== (maps[i].building ?? 'Main'))
+      up.outdoor = down.outdoor = true;
     (maps[i - 1].stairs ??= []).push(up);
     (maps[i].stairs ??= []).push(down);
   }

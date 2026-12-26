@@ -134,7 +134,19 @@ export function decorations(
       const center = b.x + (b.width - width) / 2;
       const target =
         object.assetId === 'decor:office-clock' ? b.x + b.width - 2 : object.position.x;
-      const order = object.runtime?.role === 'project-board' ? center : target;
+      // Center the board on the planning table, and art above the seating
+      // group. The door and visible-bounds checks below still have veto power.
+      const focal = anchors.find(
+        (o) =>
+          o.runtime?.role ===
+          (object.runtime?.role === 'project-board' ? 'planning-surface' : 'sofa')
+      );
+      const order =
+        focal && object.assetId !== 'decor:office-clock'
+          ? focal.position.x + ((focal.size?.width ?? 1) - width) / 2
+          : object.runtime?.role === 'project-board'
+            ? center
+            : target;
       const art = items
         .filter((o) => (o.render?.depth ?? 18) > 2)
         .map((o) => observatoryObjectVisibleBounds(o, assets.get(o.assetId), tile));

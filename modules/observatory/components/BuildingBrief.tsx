@@ -5,7 +5,15 @@ import styles from './SetupLibrary.module.css';
 
 type BriefControl = { brief: Brief; disabled: boolean; onChange: (b: Brief) => void };
 
-export function TeamSpares({ brief, disabled, onChange }: BriefControl) {
+export function TeamSpares({
+  brief,
+  disabled,
+  onChange,
+}: {
+  brief: Pick<Brief, 'spare'>;
+  disabled: boolean;
+  onChange: (brief: Pick<Brief, 'spare'>) => void;
+}) {
   return (
     <label>
       Spares per team
@@ -36,7 +44,11 @@ export function BuildingBrief({
   return (
     <div className={styles.brief}>
       {brief.teams ? (
-        <TeamSpares {...{ brief, disabled, onChange }} />
+        <TeamSpares
+          brief={brief}
+          disabled={disabled}
+          onChange={({ spare }) => onChange({ ...brief, spare })}
+        />
       ) : (
         <label>
           Workstations

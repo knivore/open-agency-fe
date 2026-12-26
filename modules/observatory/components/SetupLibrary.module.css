@@ -261,6 +261,79 @@
     }
   }
 }
+.campusFields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 170px), 1fr));
+  gap: 10px;
+}
+.campusFields label {
+  display: grid;
+  gap: 6px;
+  align-content: end;
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+.building:has(.protection) > .row {
+  width: 100%;
+  max-width: 100%;
+  border-top: 1px solid var(--line);
+}
+.building:has(.protection) .floorCompare .hero {
+  height: clamp(175px, 25dvh, 285px);
+}
+.departments meter {
+  width: 100%;
+  margin-top: 3px;
+  accent-color: var(--accent);
+}
+.protection summary {
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.protection ul {
+  list-style: none;
+  padding: 0;
+  display: grid;
+  gap: 6px;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 245px), 1fr));
+  margin: 8px 0;
+}
+.protection li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 6px 8px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  font-size: 12px;
+  gap: 4px;
+}
+.protection small {
+  display: block;
+}
+.protection button[aria-pressed='true'] {
+  color: var(--accent);
+  border-color: var(--accent);
+}
+.impact {
+  display: grid;
+  gap: 4px;
+  background: var(--paper);
+  padding: 9px 12px;
+  border-radius: 10px;
+  font-size: 13px;
+  border-left: 3px solid var(--accent);
+}
+.impact small {
+  margin-top: 3px;
+}
+.building:has(.protection) > .row {
+  flex-wrap: wrap;
+}
+.building:has(.protection) > .row > button {
+  flex: 1 1 175px;
+}
 @media (max-width: 680px) {
   .tools,
   .row {

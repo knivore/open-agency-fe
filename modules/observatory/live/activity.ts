@@ -87,6 +87,8 @@ export function advance(
 }
 
 export interface Work {
+  workflowId?: string;
+  project?: { floor: string; room: string };
   history?: Milestone[];
   endedAt?: string;
   reviewId?: string;
@@ -216,6 +218,7 @@ export function officeActivity(
       history: progress?.history,
       handoff,
       key: 'run:' + run.id,
+      workflowId: run.workflowId ?? undefined,
       title: workflow?.name || run.workflowId || 'Run ' + run.id,
       status: approval ? 'Awaiting approval' : run.status.replaceAll('_', ' '),
       agentId,
@@ -232,6 +235,7 @@ export function officeActivity(
       reviewId: request.id,
       history: linked?.history,
       runId: linked?.runId,
+      workflowId: linked?.workflowId,
       key: 'approval:' + request.id,
       title: request.summary || request.approval_type.replaceAll('_', ' '),
       status: 'Awaiting approval',

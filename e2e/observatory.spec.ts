@@ -42,7 +42,10 @@ async function open(page: Page, path: string, published = layout) {
     });
   }
   page.setDefaultTimeout(12000);
-  await page.goto('/login?callbackUrl=' + encodeURIComponent(path), { waitUntil: 'networkidle' });
+  await page.goto('/login?callbackUrl=' + encodeURIComponent(path), {
+    waitUntil: 'networkidle',
+    timeout: 45000,
+  });
   if (new URL(page.url()).pathname === '/login') {
     await page
       .getByLabel('Email')
@@ -105,6 +108,145 @@ test('pins a workstation across floors and finds the agent by department after r
   await expect(details).toContainText('Operations');
 });
 
+test('splits and rejoins buildings in a draft, then opens the outdoor campus without publishing', async ({
+  page,
+}) => {
+  test.setTimeout(150000);
+  await open(page, '/observatory/builder');
+  await button(page, 'Setup library').click();
+  const dialog = page.getByRole('dialog');
+  await button(dialog, 'Campus').click({ timeout: 6500 });
+  await dialog.getByLabel('Building for Level 2').fill('Studio');
+  await expect(dialog.getByRole('region', { name: 'Campus preview' })).toContainText('2 buildings');
+  await capture(page, 'campus-builder');
+  await button(dialog, 'Apply campus to draft').click();
+  const read = () =>
+    page.evaluate(() => JSON.parse(localStorage.getItem('observatory:layout:draft:v1') ?? '{}'));
+  await expect.poll(async () => (await read())?.world?.maps?.[1].building).toBe('Studio');
+  const campus = await read();
+  expect(campus.world.maps[1].objects).toEqual(layout.world.maps[1].objects);
+  await button(page, 'Undo').click();
+  await expect.poll(async () => (await read())?.world?.maps?.[1].building).toBeUndefined();
+  await page.route('**/api/main-agent/monitor', (route) =>
+    route.fulfill({ json: { active_profile: null, pending_approvals: [] } })
+  );
+  await page.route('**/executions/active', (route) => route.fulfill({ json: { items: [] } }));
+  await open(page, '/observatory', campus);
+  const sites = page.getByRole('region', { name: 'Campus grounds' });
+  await expect(sites).toBeVisible({ timeout: 35000 });
+  await sites.scrollIntoViewIfNeeded();
+  await capture(page, 'campus');
+  await button(sites, 'Enter Studio').click();
+  await expect(button(page, 'Level 2')).toHaveAttribute('aria-pressed', 'true');
+  await button(sites, 'Enter Main').click();
+  await expect(button(page, 'Level 1')).toHaveAttribute('aria-pressed', 'true');
+  await page.getByRole('button', { name: /Office tester Level 1/ }).click();
+  await button(page, 'Visit Level 2').click();
+  await expect(sites).toContainText('1 outside', { timeout: 35000 });
+  await sites.scrollIntoViewIfNeeded();
+  await capture(page, 'crossing');
+  await expect(sites).toContainText('0 outside', { timeout: 12000 });
+  await expect(button(page, 'Level 2')).toHaveAttribute('aria-pressed', 'true', { timeout: 9000 });
+});
+test('saves simulated weather and lighting without blocking the camera', async ({ page }) => {
+  let data = { lighting: 'day', ambient: false, bookmarks: [] };
+  await page.route('**/api/observatory/views?*', (route) => {
+    if (route.request().method() === 'PUT') data = route.request().postDataJSON();
+    return route.fulfill({ json: data });
+  });
+  await open(page, '/observatory');
+  const settings = page.getByText(/^My views/);
+  await settings.click();
+  await page.getByLabel('Lighting', { exact: true }).selectOption('dusk', { timeout: 5000 });
+  const weather = page.getByLabel('Weather', { exact: true });
+  await weather.selectOption('rain');
+  const sky = page.locator('[data-weather="rain"][data-period="dusk"]');
+  await expect(sky).toHaveCount(1);
+  const camera = page.getByLabel('Office camera', { exact: true });
+  await camera.press('=');
+  await expect(camera).not.toHaveAttribute('data-camera-zoom', '1.000');
+  await camera.press('Home');
+  await expect(camera).toHaveAttribute('data-camera-zoom', '1.000');
+  await camera.scrollIntoViewIfNeeded();
+  await capture(page, 'dusk');
+  await page.reload();
+  await expect(sky).toHaveCount(1, { timeout: 35000 });
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await settings.click();
+  await weather.selectOption('snow');
+  await expect(page.locator('[data-weather="snow"]')).toHaveCount(1);
+  await expect
+    .poll(() =>
+      page
+        .locator('[data-weather="snow"]')
+        .evaluate((el) => el.getAnimations({ subtree: true }).length)
+    )
+    .toBe(0);
+});
+test('locates a project room from live workflow runs and releases it when they finish', async ({
+  page,
+}) => {
+  let active = true;
+  const draft = structuredClone(layout);
+  const meeting = draft.world.maps[1].rooms.find(
+    (r: { name: string }) => r.name === 'Medium Meeting Room'
+  );
+  meeting.runtime = { workflowId: 'release' };
+  await page.route('**/api/main-agent/monitor', (route) =>
+    route.fulfill({ json: { active_profile: null } })
+  );
+  await page.route('**/executions/active', (route) =>
+    route.fulfill({
+      json: {
+        items: active
+          ? ['a', 'b'].map((id) => ({ id, workflow_id: 'release', status: 'running' }))
+          : [],
+      },
+    })
+  );
+  await page.route('**/executions/*/events**', (route) => route.fulfill({ json: { items: [] } }));
+  await open(page, '/observatory', draft);
+  const projects = page.getByRole('region', { name: 'Project rooms' });
+  await expect(projects).toContainText('2 runs', { timeout: 25000 });
+  await projects.getByRole('button', { name: /Medium Meeting Room/ }).click();
+  await expect(button(page, 'Level 2')).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByRole('region', { name: 'Selection details' })).toContainText(
+    'Medium Meeting Room'
+  );
+  active = false;
+  await expect(projects).toHaveCount(0, { timeout: 20000 });
+});
+test('measures visible room use and clears local traffic without changing camera controls', async ({
+  page,
+}) => {
+  await open(page, '/observatory');
+  const map = page.getByRole('group', { name: 'Floor mini-map' });
+  const layer = page.getByLabel('Map layer', { exact: true });
+  await expect(button(map, 'Follow Office tester')).toBeVisible({ timeout: 20000 });
+  await expect(layer).toHaveValue('off');
+  await layer.selectOption('rooms');
+  const report = page.getByRole('region', { name: 'Local floor activity' });
+  await expect(report).toContainText(/[1-9]\d* person-sec/);
+  await button(map, 'View Pantry').press('Enter');
+  await expect(
+    page.getByRole('region', { name: 'Selection details' }).getByRole('heading')
+  ).toHaveText('Pantry');
+  await report.scrollIntoViewIfNeeded();
+  await capture(page, 'room-activity');
+  await layer.selectOption('traffic');
+  await expect(report).toContainText('tile entries');
+  await button(page, 'Level 2').click();
+  await expect(layer).toHaveValue('traffic');
+  await button(page, 'Level 1').click();
+  await layer.selectOption('rooms');
+  await expect(report).toContainText(/[1-9]\d* person-sec/);
+  await button(report, 'Clear activity').click();
+  await expect(report).toContainText('0 person-sec');
+  await layer.selectOption('off');
+  await expect(report).toHaveCount(0);
+  await page.reload();
+  await expect(layer).toHaveValue('off', { timeout: 35000 });
+});
 test('inspects furniture, follows a seated agent, and preserves the scene in fullscreen', async ({
   page,
 }) => {
@@ -318,6 +460,39 @@ test('builder reroutes a blocked one-sided doorway through layout checks', async
   await expect(button(page, 'Undo')).toBeDisabled();
 });
 
+test('decorates a meeting space without changing any furniture already in place', async ({
+  page,
+}) => {
+  const source = structuredClone(layout);
+  const floor = source.world.maps[0];
+  const room = floor.rooms.find((r: { name: string }) => r.name === 'Planning Lounge');
+  floor.objects = floor.objects.filter(
+    (o: { roomId?: string; assetId: string; render?: { depth?: number } }) =>
+      o.roomId !== room.id ||
+      !(o.render?.depth === 12 || (o.render?.depth ?? 18) <= 2 || /plant|fern|lamp/.test(o.assetId))
+  );
+  await open(page, '/observatory/builder', source);
+  await button(page, 'Setup library').click();
+  const dialog = page.getByRole('dialog');
+  await button(dialog, 'Furnish room').click();
+  await dialog.getByLabel('Plan', { exact: true }).selectOption('decorate', { timeout: 4000 });
+  await dialog.getByLabel('Room', { exact: true }).selectOption({ label: 'Planning Lounge' });
+  await dialog.getByLabel('Density', { exact: true }).selectOption('detailed');
+  await button(dialog, 'Preview arrangement').click();
+  await expect(dialog.getByText('Decor', { exact: true })).toBeVisible();
+  await capture(page, 'decorated');
+  await button(dialog, 'Apply to draft').click();
+  const read = () =>
+    page.evaluate(
+      () =>
+        JSON.parse(localStorage.getItem('observatory:layout:draft:v1') ?? '{}').world?.maps[0]
+          .objects
+    );
+  await expect.poll(async () => (await read())?.length).toBeGreaterThan(floor.objects.length);
+  expect((await read()).slice(0, floor.objects.length)).toEqual(floor.objects);
+  await button(page, 'Undo').click();
+  await expect.poll(read).toEqual(floor.objects);
+});
 test('furnishes a partial pantry, previews walking routes and undoes the whole arrangement', async ({
   page,
 }) => {
@@ -713,6 +888,96 @@ test('mounts the restored building on the canvas when the floor id matches the b
   await expect(page.getByLabel('Selected room canvas guide')).toContainText('Reading lounge', {
     timeout: 4000,
   });
+});
+
+test('optimizes a building, invalidates a stale plan and restores a furnished reserve floor', async ({
+  page,
+}) => {
+  test.setTimeout(145000);
+  const errors: string[] = [];
+  page.on('pageerror', (error) => errors.push(error.message));
+  page.on('console', (msg) => {
+    if (msg.type() === 'error') errors.push(msg.text());
+  });
+  const methods: string[] = [];
+  let revision = 1;
+  await page.route('**/api/main-agent/monitor', (route) =>
+    route.fulfill({ json: { active_profile: null } })
+  );
+  await page.route('**/api/observatory/seating?*', (route) => {
+    methods.push(route.request().method());
+    return route.fulfill({ json: { assignments: [], revision: String(revision) } });
+  });
+  // An exact second floor is a deliberate import case with repeated local IDs.
+  const source = structuredClone(layout);
+  const first = source.world.maps[0];
+  first.agents = [];
+  for (const room of first.rooms) delete room.runtime;
+  const second = structuredClone(first);
+  second.id = 'map:annex';
+  second.name = 'Level 2 - Annex';
+  source.world.maps = [first, second];
+  await open(page, '/observatory/builder', source);
+  await expect(page).toHaveTitle(/Observatory/);
+  await page.route('**/agents', (route) =>
+    route.fulfill({ json: { items: [{ id: 'staff-1', role: 'Engineer', name: 'Developer' }] } })
+  );
+  const read = () =>
+    page.evaluate(
+      () => JSON.parse(localStorage.getItem('observatory:layout:draft:v1') ?? '{}').world
+    );
+  const dialog = page.getByRole('dialog');
+  const launch = async () => {
+    await button(page, 'Setup library').click();
+    await button(dialog, 'Optimize building').click();
+    await expect(dialog.getByRole('region', { name: 'Building utilization' })).toContainText(
+      '1 agent'
+    );
+  };
+  await launch();
+  const preview = button(dialog, 'Preview optimization');
+  const apply = button(dialog, 'Apply optimization to draft');
+  await preview.click();
+  await expect(apply).toBeVisible();
+  await expect(dialog).toContainText('Reserve Level 2 - Annex');
+  await capture(page, 'optimized');
+  const desktop = page.viewportSize()!;
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect
+    .poll(() => dialog.evaluate((el) => el.scrollWidth - el.clientWidth))
+    .toBeLessThanOrEqual(1);
+  await dialog.getByText('Inspect stored floor', { exact: true }).click({ timeout: 5000 });
+  await expect(dialog.locator('details[open] > svg').first()).toBeVisible({ timeout: 5000 });
+  await capture(page, 'optimization-mobile');
+  await dialog.getByText('Inspect stored floor', { exact: true }).click();
+  await page.setViewportSize(desktop);
+  revision++;
+  await button(dialog, 'Refresh roster').click();
+  await expect(apply).toHaveCount(0);
+  await dialog.getByText('Room protection', { exact: true }).click();
+  await button(dialog, 'Protect L2 · Pantry').click();
+  await preview.click();
+  await expect(dialog).toContainText('No safe');
+  await expect(apply).toHaveCount(0);
+  await button(dialog, 'Release L2 · Pantry').click();
+  await dialog.getByText('Room protection', { exact: true }).click();
+  await preview.click();
+  await apply.click();
+  await expect.poll(async () => (await read())?.maps.length).toBe(1);
+  expect((await read()).reserveFloors).toEqual([second]);
+  expect((await read()).maps[0]).toEqual(first);
+  await launch();
+  await button(dialog, 'Preview restoration').click();
+  await apply.click();
+  await expect.poll(async () => (await read())?.maps).toEqual(source.world.maps);
+  await button(page, 'Undo').click();
+  await expect.poll(async () => (await read())?.maps.length).toBe(1);
+  await button(page, 'Undo').click();
+  await expect
+    .poll(async () => (await read())?.maps ?? source.world.maps)
+    .toEqual(source.world.maps);
+  expect([...new Set(methods)]).toEqual(['GET']);
+  expect(errors).toEqual([]);
 });
 
 test('expands for a new department and restores the exact previous office on Undo', async ({

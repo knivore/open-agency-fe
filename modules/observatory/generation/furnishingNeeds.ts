@@ -142,6 +142,43 @@ export function functionsOf(objects: ObservatoryObject[], assets: AssetIndex) {
   return result;
 }
 
+/** Keep large pieces visually related. Vary the small accessories before
+ * introducing a second desk finish or repeating a complete station. */
+function composition(parts: ObservatoryObject[], existing: ObservatoryObject[]) {
+  const bases = new Set([
+    'workstation',
+    'sofa',
+    'planning-surface',
+    'reference',
+    'pantry-counter',
+    'break-table',
+  ]);
+  const main = parts.find((o) => bases.has(o.runtime?.role ?? ''));
+  if (!main) return 0;
+  const row = existing.filter((o) => o.runtime?.role === main.runtime?.role);
+  if (!row.length) return 0;
+  const matching = row.filter((o) => o.assetId === main.assetId).length;
+  const extras = parts.filter((p) => p !== main && !/seat|trim/.test(p.runtime?.role ?? ''));
+  const repeated = extras.filter((p) => existing.some((o) => o.assetId === p.assetId)).length;
+  return (
+    (matching ? (-2 * matching) / row.length : 0) + (extras.length ? repeated / extras.length : 0)
+  );
+}
+
+// A partial catalog or imported setup must never produce a desk without
+// its surface, a missing sprite, or a seat pointing outside the assembly.
+export function completeSetup(setup: FurnitureSetup, assets: AssetIndex) {
+  const ids = new Set(setup.parts.map((p) => p.id));
+  return (
+    ids.size === setup.parts.length &&
+    setup.parts.length > 0 &&
+    setup.parts.every(
+      (p) =>
+        assets.has(p.assetId) && (!p.runtime?.targetObjectId || ids.has(p.runtime.targetObjectId))
+    )
+  );
+}
+
 export function furnishingOrder(
   room: ObservatoryRoom,
   existing: ObservatoryObject[],
@@ -161,7 +198,9 @@ export function furnishingOrder(
       : 1;
   const covered = functionsOf(existing, assets);
   if (desks && desks < capacity) covered.delete('desk');
-  const candidates = setups.filter((s) => (style ? s.group === style : groups.includes(s.group)));
+  const candidates = setups.filter(
+    (s) => (style ? s.group === style : groups.includes(s.group)) && completeSetup(s, assets)
+  );
   const targetSeats = /small/i.test(room.name) || area < 85 ? 2 : area >= 140 ? 6 : 4;
   const ordered = candidates.flatMap((setup, index) => {
     const features = functionsOf(setup.parts, assets);
@@ -212,7 +251,19 @@ export function furnishingOrder(
     const tie =
       ((peers.indexOf(setup) + peers.length - (variant % peers.length)) % peers.length) /
       peers.length;
-    return [{ setup, score: priority * 100 + local + fit + preference - missing.length * 2 + tie }];
+    return [
+      {
+        setup,
+        score:
+          priority * 100 +
+          local +
+          fit +
+          preference -
+          missing.length * 2 +
+          composition(setup.parts, existing) +
+          tie,
+      },
+    ];
   });
   return ordered.sort((a, b) => a.score - b.score).map((c) => c.setup);
 }

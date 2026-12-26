@@ -202,6 +202,7 @@ export function traceWalk(
   return {
     sections,
     steps: legs.reduce((n, l) => n + l.path.length, path.length),
-    flights: chain.length,
+    flights: chain.filter((c) => !c.depart.outdoor).length,
+    outdoors: chain.filter((c) => c.depart.outdoor).length,
   };
 }

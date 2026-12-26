@@ -6,6 +6,14 @@ import { NativeSelect } from '@/components/library/shadcn/select';
 import type { ObservatoryMap } from '../engine/world/layoutTypes';
 import type { ObservatoryAgentVisualState } from '../engine/rendering/agentVisualState';
 import type { LiveCamera } from '../engine/rendering/liveCamera';
+import {
+  ActivityPicker,
+  ActivityReport,
+  roomHeat,
+  Traffic,
+  useFloorSample,
+  type useFloorActivity,
+} from './FloorActivity';
 import styles from './live.module.css';
 
 type Props = { camera: LiveCamera; floor: ObservatoryMap };
@@ -58,7 +66,13 @@ export function FloorMap({
   camera,
   floor,
   states,
-}: Props & { states: ObservatoryAgentVisualState[] }) {
+  controls,
+}: Props & {
+  states: ObservatoryAgentVisualState[];
+  controls?: ReturnType<typeof useFloorActivity>;
+}) {
+  const activity = useFloorSample(floor, camera, controls);
+  const color = roomHeat(activity);
   const dots = useSyncExternalStore(camera.subscribe, camera.markers);
   const view = useSyncExternalStore(camera.subscribe, camera.overview);
   const focus = useSyncExternalStore(camera.subscribe, camera.current);
@@ -101,6 +115,7 @@ export function FloorMap({
     <div className={styles.navigator} data-large={large || undefined}>
       <div className={styles.mapTitle}>
         <strong>{preview ?? current ?? 'Floor map'}</strong>
+        {activity && <ActivityPicker activity={activity} />}
         <span>{view ? Math.round(view.zoom * 100) + '%' : ''}</span>
         <Button
           variant="ghost"
@@ -119,7 +134,11 @@ export function FloorMap({
         aria-label="Floor mini-map"
       >
         {floor.rooms.map((room) => (
-          <g key={room.id} {...target('room', room.id, room.name)}>
+          <g
+            key={room.id}
+            style={{ fill: color?.(room.id) }}
+            {...target('room', room.id, room.name)}
+          >
             <title>{room.name}</title>
             {room.recess ? (
               <polygon
@@ -132,6 +151,7 @@ export function FloorMap({
             )}
           </g>
         ))}
+        {activity?.layer === 'traffic' && <Traffic activity={activity} width={width} />}
         {view && (
           <rect
             className={styles.bounds}
@@ -176,6 +196,9 @@ export function FloorMap({
         <span>Working</span>
         <span>Blocked</span>
       </div>
+      {activity && activity.layer !== 'off' && (
+        <ActivityReport activity={activity} floor={floor} camera={camera} />
+      )}
       {large && (
         <p>
           Select a room or agent on the map. Drag the main view to pan, pinch or scroll to zoom, or

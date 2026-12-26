@@ -181,9 +181,28 @@ export function SavedViews({ children, views, camera, floor, favourite, label, o
             save({ ...settings, lighting: e.target.value as ViewPreferences['lighting'] })
           }
         >
+          <option value="dawn">Dawn</option>
           <option value="day">Day</option>
+          <option value="dusk">Dusk</option>
           <option value="night">Night</option>
           <option value="local">Local time</option>
+        </NativeSelect>
+      </FormField>
+      <FormField htmlFor={id + '-weather'} label="Weather">
+        <NativeSelect
+          id={id + '-weather'}
+          className={styles.rooms}
+          value={settings.weather ?? 'clear'}
+          disabled={disabled}
+          onChange={(e) =>
+            save({ ...settings, weather: e.target.value as ViewPreferences['weather'] })
+          }
+        >
+          <option value="clear">Clear</option>
+          <option value="clouds">Cloudy</option>
+          <option value="rain">Rain</option>
+          <option value="snow">Snow</option>
+          <option value="changing">Changing · simulated</option>
         </NativeSelect>
       </FormField>
       <Button

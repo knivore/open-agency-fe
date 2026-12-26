@@ -79,6 +79,24 @@ function* extensions(map: ObservatoryMap, room: ObservatoryRoom, assets: AssetIn
     }
 }
 
+/** A desk must remain reachable at its original chair contact, even if
+ * a regenerated stair, doorway or workstation happens to reuse its ID. */
+export function disruptedDesk(
+  before: ReturnType<typeof workstations>,
+  after: ReturnType<typeof workstations>
+) {
+  const byKey = new Map(after.map((s) => [stationKey(s), s]));
+  return before.find((station) => {
+    const next = byKey.get(stationKey(station));
+    return (
+      !next ||
+      next.room !== station.room ||
+      next.position.x !== station.position.x ||
+      next.position.y !== station.position.y
+    );
+  });
+}
+
 export function expansionNeeds(
   layout: ObservatoryLayoutDocument,
   assets: AssetIndex,
@@ -151,6 +169,8 @@ function fitDesks(
     const { through, message } = floorRoutes(map, assets, tile);
     if (message) continue;
     const local = { ...layout, world: { ...layout.world, maps: [map] } };
+    // During a trial placement, this map may itself be a restored floor.
+    delete local.world.reserveFloors;
     const plan = furnishRoom(
       local,
       map.id,
@@ -190,14 +210,36 @@ export async function expandBuilding(
   });
   if (!Number.isInteger(spare) || spare < 0 || spare > 2)
     return stop('Choose 0 to 2 spare desks per department.');
-  const needs = expansionNeeds(layout, assets, residents, saved, spare);
+  let needs = expansionNeeds(layout, assets, residents, saved, spare);
+  const initial = needs;
   if (!needs.teams.some((t) => t.needed))
     return stop('There are enough workstations for the current roster.');
   const { grid, maps } = layout.world;
   const tile = grid.tileSize;
   const original = navigationMaps(maps, assets, tile);
   const proposed = maps.slice();
-  const changes = maps.map(() => new Map<string, FloorChange>());
+  const reserve = layout.world.reserveFloors?.slice() ?? [];
+  // Before constructing space, reactivate the shortest prefix of saved
+  // levels that meets demand. Keep their original order and contents.
+  const shortage = (snapshot: ReturnType<typeof expansionNeeds>) =>
+    snapshot.teams.reduce((n, t) => n + t.needed, 0);
+  for (let n = 1; n <= reserve.length && maps.length + n <= maxLevels; n++) {
+    const trial = [...maps, ...reserve.slice(0, n)];
+    const snapshot = expansionNeeds(
+      { ...layout, world: { ...layout.world, maps: trial } },
+      assets,
+      residents,
+      saved,
+      spare
+    );
+    if (shortage(snapshot) >= shortage(needs)) continue;
+    if (inspectBuilding(navigationMaps(trial, assets, tile), assets, tile).message) continue;
+    needs = snapshot;
+    proposed.splice(maps.length, proposed.length - maps.length, ...reserve.slice(0, n));
+    if (!shortage(snapshot)) break;
+  }
+  reserve.splice(0, proposed.length - maps.length);
+  const changes = proposed.map(() => new Map<string, FloorChange>());
   const overflow: TeamDemand[] = [];
   for (const team of needs.teams) {
     let left = team.needed;
@@ -248,7 +290,9 @@ export async function expandBuilding(
     if (left) overflow.push({ department: team.department, count: left });
   }
   if (overflow.length) {
-    const available = maxLevels - maps.length;
+    const available = maxLevels - proposed.length;
+    if (reserve.length)
+      return stop('Restore or review the remaining reserve levels before adding a new floor.');
     if (available <= 0)
       return stop('No more space on these floors. The building limit is ' + maxLevels + ' levels.');
     try {
@@ -266,7 +310,9 @@ export async function expandBuilding(
         progress,
         proposed
       );
-      proposed.push(...extra.layout.world.maps);
+      // Grow the final building instead of silently starting another campus site.
+      const building = proposed.at(-1)?.building;
+      proposed.push(...extra.layout.world.maps.map((m) => (building ? { ...m, building } : m)));
       for (const level of extra.levels) changes.push(new Map(level.changes.map((c) => [c.id, c])));
     } catch (error) {
       return stop(error instanceof Error ? error.message : 'Unable to fit new levels.');
@@ -282,23 +328,16 @@ export async function expandBuilding(
       maps: proposed,
     },
   };
+  if (reserve.length) result.world.reserveFloors = reserve;
+  else delete result.world.reserveFloors;
   const issue = validateObservatoryLayout(result).issues[0];
   if (issue) return stop(issue.reason);
   const final = navigationMaps(proposed, assets, tile);
   const checked = inspectBuilding(final, assets, tile);
   if (checked.message) return stop(checked.message);
   const after = expansionNeeds(result, assets, residents, saved, spare);
-  const byKey = new Map(after.stations.map((s) => [stationKey(s), s]));
-  for (const station of needs.stations) {
-    const next = byKey.get(stationKey(station));
-    if (
-      !next ||
-      next.room !== station.room ||
-      next.position.x !== station.position.x ||
-      next.position.y !== station.position.y
-    )
-      return stop('This expansion would disrupt an existing desk in ' + station.label + '.');
-  }
+  const lost = disruptedDesk(initial.stations, after.stations);
+  if (lost) return stop('This expansion would disrupt an existing desk in ' + lost.label + '.');
   if (after.teams.some((t) => t.needed) || after.assignments.some((a) => !a.home))
     return stop('Some teams still need reachable desks. Try another layout.');
   const levels = final.map((map, i) => ({

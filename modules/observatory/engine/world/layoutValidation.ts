@@ -549,13 +549,18 @@ export function validateObservatoryLayout(layout: unknown): ObservatoryValidated
     validateGridSize(layout.world.grid.size, 'world.grid.size', issues);
   }
 
-  if (!Array.isArray(layout.world.maps)) {
-    pushIssue(issues, 'world.maps', 'must be an array');
-  } else {
-    const seenMapIds = new Set<string>();
-
-    layout.world.maps.forEach((map, index) => {
-      const mapPath = `world.maps[${index}]`;
+  // Active and reserve maps share the same ID space. Restore must never
+  // introduce a duplicate floor or bypass any of the normal geometry checks.
+  const seenMapIds = new Set<string>();
+  for (const field of ['maps', 'reserveFloors'] as const) {
+    const maps = layout.world[field];
+    if (field === 'reserveFloors' && maps === undefined) continue;
+    if (!Array.isArray(maps)) {
+      pushIssue(issues, 'world.' + field, 'must be an array');
+      continue;
+    }
+    maps.forEach((map, index) => {
+      const mapPath = `world.${field}[${index}]`;
 
       if (!isRecord(map)) {
         pushIssue(issues, mapPath, 'must be an object');
@@ -568,6 +573,13 @@ export function validateObservatoryLayout(layout: unknown): ObservatoryValidated
         pushIssue(issues, `${mapPath}.name`, 'must be a non-empty string');
       }
 
+      if (
+        map.building !== undefined &&
+        (!isNonEmptyString(map.building) ||
+          map.building.length > 36 ||
+          map.building !== map.building.trim())
+      )
+        pushIssue(issues, mapPath + '.building', 'must be a building name of up to 36 characters');
       validateGridSize(map.size, `${mapPath}.size`, issues);
 
       if (!isId(map.defaultFloorAssetId)) {

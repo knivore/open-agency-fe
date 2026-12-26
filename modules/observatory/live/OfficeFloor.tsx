@@ -9,6 +9,14 @@ import { useQuery } from '@tanstack/react-query';
 import { Layers, Users, Plus, Minus, Scan, ListFilter } from 'lucide-react';
 import { Button } from '@/components/library/shadcn/button';
 import { LiveCamera, readPreference, remember } from '../engine/rendering/liveCamera';
+import { Campus } from './Campus';
+import { sites } from '../generation/campus';
+import { skyAt } from './environment';
+import { Weather, Lamps } from './Atmosphere';
+import atmosphere from './Atmosphere.module.css';
+import { ProjectRooms } from './ProjectRooms';
+import { projectRooms } from './projects';
+import { useFloorActivity } from './FloorActivity';
 import { FloorMap, RoomPicker } from './FloorMap';
 import { AppInlineState } from '@/components/app-shell/AppState';
 import { SavedViews, useViews } from './SavedViews';
@@ -146,10 +154,7 @@ function LoadedOffice({
   });
   const clock = useOfficeClock(updateTravel);
   const views = useViews(accountId);
-  const hour = new Date(clock.now).getHours();
-  const night =
-    views.settings.lighting === 'night' ||
-    (views.settings.lighting === 'local' && (hour < 7 || hour >= 19));
+  const sky = skyAt(views.settings, clock.now);
   const [director, setDirector] = useState<{ since: number; lead?: string }>();
   const details = useRef<HTMLDivElement>(null);
   const revealSelection = useCallback(() => {
@@ -201,7 +206,11 @@ function LoadedOffice({
   const [trips, setTrips] = useState<Trip[]>([]);
   // A new seating plan invalidates paths and reservations from the old one.
   if (trips.length && (clock.reduced || !maps.includes(trips[0].route.from))) setTrips([]);
-  const { work, people } = office;
+  const { people } = office;
+  const { rooms: projects, work } = useMemo(
+    () => projectRooms(maps, seats, office.work),
+    [maps, seats, office.work]
+  );
   const personKey = (id: string) => 'person:' + id;
   const byAgent = new Map(trips.map((trip) => [trip.route.id, trip]));
   const hosts = new Map(
@@ -258,6 +267,7 @@ function LoadedOffice({
       new LiveCamera(preference + ':' + floor.id, !expanded, defaultRoom?.id, JSON.parse(roomIds)),
     [preference, expanded, floor.id, defaultRoom?.id, roomIds]
   );
+  const activityControls = useFloorActivity(layout);
   const focus = useSyncExternalStore(camera.subscribe, camera.current);
   const objectId = useSyncExternalStore(camera.subscribe, camera.currentObject);
   const selectedObject = floor.objects.find((o) => o.id === objectId);
@@ -306,7 +316,8 @@ function LoadedOffice({
   const assignment = personId && assignments.get(personId);
   const item = current ?? (personId ? work.find((w) => w.agentId === personId) : undefined);
   const selectedKey = current?.key ?? (personId ? personKey(personId) : '');
-  const requestedAgent = requestedSeat?.agent.id;
+  const outside = focusId && byAgent.get(focusId)?.outsideSince !== undefined;
+  const requestedAgent = outside ? undefined : requestedSeat?.agent.id;
 
   const toggleDirector = useCallback(() => {
     if (clock.reduced) return;
@@ -363,9 +374,12 @@ function LoadedOffice({
     }
   }, [camera, requestedAgent, preference, floor.id, auto]);
   useEffect(() => {
-    if (focus.kind === 'agent' && !following && !loading && !requestedAgent)
-      camera.go({ kind: 'floor' });
-  }, [camera, focus, following, loading, requestedAgent]);
+    if (focus.kind === 'agent' && !following && !loading && !requestedAgent) {
+      // An outdoor traveller is briefly absent from both indoor scenes.
+      // Reframe without dismissing their selection or saving a new camera pose.
+      camera.go({ kind: 'floor' }, !!outside, !!outside);
+    }
+  }, [camera, focus, following, loading, requestedAgent, outside]);
 
   // Narrow layouts place the roster below the game. After a deliberate choice,
   // bring the new floor into view once. Live events must never scroll the page.
@@ -415,7 +429,11 @@ function LoadedOffice({
     if (saved.kind === 'agent') inspect(personKey(saved.id), saved.id);
     else {
       remember(preference, saved.floor);
-      choose({ floor: saved.floor, bookmark: { ...saved } });
+      choose({
+        floor: saved.floor,
+        room: saved.kind === 'room' ? saved.id : undefined,
+        bookmark: { ...saved },
+      });
       revealCamera();
     }
   };
@@ -492,7 +510,12 @@ function LoadedOffice({
   const travelLabel =
     travelling &&
     {
-      leaving: 'Taking the stairs to ' + travelling.route.to.name.split(' - ')[0],
+      leaving:
+        (travelling.outsideSince !== undefined
+          ? 'Crossing campus to '
+          : travelling.route.outward[travelling.leg ?? 0]?.depart.outdoor
+            ? 'Walking to the gate for '
+            : 'Taking the stairs to ') + travelling.route.to.name.split(' - ')[0],
       visiting:
         (travelling.route.automatic ? 'Break · ' : 'Visiting ') +
         (visiting ?? floor.name.split(' - ')[0]),
@@ -606,35 +629,39 @@ function LoadedOffice({
           key={floor.id}
           ref={restoreFocus}
           className={styles.stage}
-          data-night={night || undefined}
+          data-night={sky.period === 'night' || undefined}
           data-ambient={views.settings.ambient || undefined}
         >
-          <ObservatoryGameCanvas
-            key={JSON.stringify([
-              floor.id,
-              defaultRoom?.id,
-              roomIds,
-              roster,
-              organization.revision,
-            ])}
-            liveCamera={camera}
-            layout={scene}
-            initialZoom="fit"
-            viewportHeight={
-              fullscreen
-                ? 'clamp(220px, 92cqw, calc(100dvh - 208px))'
-                : expanded
-                  ? 'clamp(280px, 82cqw, 76vh)'
-                  : compact
-                    ? 'clamp(180px, 43cqw, 320px)'
-                    : 'clamp(240px, 67cqw, 550px)'
-            }
-            allowPan={false}
-            allowZoom={false}
-            showDebugCoordinates={false}
-            presentation="viewerCompact"
-            liveStates={states}
-          />
+          <div className={atmosphere.frame}>
+            <ObservatoryGameCanvas
+              key={JSON.stringify([
+                floor.id,
+                defaultRoom?.id,
+                roomIds,
+                roster,
+                organization.revision,
+              ])}
+              liveCamera={camera}
+              layout={scene}
+              initialZoom="fit"
+              viewportHeight={
+                fullscreen
+                  ? 'clamp(220px, 92cqw, calc(100dvh - 208px))'
+                  : expanded
+                    ? 'clamp(280px, 82cqw, 76vh)'
+                    : compact
+                      ? 'clamp(180px, 43cqw, 320px)'
+                      : 'clamp(240px, 67cqw, 550px)'
+              }
+              allowPan={false}
+              allowZoom={false}
+              showDebugCoordinates={false}
+              presentation="viewerCompact"
+              liveStates={states}
+            />
+            <Weather sky={sky} />
+            {sky.darkness > 0 && <Lamps camera={camera} floor={floor} darkness={sky.darkness} />}
+          </div>
           <div className={styles.caption}>
             <div role="group" aria-label="Zoom controls" className={styles.zoom}>
               <Button
@@ -674,6 +701,16 @@ function LoadedOffice({
           {wide && <p className={styles.hint}>Select an agent, item or room to inspect it.</p>}
         </div>
         <div ref={details} className={styles.details}>
+          {expanded && sites(maps).length > 1 && (
+            <Campus
+              maps={maps}
+              current={floor.id}
+              sky={sky}
+              trips={trips}
+              elapsed={clock.elapsed}
+              onEnter={switchFloor}
+            />
+          )}
           <SelectionDetails
             agentContext={agentContext}
             states={states}
@@ -753,11 +790,20 @@ function LoadedOffice({
                 </>
               )}
           </SelectionDetails>
+          {expanded && (
+            <ProjectRooms rooms={projects} maps={maps} open={openView} inspect={inspect} />
+          )}
           {wide && item?.runId && (
             <WorkHistory key={item.runId} item={item} accountId={accountId} name={name} />
           )}
           {(wide || mapVisible) && (
-            <FloorMap key={floor.id} floor={present} camera={camera} states={states} />
+            <FloorMap
+              key={floor.id}
+              controls={expanded ? activityControls : undefined}
+              floor={present}
+              camera={camera}
+              states={states}
+            />
           )}
           {accountId && (
             <SavedViews

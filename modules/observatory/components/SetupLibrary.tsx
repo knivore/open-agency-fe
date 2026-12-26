@@ -41,6 +41,8 @@ import { furnishRoom, type FurnishingDensity } from '../generation/furnishRoom';
 import { passage } from '../engine/world/stairs';
 import catalog from '../assets/furnitures/furniture-interactions.json';
 import { FloorRedesign } from './FloorRedesign';
+import { CampusPlanner } from './CampusPlanner';
+import { BuildingOptimization } from './BuildingOptimization';
 import { BuildingRedesign } from './BuildingRedesign';
 import { SetupPreview } from './SetupPreview';
 import styles from './SetupLibrary.module.css';
@@ -63,7 +65,16 @@ type Props = {
   onPlace?: (request: ObservatoryPlacementRequest) => void;
   onEdit: (result: ObservatoryLayoutEditResult) => void;
 };
-type Mode = 'browse' | 'save' | 'plan' | 'floor' | 'building' | 'generate' | 'expand';
+type Mode =
+  | 'browse'
+  | 'save'
+  | 'plan'
+  | 'floor'
+  | 'building'
+  | 'generate'
+  | 'expand'
+  | 'optimize'
+  | 'campus';
 const office = furnitureGroups.flatMap((g) => g.options);
 const actions = new Map(Object.entries(catalog.actions));
 const contactNames: Record<string, string> = {
@@ -291,7 +302,9 @@ function LibraryContent({
   }
   const [style, setStyle] = useState('');
   const [variant, setVariant] = useState(0);
-  const [redesign, setRedesign] = useState(false);
+  const [operation, setOperation] = useState('add');
+  const decorateOnly = operation === 'decorate';
+  const redesign = operation === 'redesign' || decorateOnly;
   const [density, setDensity] = useState<FurnishingDensity>('balanced');
   const view = {
     assets,
@@ -312,7 +325,8 @@ function LibraryContent({
     const result = furnishRoom(layout, map.id, targetRoom, setups, assets, 3, {
       style,
       variant,
-      redesign,
+      redesign: redesign && !decorateOnly,
+      decorateOnly,
       density,
     });
     setVariant(variant + 1);
@@ -348,7 +362,11 @@ function LibraryContent({
                       ? 'Generate building'
                       : mode === 'expand'
                         ? 'Expand building'
-                        : 'Setup library'}
+                        : mode === 'campus'
+                          ? 'Campus'
+                          : mode === 'optimize'
+                            ? 'Optimize building'
+                            : 'Setup library'}
           </DialogTitle>
           <DialogDescription className={styles.sub}>
             {mode === 'browse'
@@ -402,6 +420,10 @@ function LibraryContent({
             Save to library
           </button>
         </section>
+      ) : mode === 'campus' ? (
+        <CampusPlanner {...{ layout, map, assets, setups, onEdit, disabled, close }} />
+      ) : mode === 'optimize' ? (
+        <BuildingOptimization {...{ layout, map, assets, setups, onEdit, disabled, close }} />
       ) : mode === 'building' || mode === 'generate' || mode === 'expand' ? (
         <BuildingRedesign
           generate={mode === 'generate'}
@@ -417,25 +439,32 @@ function LibraryContent({
               Plan
               <NativeSelect
                 aria-label="Plan"
-                value={redesign ? 'redesign' : 'add'}
+                value={operation}
                 onChange={(e) => {
                   if (
                     e.target.value === 'floor' ||
                     e.target.value === 'building' ||
                     e.target.value === 'generate' ||
-                    e.target.value === 'expand'
+                    e.target.value === 'expand' ||
+                    e.target.value === 'campus' ||
+                    e.target.value === 'optimize'
                   )
                     setMode(e.target.value);
-                  setRedesign(e.target.value === 'redesign');
+                  setOperation(
+                    ['redesign', 'decorate'].includes(e.target.value) ? e.target.value : 'add'
+                  );
                   resetPlan();
                 }}
               >
                 <option value="add">Add furniture</option>
+                <option value="decorate">Decorate only</option>
                 <option value="redesign">Redesign room</option>
                 <option value="floor">Redesign floor</option>
                 <option value="building">Redesign building</option>
                 <option value="generate">Generate building</option>
                 <option value="expand">Expand building</option>
+                <option value="optimize">Optimize building</option>
+                <option value="campus">Campus</option>
               </NativeSelect>
             </label>
             <label>
@@ -457,22 +486,24 @@ function LibraryContent({
                   ))}
               </NativeSelect>
             </label>
-            <label>
-              Style
-              <NativeSelect
-                aria-label="Style"
-                value={style}
-                onChange={(e) => {
-                  setStyle(e.target.value);
-                  resetPlan();
-                }}
-              >
-                <option value="">Match room purpose</option>
-                {groups.map((g) => (
-                  <option key={g}>{g}</option>
-                ))}
-              </NativeSelect>
-            </label>
+            {!decorateOnly && (
+              <label>
+                Style
+                <NativeSelect
+                  aria-label="Style"
+                  value={style}
+                  onChange={(e) => {
+                    setStyle(e.target.value);
+                    resetPlan();
+                  }}
+                >
+                  <option value="">Match room purpose</option>
+                  {groups.map((g) => (
+                    <option key={g}>{g}</option>
+                  ))}
+                </NativeSelect>
+              </label>
+            )}
             {redesign && (
               <label>
                 Density
@@ -493,7 +524,13 @@ function LibraryContent({
           </div>
           {targetRoom && (
             <>
-              {redesign && (
+              {decorateOnly && (
+                <p>
+                  Add up to {{ open: 1, balanced: 2, detailed: 3 }[density]} matching decorations.
+                  Keep every existing item and assigned seat in place.
+                </p>
+              )}
+              {redesign && !decorateOnly && (
                 <p>
                   Move furniture in groups and keep assigned desks and fixed appliances in place.
                   Add up to{' '}
@@ -595,11 +632,13 @@ function LibraryContent({
                     changed: true,
                     layout: proposal.layout,
                     issues: [],
-                    message: redesign
-                      ? 'Redesigned ' + targetRoom?.name + '.'
-                      : 'Added ' +
-                        proposal.placed.length +
-                        (proposal.placed.length === 1 ? ' setup.' : ' setups.'),
+                    message: decorateOnly
+                      ? 'Decorated ' + targetRoom?.name + '.'
+                      : redesign
+                        ? 'Redesigned ' + targetRoom?.name + '.'
+                        : 'Added ' +
+                          proposal.placed.length +
+                          (proposal.placed.length === 1 ? ' setup.' : ' setups.'),
                     selectedRoomId: target,
                   });
                   close();
@@ -682,6 +721,24 @@ function LibraryContent({
               }}
             >
               Expand building
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                resetPlan();
+                setMode('optimize');
+              }}
+            >
+              Optimize building
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                resetPlan();
+                setMode('campus');
+              }}
+            >
+              Campus
             </button>
           </div>
           <div className={styles.body}>

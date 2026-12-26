@@ -16,7 +16,7 @@ import type {
 } from '../engine/world/layoutTypes';
 import type { ObservatoryGridPoint as Point } from '../engine/world/grid';
 import { approaches, aisles, key, preserved } from './furnishingRoutes';
-import { furnishingOrder } from './furnishingNeeds';
+import { furnishingOrder, completeSetup } from './furnishingNeeds';
 
 import { rearrange, type RoomMove, type TryChange } from './rearrangeRoom';
 import { decorations } from './roomDecorations';
@@ -34,6 +34,7 @@ export function furnishRoom(
     style = '',
     variant = 0,
     redesign = false,
+    decorateOnly = false,
     density = 'balanced',
     through,
     nearby,
@@ -43,6 +44,7 @@ export function furnishRoom(
     style?: string;
     variant?: number;
     redesign?: boolean;
+    decorateOnly?: boolean;
     density?: FurnishingDensity;
     through?: ReadonlySet<string>;
     nearby?: ReadonlyMap<string, number>;
@@ -99,7 +101,7 @@ export function furnishRoom(
     // In a dense draft rearranging is still allowed. Only additions
     // consume the open floor reserve, and flat artwork costs no aisle space.
     if (
-      redesign &&
+      (redesign || decorateOnly) &&
       candidate.objects.length > map.objects.length &&
       changed.some((o) => o.blocksMovement || isObservatorySeat(o))
     ) {
@@ -146,7 +148,7 @@ export function furnishRoom(
   // A new building reserves complete desk rows to meet a capacity brief.
   // Keep desk rows intact. Department spaces may add specialist equipment
   // but never another workstation that would skew the reserved headcount.
-  if (redesign && !fittedOffice) {
+  if (redesign && !decorateOnly && !fittedOffice) {
     moved.push(
       ...rearrange(
         () => draft,
@@ -161,10 +163,11 @@ export function furnishRoom(
   }
   const roomAccess = () => (redesign ? approaches(floor(), room, assets, tile) : access);
   const additions = { open: 1, balanced: 2, detailed: 3 }[density];
-  const budget = redesign ? Math.min(limit, additions) : limit;
+  const budget = decorateOnly ? 0 : redesign ? Math.min(limit, additions) : limit;
   let checks = 0;
   const pool = setups.filter(
     (s) =>
+      completeSetup(s, assets) &&
       (!fittedOffice ||
         s.group === 'Storage' ||
         (room.runtime?.department &&
@@ -208,7 +211,7 @@ export function furnishRoom(
     }
     if (map === floor()) break;
   }
-  if (redesign) {
+  if (redesign || decorateOnly) {
     // Refresh after each placement so two accents never use the same gap.
     for (let i = 0; i < additions; i++) {
       const map = floor();
@@ -222,6 +225,8 @@ export function furnishRoom(
       }
       if (floor() === map) break;
     }
+    if (decorateOnly && layout === draft)
+      return result('No safe accents fit. Check existing decorations and furniture first.');
     if (layout === draft)
       return result('No safe improvements found. Try a different density or free up more space.');
   } else if (!placed.length)

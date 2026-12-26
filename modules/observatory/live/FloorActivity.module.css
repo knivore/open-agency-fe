@@ -1,0 +1,65 @@
+.picker {
+  min-width: 0;
+  max-width: 125px;
+  font-size: 12px;
+}
+.report {
+  grid-column: 1/-1;
+  display: grid;
+  gap: 7px;
+  font-size: 12px;
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--panel);
+  font-variant-numeric: tabular-nums;
+}
+.report > div {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.report strong,
+.report b {
+  color: var(--agency-shell-text);
+}
+.report > div button {
+  margin-left: auto;
+  font-size: 12px;
+}
+.report ol {
+  display: grid;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.report li button {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  white-space: normal;
+  height: auto;
+  padding: 4px;
+  text-align: left;
+  min-height: 26px;
+  cursor: pointer;
+}
+.report li button:hover {
+  color: var(--accent);
+  text-decoration: underline;
+}
+.report p {
+  margin: 0;
+}
+.report small {
+  font-size: 11px;
+}
+.scale {
+  width: 64px;
+  height: 7px;
+  border-radius: 3px;
+  background: linear-gradient(90deg, hsl(50 89% 77%), hsl(8 89% 48%));
+}

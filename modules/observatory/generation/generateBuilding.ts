@@ -85,10 +85,15 @@ export async function generateBuilding(
     return planLevel(brief, level, levels + offset, desks, variant, programs?.[index], id);
   });
   const grid = { ...source.world.grid, size: plans[0].floor.size };
+  // A fresh design replaces active and reserve floors together. Reused
+  // generated IDs must be free during incremental placement validation.
+  const world = { ...source.world, grid };
+  delete world.reserveFloors;
+  delete world.preserveHomes;
   const tile = grid.tileSize;
   const banks = new Map<string, string[]>();
   const shells = plans.map(({ floor, desks: reserved }, index) => {
-    let draft = { ...source, world: { ...source.world, grid, maps: [floor] } };
+    let draft = { ...source, world: { ...world, maps: [floor] } };
     // Only use reviewed linked desks for capacity. A saved setup can have
     // several seats or a larger footprint than its nominal desk.
     const choices = workstationSetups(setups);
@@ -153,10 +158,9 @@ export async function generateBuilding(
   const empty: ObservatoryLayoutDocument = {
     ...source,
     metadata: { ...source.metadata, status: 'draft' },
-    world: { ...source.world, grid, maps: shells },
+    world: { ...world, maps: shells },
   };
   // Whole-building replacement starts a fresh seating policy.
-  delete empty.world.preserveHomes;
   const plan = await redesignBuilding(
     empty,
     setups,

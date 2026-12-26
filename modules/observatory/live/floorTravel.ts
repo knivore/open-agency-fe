@@ -39,9 +39,17 @@ type Route = {
   inward: ReturnType<typeof walkToStairs>;
   turnarounds: Point[][];
 };
-export type Trip = { route: Route; phase: Phase; since: number; leg?: number; arrived?: number };
+export type Trip = {
+  route: Route;
+  phase: Phase;
+  since: number;
+  leg?: number;
+  outsideSince?: number;
+  arrived?: number;
+};
 export type Pulse = { now: number; elapsed: number; reduced: boolean };
 const stepMs = 450;
+export const outdoorMs = 5000;
 
 export function busy(id: string, work: Work[], now: number) {
   return work.some((task) => task.agentId === id || activeHandoff(task, now)?.from === id);
@@ -191,6 +199,7 @@ export function buildingRoutes(
         Date.parse(edge.timestamp) +
         (outbound.reduce((n, leg) => n + leg.path.length, 0) + paths.visiting.length) * stepMs +
         (outbound.length - 1) * 1000 +
+        outbound.filter((leg) => leg.depart.outdoor).length * outdoorMs +
         4000 >=
         handoffWindow
     )
@@ -254,7 +263,7 @@ export function advanceTrip(
       work.filter((w) => w !== edge),
       clock.now
     );
-  if (phase === 'leaving' && (interrupted || age > 35000)) {
+  if (phase === 'leaving' && (interrupted || (trip.outsideSince === undefined && age > 35000))) {
     if (!trip.leg) return;
     // Already upstairs. Turn around on this landing, then follow the booked
     // chain home. A visible sprite walks from its actual current position.
@@ -292,7 +301,14 @@ export function advanceTrip(
   const at = visible
     ? !!settled && settled.x === target.x && settled.y === target.y
     : age >= steps * stepMs + 1000;
-  if (!at) return trip;
+  // Outdoor transit is part of this particular leg. A return visit can
+  // traverse several buildings, and each gate owns its own arrival lane.
+  if (trip.outsideSince !== undefined) {
+    if (clock.elapsed - trip.outsideSince < outdoorMs) return trip;
+  } else {
+    if (!at) return trip;
+    if (crossing(trip)?.depart.outdoor) return { ...trip, outsideSince: clock.elapsed };
+  }
   const index = (trip.leg ?? 0) + 1;
   if (
     (phase === 'leaving' && index < r.outward.length) ||
@@ -350,7 +366,7 @@ export function advanceTrips(
 }
 
 export function travelFloor(floor: ObservatoryMap, trips: Trip[]) {
-  const visitors = trips.filter(away);
+  const visitors = trips.filter((t) => t.outsideSince !== undefined || away(t));
   if (!visitors.length) return floor;
   const absent = new Set(visitors.map(({ route }) => route.guest.id));
   return {
@@ -358,7 +374,7 @@ export function travelFloor(floor: ObservatoryMap, trips: Trip[]) {
     agents: [
       ...floor.agents.filter((a) => !absent.has(a.id)),
       ...visitors
-        .filter((trip) => tripFloor(trip) === floor)
+        .filter((trip) => trip.outsideSince === undefined && tripFloor(trip) === floor)
         .map((trip) =>
           trip.leg ? { ...trip.route.guest, position: crossing(trip)!.start } : trip.route.guest
         ),
@@ -406,6 +422,10 @@ export function floorStates(
   for (const trip of trips) {
     const { route: r, phase } = trip;
     const id = r.guest.id;
+    if (trip.outsideSince !== undefined) {
+      present.delete(id);
+      continue;
+    }
     if (away(trip) && map === r.from) present.delete(id);
     if (map !== tripFloor(trip)) continue;
     const entry = { ...r.guest, position: resumePoint(trip, clock.elapsed, occupied) };
