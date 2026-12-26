@@ -1,6 +1,6 @@
 'use client';
 import { roomOutline } from '../engine/world/roomShape';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useSession } from 'next-auth/react';
 import {
   BookmarkPlus,
@@ -95,6 +95,15 @@ function FloorLibrary(props: Props) {
   const [open, setOpen] = useState<Mode>();
   const [ids, setIds] = useState<string[]>([]);
   const { map, selected, disabled, layout } = props;
+  useEffect(() => {
+    if (disabled) return;
+    const url = new URL(window.location.href);
+    if (url.searchParams.get('review') !== 'usage') return;
+    url.searchParams.delete('review');
+    window.history.replaceState(window.history.state, '', url);
+    // Defer until the editor has restored the local draft.
+    queueMicrotask(() => setOpen('optimize'));
+  }, [disabled]);
   const pieces = useMemo(() => expandSelection(map, ids), [map, ids]);
   const selectedGroup = selected ? expandSelection(map, [selected.id]) : [];
   const included = !!selected && pieces.includes(selected);

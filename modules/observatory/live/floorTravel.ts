@@ -1,3 +1,4 @@
+import { sharedStay, outdoorMs, visitFrame } from '../world-sim/journey';
 import type { ObservatoryAssetDefinition } from '../engine/assets/assetRegistry';
 import type { ObservatoryAgentVisualState as State } from '../engine/rendering/agentVisualState';
 import type { ObservatoryAgent, ObservatoryMap } from '../engine/world/layoutTypes';
@@ -32,6 +33,8 @@ type Route = {
   host?: State;
   hostPath?: Point[];
   companion?: string;
+  party?: readonly string[];
+  garden?: import('../world-sim/grounds').Stop;
   automatic: boolean;
   handoff?: string;
   paths: Record<Phase, Point[]>;
@@ -49,7 +52,6 @@ export type Trip = {
 };
 export type Pulse = { now: number; elapsed: number; reduced: boolean };
 const stepMs = 450;
-export const outdoorMs = 5000;
 
 export function busy(id: string, work: Work[], now: number) {
   return work.some((task) => task.agentId === id || activeHandoff(task, now)?.from === id);
@@ -304,6 +306,10 @@ export function advanceTrip(
   // Outdoor transit is part of this particular leg. A return visit can
   // traverse several buildings, and each gate owns its own arrival lane.
   if (trip.outsideSince !== undefined) {
+    if (r.garden) {
+      if (!visitFrame(r.garden, clock.elapsed - trip.outsideSince).complete) return trip;
+      return next('home');
+    }
     if (clock.elapsed - trip.outsideSince < outdoorMs) return trip;
   } else {
     if (!at) return trip;
@@ -333,10 +339,23 @@ export function advanceTrips(
   floor: ObservatoryMap,
   camera: { settledTile?: (id: string) => Point | undefined; landingFree?: (p: Point) => boolean }
 ) {
-  const claimed = new Set<StairFlight>();
+  const claimed = new Set<string>();
   const result: Trip[] = [];
-  for (const trip of trips) {
-    const { route: r } = trip;
+  for (const original of trips) {
+    const { route: r } = original;
+    let trip = original;
+    if (r.party && r.garden && original.outsideSince !== undefined) {
+      // Count the shared pause from the last arrival. A colleague called
+      // away by work stops extending the wait on the next pulse.
+      const peers = trips.filter((t) => t.route.party === r.party && t.phase === 'leaving');
+      const stay = sharedStay(
+        original.outsideSince,
+        peers.map((t) => t.outsideSince),
+        clock.elapsed
+      );
+      if (r.garden.stay !== stay)
+        trip = { ...original, route: { ...r, garden: { ...r.garden, stay } } };
+    }
     const visible = floor === tripFloor(trip);
     const hostPoint = r.companion && r.host && camera.settledTile?.(r.host.agentId);
     const ready =
@@ -349,16 +368,17 @@ export function advanceTrips(
       );
     const next = advanceTrip(trip, work, clock, visible, camera.settledTile?.(r.guest.id), ready);
     if (!next) continue;
-    if (tripFloor(trip) !== tripFloor(next)) {
-      const receiving = crossing(trip)!.arrive;
-      if (
-        claimed.has(receiving) ||
-        (floor === tripFloor(next) && camera.landingFree?.(receiving.exit) === false)
-      ) {
+    const returningToHall = r.garden && trip.outsideSince !== undefined && next.phase === 'home';
+    if (returningToHall || tripFloor(trip) !== tripFloor(next)) {
+      const { exit } = returningToHall ? r.out : crossing(trip)!.arrive;
+      // Garden and inter-building trips may arrive on the same tile via different routes.
+      const arrival = tripFloor(next);
+      const lane = JSON.stringify([arrival.id, exit.x, exit.y]);
+      if (claimed.has(lane) || (floor === arrival && camera.landingFree?.(exit) === false)) {
         result.push(trip);
         continue;
       }
-      claimed.add(receiving);
+      claimed.add(lane);
     }
     result.push(next);
   }

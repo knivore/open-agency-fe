@@ -1,0 +1,17 @@
+{
+  "compilerOptions": {
+    "strict": true,
+    "module": "Node16",
+    "target": "ES2022",
+    "lib": [
+      "ES2022"
+    ],
+    "types": [],
+    "outDir": "dist",
+    "declaration": true
+  },
+  "files": [
+    "index.ts",
+    "example.ts"
+  ]
+}

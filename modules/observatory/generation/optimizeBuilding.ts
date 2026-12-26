@@ -1,3 +1,4 @@
+import { demand as pressure, type Observation } from '../world-sim/pressure';
 import type {
   ObservatoryLayoutDocument as Layout,
   ObservatoryRoom,
@@ -132,7 +133,12 @@ export function utilization(
     access: accessReport(layout, assets, homes),
   };
 }
-type Options = { restore?: boolean; spare?: number; locks?: ReadonlySet<string> };
+type Options = {
+  observations?: Observation[];
+  restore?: boolean;
+  spare?: number;
+  locks?: ReadonlySet<string>;
+};
 type Usage = ReturnType<typeof utilization>;
 export type Optimization = BuildingProposal & { before: Usage; after: Usage };
 
@@ -145,6 +151,18 @@ export async function optimizeBuilding(
   options: Options = {}
 ): Promise<Optimization> {
   const before = utilization(layout, assets, residents, saved);
+  const observed = new Map(options.observations?.map((o) => [o.key, pressure(o)]));
+  const protectedRoom = (key: string) => options.locks?.has(key) || !!observed.get(key);
+  const priority = new Map<string, Set<string>>();
+  for (const floor of layout.world.maps) {
+    const extra = new Set<string>();
+    for (const room of floor.rooms) {
+      if (observed.get(roomKey(floor.id, room.id)) !== 2) continue;
+      const feature = service(floor, room, assets);
+      if (feature) extra.add(feature);
+    }
+    priority.set(floor.id, extra);
+  }
   const stop = (message: string): Optimization => ({
     layout,
     source: layout,
@@ -188,7 +206,7 @@ export async function optimizeBuilding(
             changes.has(r.key) ||
             r.protected ||
             !r.capacity ||
-            options.locks?.has(r.key) ||
+            protectedRoom(r.key) ||
             !previous ||
             room.runtime?.role !== 'team-workspace' ||
             previous === team.department
@@ -232,7 +250,7 @@ export async function optimizeBuilding(
         floor.agents.length ||
         floor.rooms.some(busy) ||
         floor.objects.some(busy) ||
-        usage.rooms.some((r) => r.protected || changes.has(r.key) || options.locks?.has(r.key))
+        usage.rooms.some((r) => r.protected || changes.has(r.key) || protectedRoom(r.key))
       )
         break;
       const lower = active.slice(0, -1);
@@ -263,17 +281,22 @@ export async function optimizeBuilding(
       if (!before.floors[i].occupied) continue;
       for (const room of floor.rooms) {
         const id = roomKey(floor.id, room.id);
-        if (!flexible(floor, room) || options.locks?.has(id) || passage(room)) continue;
+        if (!flexible(floor, room) || protectedRoom(id) || passage(room)) continue;
         const present = active[i].rooms.map((r) => service(active[i], r, assets));
         const nav = navigationMaps(active, assets, tile);
         const { networks } = inspectBuilding(nav, assets, tile);
-        for (const a of amenities) {
-          if (present.includes(a.group)) continue;
-          const next = { ...room, name: a.name, kind: 'commons' as const };
+        const extra = priority.get(floor.id)!;
+        const ordered = [...amenities].sort(
+          (a, b) => Number(extra.has(b.group)) - Number(extra.has(a.group))
+        );
+        for (const a of ordered) {
+          const count = present.filter((v) => v === a.group).length;
+          if (count >= (extra.has(a.group) ? 2 : 1)) continue;
+          const next = { ...room, name: a.name + (count ? ' 2' : ''), kind: 'commons' as const };
           const map = {
             ...nav[i],
             rooms: nav[i].rooms.map((r) =>
-              r.id === room.id ? { ...r, name: a.name, kind: next.kind } : r
+              r.id === room.id ? { ...r, name: next.name, kind: next.kind } : r
             ),
           };
           const local = { ...layout, world: { ...world, maps: [map] } };
@@ -306,7 +329,7 @@ export async function optimizeBuilding(
     const top = before.floors.at(-1);
     const reason = top?.occupied
       ? 'The top floor has assigned desks.'
-      : top?.rooms.some((r) => r.protected || options.locks?.has(r.key))
+      : top?.rooms.some((r) => r.protected || protectedRoom(r.key))
         ? 'The top floor has protected rooms.'
         : 'Existing capacity and shared facilities are still needed.';
     return stop(

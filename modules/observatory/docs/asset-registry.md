@@ -40,6 +40,25 @@ Supported source kinds:
 - `image`
 - `spritesheet`
 
+## Outdoor garden art
+
+The garden in the builder and Observatory uses 12 transparent PNGs in
+`public/observatory-assets/garden/`. These were generated from a text prompt for
+Open Agency without reference images. The same files can be reused in Agency.
+Keep future licensed additions in the private project, separate from this shared set.
+
+`live/GardenArt.tsx` maps each prop to its source dimensions and display width.
+A tile is 10 drawing units. Each sprite sits just above the bottom of its tile.
+Tree and flower variants depend on tile coordinates, so reloading or reordering
+objects keeps the same planting. Paths and buildings use SVG to adapt to the
+layout. Walkers use the current app’s character sheets and action frames.
+
+When changing a sprite, keep a transparent border and update its dimensions.
+Keep the saved object kind and coordinates stable. They control collision,
+visitor reservations and switch state in `world-sim`. Run
+`npm test -- modules/observatory/live/GroundView.test.tsx` and check the
+`edits garden tiles` Playwright scenario at desktop and phone sizes.
+
 ## Furniture Footprint And Collision
 
 Generated furniture entries join the raster catalog with

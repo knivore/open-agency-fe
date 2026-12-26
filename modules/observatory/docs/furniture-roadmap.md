@@ -2,7 +2,7 @@
 
 ## Goal and current state
 
-Use the same furniture definitions in the builder, live office and a future game. Phases 1–10 and shared phases 15–29 are implemented and checked locally in Open Agency FE. This document is the handoff for the next session. Game packs are local downloads. No external repository is required.
+Use the same furniture definitions in the builder, live office and a future game. Phases 1–10 and shared phases 15–36 are implemented and checked locally in Open Agency FE. This document is the handoff for the next session. Game packs are local downloads. No external repository is required.
 
 | Phase | Status | Evidence |
 | --- | --- | --- |
@@ -31,6 +31,13 @@ Use the same furniture definitions in the builder, live office and a future game
 | 27. Furniture and composition | Complete | Select complete, coordinated setups and complementary decorations with path checks. |
 | 28. Living environments | Complete | Add time of day, lighting and weather with accessible controls. |
 | 29. Campus | Complete | Connect separate buildings and outdoor spaces with navigable paths. |
+| 30. Interactive grounds | Complete | Edit paths, entrances and outdoor furniture. Follow agents on walks. |
+| 31. Campus generation | Complete | Choose connected building positions and shared amenities. |
+| 32. Shared facilities | Complete | Use cafeterias, gyms and recreation spaces together. |
+| 33. Daily routines | Complete | Schedule optional breaks around work, preferences and weather. |
+| 34. Interactive objects | Complete | Animate objects and remember their local state. |
+| 35. Workplace optimization | Complete | Turn local observations into reviewable draft changes. |
+| 36. Simulation engine | Complete | Package portable simulation rules and a standalone example. |
 
 Use only this repository’s tracked open inventory. Keep the public pack self-contained and office-only. Never merge a registry or generated combination list from another pack.
 
@@ -215,3 +222,33 @@ Open **Setup library → Generate building**. Choose the team workstation count 
 ## Phase 29 campus and outdoor paths
 
 [Campus planning](../generation/campus.ts) groups consecutive maps into buildings. Existing map order, geometry and permanent stations stay intact. A building boundary converts reciprocal stair landings into a pair of gates. [Travel](../live/floorTravel.ts) uses the original collision checks and reserves a five-second outdoor leg between gates. The [campus map](../live/Campus.tsx) shows actual crossings, the selected building and simulated weather. Agents resume indoors at the receiving gate. [Tests](../live/floorTravel.test.ts) include return trips and interruption by work. [Browser checks](../../../e2e/observatory.spec.ts) cover draft undo, cross-building visits and camera follow.
+
+## Phase 30 interactive grounds
+
+[Grounds](../world-sim/grounds.ts) uses tile costs, walkable lawns, dedicated gates and checked amenity contacts. The [editor](../components/CampusPlanner.tsx) previews every tile change. The [garden trip](../live/gardenTrip.ts) keeps the home seat reserved and yields to work. Browser coverage includes arrows, zoom, undo, garden follow, mobile and crossing between buildings.
+
+## Phase 31 campus generation
+
+[Campus generation](../world-sim/generate.ts) ranks buildings by desk count and places the busiest near the central green. Choose a courtyard or a woodland walk, review the proposed outdoor replacement and edit it before applying. Floor IDs, room contents and order are unchanged.
+
+## Phase 32 shared facilities
+
+The [facility chooser](../live/FacilityVisit.tsx) offers a cafeteria, exercise station and games table alongside garden furniture. The [group planner](../live/gardenTrip.ts) books every participant before departure. These are local activities with no chat messages or workflow side effects. The shared activities setting works with local availability and needs no conversation service.
+
+## Phase 33 daily routines
+
+[Daily routines](../world-sim/routines.ts) are optional in My views. The scheduler checks quiet time, local hours, weather, work and existing reservations. A shared lunch waits for at least two idle people. The scheduler keeps no activity history.
+
+## Phase 34 interactive objects
+
+[Object switches](../world-sim/objects.ts) let a viewer override automatic lamp lighting or close and reopen a facility. The map animates water, gym weights, cafeteria steam and table tennis with reduced motion support. Saves are local to this browser, account and world. An in-use object stays available until its party returns.
+
+## Phase 35 workplace optimization
+
+[Observations](../live/observationBrief.ts) summarize room totals after 30 seconds. Review in builder shares only qualifying room totals for this tab, viewer and exact world for ten minutes. The optimizer protects used rooms and can add a second frequently used facility to a free room. The normal draft review, desk checks and undo still apply.
+
+## Phase 36 simulation engine
+
+The [portable TypeScript package](../world-sim/README.md) exposes layout generation, routing, group reservations, routine selection, object switches and room demand through a [single entry point](../world-sim/index.ts). Run `npm --prefix modules/observatory/world-sim run demo` from the repository root. The [standalone lunch](../world-sim/example.ts) and the [live camera](../live/Campus.tsx) use the same journey timing. The host handles work, seated agents, rendering and storage. No app dependencies, credentials or asset catalogs are needed to build the package.
+
+[Engine tests](../world-sim/journey.test.ts) cover staggered departures and separate spots at the counter. [Travel tests](../live/floorTravel.test.ts) cover work interruption, reservations and desk returns. [Browser checks](../../../e2e/observatory.spec.ts) exercise reversible edits, a shared lunch, object state after reload, camera follow, mobile viewing and review without publishing.

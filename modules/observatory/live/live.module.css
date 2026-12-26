@@ -95,6 +95,7 @@
   min-width: 0;
 }
 .stage {
+  position: relative;
   container-type: inline-size;
   scroll-margin-top: 80px;
 }

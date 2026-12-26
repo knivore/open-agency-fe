@@ -188,6 +188,22 @@ export function SavedViews({ children, views, camera, floor, favourite, label, o
           <option value="local">Local time</option>
         </NativeSelect>
       </FormField>
+      <FormField htmlFor={id + '-routine'} label="Garden routine">
+        <NativeSelect
+          id={id + '-routine'}
+          className={styles.rooms}
+          disabled={disabled}
+          value={settings.routine ?? 'off'}
+          onChange={(e) =>
+            save({ ...settings, routine: e.target.value as ViewPreferences['routine'] })
+          }
+        >
+          <option value="off">Manual visits only</option>
+          <option value="balanced">Daily variety</option>
+          <option value="active">Exercise and games</option>
+          <option value="social">Shared activities</option>
+        </NativeSelect>
+      </FormField>
       <FormField htmlFor={id + '-weather'} label="Weather">
         <NativeSelect
           id={id + '-weather'}

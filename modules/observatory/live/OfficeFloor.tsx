@@ -9,6 +9,10 @@ import { useQuery } from '@tanstack/react-query';
 import { Layers, Users, Plus, Minus, Scan, ListFilter } from 'lucide-react';
 import { Button } from '@/components/library/shadcn/button';
 import { LiveCamera, readPreference, remember } from '../engine/rendering/liveCamera';
+import { useGroundObjects } from './useGroundObjects';
+import { FacilityVisit } from './FacilityVisit';
+import { groupTrip, gardenScheduler } from './gardenTrip';
+import { resolveGrounds } from '../world-sim/grounds';
 import { Campus } from './Campus';
 import { sites } from '../generation/campus';
 import { skyAt } from './environment';
@@ -167,8 +171,10 @@ function LoadedOffice({
   }, []);
   const auto = !!director && !clock.reduced;
   if (director && clock.reduced) setDirector(undefined);
+  const [explore, showGrounds] = useState(false);
   const choose = useCallback(
     (next: Choice) => {
+      showGrounds(false);
       if (expanded) clearCameraLink();
       setDirector(undefined);
       setChoice(next);
@@ -198,9 +204,26 @@ function LoadedOffice({
     [organization]
   );
   const { maps, seats, ids } = plan;
+  const grounds = useMemo(
+    () =>
+      resolveGrounds(
+        sites(maps).map((s) => s.floors[0].id),
+        layout.world.grounds
+      ),
+    [maps, layout]
+  );
+  const groundObjects = useGroundObjects(
+    JSON.stringify(['open-agency', 'ground-objects', accountId, layout.world.id]),
+    grounds
+  );
+  const [dismissed, dismiss] = useState<number>();
   const routes = useMemo(
     () => buildingRoutes(plan, assets, layout.world.grid.tileSize),
     [plan, layout]
+  );
+  const routine = useMemo(
+    () => gardenScheduler([plan, assets, layout.world.grid.tileSize, grounds]),
+    [plan, grounds, layout]
   );
   const idleVisit = useMemo(() => createIdleVisits(plan, routes), [plan, routes]);
   const [trips, setTrips] = useState<Trip[]>([]);
@@ -267,7 +290,7 @@ function LoadedOffice({
       new LiveCamera(preference + ':' + floor.id, !expanded, defaultRoom?.id, JSON.parse(roomIds)),
     [preference, expanded, floor.id, defaultRoom?.id, roomIds]
   );
-  const activityControls = useFloorActivity(layout);
+  const activityControls = useFloorActivity(layout, !offline ? accountId : undefined);
   const focus = useSyncExternalStore(camera.subscribe, camera.current);
   const objectId = useSyncExternalStore(camera.subscribe, camera.currentObject);
   const selectedObject = floor.objects.find((o) => o.id === objectId);
@@ -284,7 +307,18 @@ function LoadedOffice({
       if (route) next.push({ route, phase: 'leaving', since: clock.elapsed });
     }
     // Let real work claim people and seats before arranging a break.
-    const idle = idleVisit(work, clock, next, !loading);
+    const outings = routine(
+      views.settings.routine ?? 'off',
+      sky.weather,
+      work,
+      clock,
+      next,
+      !offline && !loading,
+      undefined,
+      groundObjects.available
+    );
+    next.push(...outings);
+    const idle = idleVisit(work, clock, next, !loading && !offline);
     if (idle) next.push(idle);
     if (next.length !== trips.length || next.some((t, i) => t !== trips[i])) setTrips(next);
   }
@@ -317,6 +351,10 @@ function LoadedOffice({
   const item = current ?? (personId ? work.find((w) => w.agentId === personId) : undefined);
   const selectedKey = current?.key ?? (personId ? personKey(personId) : '');
   const outside = focusId && byAgent.get(focusId)?.outsideSince !== undefined;
+  const outsideSince = focusId ? byAgent.get(focusId)?.outsideSince : undefined;
+  const inGarden =
+    expanded &&
+    (explore || (outsideSince !== undefined && outsideSince !== dismissed && !choice.paused));
   const requestedAgent = outside ? undefined : requestedSeat?.agent.id;
 
   const toggleDirector = useCallback(() => {
@@ -507,21 +545,26 @@ function LoadedOffice({
       : travelling?.phase === 'visiting'
         ? travelling.route.companion
         : undefined;
-  const travelLabel =
-    travelling &&
-    {
-      leaving:
-        (travelling.outsideSince !== undefined
-          ? 'Crossing campus to '
-          : travelling.route.outward[travelling.leg ?? 0]?.depart.outdoor
-            ? 'Walking to the gate for '
-            : 'Taking the stairs to ') + travelling.route.to.name.split(' - ')[0],
-      visiting:
-        (travelling.route.automatic ? 'Break · ' : 'Visiting ') +
-        (visiting ?? floor.name.split(' - ')[0]),
-      returning: 'Returning to ' + travelling.route.from.name.split(' - ')[0],
-      home: 'Returning to desk',
-    }[travelling.phase];
+  const travelLabel = travelling?.route.garden
+    ? travelling.phase === 'home'
+      ? 'Returning to desk'
+      : travelling.outsideSince === undefined
+        ? 'Walking to garden'
+        : 'Garden · ' + travelling.route.garden.item.kind
+    : travelling &&
+      {
+        leaving:
+          (travelling.outsideSince !== undefined
+            ? 'Crossing campus to '
+            : travelling.route.outward[travelling.leg ?? 0]?.depart.outdoor
+              ? 'Walking to the gate for '
+              : 'Taking the stairs to ') + travelling.route.to.name.split(' - ')[0],
+        visiting:
+          (travelling.route.automatic ? 'Break · ' : 'Visiting ') +
+          (visiting ?? floor.name.split(' - ')[0]),
+        returning: 'Returning to ' + travelling.route.from.name.split(' - ')[0],
+        home: 'Returning to desk',
+      }[travelling.phase];
   const [visitError, setVisitError] = useState<string>();
   const closeSelection = () => {
     stage.current?.querySelector<HTMLElement>('[tabindex="0"]')?.focus({ preventScroll: true });
@@ -537,6 +580,8 @@ function LoadedOffice({
   );
   const wide = expanded || fullscreen;
   const switchFloor = (id: string) => {
+    showGrounds(false);
+    dismiss(outsideSince);
     remember(preference, id);
     if (id === floor.id) camera.go({ kind: 'floor' });
     else choose({ floor: id });
@@ -632,7 +677,40 @@ function LoadedOffice({
           data-night={sky.period === 'night' || undefined}
           data-ambient={views.settings.ambient || undefined}
         >
-          <div className={atmosphere.frame}>
+          {inGarden && (
+            <Campus
+              assets={assets}
+              objects={groundObjects}
+              full
+              maps={maps}
+              grounds={grounds}
+              trips={trips}
+              name={name}
+              elapsed={clock.elapsed}
+              selected={focusId}
+              current={floor.id}
+              sky={sky}
+              onEnter={switchFloor}
+              onExplore={() => {
+                showGrounds(false);
+                dismiss(outsideSince);
+              }}
+              onFollow={(id) => {
+                inspect(personKey(id), id);
+                dismiss(undefined);
+                showGrounds(false);
+              }}
+            />
+          )}
+          <div
+            style={
+              inGarden
+                ? { position: 'absolute', visibility: 'hidden', pointerEvents: 'none', inset: 0 }
+                : undefined
+            }
+            aria-hidden={inGarden}
+            className={atmosphere.frame}
+          >
             <ObservatoryGameCanvas
               key={JSON.stringify([
                 floor.id,
@@ -662,7 +740,7 @@ function LoadedOffice({
             <Weather sky={sky} />
             {sky.darkness > 0 && <Lamps camera={camera} floor={floor} darkness={sky.darkness} />}
           </div>
-          <div className={styles.caption}>
+          <div className={styles.caption} style={inGarden ? { display: 'none' } : undefined}>
             <div role="group" aria-label="Zoom controls" className={styles.zoom}>
               <Button
                 size="icon"
@@ -698,16 +776,30 @@ function LoadedOffice({
               {work.filter((w) => here(w.agentId) && w.approval).length} awaiting approval
             </span>
           </div>
-          {wide && <p className={styles.hint}>Select an agent, item or room to inspect it.</p>}
+          {wide && !inGarden && (
+            <p className={styles.hint}>Select an agent, item or room to inspect it.</p>
+          )}
         </div>
         <div ref={details} className={styles.details}>
-          {expanded && sites(maps).length > 1 && (
+          {expanded && (
             <Campus
+              assets={assets}
+              objects={groundObjects}
               maps={maps}
               current={floor.id}
-              sky={sky}
+              sky={grounds.lots.length > 1 ? sky : undefined}
               trips={trips}
               elapsed={clock.elapsed}
+              grounds={grounds}
+              name={name}
+              onExplore={
+                inGarden
+                  ? undefined
+                  : () => {
+                      showGrounds(true);
+                      stage.current?.scrollIntoView({ block: 'nearest' });
+                    }
+              }
               onEnter={switchFloor}
             />
           )}
@@ -764,6 +856,36 @@ function LoadedOffice({
               !clock.reduced &&
               !busy(personId, work, clock.now) && (
                 <>
+                  {expanded && !loading && !offline && (
+                    <FacilityVisit
+                      available={groundObjects.available}
+                      key={personId}
+                      grounds={grounds}
+                      peers={people.filter(
+                        (p) =>
+                          p.id !== personId &&
+                          seats.has(p.id) &&
+                          !byAgent.has(p.id) &&
+                          !hosts.has(p.id) &&
+                          !busy(p.id, work, clock.now)
+                      )}
+                      start={(stop, partner) => {
+                        const group = groupTrip(
+                          [plan, assets, layout.world.grid.tileSize, grounds],
+                          partner ? [personId, partner] : [personId],
+                          stop,
+                          work,
+                          clock,
+                          trips
+                        );
+                        setVisitError(group.length ? undefined : personId);
+                        if (!group.length) return;
+                        dismiss(undefined);
+                        inspect(personKey(personId), personId);
+                        setTrips([...trips, ...group]);
+                      }}
+                    />
+                  )}
                   {maps.map(
                     (target, index) =>
                       crossings(maps, floor, target).length > 0 && (
@@ -799,7 +921,7 @@ function LoadedOffice({
           {(wide || mapVisible) && (
             <FloorMap
               key={floor.id}
-              controls={expanded ? activityControls : undefined}
+              controls={expanded && !inGarden ? activityControls : undefined}
               floor={present}
               camera={camera}
               states={states}

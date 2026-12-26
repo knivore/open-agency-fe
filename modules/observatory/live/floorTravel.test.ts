@@ -18,6 +18,8 @@ import {
   travelTarget,
   type Trip,
 } from './floorTravel';
+import { gardenTrip, groupTrip, gardenScheduler } from './gardenTrip';
+import { basicGrounds } from '../world-sim/grounds';
 import { placeRoster } from './placement';
 import { createIdleVisits } from './idleVisits';
 import { createFloorSimulation } from './simulation';
@@ -530,4 +532,116 @@ it('keeps a traveller outdoors only during the crossing, returns home and yields
   const back = advanceTrip(returning, work, pulse(28000), true, route.back.entry)!;
   expect(back.outsideSince).toBe(28000);
   expect(tripFloor(advanceTrip(back, work, pulse(35000), false)!)).toBe(a);
+});
+it('rejects imported grounds with overlapping buildings or unsafe coordinates', () => {
+  const bad = {
+    lots: [
+      { id: layout.world.maps[0].id, x: 4, y: 5, door: 0 },
+      { id: layout.world.maps[1].id, x: 5, y: 5, door: 0 },
+    ],
+    items: [],
+  };
+  const withLand = (grounds: unknown) =>
+    validateObservatoryLayout({ ...layout, world: { ...layout.world, grounds } });
+  expect(withLand(bad).issues.some((i) => i.path === 'world.grounds')).toBe(true);
+  expect(
+    withLand({ ...bad, lots: bad.lots.slice(0, 1), items: [{ kind: 'tree', x: -1, y: 0 }] }).layout
+  ).toBeUndefined();
+});
+it('lets an idle resident visit a reachable garden seat and return on the same floor', () => {
+  const journey = gardenTrip(
+    plan,
+    assets,
+    tile,
+    park,
+    'p0',
+    park.items.find((i) => i.kind === 'bench')!,
+    [],
+    pulse(),
+    []
+  )!;
+  expect(journey).toBeDefined();
+  expect(journey.route.out.entry).toBeDefined();
+  const outside = advanceTrip(journey, [], pulse(10000), true, journey.route.out.entry)!;
+  expect(outside.outsideSince).toBe(10000);
+  expect(advanceTrip(outside, [], pulse(16000), false)).toBe(outside);
+  expect(advanceTrip(outside, [], pulse(34000), false)?.phase).toBe('home');
+  expect(advanceTrip(outside, [{ ...task, agentId: 'p0' }], pulse(16000), false)).toBeUndefined();
+  expect(
+    gardenTrip(
+      plan,
+      assets,
+      tile,
+      park,
+      'p0',
+      park.items[0],
+      [{ ...task, agentId: 'p0' }],
+      pulse(),
+      []
+    )
+  ).toBeUndefined();
+});
+const park = basicGrounds([maps[0].id]);
+it('books a shared lunch across floors, waits for the other guest and releases a busy participant', () => {
+  const cafeteria = park.items.find((i) => i.kind === 'cafeteria')!;
+  const partner = people.find((p) => plan.seats.get(p.id)?.floorId === maps[1].id)!;
+  const pair = groupTrip(
+    [plan, assets, tile, park],
+    ['p0', partner.id],
+    cafeteria,
+    [],
+    pulse(),
+    []
+  );
+  expect(pair).toHaveLength(2);
+  expect(pair[1].route.from.id).toBe(maps[1].id);
+  const start = pair.map((t) => ({ ...t, outsideSince: 1000 }));
+  const waiting = advanceTrips([start[0], pair[1]], [], pulse(22000), maps[1], {});
+  expect(waiting[0].outsideSince).toBe(1000);
+  const after = advanceTrips(
+    start,
+    [{ ...task, agentId: partner.id, handoff: undefined }],
+    pulse(8000),
+    maps[0],
+    {}
+  );
+  expect(after.map((t) => t.route.id)).toEqual(['p0']);
+  const done = advanceTrips(start, [], pulse(24000), maps[0], {});
+  expect(done).toHaveLength(2);
+  expect(done.every((t) => t.phase === 'home')).toBe(true);
+  expect(
+    groupTrip(
+      [plan, assets, tile, park],
+      ['p0', partner.id],
+      cafeteria,
+      [{ ...task, agentId: partner.id, handoff: undefined }],
+      pulse(),
+      []
+    )
+  ).toEqual([]);
+});
+it('keeps reserved Social participants and busy agents out of scheduled lunches', () => {
+  const lunch = gardenScheduler([plan, assets, tile, park]);
+  const run = (elapsed: number) =>
+    lunch(
+      'social',
+      'clear',
+      [{ ...task, agentId: 'p1', handoff: undefined }],
+      { ...pulse(elapsed), now: new Date(2026, 3, 3, 12).getTime() },
+      [],
+      true,
+      (id) => id === 'p0'
+    );
+  expect(run(0)).toEqual([]);
+  // By 59s the normal indoor break windows have ended on both floors.
+  const booked = run(59000);
+  expect(booked.length).toBeGreaterThanOrEqual(2);
+  expect(
+    booked.every(
+      (t) =>
+        t.route.garden?.item.kind === 'cafeteria' &&
+        t.route.automatic &&
+        !['p0', 'p1'].includes(t.route.id)
+    )
+  ).toBe(true);
 });

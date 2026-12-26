@@ -9,14 +9,19 @@ const layout = JSON.parse(readFileSync('modules/observatory/layouts/publishedLay
 test.use({ viewport: { width: 1440, height: 960 } });
 test.setTimeout(90000);
 
-async function open(page: Page, path: string, published = layout) {
+async function open(
+  page: Page,
+  path: string,
+  published = layout,
+  people = [{ id: '000-office-e2e', name: 'Office tester', role: 'Assistant' }]
+) {
   // Exercise the real canvas against known furniture without publishing a test layout.
   await page.route('**/api/observatory/published-layout', (route) =>
     route.fulfill({ json: { layout: published } })
   );
   await page.route('**/agents', (route) =>
     route.fulfill({
-      json: { items: [{ id: '000-office-e2e', name: 'Office tester', role: 'Assistant' }] },
+      json: { items: people },
     })
   );
   // Keep synthetic rosters out of the signed-in account's permanent plan.
@@ -159,6 +164,7 @@ test('saves simulated weather and lighting without blocking the camera', async (
   await settings.click();
   await page.getByLabel('Lighting', { exact: true }).selectOption('dusk', { timeout: 5000 });
   const weather = page.getByLabel('Weather', { exact: true });
+  await page.getByLabel('Garden routine').selectOption('social');
   await weather.selectOption('rain');
   const sky = page.locator('[data-weather="rain"][data-period="dusk"]');
   await expect(sky).toHaveCount(1);
@@ -173,6 +179,7 @@ test('saves simulated weather and lighting without blocking the camera', async (
   await expect(sky).toHaveCount(1, { timeout: 35000 });
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await settings.click();
+  await expect(page.getByLabel('Garden routine')).toHaveValue('social');
   await weather.selectOption('snow');
   await expect(page.locator('[data-weather="snow"]')).toHaveCount(1);
   await expect
@@ -215,6 +222,40 @@ test('locates a project room from live workflow runs and releases it when they f
   );
   active = false;
   await expect(projects).toHaveCount(0, { timeout: 20000 });
+});
+test('reviews room totals in the builder and discards them without publishing', async ({
+  page,
+}) => {
+  test.setTimeout(140000);
+  await open(page, '/observatory');
+  await page.getByLabel('Map layer', { exact: true }).selectOption('rooms');
+  const report = page.getByRole('region', { name: 'Local floor activity' });
+  await page.route('**/api/observatory/seating?*', (route) =>
+    route.request().method() === 'GET'
+      ? route.fulfill({ json: { revision: 'review', assignments: [] } })
+      : route.fallback()
+  );
+  const draft = () => page.evaluate(() => localStorage.getItem('observatory:layout:draft:v1'));
+  // Opening a builder with empty storage initializes a draft. Start from a saved
+  // office so the assertion also catches a preview overwriting an existing design.
+  await page.evaluate(
+    (value) => localStorage.setItem('observatory:layout:draft:v1', JSON.stringify(value)),
+    layout
+  );
+  const before = JSON.parse((await draft())!);
+  await expect(button(report, 'Review in builder')).toBeEnabled({ timeout: 55000 });
+  await button(report, 'Review in builder').click();
+  await expect(page).toHaveURL(/observatory\/builder/, { timeout: 25000 });
+  const dialog = page.getByRole('dialog');
+  const review = dialog.getByRole('region', { name: 'Room activity review' });
+  await expect(review).toBeVisible({ timeout: 25000 });
+  await expect(
+    dialog.getByText(/No safe consolidation|Apply optimization to draft/).first()
+  ).toBeVisible({ timeout: 18000 });
+  await capture(page, 'activity-review');
+  await button(review, 'Discard observations').click();
+  await expect(review).toHaveCount(0);
+  expect(JSON.parse((await draft())!).world).toEqual(before.world);
 });
 test('measures visible room use and clears local traffic without changing camera controls', async ({
   page,
@@ -555,6 +596,110 @@ test('furnishes a partial pantry, previews walking routes and undoes the whole a
   await button(page, 'Undo').click();
   await expect.poll(count).toBe(floor.objects.length);
   await expect(button(page, 'Undo')).toBeDisabled();
+  expect(errors).toEqual([]);
+});
+test('edits garden tiles, follows an outdoor visit and restores the indoor camera', async ({
+  page,
+}) => {
+  test.setTimeout(160000);
+  const errors: string[] = [];
+  page.on('pageerror', (error) => errors.push(error.message));
+  page.on('console', (m) => {
+    if (m.type() === 'error' && !m.text().includes('Failed to load resource'))
+      errors.push(m.text());
+  });
+  await open(page, '/observatory/builder');
+  await button(page, 'Setup library').click();
+  const dialog = page.getByRole('dialog');
+  await button(dialog, 'Campus').click();
+  await dialog.getByLabel('Building for Level 2').fill('Studio');
+  await dialog.getByLabel('Campus pattern').selectOption('grove');
+  await button(dialog, 'Generate grounds').click();
+  await expect(dialog.getByRole('status').filter({ hasText: 'path tiles' })).toBeVisible();
+  await dialog.getByLabel('Landscape tool').selectOption('flowers');
+  const grid = dialog.getByLabel('Outdoor grid');
+  await grid.focus();
+  await grid.press('Enter');
+  await expect(dialog.getByRole('status').filter({ hasText: 'Placed flowers' })).toBeVisible();
+  await capture(page, 'grounds-editor');
+  await button(dialog, 'Apply campus to draft').click();
+  const read = () =>
+    page.evaluate(() => JSON.parse(localStorage.getItem('observatory:layout:draft:v1') ?? '{}'));
+  await expect.poll(async () => (await read())?.world?.grounds?.lots.length).toBe(2);
+  const campus = await read();
+  expect(campus.world.grounds.lots[0].door).toBe(2);
+  expect(campus.world.grounds.items).toContainEqual({ kind: 'flowers', x: 0, y: 0 });
+  await button(page, 'Undo').click();
+  await expect.poll(async () => (await read())?.world?.grounds).toBeUndefined();
+  await page.route('**/api/main-agent/monitor', (route) =>
+    route.fulfill({ json: { active_profile: null, pending_approvals: [] } })
+  );
+  await page.route('**/executions/active', (route) => route.fulfill({ json: { items: [] } }));
+  await open(page, '/observatory', campus, [
+    { id: '000-office-e2e', name: 'Office tester', role: 'Assistant' },
+    { id: '001-office-e2e', name: 'Lunch guest', role: 'Assistant' },
+  ]);
+  expect(await page.title()).toBeTruthy();
+  const scene = page.getByRole('region', { name: 'Campus grounds' });
+  await button(scene, 'Explore grounds').click();
+  const view = page.getByRole('region', { name: 'Outdoor view' });
+  const canvas = view.getByLabel('Outdoor grid');
+  await expect(page).toHaveURL(/\/observatory\/?$/);
+  await expect(canvas.locator('image[href$="/garden/cafeteria.png"]')).toHaveCount(1);
+  // SVG image elements can be present even when the deployed PNG is missing.
+  await canvas.locator('image').evaluateAll(async (nodes) => {
+    const sources = new Set(nodes.map((node) => node.getAttribute('href')!));
+    await Promise.all(
+      Array.from(sources, async (url) => {
+        const image = new Image();
+        image.src = url;
+        await image.decode();
+      })
+    );
+  });
+  await view.scrollIntoViewIfNeeded();
+  await capture(page, 'garden-overview');
+  const before = await canvas.getAttribute('viewBox');
+  await canvas.focus();
+  await canvas.press('+');
+  await expect(canvas).not.toHaveAttribute('viewBox', before!);
+  const zoom = await canvas.getAttribute('viewBox');
+  await canvas.press('ArrowRight');
+  await expect(canvas).not.toHaveAttribute('viewBox', zoom!);
+  const object = view.getByLabel('Outdoor object');
+  await object.selectOption('games@20,11');
+  await button(view, 'Close facility').click();
+  await expect(button(view, 'Reopen')).toBeVisible();
+  await page.reload();
+  await button(scene, 'Explore grounds').click({ timeout: 30000 });
+  await object.selectOption('games@20,11');
+  await button(view, 'Reopen').click();
+  await expect(button(view, 'Close facility')).toBeVisible();
+  await button(view, 'Back inside').click();
+  await page.getByRole('button', { name: /Office tester Level 1/ }).click();
+  await page.getByLabel('Garden activity').selectOption('3,11');
+  await page.getByLabel('Garden companion').selectOption('001-office-e2e');
+  await button(page, 'Visit garden').click();
+  await expect(scene).toContainText('2 outside', { timeout: 40000 });
+  await expect(view).toBeVisible();
+  await view.scrollIntoViewIfNeeded();
+  await expect(canvas.locator('svg[viewBox] image[style*="--stride"]').first()).toBeVisible();
+  await capture(page, 'garden-arrival');
+  await expect(view).toContainText('Office tester · Lunch', { timeout: 12000 });
+  await expect(view).toContainText('Lunch guest · Lunch', { timeout: 12000 });
+  await object.selectOption('cafeteria@3,11');
+  await expect(button(view, 'Close facility')).toBeDisabled();
+  await expect(canvas.locator('[data-in-use]')).toHaveCount(1);
+  await expect(canvas.locator('svg[viewBox] image')).toHaveCount(2);
+  await capture(page, 'garden-walk');
+  await page.setViewportSize({ width: 390, height: 844 });
+  await view.scrollIntoViewIfNeeded();
+  const fit = await button(view, 'Fit grounds').boundingBox();
+  const map = await canvas.boundingBox();
+  expect(fit!.y + fit!.height).toBeLessThanOrEqual(map!.y);
+  await capture(page, 'garden-mobile');
+  await expect(scene).toContainText('0 outside', { timeout: 28000 });
+  await expect(view).toBeHidden();
   expect(errors).toEqual([]);
 });
 

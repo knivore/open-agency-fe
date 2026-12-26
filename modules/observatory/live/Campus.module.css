@@ -16,6 +16,7 @@
   justify-content: space-between;
 }
 .title span {
+  margin-right: auto;
   font-size: 12px;
   color: var(--muted);
 }
@@ -26,10 +27,11 @@
   background: #94c882;
   border: 1px solid var(--line);
 }
-.scene svg {
+.scene > svg {
   width: 100%;
   display: block;
-  max-height: 290px;
+  outline-offset: -3px;
+  user-select: none;
 }
 .enter {
   cursor: pointer;
@@ -51,7 +53,142 @@
   color: var(--panel);
 }
 @media (prefers-reduced-motion: no-preference) {
+  .walkCycle {
+    animation-name: stride;
+    animation-iteration-count: infinite;
+  }
   .walker {
     transition: transform 1s linear;
+  }
+}
+@keyframes stride {
+  to {
+    transform: translateX(var(--stride));
+  }
+}
+.tools {
+  display: flex;
+  gap: 1px;
+  flex-shrink: 0;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  color: var(--text);
+  background: var(--panel);
+}
+.tools button {
+  width: 32px;
+  height: 32px;
+}
+@media (max-width: 640px) {
+  .panel:has(.tools) .title span {
+    min-width: 62%;
+  }
+}
+.tools svg {
+  width: 15px;
+}
+.scene > svg[role='application'] {
+  cursor: grab;
+}
+.scene > svg[role='application']:active {
+  cursor: grabbing;
+}
+.panel:has(.tools) {
+  margin: 0;
+}
+.panel[aria-label='Campus preview'] {
+  width: min(100%, 70dvh);
+  justify-self: center;
+}
+@container (max-width: 859px) {
+  .panel[aria-label='Campus grounds']:not(:has(.title button)) {
+    position: absolute;
+    clip-path: inset(50%);
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    visibility: hidden;
+  }
+}
+.facility {
+  display: grid;
+  gap: 6px;
+  width: 100%;
+  min-width: 0;
+}
+.facility select {
+  min-width: 0;
+  max-width: 100%;
+  height: 36px;
+  font-size: 13px;
+}
+.activity {
+  font-size: 13px;
+  color: var(--accent);
+  overflow-wrap: anywhere;
+}
+.controls {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 100%;
+  min-width: 0;
+}
+.controls select {
+  min-width: 0;
+  flex: 1;
+  height: 36px;
+  font-size: 13px;
+  text-transform: capitalize;
+}
+.scene [data-disabled] {
+  filter: grayscale(80%);
+  opacity: 0.7;
+}
+.scene [data-disabled] .water {
+  display: none;
+}
+.scene [data-in-use] {
+  filter: drop-shadow(0 0 2px #fffdeb);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .scene [data-in-use] .ball {
+    animation: serve 0.66s linear infinite alternate;
+  }
+  .scene [data-in-use] .weights {
+    animation: lift 0.82s ease-in-out infinite alternate;
+  }
+  .scene [data-in-use] .steam {
+    animation: steam 1.6s ease-out infinite;
+  }
+  .water {
+    animation: spray 1.3s ease-in-out infinite alternate;
+  }
+}
+@keyframes serve {
+  0% {
+    transform: translate(0, 0);
+  }
+  55% {
+    transform: translate(-3px, -2px);
+  }
+  100% {
+    transform: translate(-6px, 1px);
+  }
+}
+@keyframes lift {
+  to {
+    transform: translateY(-3px);
+  }
+}
+@keyframes steam {
+  to {
+    transform: translateY(-4px);
+    opacity: 0;
+  }
+}
+@keyframes spray {
+  to {
+    transform: scaleY(0.7);
   }
 }

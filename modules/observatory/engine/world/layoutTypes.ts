@@ -31,6 +31,7 @@ export type ObservatoryAgentStatus = 'idle' | 'working' | 'blocked' | 'complete'
 export interface ObservatoryWorld {
   /** Expansion keeps valid shared homes when a new department room opens. */
   preserveHomes?: boolean;
+  grounds?: import('../../world-sim/grounds').Grounds;
   /** Whole upper levels kept out of active routing, in restoration order. */
   reserveFloors?: ObservatoryMap[];
   id: string;

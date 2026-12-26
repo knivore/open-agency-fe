@@ -793,6 +793,14 @@
 .building .briefStats b {
   font-size: 14px;
 }
+.redesign:has(.campusFields) > .row:last-child {
+  z-index: 3;
+  position: sticky;
+  bottom: 0;
+  background: var(--panel);
+  padding: 8px 0;
+}
+
 .building:has(.brief, .departments) > .row {
   position: sticky;
   bottom: 0;

@@ -1,3 +1,4 @@
+import { groundIssue } from '../../world-sim/grounds';
 import {
   OBSERVATORY_LAYOUT_SCHEMA_VERSION,
   type ObservatoryAgentStatus,
@@ -547,6 +548,11 @@ export function validateObservatoryLayout(layout: unknown): ObservatoryValidated
     }
 
     validateGridSize(layout.world.grid.size, 'world.grid.size', issues);
+  }
+
+  if (layout.world.grounds !== undefined) {
+    const reason = groundIssue(layout.world.grounds);
+    if (reason) pushIssue(issues, 'world.grounds', reason);
   }
 
   // Active and reserve maps share the same ID space. Restore must never

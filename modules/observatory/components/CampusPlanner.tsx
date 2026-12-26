@@ -1,3 +1,16 @@
+import { generate, type Pattern } from '../world-sim/generate';
+import { NativeSelect } from '@/components/library/shadcn/select';
+import {
+  resolveGrounds,
+  groundIssue,
+  moveLot,
+  kinds,
+  key,
+  type Grounds,
+  type Point,
+  type Kind,
+} from '../world-sim/grounds';
+import { sites } from '../generation/campus';
 import { useMemo, useState, useId } from 'react';
 import { Input } from '@/components/library/shadcn/input';
 import { Campus } from '../live/Campus';
@@ -11,7 +24,69 @@ export function CampusPlanner({ layout, assets, disabled, onEdit, close }: Redes
   const levels = [...maps, ...(layout.world.reserveFloors ?? [])];
   const [names, setNames] = useState(() => levels.map((m) => m.building ?? 'Main'));
   const plan = useMemo(() => campusPlan(layout, names, assets), [layout, names, assets]);
-  const changed = levels.some((m, i) => (m.building ?? 'Main') !== names[i]?.trim());
+  const [custom, edit] = useState<Grounds>();
+  const [pattern, setPattern] = useState<Pattern>('court');
+  const [tool, setTool] = useState('path');
+  const [note, say] = useState('');
+  const buildings = sites(plan.layout.world.maps);
+  const grounds = resolveGrounds(
+    buildings.map((group) => group.floors[0].id),
+    custom ?? layout.world.grounds
+  );
+  function generateGrounds() {
+    const inputs = buildings.map(({ floors }) => ({
+      id: floors[0].id,
+      desks: floors.reduce(
+        (sum, floor) => sum + floor.objects.filter((o) => o.runtime?.role === 'workstation').length,
+        0
+      ),
+    }));
+    if (inputs.length > 128 || !inputs.length) {
+      say('Choose between 1 and 128 active buildings.');
+      return;
+    }
+    const result = generate(inputs, pattern);
+    edit(result);
+    say(
+      'New grounds preview · ' +
+        inputs.reduce((n, b) => n + b.desks, 0) +
+        ' desks · ' +
+        result.items.filter((i) => i.kind === 'path').length +
+        ' path tiles. Applying replaces the outdoor design.'
+    );
+  }
+  const place = (p: Point) => {
+    const [kind, index] = tool.split(':');
+    const next = kind === 'move' ? moveLot(grounds, Number(index), p) : structuredClone(grounds);
+    if (kind === 'move' || kind === 'gate') {
+      const lot = next.lots[Number(index)];
+      if (!lot) return;
+      if (kind === 'gate') lot.door = p.x < lot.x ? -2 : p.x > lot.x ? 2 : 0;
+    } else {
+      next.items = next.items.filter((i) => key(i) !== key(p));
+      if (kind !== 'erase') next.items.push({ ...p, kind: kind as Kind });
+    }
+    const issue = groundIssue(next);
+    if (issue) {
+      say(issue);
+      return;
+    }
+    edit(next);
+    say(
+      (kind === 'erase'
+        ? 'Cleared tile'
+        : kind === 'move'
+          ? 'Moved building'
+          : kind === 'gate'
+            ? 'Changed entrance'
+            : 'Placed ' + kind) +
+        ' · ' +
+        (p.x + 1) +
+        ', ' +
+        (p.y + 1)
+    );
+  };
+  const changed = !!custom || levels.some((m, i) => (m.building ?? 'Main') !== names[i]?.trim());
   return (
     <section className={styles.form + ' ' + styles.redesign}>
       <p>
@@ -40,7 +115,64 @@ export function CampusPlanner({ layout, assets, disabled, onEdit, close }: Redes
       {plan.message ? (
         <p role="status">{plan.message}</p>
       ) : (
-        <Campus maps={plan.layout.world.maps} />
+        <>
+          <div className={styles.row}>
+            <NativeSelect
+              aria-label="Campus pattern"
+              value={pattern}
+              onChange={(event) => setPattern(event.target.value as Pattern)}
+            >
+              <option value="court">Central courtyard</option>
+              <option value="grove">Woodland walk</option>
+            </NativeSelect>
+            <button type="button" onClick={generateGrounds}>
+              Generate grounds
+            </button>
+          </div>
+          <div className={styles.row}>
+            <NativeSelect
+              aria-label="Landscape tool"
+              value={tool}
+              onChange={(e) => {
+                setTool(e.target.value);
+                say('');
+              }}
+            >
+              {buildings.map(({ name }, i) => (
+                <option key={i} value={'move:' + i}>
+                  Move · {name}
+                </option>
+              ))}
+              {buildings.map(({ name }, i) => (
+                <option key={i} value={'gate:' + i}>
+                  Entrance · {name}
+                </option>
+              ))}
+              {[...kinds, 'erase'].map((kind) => (
+                <option key={kind} value={kind}>
+                  {kind[0].toUpperCase() + kind.slice(1)}
+                </option>
+              ))}
+            </NativeSelect>
+            <button
+              type="button"
+              disabled={!custom}
+              onClick={() => {
+                edit(undefined);
+                say('Restored original grounds.');
+              }}
+            >
+              Reset grounds
+            </button>
+          </div>
+          <p role="status">
+            {note ||
+              (tool.startsWith('move:')
+                ? 'Select the front centre of the building. Paving under the new footprint will be cleared.'
+                : 'Select a tile or use arrows and Enter. For an entrance, choose the left, centre or right of the building.')}
+          </p>
+          <Campus maps={plan.layout.world.maps} grounds={grounds} onTile={place} />
+        </>
       )}
       <div className={styles.row}>
         <button type="button" onClick={() => setNames(levels.map(() => 'Main'))}>
@@ -52,7 +184,7 @@ export function CampusPlanner({ layout, assets, disabled, onEdit, close }: Redes
           disabled={disabled || !!plan.message || !changed}
           onClick={() => {
             onEdit({
-              layout: plan.layout,
+              layout: { ...plan.layout, world: { ...plan.layout.world, grounds } },
               changed: true,
               issues: [],
               message: 'Updated campus in draft.',

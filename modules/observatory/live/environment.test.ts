@@ -27,3 +27,7 @@ it('passes gradually through sunrise and sunset and keeps manual lighting indepe
   );
   expect(new Set(cycle).size).toBeGreaterThan(1);
 });
+it('stores the selected garden routine while rejecting unknown schedules', () => {
+  expect(parseViews({ ...initialViews, routine: 'social' })?.routine).toBe('social');
+  expect(parseViews({ ...initialViews, routine: 'any' })).toBeUndefined();
+});

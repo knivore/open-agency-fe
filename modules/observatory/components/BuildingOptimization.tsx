@@ -1,4 +1,7 @@
-import { useState, useMemo } from 'react';
+import { useSession } from 'next-auth/react';
+import { clearBrief, readBrief } from '../live/observationBrief';
+import { demand, type Observation } from '../world-sim/pressure';
+import { useState, useMemo, useEffect, useCallback, useRef } from 'react';
 import { SetupPreview } from './SetupPreview';
 import { BuildingReview } from './BuildingReview';
 import { TeamSpares } from './BuildingBrief';
@@ -8,6 +11,19 @@ import { optimizeBuilding, utilization, type Optimization } from '../generation/
 import styles from './SetupLibrary.module.css';
 
 export function BuildingOptimization(props: RedesignProps) {
+  const owner = useSession().data?.user?.id;
+  const [ignored, ignore] = useState(false);
+  const observations = useMemo(
+    () => (owner && !ignored ? readBrief(props.layout, owner) : []),
+    [props.layout, owner, ignored]
+  );
+  useEffect(() => {
+    if (!owner || !observations.length) return;
+    const handle = setInterval(() => {
+      if (!readBrief(props.layout, owner).length) ignore(true);
+    }, 5000);
+    return () => clearInterval(handle);
+  }, [owner, observations, props.layout]);
   const roster = useBuildingTeams(props.layout.world.id, true, true);
   const data = roster.roster;
   const [spare, setSpare] = useState(0);
@@ -28,9 +44,30 @@ export function BuildingOptimization(props: RedesignProps) {
           Refresh roster
         </button>
       </div>
+      {observations.length > 0 && (
+        <section aria-label="Room activity review" className={styles.feedback}>
+          <strong>
+            Observed activity · {observations.length} {observations.length === 1 ? 'room' : 'rooms'}
+          </strong>
+          <p>
+            Protect busy rooms and look for space near frequently used facilities. Only this tab has
+            the summary.
+          </p>
+          <button
+            type="button"
+            onClick={() => {
+              if (owner) clearBrief(owner);
+              ignore(true);
+            }}
+          >
+            Discard observations
+          </button>
+        </section>
+      )}
       {data ? (
         <Planner
-          key={JSON.stringify([data.residents, data.revision])}
+          key={JSON.stringify([data.residents, data.revision, observations])}
+          observations={observations}
           {...props}
           {...{ data, spare, locks, busy: roster.refreshing }}
           toggle={(key) =>
@@ -54,6 +91,7 @@ export function BuildingOptimization(props: RedesignProps) {
 }
 
 type Props = RedesignProps & {
+  observations: Observation[];
   data: NonNullable<ReturnType<typeof useBuildingTeams>['roster']>;
   busy: boolean;
   spare: number;
@@ -61,6 +99,7 @@ type Props = RedesignProps & {
   toggle: (key: string) => void;
 };
 function Planner({
+  observations,
   layout,
   assets,
   setups,
@@ -93,34 +132,49 @@ function Planner({
   const ready = plan && plan.layout !== layout && plan.levels.length > 0;
   const count = data.residents.length;
   const waiting = busy || planning;
-  async function prepare(restore = false) {
-    setPlanning(true);
-    setError('');
-    setPreview(undefined);
-    try {
-      await new Promise<void>((resolve) =>
-        requestAnimationFrame(() => requestAnimationFrame(() => resolve()))
-      );
-      const result = await optimizeBuilding(layout, setups, assets, data.residents, data.saved, {
-        restore,
-        spare,
-        locks,
-      });
-      setPreview({ plan: result, spare, locks });
-      setLevel(
-        restore
-          ? result.levels.length - 1
-          : Math.max(
-              0,
-              result.levels.findIndex((l) => l.changes.some((c) => c.previousName))
-            )
-      );
-    } catch (e) {
-      setError(e instanceof Error ? e.message : 'Unable to check this building.');
-    } finally {
-      setPlanning(false);
-    }
-  }
+  const prepare = useCallback(
+    async (restore = false) => {
+      setPlanning(true);
+      setError('');
+      setPreview(undefined);
+      try {
+        await new Promise<void>((resolve) =>
+          requestAnimationFrame(() => requestAnimationFrame(() => resolve()))
+        );
+        const result = await optimizeBuilding(layout, setups, assets, data.residents, data.saved, {
+          restore,
+          observations,
+          spare,
+          locks,
+        });
+        setPreview({ plan: result, spare, locks });
+        setLevel(
+          restore
+            ? result.levels.length - 1
+            : Math.max(
+                0,
+                result.levels.findIndex((l) => l.changes.some((c) => c.previousName))
+              )
+        );
+      } catch (e) {
+        setError(e instanceof Error ? e.message : 'Unable to check this building.');
+      } finally {
+        setPlanning(false);
+      }
+    },
+    [layout, setups, assets, data, observations, spare, locks]
+  );
+  // Only an explicitly shared observation starts a preview. A new roster,
+  // manual lock or capacity choice still invalidates the proposal.
+  const started = useRef(false);
+  useEffect(() => {
+    if (started.current || !observations.length || !count || disabled || busy) return;
+    const frame = requestAnimationFrame(() => {
+      started.current = true;
+      void prepare();
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [observations, count, disabled, busy, prepare]);
   function apply() {
     if (!ready || disabled || waiting) return;
     onEdit({
@@ -192,6 +246,7 @@ function Planner({
           {usage.floors.flatMap((f, i) =>
             f.rooms.map((r) => {
               const label = 'L' + (i + 1) + ' · ' + r.name;
+              const sample = observations.find((o) => o.key === r.key);
               const action = locks.has(r.key) ? 'Release' : 'Protect';
               return (
                 <li key={r.key}>
@@ -201,7 +256,14 @@ function Planner({
                       {r.occupied} / {r.capacity} desks
                     </small>
                   </span>
-                  {r.protected ? (
+                  {sample ? (
+                    <small>
+                      {demand(sample) === 2 ? 'High use · protected' : 'Observed · protected'}
+                      <br />
+                      {(sample.personMs / sample.elapsed).toFixed(1)} avg occupants ·{' '}
+                      {sample.entries} tile arrivals
+                    </small>
+                  ) : r.protected ? (
                     <small>Protected</small>
                   ) : (
                     <button

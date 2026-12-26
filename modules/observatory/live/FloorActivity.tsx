@@ -1,3 +1,6 @@
+import { useRouter } from 'next/navigation';
+import { share, snapshot, clearBrief } from './observationBrief';
+import { minimumMs } from '../world-sim/pressure';
 import { useEffect, useState } from 'react';
 import type { ObservatoryLayoutDocument, ObservatoryMap } from '../engine/world/layoutTypes';
 import type { LiveCamera } from '../engine/rendering/liveCamera';
@@ -7,7 +10,7 @@ import { createUsage, emptyUsage } from './usage';
 import styles from './FloorActivity.module.css';
 
 type Layer = 'off' | 'rooms' | 'traffic';
-export function useFloorActivity(layout: ObservatoryLayoutDocument) {
+export function useFloorActivity(layout: ObservatoryLayoutDocument, owner?: string) {
   const [layer, setLayer] = useState<Layer>('off');
   // Keep the same session across floor switches. Discard it immediately
   // on layout replacement or when observation is switched off.
@@ -22,7 +25,20 @@ export function useFloorActivity(layout: ObservatoryLayoutDocument) {
     else if (!session) clear();
     setLayer(next);
   }
-  return { layer, store: session?.store, setLayer: change, clear };
+  return {
+    layer,
+    store: session?.store,
+    setLayer: (next: Layer) => {
+      if (next === 'off' && owner) clearBrief(owner);
+      change(next);
+    },
+    clear: () => {
+      if (owner) clearBrief(owner);
+      clear();
+    },
+    owner,
+    layout,
+  };
 }
 type Controls = ReturnType<typeof useFloorActivity>;
 export function useFloorSample(floor: ObservatoryMap, camera: LiveCamera, controls?: Controls) {
@@ -120,7 +136,22 @@ export function ActivityReport({
   floor: ObservatoryMap;
   camera: LiveCamera;
 }) {
-  const { usage, layer } = activity;
+  const { usage, layer, store, owner, layout } = activity;
+  const [notice, notify] = useState('');
+  const router = useRouter();
+  const offer = () => {
+    if (!owner || !store) return;
+    const signal = snapshot(layout, store);
+    if (!signal.length) {
+      notify('No sustained room use yet.');
+      return;
+    }
+    if (!share(layout, owner, signal)) {
+      notify('Tab storage unavailable.');
+      return;
+    }
+    router.push('/observatory/builder?review=usage');
+  };
   const rooms = layer === 'rooms';
   const total = Array.from(rooms ? usage.rooms.values() : usage.tiles.values()).reduce(
     (sum, n) => sum + n,
@@ -170,8 +201,22 @@ export function ActivityReport({
       )}
       <small>
         Estimated from visible agents on this floor. Switch to Live agents to clear all floors.
-        Nothing is saved.
+        {owner && ' You can send room totals to the builder in this tab for 10 minutes.'}
       </small>
+      {owner && (
+        <Button
+          type="button"
+          disabled={usage.elapsed < minimumMs}
+          variant="outline"
+          size="sm"
+          onClick={offer}
+        >
+          {usage.elapsed < minimumMs
+            ? 'Observe ' + Math.ceil((minimumMs - usage.elapsed) / 1000) + 's more'
+            : 'Review in builder'}
+        </Button>
+      )}
+      {notice && <span role="status">{notice}</span>}
     </section>
   );
 }

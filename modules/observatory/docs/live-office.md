@@ -37,7 +37,9 @@ In the builder, choose **Setup library → Optimize building**. Check the active
 
 On the full Observatory mini-map, change **Live agents** to **Room use** or **Foot traffic**. Warm colors show the most used areas on this floor. A person-second means one visible agent spent about one second there. Select one of the busiest rooms to focus the camera. Foot traffic counts arrivals on observed tiles, so standing still adds no traffic.
 
-Only the visible floor is sampled. Switch floors to compare observations collected during this session. **Clear activity** starts over on every floor. Choosing **Live agents** or leaving the page ends observation and discards the counts. There is no activity upload or historical tracking.
+Only the visible floor is sampled. Switch floors to compare observations collected during this session. **Clear activity** starts over on every floor. Choosing **Live agents** or leaving the page discards raw counts.
+
+After 30 seconds of visible use on a floor, choose **Review in builder** to pass qualifying room totals to **Optimize building**. The builder can read them for ten minutes in the same browser tab, signed-in account and matching world. A changed draft can prevent a match. No names, paths or messages are sent. Expand **Room protection** for average occupancy and tile arrivals. The preview preserves busy rooms and may suggest a second pantry, lounge or meeting room on a busy level if a suitable empty room exists. **Discard observations** clears this summary. Check the proposed changes before applying them to a draft. Deploy separately.
 
 ## Project rooms
 
@@ -57,7 +59,19 @@ In **My views**, choose **Local time** for gradual dawn and dusk or select a fix
 
 Choose **Setup library → Campus**. Name each floor’s building, keeping the floors of each building together. For example, use Main, Main, Studio for two levels in Main and a single level in Studio. **Join all levels** puts them back into Main. Existing room and furniture IDs stay intact. Review the garden path and apply to the draft, then deploy separately when ready.
 
-The full Observatory shows campus grounds for two or more active buildings. Select a building to enter its first level or choose a specific level from the toolbar. The global level numbers stay the same. Stairs connect levels within a building. Glass gates connect neighbors across the garden. Visiting agents appear outside for five seconds during each crossing. The outdoor map shows their route and uses the same weather and lighting settings. The dashboard keeps the compact camera.
+Use **Generate grounds** for a **Central courtyard** or **Woodland walk**. Buildings with more workstations get first choice of positions near the commons. Choose a landscape tool and select a tile, or use arrow keys and Enter. Moving a building clears paving under it. Move other obstructions first. Keep each entrance connected and leave space beside amenities. **Reset grounds** removes pending outdoor edits. **Apply campus to draft** is undoable.
+
+In the full Observatory choose **Explore grounds**, including for a single building. Drag to pan and use the zoom controls or the plus and minus keys. Select a building to enter its first level. Stairs connect levels in a building and gates connect neighboring buildings. Each outdoor leg lasts five simulated seconds. Choose **Back inside** to leave the garden. The dashboard keeps the compact office camera.
+
+## Shared garden breaks
+
+Select an idle agent, choose **Garden activity**, optionally choose a **Garden companion** and select **Visit garden**. The camera follows the selected visitor outside and back. Lunch, games, workouts and other stops need a reachable spot for everyone. Agents visit for about ten seconds together. Work and approvals take priority. Home seating stays reserved.
+
+In **My views → Garden routine**, choose **Manual visits only** (default), **Daily variety**, **Exercise and games** or **Shared activities**. Automatic outings require an online view, motion enabled and at least 30 seconds of idle time. They run between 07:00 and 21:00 local time with lunch between noon and 14:00. Rain or snow favors shelter. Shared activities require at least two available visitors. Garden activity is a local simulation. It creates no chat, work items or approval decisions.
+
+Select a lamp to override its automatic lighting or a free facility to close or reopen it. A booked facility stays open until its visitors return. Object overrides are saved in the current browser for this account and world. Routines use the signed-in account’s saved views.
+
+See the [simulation package](../world-sim/README.md) for the standalone two-person lunch example.
 
 ## Camera
 

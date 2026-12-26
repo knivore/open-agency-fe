@@ -204,3 +204,43 @@ it('measures outdoor crossings separately from stairs when estimating amenity tr
   expect(trip?.flights).toBe(0);
   expect(access.outdoors).toBeGreaterThanOrEqual(2);
 });
+it('keeps a well-used annex even with no assigned desks and ignores short observations', async () => {
+  const layout = await office();
+  const [first, annex] = layout.world.maps;
+  const home = organize(staff(2), workstations(layout, assets), []);
+  const pantry = annex.rooms.find((r) => r.name === 'Pantry')!;
+  const signal = { key: roomKey(annex.id, pantry.id), elapsed: 60000, personMs: 52000, entries: 9 };
+  const run = (elapsed: number) =>
+    optimizeBuilding(layout, setups, assets, staff(2), home, {
+      observations: [{ ...signal, elapsed }],
+    });
+  expect((await run(60000)).layout).toBe(layout);
+  expect((await run(3000)).layout.world.maps).toEqual([first]);
+});
+it('adds a second heavily used facility only in an empty room and honors a protection lock', async () => {
+  const layout = await office();
+  const [floor] = layout.world.maps;
+  layout.world.maps = [floor];
+  const pantry = floor.rooms.find((r) => r.name === 'Pantry')!;
+  const spare = floor.rooms.find((r) => r.name.includes('Meeting') || r.name.includes('Lounge'))!;
+  expect(spare).toBeDefined();
+  floor.objects = floor.objects.filter((o) => o.roomId !== spare.id);
+  spare.name = 'Spare room';
+  delete spare.runtime;
+  const observations = [
+    { key: roomKey(floor.id, pantry.id), elapsed: 60000, personMs: 108000, entries: 11 },
+  ];
+  const plan = await optimizeBuilding(layout, setups, assets, staff(2), [], { observations });
+  expect(plan.layout.world.maps[0].rooms.filter((r) => r.name.startsWith('Pantry'))).toHaveLength(
+    2
+  );
+  expect(plan.layout.world.maps[0].objects.slice(0, floor.objects.length)).toEqual(floor.objects);
+  expect(
+    (
+      await optimizeBuilding(layout, setups, assets, staff(2), [], {
+        observations,
+        locks: new Set([roomKey(floor.id, spare.id)]),
+      })
+    ).layout
+  ).toBe(layout);
+});

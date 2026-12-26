@@ -89,6 +89,7 @@ export async function generateBuilding(
   // generated IDs must be free during incremental placement validation.
   const world = { ...source.world, grid };
   delete world.reserveFloors;
+  delete world.grounds;
   delete world.preserveHomes;
   const tile = grid.tileSize;
   const banks = new Map<string, string[]>();
