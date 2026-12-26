@@ -4,7 +4,9 @@ import { buildingSize, maxDesks, type Brief } from '../generation/buildingPlan';
 import { generateBuilding, residentsOf } from '../generation/generateBuilding';
 import { useBuildingTeams } from './useBuildingTeams';
 import { DepartmentSummary } from './DepartmentSummary';
-import { BuildingBrief } from './BuildingBrief';
+import { expandBuilding, expansionNeeds } from '../generation/expandBuilding';
+
+import { BuildingBrief, TeamSpares } from './BuildingBrief';
 import { passage } from '../engine/world/stairs';
 import { redesignBuilding, traceWalk, type BuildingProposal } from '../generation/redesignBuilding';
 import type { FurnishingDensity } from '../generation/furnishRoom';
@@ -17,10 +19,14 @@ function paint() {
   );
 }
 
-type Props = RedesignProps & { generate?: boolean };
+type Props = RedesignProps & { generate?: boolean; expand?: boolean };
 export function BuildingRedesign(props: Props) {
   const [live, setLive] = useState(false);
-  const roster = useBuildingTeams(props.layout.world.id, live && !!props.generate);
+  const roster = useBuildingTeams(
+    props.layout.world.id,
+    !!props.expand || (live && !!props.generate),
+    props.expand
+  );
   const [settings, setBrief] = useState<Brief>(() => ({
     desks: Math.min(maxDesks, Math.max(residentsOf(props.layout).length, 6)),
     levels: 0,
@@ -31,13 +37,19 @@ export function BuildingRedesign(props: Props) {
     () => ({ ...settings, teams: live ? (roster.teams ?? []) : undefined }),
     [settings, live, roster.teams]
   );
-  // Refreshes with unchanged headcounts keep the active preview. A different
-  // distribution must cancel even an in-flight plan before it can be applied.
+  // Generation depends on team counts. Expansion also depends on identities
+  // and the saved seating revision, even between two equal-sized rosters.
   return (
     <BuildingPlanner
-      key={live ? JSON.stringify(roster.teams ?? []) : 'manual'}
+      key={
+        props.expand
+          ? JSON.stringify([roster.roster?.residents, roster.roster?.revision])
+          : live
+            ? JSON.stringify(roster.teams ?? [])
+            : 'manual'
+      }
       {...props}
-      live={live}
+      live={live || !!props.expand}
       onLive={setLive}
       roster={roster}
       brief={brief}
@@ -64,6 +76,7 @@ function BuildingPlanner({
   onEdit,
   close,
   generate = false,
+  expand = false,
 }: Props & {
   live: boolean;
   onLive: (live: boolean) => void;
@@ -75,6 +88,15 @@ function BuildingPlanner({
 }) {
   const { grid } = layout.world;
   const residents = residentsOf(layout).length;
+  const data = roster.roster;
+  const needs = useMemo(
+    () =>
+      expand && data
+        ? expansionNeeds(layout, assets, data.residents, data.saved, brief.spare)
+        : undefined,
+    [expand, data, layout, assets, brief.spare]
+  );
+  const shortage = needs?.teams.reduce((sum, t) => sum + t.needed, 0) ?? 0;
   const [preview, setPreview] = useState<BuildingProposal>();
   const [level, setLevel] = useState(() =>
     generate ? 0 : layout.world.maps.findIndex((m) => m.id === map.id)
@@ -84,6 +106,19 @@ function BuildingPlanner({
   const [variant, setVariant] = useState(0);
   const [journey, setJourney] = useState<[number, number]>();
   const active = useRef(false);
+  const tabs = useRef<HTMLElement>(null);
+  // On narrow screens the first changed floor may start outside the strip.
+  useEffect(() => {
+    if (!expand || !preview) return;
+    const nav = tabs.current;
+    const target = nav?.querySelector<HTMLElement>('[aria-pressed="true"]');
+    if (nav && target) {
+      const rect = target.getBoundingClientRect();
+      const box = nav.getBoundingClientRect();
+      if (rect.left < box.left || rect.right > box.right)
+        nav.scrollLeft += rect.left - box.left - 2;
+    }
+  }, [expand, level, preview]);
   useEffect(
     () => () => {
       active.current = false;
@@ -122,7 +157,7 @@ function BuildingPlanner({
     if (generate) setLevel(0);
   }
   async function prepare() {
-    if (active.current) return;
+    if (active.current || (expand && !data)) return;
     active.current = true;
     setStatus('Checking all levels…');
     setPreview(undefined);
@@ -137,10 +172,33 @@ function BuildingPlanner({
         await paint();
         if (!active.current) throw Error('Preview closed');
       };
-      const result = generate
-        ? await generateBuilding(layout, setups, assets, brief, density, variant, progress)
-        : await redesignBuilding(layout, setups, assets, density, variant, progress);
+      const result =
+        expand && data
+          ? await expandBuilding(
+              layout,
+              setups,
+              assets,
+              data.residents,
+              data.saved,
+              brief.spare,
+              variant,
+              async (message) => {
+                setStatus(message);
+                await paint();
+                if (!active.current) throw Error('Preview closed');
+              }
+            )
+          : generate
+            ? await generateBuilding(layout, setups, assets, brief, density, variant, progress)
+            : await redesignBuilding(layout, setups, assets, density, variant, progress);
       if (generate) setLevel(0);
+      if (expand)
+        setLevel(
+          Math.max(
+            0,
+            result.levels.findIndex((l) => changedRooms(l).length > 0)
+          )
+        );
       setPreview(result);
       setVariant((v) => v + 1);
     } catch (e) {
@@ -157,15 +215,20 @@ function BuildingPlanner({
       changed: true,
       issues: [],
       layout: plan.layout,
-      message: generate
-        ? 'Generated ' +
-          maps.length +
-          (maps.length === 1 ? ' level.' : ' levels.') +
+      message: expand
+        ? 'Added ' +
+          shortage +
+          (shortage === 1 ? ' workstation.' : ' workstations.') +
           ' Undo restores the previous building.'
-        : 'Redesigned ' +
-          changed.length +
-          (changed.length === 1 ? ' room' : ' rooms') +
-          ' in the building.',
+        : generate
+          ? 'Generated ' +
+            maps.length +
+            (maps.length === 1 ? ' level.' : ' levels.') +
+            ' Undo restores the previous building.'
+          : 'Redesigned ' +
+            changed.length +
+            (changed.length === 1 ? ' room' : ' rooms') +
+            ' in the building.',
     });
     close();
   }
@@ -175,6 +238,10 @@ function BuildingPlanner({
     () => (generate && plan ? buildingSize(brief, residents) : undefined),
     [generate, plan, brief, residents]
   );
+  const updateBrief = (b: Brief) => {
+    setBrief({ ...b, teams: undefined });
+    reset();
+  };
   const densityPicker = (
     <label>
       Density
@@ -198,6 +265,24 @@ function BuildingPlanner({
       aria-busy={busy}
       className={styles.form + ' ' + styles.redesign + ' ' + styles.building}
     >
+      {expand && (
+        <div className={styles.planningMode}>
+          <TeamSpares brief={brief} disabled={busy} onChange={updateBrief} />
+
+          <p>
+            {brief.spare
+              ? 'Saved desks stay in place. Each team gets dedicated desks for unassigned agents plus its spares.'
+              : 'Keep furniture and assigned desks in place. Use available space before adding floors.'}
+          </p>
+          <button
+            type="button"
+            onClick={() => void roster.refresh()}
+            disabled={busy || roster.refreshing}
+          >
+            Refresh roster
+          </button>
+        </div>
+      )}
       {generate && (
         <div className={styles.planningMode}>
           <label>
@@ -232,15 +317,7 @@ function BuildingPlanner({
         </div>
       )}
       {generate && (
-        <BuildingBrief
-          brief={brief}
-          residents={residents}
-          disabled={busy}
-          onChange={(b) => {
-            setBrief({ ...b, teams: undefined });
-            reset();
-          }}
-        >
+        <BuildingBrief brief={brief} residents={residents} disabled={busy} onChange={updateBrief}>
           {densityPicker}
         </BuildingBrief>
       )}
@@ -250,9 +327,34 @@ function BuildingPlanner({
             {roster.unavailable
               ? 'Could not load the complete roster. Refresh to try again.'
               : roster.teams
-                ? 'No active agents. Choose manual headcount to plan an empty office.'
+                ? expand
+                  ? 'No active agents to plan for.'
+                  : 'No active agents. Choose manual headcount to plan an empty office.'
                 : 'Reading live departments…'}
           </p>
+        ) : expand && needs ? (
+          <section className={styles.departments} aria-label="Department capacity">
+            <div>
+              <b>
+                {data?.residents.length} {data?.residents.length === 1 ? 'agent' : 'agents'} ·{' '}
+                {shortage
+                  ? shortage + (shortage === 1 ? ' new desk planned' : ' new desks planned')
+                  : 'Enough desks for every team'}
+              </b>
+              <span>
+                {needs.stations.length} reachable desks · {needs.free} free after seating
+              </span>
+            </div>
+            <ul>
+              {needs.teams.map((t) => (
+                <li key={t.department}>
+                  <span>{t.department}</span>
+                  {t.count} {t.count === 1 ? 'agent' : 'agents'} ·{' '}
+                  {t.needed ? 'Add ' + t.needed : 'Covered'}
+                </li>
+              ))}
+            </ul>
+          </section>
         ) : (
           <DepartmentSummary
             teams={brief.teams!}
@@ -261,8 +363,8 @@ function BuildingPlanner({
             programs={size?.programs}
           />
         ))}
-      {(!generate || floor) && (
-        <div className={generate ? styles.briefStats : styles.floorControls}>
+      {((!generate && !expand) || floor) && (
+        <div className={generate || expand ? styles.briefStats : styles.floorControls}>
           <div>
             <b>
               {maps.length} {maps.length === 1 ? 'level' : 'levels'} · {rooms.length}{' '}
@@ -296,12 +398,12 @@ function BuildingPlanner({
               <p>Plan every floor together. Keep existing walls, named rooms and assigned desks.</p>
             )}
           </div>
-          {!generate && densityPicker}
+          {!generate && !expand && densityPicker}
         </div>
       )}
       {floor && plan ? (
         <>
-          <nav aria-label="Building levels" className={styles.levels}>
+          <nav ref={tabs} aria-label="Building levels" className={styles.levels}>
             {plan.levels.map((l, i) => (
               <button
                 key={l.after.id}
@@ -313,18 +415,20 @@ function BuildingPlanner({
                 <span>
                   <strong>{l.after.name.replace(/^Level \d+\s*[-–]\s*/i, '')}</strong>
                   <small>
-                    {generate
-                      ? l.changes.length +
-                        ' rooms · ' +
-                        l.after.size.width +
-                        ' × ' +
-                        l.after.size.height +
-                        ' tiles'
-                      : changedRooms(l).length +
-                        ' of ' +
-                        l.changes.length +
-                        (l.changes.length === 1 ? ' room' : ' rooms') +
-                        ' changed'}
+                    {expand && i >= layout.world.maps.length
+                      ? 'New floor · ' + l.changes.length + ' rooms'
+                      : generate
+                        ? l.changes.length +
+                          ' rooms · ' +
+                          l.after.size.width +
+                          ' × ' +
+                          l.after.size.height +
+                          ' tiles'
+                        : changedRooms(l).length +
+                          ' of ' +
+                          l.changes.length +
+                          (l.changes.length === 1 ? ' room' : ' rooms') +
+                          ' changed'}
                   </small>
                 </span>
               </button>
@@ -390,7 +494,7 @@ function BuildingPlanner({
           )}
           <FloorComparison
             key={floor.after.id}
-            generated={generate}
+            generated={generate || level >= layout.world.maps.length}
             plan={floor}
             assets={assets}
             tile={grid.tileSize}
@@ -400,7 +504,14 @@ function BuildingPlanner({
         </>
       ) : (
         !busy &&
-        (live ? (
+        (expand ? (
+          shortage > 0 && (
+            <p className={styles.feedback}>
+              The preview checks walking paths and stairs. Applying it makes one undoable draft
+              edit. Publishing is separate.
+            </p>
+          )
+        ) : live ? (
           !missingRoster && (
             <p className={styles.feedback}>
               Large teams get multiple rooms. Each room fits up to six desks, with up to four team
@@ -441,18 +552,34 @@ function BuildingPlanner({
         <button
           type="button"
           onClick={prepare}
-          disabled={busy || missingRoster || (!generate && !rooms.length)}
+          disabled={
+            busy ||
+            missingRoster ||
+            (expand ? !shortage || roster.refreshing : !generate && !rooms.length)
+          }
         >
-          {busy ? 'Planning…' : generate && floor ? 'Generate another' : 'Preview building'}
+          {busy
+            ? 'Planning…'
+            : expand
+              ? floor
+                ? 'Try another'
+                : 'Preview expansion'
+              : generate && floor
+                ? 'Generate another'
+                : 'Preview building'}
         </button>
         {floor && plan && plan.layout !== layout && (
           <button
             type="button"
             className={styles.primary}
-            disabled={disabled || busy}
+            disabled={disabled || busy || (expand && roster.refreshing)}
             onClick={apply}
           >
-            {generate ? 'Replace draft building' : 'Apply building to draft'}
+            {expand
+              ? 'Apply expansion to draft'
+              : generate
+                ? 'Replace draft building'
+                : 'Apply building to draft'}
           </button>
         )}
       </div>

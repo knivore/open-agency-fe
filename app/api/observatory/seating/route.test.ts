@@ -112,6 +112,21 @@ it('previews only the current account’s published department choices without c
   const response = await read();
   expect(response.headers.get('cache-control')).toContain('no-store');
   expect(await response.json()).toEqual({ overrides: [{ id: 'a', department: 'Creative' }] });
+  const snapshot = (id = owner.id) =>
+    GET(
+      new Request(
+        'http://localhost/api/observatory/seating?include=homes&world=' +
+          encodeURIComponent(body.world),
+        { headers: { 'X-Observatory-User': encodeURIComponent(id) } }
+      )
+    );
+  const homes = await snapshot();
+  expect(homes.headers.get('cache-control')).toContain('no-store');
+  expect(await homes.json()).toEqual({
+    assignments: updated.assignments,
+    revision: updated.revision,
+  });
+  expect((await snapshot('other')).status).toBe(409);
   expect(await get()).toEqual(updated);
   expect(await (await read('other')).json()).toEqual({ overrides: [] });
   owner.id = 'second';

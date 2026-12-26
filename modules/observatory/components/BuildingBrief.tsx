@@ -3,35 +3,40 @@ import { NativeSelect } from '@/components/library/shadcn/select';
 import { arrangements, maxLevels, maxDesks, type Brief } from '../generation/buildingPlan';
 import styles from './SetupLibrary.module.css';
 
+type BriefControl = { brief: Brief; disabled: boolean; onChange: (b: Brief) => void };
+
+export function TeamSpares({ brief, disabled, onChange }: BriefControl) {
+  return (
+    <label>
+      Spares per team
+      <NativeSelect
+        aria-label="Spares per team"
+        value={brief.spare ?? 0}
+        disabled={disabled}
+        onChange={(e) => onChange({ ...brief, spare: Number(e.target.value) })}
+      >
+        <option value={0}>None</option>
+        <option value={1}>1 desk</option>
+        <option value={2}>2 desks</option>
+      </NativeSelect>
+    </label>
+  );
+}
+
 export function BuildingBrief({
   brief,
   residents,
   disabled,
   onChange,
   children,
-}: {
-  brief: Brief;
+}: BriefControl & {
   residents: number;
-  disabled: boolean;
-  onChange: (b: Brief) => void;
   children: ReactNode;
 }) {
   return (
     <div className={styles.brief}>
       {brief.teams ? (
-        <label>
-          Spares per team
-          <NativeSelect
-            aria-label="Spares per team"
-            value={brief.spare ?? 0}
-            disabled={disabled}
-            onChange={(e) => onChange({ ...brief, spare: Number(e.target.value) })}
-          >
-            <option value={0}>None</option>
-            <option value={1}>1 desk</option>
-            <option value={2}>2 desks</option>
-          </NativeSelect>
-        </label>
+        <TeamSpares {...{ brief, disabled, onChange }} />
       ) : (
         <label>
           Workstations

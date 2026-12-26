@@ -152,7 +152,8 @@ export function planLevel(
   levels: number,
   total: number,
   variant: number,
-  programRooms?: TeamRoom[]
+  programRooms?: TeamRoom[],
+  id = 'map:built-' + (level + 1)
 ) {
   const assigned =
     programRooms?.reduce((n, room) => n + room.desks, 0) ??
@@ -162,7 +163,6 @@ export function planLevel(
     brief.arrangement === 'auto'
       ? (['gallery', 'wings', 'split'] as const)[(level + variant) % 3]
       : brief.arrangement;
-  const id = 'map:built-' + (level + 1);
   const rooms: ObservatoryRoom[] = [];
   const desks = new Map<string, number>();
   const floor: ObservatoryMap = {

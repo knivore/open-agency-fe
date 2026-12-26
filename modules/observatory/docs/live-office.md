@@ -15,7 +15,15 @@ Your dashboard shows the same assignments. A visit to another room or floor leav
 
 Open **Observatory → Edit layout → Setup library → Generate building** and set **Plan for** to **Live departments**. The planner reads current staff and the enabled main profile, then applies your saved department choices for this published world. Temporary visitors do not need permanent desks. Choose zero, one or two spare desks per team. Any extra draft characters use flex capacity.
 
-Choose **Preview building** to inspect department sizes, desk counts, walking routes and stairs. The builder refreshes headcounts while this option is open. A changed distribution clears the old preview. **Replace draft building** makes one undoable edit. **Deploy** publishes it separately. Refresh the plan after staffing changes if you want to resize the building.
+Choose **Preview building** to inspect department sizes, desk counts, walking routes and stairs. The builder refreshes headcounts while this option is open. A changed distribution clears the old preview. **Replace draft building** makes one undoable edit. **Deploy** publishes it separately.
+
+## Expand an existing building
+
+Open **Setup library → Expand building** to see how many desks each team needs. The planner counts reachable seats and checks your saved assignments. Shared offices can use existing shared desks. Choose **Spares per team** to reserve up to two extra department desks for future hires.
+
+Choose **Preview expansion** to see changes by floor. The planner adds linked workstations, extends rooms where there is clear space, and can use empty rooms with generic names. It adds connected floors only for the remaining demand, up to five levels in total. If capacity or access checks fail, the draft stays unchanged.
+
+Use **Trace a room-to-room walk** to inspect the route. **Apply expansion to draft** makes one undoable edit. **Deploy** remains separate. Changes to the roster or saved seating invalidate an open preview. Existing furniture and valid assigned desks stay in place.
 
 ## Camera
 

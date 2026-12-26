@@ -320,11 +320,7 @@ function validateRooms(rooms: unknown, path: string, issues: ObservatoryLayoutIs
         b.height - r.depth < 4 ||
         b.width - r.width * (r.side === 'both' ? 2 : 1) < 3
       ) {
-        pushIssue(
-          issues,
-          `${roomPath}.recess`,
-          'must leave a continuous wall and walking lane'
-        );
+        pushIssue(issues, `${roomPath}.recess`, 'must leave a continuous wall and walking lane');
       }
     }
     validateOptionalString(room.floorAssetId, `${roomPath}.floorAssetId`, issues);
@@ -536,6 +532,9 @@ export function validateObservatoryLayout(layout: unknown): ObservatoryValidated
 
   validateUniqueId(layout.world.id, 'world.id', new Set(), issues);
 
+  if (layout.world.preserveHomes !== undefined && typeof layout.world.preserveHomes !== 'boolean') {
+    pushIssue(issues, 'world.preserveHomes', 'must be a boolean');
+  }
   if (!isNonEmptyString(layout.world.name)) {
     pushIssue(issues, 'world.name', 'must be a non-empty string');
   }

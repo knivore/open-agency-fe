@@ -38,6 +38,7 @@ export function furnishRoom(
     through,
     nearby,
     fittedOffice = false,
+    addDesks = false,
   }: {
     style?: string;
     variant?: number;
@@ -46,6 +47,8 @@ export function furnishRoom(
     through?: ReadonlySet<string>;
     nearby?: ReadonlyMap<string, number>;
     fittedOffice?: boolean;
+    /** A measured shortage can exceed the usual room furnishing target. */
+    addDesks?: boolean;
   } = {}
 ) {
   let draft = layout;
@@ -174,23 +177,24 @@ export function furnishRoom(
   while (placed.length < budget && checks < 48) {
     const map = floor();
     const items = map.objects.filter((o) => o.roomId === room.id);
-    const candidates = furnishingOrder(
-      room,
-      items,
-      agents,
-      pool,
-      assets,
-      style,
-      variant + placed.length,
-      nearby
-    );
+    const candidates = addDesks
+      ? pool
+      : furnishingOrder(room, items, agents, pool, assets, style, variant + placed.length, nearby);
     if (!candidates.length) {
       if (placed.length || redesign) break;
       return result(
         'This room already has the matching facilities. Choose another style to add something different.'
       );
     }
-    const spots = availableSpace(map, room, assets, tile, roomAccess(), before, redesign);
+    const spots = availableSpace(
+      map,
+      room,
+      assets,
+      tile,
+      roomAccess(),
+      before,
+      redesign || addDesks
+    );
     search: for (const setup of candidates) {
       if (checks >= 48) break;
       for (const spot of spots(setup, variant).slice(0, 8)) {

@@ -122,8 +122,11 @@
   letter-spacing: -0.035em;
   margin: 0;
 }
+.tools {
+  flex-wrap: wrap;
+}
 .tools > input {
-  flex: 1;
+  flex: 1 1 140px;
   min-width: 0;
 }
 .tools > select {
@@ -711,13 +714,13 @@
   white-space: nowrap;
   font-weight: 500;
 }
-.building:has(.brief) {
+.building:has(.brief, .departments) {
   gap: 8px;
 }
 .building .briefStats b {
   font-size: 14px;
 }
-.building:has(.brief) > .row {
+.building:has(.brief, .departments) > .row {
   position: sticky;
   bottom: 0;
   z-index: 1;

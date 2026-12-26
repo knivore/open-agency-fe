@@ -29,6 +29,8 @@ export interface ObservatoryRoomWallAssetOverride {
 export type ObservatoryAgentStatus = 'idle' | 'working' | 'blocked' | 'complete' | 'error';
 
 export interface ObservatoryWorld {
+  /** Expansion keeps valid shared homes when a new department room opens. */
+  preserveHomes?: boolean;
   id: string;
   name: string;
   grid: {

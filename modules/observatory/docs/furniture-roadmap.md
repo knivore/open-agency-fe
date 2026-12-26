@@ -2,7 +2,7 @@
 
 ## Goal and current state
 
-Use the same furniture definitions in the builder, live office and a future game. Phases 1–10 and shared phases 15–22 are implemented and checked locally in Open Agency FE. This document is the handoff for the next session. Game packs are local downloads. No external repository is required.
+Use the same furniture definitions in the builder, live office and a future game. Phases 1–10 and shared phases 15–23 are implemented and checked locally in Open Agency FE. This document is the handoff for the next session. Game packs are local downloads. No external repository is required.
 
 | Phase | Status | Evidence |
 | --- | --- | --- |
@@ -24,6 +24,7 @@ Use the same furniture definitions in the builder, live office and a future game
 | 20. Whole-building generation | Complete | Generate a furnished building and check agent journeys through connected levels. |
 | 21. Departments and permanent workstations | Complete | Match staff to rooms, keep desks across visits and repair displaced assignments. |
 | 22. Building generation by department | Complete | Size team rooms from the live roster and check reachable workstations before applying. |
+| 23. Adaptive building expansion | Complete | Add workstations, extend team rooms and connect new levels while keeping existing furniture and valid home desks. |
 
 Use only this repository’s tracked open inventory. Keep the public pack self-contained and office-only. Never merge a registry or generated combination list from another pack.
 
@@ -175,3 +176,10 @@ Open **Setup library → Generate building**. Choose the team workstation count 
 - [The planner](../generation/departmentPlan.ts) balances larger teams across rooms of up to six desks. It favours nearby rooms for related roles, ground-floor space for public-facing teams and upper floors for leadership. Each level fits up to four team rooms and twelve planned desks, plus shared facilities. Five levels are available. Preview rejects unmet capacity.
 - [Generation](../generation/generateBuilding.ts) chooses equipment suited to the team and checks linked chairs against live station discovery. Automatic seating reserves tagged rooms for their teams. A user can still explicitly pin an agent to an available desk. The building only changes when the user applies a preview.
 - [Planner tests](../generation/departmentPlan.test.ts), [generation tests](../generation/generateBuilding.test.ts) and [browser checks](../../../e2e/observatory.spec.ts) cover roster changes, overrides, overflow, split teams, walking routes and draft isolation.
+
+## Phase 23 adaptive building expansion
+
+- [Expansion](../generation/expandBuilding.ts) compares reachable linked desks with live department demand, including pins and optional spares. Existing team rooms get first priority. A clear exterior edge can expand without moving doors, fixtures or neighbouring rooms. Only empty rooms with generic names can change purpose.
+- Any remaining demand uses the smallest feasible number of new levels within the five-level limit. Before accepting a preview, the builder checks existing seat positions, capacity, room entrances and two-way stair travel.
+- The planner reads the current account’s seating revision without writing it. A roster or revision change clears stale previews. Expanded layouts keep valid shared homes through the `preserveHomes` flag. Fresh generation clears this setting. Identity and seating records stay separate from the layout.
+- [Expansion tests](../generation/expandBuilding.test.ts) and [browser checks](../../../e2e/observatory.spec.ts) cover existing offices, department growth, conflicting floor IDs, insufficient space, draft isolation and Undo.

@@ -715,6 +715,76 @@ test('mounts the restored building on the canvas when the floor id matches the b
   });
 });
 
+test('expands for a new department and restores the exact previous office on Undo', async ({
+  page,
+}) => {
+  test.setTimeout(150000);
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  await page.route('**/api/main-agent/monitor', (route) =>
+    route.fulfill({ json: { active_profile: null } })
+  );
+  let revision = 1;
+  const methods: string[] = [];
+  await page.route('**/api/observatory/seating?*', (route) => {
+    methods.push(route.request().method());
+    return route.fulfill({ json: { overrides: [], assignments: [], revision: String(revision) } });
+  });
+  const empty = structuredClone(layout);
+  for (const floor of empty.world.maps) floor.agents = [];
+  await open(page, '/observatory/builder', empty);
+  const people = [{ id: 'staff-1', name: 'Developer', role: 'Engineer' }];
+  await page.route('**/agents', (route) => route.fulfill({ json: { items: people } }));
+  const read = () =>
+    page.evaluate(
+      () => JSON.parse(localStorage.getItem('observatory:layout:draft:v1') ?? '{}').world
+    );
+  const d = page.getByRole('dialog');
+  await button(page, 'Setup library').click();
+  await button(d, 'Generate building').click();
+  await d.getByLabel('Plan for', { exact: true }).selectOption('live');
+  await button(d, 'Preview building').click();
+  await button(d, 'Replace draft building').click({ timeout: 30000 });
+  await expect.poll(async () => (await read())?.maps.length).toBe(1);
+  const before = await read();
+  await button(page, 'Setup library').click();
+  await button(d, 'Expand building').click();
+  await expect(d).toContainText('Enough desks');
+  const preview = button(d, 'Preview expansion');
+  await expect(d.getByLabel('New floor theme')).toHaveCount(0);
+  await expect(preview).toBeDisabled();
+  people.push({ id: 'staff-2', name: 'Artist', role: 'Designer' });
+  await button(d, 'Refresh roster').click();
+  await expect(d).toContainText('Creative');
+  await preview.click();
+  const apply = button(d, 'Apply expansion to draft');
+  await expect(apply).toBeVisible({ timeout: 30000 });
+  // Even if total headcount is unchanged, the live seat revision matters.
+  revision++;
+  await button(d, 'Refresh roster').click();
+  await expect(apply).toHaveCount(0);
+  await preview.click();
+  await expect(apply).toBeVisible({ timeout: 30000 });
+  await expect(
+    d.getByRole('navigation', { name: 'Building levels' }).getByRole('button')
+  ).toHaveCount(2);
+
+  await capture(page, 'expansion');
+  await d.getByText('Trace a room-to-room walk').click();
+  await expect(d).toContainText('1 flight');
+  await d.getByText('Trace a room-to-room walk').click();
+  expect(await read()).toEqual(before);
+  await apply.click();
+  await expect.poll(async () => (await read())?.maps.length).toBe(2);
+  const after = await read();
+  expect(after.maps[0]).toEqual(before.maps[0]);
+  expect(JSON.stringify(after)).not.toContain('staff-2');
+  await button(page, 'Undo').click();
+  await expect.poll(read).toEqual(before);
+  expect([...new Set(methods)]).toEqual(['GET']);
+  expect(errors).toEqual([]);
+});
+
 test('sizes a building for live departments and discards stale previews', async ({ page }) => {
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message));

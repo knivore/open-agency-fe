@@ -52,6 +52,20 @@ describe('department seating', () => {
     expect(pinned[1].home?.desk).toBe(design.desk);
     expect(organize([engineer, other], offices, pinned)).toEqual(pinned);
   });
+  it('keeps the incumbent at a shared desk after expansion adds a team vacancy', () => {
+    const [shared, second] = stations;
+    const existing = [{ id: 'z', department: 'Engineering' as const }];
+    const saved = organize(existing, [shared], []);
+    const result = organize(
+      [{ ...existing[0], id: 'a' }, ...existing],
+      [shared, { ...second, department: 'Engineering' }],
+      saved,
+      undefined,
+      true
+    );
+    expect(result[1].home).toEqual(saved[0].home);
+    expect(result[0].home?.desk).toBe(second.desk);
+  });
   it('keeps shared overflow stable and gives returning staff first choice of free team desks', () => {
     const [first, second, shared] = stations;
     const team = { ...first, department: 'Engineering' as const };

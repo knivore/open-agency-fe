@@ -91,7 +91,8 @@ export function planDepartments(
   spare: number,
   requested: number,
   residents: number,
-  maxLevels: number
+  maxLevels: number,
+  compact = false
 ): BuildingSize {
   if (!teams.length)
     throw Error('No active agents found. Choose manual sizing to plan an empty office.');
@@ -146,7 +147,7 @@ export function planDepartments(
     maxLevels,
     Math.max(Math.ceil(total / 6), Math.ceil(rooms.length / 3))
   );
-  for (let levels = requested || preferred; levels <= maxLevels; levels++) {
+  for (let levels = requested || (compact ? minimum : preferred); levels <= maxLevels; levels++) {
     if (levels < minimum) continue;
     // Twelve five-person departments fit in five floors only if some
     // teams can take two smaller rooms on different levels.

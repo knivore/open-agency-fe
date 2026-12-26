@@ -63,7 +63,7 @@ type Props = {
   onPlace?: (request: ObservatoryPlacementRequest) => void;
   onEdit: (result: ObservatoryLayoutEditResult) => void;
 };
-type Mode = 'browse' | 'save' | 'plan' | 'floor' | 'building' | 'generate';
+type Mode = 'browse' | 'save' | 'plan' | 'floor' | 'building' | 'generate' | 'expand';
 const office = furnitureGroups.flatMap((g) => g.options);
 const actions = new Map(Object.entries(catalog.actions));
 const contactNames: Record<string, string> = {
@@ -346,7 +346,9 @@ function LibraryContent({
                     ? 'Redesign building'
                     : mode === 'generate'
                       ? 'Generate building'
-                      : 'Setup library'}
+                      : mode === 'expand'
+                        ? 'Expand building'
+                        : 'Setup library'}
           </DialogTitle>
           <DialogDescription className={styles.sub}>
             {mode === 'browse'
@@ -400,9 +402,10 @@ function LibraryContent({
             Save to library
           </button>
         </section>
-      ) : mode === 'building' || mode === 'generate' ? (
+      ) : mode === 'building' || mode === 'generate' || mode === 'expand' ? (
         <BuildingRedesign
           generate={mode === 'generate'}
+          expand={mode === 'expand'}
           {...{ layout, map, assets, setups, onEdit, disabled, close }}
         />
       ) : mode === 'floor' ? (
@@ -419,7 +422,8 @@ function LibraryContent({
                   if (
                     e.target.value === 'floor' ||
                     e.target.value === 'building' ||
-                    e.target.value === 'generate'
+                    e.target.value === 'generate' ||
+                    e.target.value === 'expand'
                   )
                     setMode(e.target.value);
                   setRedesign(e.target.value === 'redesign');
@@ -431,6 +435,7 @@ function LibraryContent({
                 <option value="floor">Redesign floor</option>
                 <option value="building">Redesign building</option>
                 <option value="generate">Generate building</option>
+                <option value="expand">Expand building</option>
               </NativeSelect>
             </label>
             <label>
@@ -668,6 +673,15 @@ function LibraryContent({
               }}
             >
               Generate building
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                resetPlan();
+                setMode('expand');
+              }}
+            >
+              Expand building
             </button>
           </div>
           <div className={styles.body}>

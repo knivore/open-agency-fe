@@ -53,7 +53,8 @@ export function organize(
   residents: Resident[],
   stations: Station[],
   saved: Assignment[],
-  change?: Change
+  change?: Change,
+  preserveHomes = false
 ) {
   const previous = new Map(saved.map((a) => [a.id, a]));
   const available = new Map(stations.map((s) => [stationKey(s), s]));
@@ -103,7 +104,12 @@ export function organize(
       continue;
     const station = available.get(stationKey(old.home));
     if (!station || station.room !== old.home.room) continue;
-    if (old.pinned || station.department === person.department) assign(person, station, old.pinned);
+    if (
+      old.pinned ||
+      station.department === person.department ||
+      (preserveHomes && !station.department)
+    )
+      assign(person, station, old.pinned);
     else if (!station.department) shared.push([person, station]);
   }
   // A shared overflow desk stays permanent until a team desk actually

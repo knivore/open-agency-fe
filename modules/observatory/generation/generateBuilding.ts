@@ -28,6 +28,18 @@ const equipment: Record<string, RegExp> = {
   Finance: /terminal|laptop/,
 };
 
+export function workstationSetups(setups: FurnitureSetup[], department?: string) {
+  const choices = setups.filter(
+    (s) =>
+      s.group === 'Workstations' &&
+      s.id.startsWith('combination:') &&
+      s.parts.some((o) => o.runtime?.role === 'workstation-seat')
+  );
+  const preference = equipment[department ?? ''];
+  if (!preference) return choices;
+  return choices.sort((a, b) => Number(preference.test(b.id)) - Number(preference.test(a.id)));
+}
+
 // Desk banks have their own circulation space. Opposing rows share a central
 // aisle, leaving the outside edge clear even with a side entrance.
 function deskPositions({ bounds: b }: ObservatoryRoom, count: number) {
@@ -57,13 +69,21 @@ export async function generateBuilding(
   brief: Brief,
   density: FurnishingDensity = 'balanced',
   variant = 0,
-  progress?: (name: string, index: number) => Promise<void>
+  progress?: (name: string, index: number) => Promise<void>,
+  appendTo?: ObservatoryLayoutDocument['world']['maps']
 ): Promise<BuildingProposal> {
   const residents = residentsOf(source);
   const { desks, levels, programs } = buildingSize(brief, residents.length);
-  const plans = Array.from({ length: levels }, (_, index) =>
-    planLevel(brief, index, levels, desks, variant, programs?.[index])
-  );
+  // Use the real level number for upper-floor facilities and allocate IDs
+  // before making room, furniture and chair links. Imported IDs may collide.
+  const offset = appendTo?.length ?? 0;
+  const plans = Array.from({ length: levels }, (_, index) => {
+    const level = offset + index;
+    let id = 'map:built-' + (level + 1);
+    for (let n = 2; appendTo?.some((m) => m.id === id); n++)
+      id = 'map:built-' + (level + 1) + '-' + n;
+    return planLevel(brief, level, levels + offset, desks, variant, programs?.[index], id);
+  });
   const grid = { ...source.world.grid, size: plans[0].floor.size };
   const tile = grid.tileSize;
   const banks = new Map<string, string[]>();
@@ -71,12 +91,7 @@ export async function generateBuilding(
     let draft = { ...source, world: { ...source.world, grid, maps: [floor] } };
     // Only use reviewed linked desks for capacity. A saved setup can have
     // several seats or a larger footprint than its nominal desk.
-    const choices = setups.filter(
-      (s) =>
-        s.group === 'Workstations' &&
-        s.id.startsWith('combination:') &&
-        s.parts.some((o) => o.runtime?.role === 'workstation-seat')
-    );
+    const choices = workstationSetups(setups);
     for (const room of floor.rooms) {
       const count = reserved.get(room.id);
       if (!count) continue;
@@ -140,6 +155,8 @@ export async function generateBuilding(
     metadata: { ...source.metadata, status: 'draft' },
     world: { ...source.world, grid, maps: shells },
   };
+  // Whole-building replacement starts a fresh seating policy.
+  delete empty.world.preserveHomes;
   const plan = await redesignBuilding(
     empty,
     setups,

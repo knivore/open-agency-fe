@@ -234,7 +234,14 @@ export function FloorComparison({
         </span>
         <div className={styles.roomReport}>
           {plan.changes.map((c) => {
-            const room = generated ? plan.after.rooms.find((r) => r.id === c.id) : undefined;
+            const next = plan.after.rooms.find((r) => r.id === c.id);
+            const before = plan.before.rooms.find((r) => r.id === c.id);
+            const resized =
+              next &&
+              before &&
+              (next.bounds.width !== before.bounds.width ||
+                next.bounds.height !== before.bounds.height);
+            const room = generated || resized ? next : undefined;
             const summary = [
               c.moved.length && c.moved.length + ' moved',
               c.added.length && c.added.length + ' added',
@@ -266,6 +273,7 @@ export function FloorComparison({
                     {room && (
                       <span className={styles.dimensions}>
                         {' '}
+                        {resized && before.bounds.width + ' × ' + before.bounds.height + ' → '}
                         {room.bounds.width} × {room.bounds.height}
                         {room.recess ? (room.recess.side === 'both' ? ' · T' : ' · L') : ''}
                       </span>

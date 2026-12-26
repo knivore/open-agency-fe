@@ -15,7 +15,7 @@ const uses = [
 
 // Room ids are only unique within one map. Even an empty room with a named
 // purpose or workflow belongs to its author. Only assign generic spare space.
-function flexible(map: ObservatoryMap, room: ObservatoryRoom) {
+export function flexible(map: ObservatoryMap, room: ObservatoryRoom) {
   return (
     /^(?:(?:manual|new|empty|spare|untitled) )?room(?: [0-9]+)?$/i.test(room.name.trim()) &&
     !room.runtime &&

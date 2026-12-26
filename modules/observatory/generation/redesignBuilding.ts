@@ -26,7 +26,7 @@ export type BuildingProposal = {
   message: string;
 };
 
-function inspectBuilding(maps: ObservatoryMap[], assets: AssetIndex, tile: number) {
+export function inspectBuilding(maps: ObservatoryMap[], assets: AssetIndex, tile: number) {
   const networks = maps.map((m) => floorRoutes(m, assets, tile));
   for (const [i, map] of maps.entries()) {
     const message = stairIssues(maps, i)[0] || networks[i].message;
