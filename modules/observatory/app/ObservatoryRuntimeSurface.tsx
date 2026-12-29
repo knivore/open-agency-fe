@@ -20,15 +20,18 @@ import { Button } from '@/components/library/shadcn/button';
 import {
   Copy,
   Footprints,
+  Magnet,
   Lock,
   Unlock,
   Pause,
   Play,
-  Undo2,
-  Redo2,
   RotateCw,
   SquareMousePointer,
 } from 'lucide-react';
+import { BuilderToolbar, BuilderTools, panelTitle, type BuilderTool } from '../builder/BuilderTools';
+import { replaceSetup } from '../builder/replaceSetup';
+import { QuickTray, SetupShelf, useFurnitureTray } from '../builder/Furniture';
+import { SetupPreview } from '../components/SetupPreview';
 import builder from './BuilderToolbar.module.css';
 import { Search } from 'lucide-react';
 
@@ -149,6 +152,7 @@ const ManualLayoutEditorPanel = dynamic(
 export interface ObservatoryRuntimeSurfaceProps {
   agents?: ObservatoryRuntimeAgentSource[];
   compact?: boolean;
+  builderActions?: ReactNode;
   mode?: 'builder' | 'viewer' | 'embed';
   readOnly?: boolean;
   layoutSource?: 'repo' | 'storedOrRepo';
@@ -188,11 +192,16 @@ export interface ObservatoryRuntimeEventContext {
   timestamp?: string | null;
 }
 
+function scrollPanelToTop(node: HTMLHeadingElement | null) {
+  if (node?.parentElement) node.parentElement.scrollTop = 0;
+}
+
 export default function ObservatoryRuntimeSurface({
   agents = [],
   compact = false,
   layoutSource = 'storedOrRepo',
   mode,
+  builderActions,
   readOnly = false,
   runtimeContext = [],
   runtimeObjectOverlays = true,
@@ -232,6 +241,12 @@ export default function ObservatoryRuntimeSurface({
   const replayEventsRef = useRef<ObservatoryNormalizedOfficeEvent[]>([]);
   const ambientSocialStateRef = useRef<AmbientSocialState>(createAmbientSocialState());
   const [debugPanelOpen, setDebugPanelOpen] = useState(false);
+  const [tool, setTool] = useState<BuilderTool>('select');
+  const [showWalkability, setShowWalkability] = useState(false);
+  const [replacing, setReplacing] = useState<string | null>(null);
+  const [collapsed, setCollapsed] = useState(false);
+  const [historyTarget, setHistoryTarget] = useState<HTMLDivElement | null>(null);
+  const [testTarget, setTestTarget] = useState<HTMLDivElement | null>(null);
   const [assetPackOpen, setAssetPackOpen] = useState(false);
   const [canvasSelection, setPrimarySelection] = useState<ObservatoryCanvasSelection | null>(null);
   // The primary item owns the detailed inspector. Other picks participate
@@ -240,6 +255,12 @@ export default function ObservatoryRuntimeSurface({
   const setCanvasSelection = (selection: ObservatoryCanvasSelection | null) => {
     setBatch(null);
     setPrimarySelection(selection);
+    setReplacing(null);
+    if (isBuilderMode && selection && selection.kind !== 'agent') {
+      setCollapsed(false);
+      setShowWalkability(false);
+      setTool(current => selection.kind === 'room' && current === 'build' ? 'build' : 'select');
+    }
   };
   const [canvasWallEditRoom, setCanvasWallEditRoom] = useState<{
     id: string;
@@ -280,7 +301,6 @@ export default function ObservatoryRuntimeSurface({
   const [layoutHydrated, setLayoutHydrated] = useState(false);
   const [draftSaveStatus, setDraftSaveStatus] = useState('Loading draft…');
   const [newerDeployment, setNewerDeployment] = useState<ObservatoryLayoutDocument | null>(null);
-  const [showWalkability, setShowWalkability] = useState(false);
   const canvasColumn = useRef<HTMLDivElement>(null);
   const [inspectorTarget, setInspectorTarget] = useState<HTMLDivElement | null>(null);
   useEffect(() => {
@@ -548,6 +568,7 @@ export default function ObservatoryRuntimeSurface({
         : null,
     [canvasSelection, editingMap]
   );
+  const tray = useFurnitureTray(isBuilderMode);
   const selectedCanvasObjectAsset = selectedCanvasObjectState
     ? registryAssetsById.get(selectedCanvasObjectState.assetId)
     : undefined;
@@ -1485,6 +1506,7 @@ export default function ObservatoryRuntimeSurface({
 
   // Selections and placement coordinates belong to one floor and history entry.
   const clearBuilderSelection = useCallback(() => {
+    setReplacing(null);
     setDoorPlan(null);
     setBatch(null);
     setPrimarySelection(null);
@@ -1495,6 +1517,42 @@ export default function ObservatoryRuntimeSurface({
     setCanvasEditResult(null);
   }, []);
 
+  const inspecting = tool === 'select' || tool === 'build';
+  const chooseTool = (next: BuilderTool) => {
+    setCollapsed(false);
+    if (next === tool) return;
+    setTool(next);
+    setReplacing(null);
+    if (next !== 'more') {
+      setBuilderCanvasPresentation('builder');
+      setBuilderRuntimeDemoId('none');
+    }
+    if (next !== 'test') setShowWalkability(false);
+    // Keep the room context for furnishing and design, but disarm editing gestures.
+    if (
+      next === 'test' ||
+      next === 'more' ||
+      next === 'publish' ||
+      (next !== 'select' && canvasSelection?.kind !== 'room')
+    ) {
+      clearBuilderSelection();
+      return;
+    }
+    setDoorPlan(null);
+    setBatch(null);
+    setCanvasWallEditEnabled(false);
+    setPendingPlacement(null);
+    setPlacementPoint(null);
+    setCanvasEditResult(null);
+  };
+  const requestPlacement = (request: ObservatoryPlacementRequest) => {
+    if (paused || !layoutHydrated || builderRuntimeDemo) return;
+    if (!inspecting && tool !== 'furnish') chooseTool('furnish');
+    clearBuilderSelection();
+    setBuilderCanvasPresentation('builder');
+    setPendingPlacement(request);
+    canvasColumn.current?.scrollIntoView?.({ block: 'nearest' });
+  };
   const handleCanvasSelectionChange = (selection: ObservatoryCanvasSelection) => {
     setDoorPlan(null);
     if (batch && selection.kind === 'object') {
@@ -1551,7 +1609,7 @@ export default function ObservatoryRuntimeSurface({
     const onKeyDown = (event: KeyboardEvent) => {
       if (
         event.target instanceof HTMLElement &&
-        event.target.closest('input, textarea, select, [contenteditable="true"]')
+        event.target.closest('input, textarea, select, [contenteditable="true"], [role="dialog"]')
       )
         return;
       if (
@@ -1574,7 +1632,7 @@ export default function ObservatoryRuntimeSurface({
     batch && editingMap ? selectedOfficeObjects(editingMap, picks, editWholeSetup) : undefined;
   return (
     <section
-      className={`${styles.shell} ${compact || isEmbedMode ? styles.compact : ''} ${isViewerMode || isEmbedMode ? styles.viewerShell : ''}`}
+      className={`${styles.shell} ${isBuilderMode ? builder.shell : ''} ${compact || isEmbedMode ? styles.compact : ''} ${isViewerMode || isEmbedMode ? styles.viewerShell : ''}`}
       onPointerDownCapture={isBuilderMode ? beginGesture : undefined}
       onPointerUpCapture={isBuilderMode ? endGesture : undefined}
       onPointerCancelCapture={isBuilderMode ? endGesture : undefined}
@@ -1594,102 +1652,37 @@ export default function ObservatoryRuntimeSurface({
         />
       ) : null}
 
-      {isBuilderMode && pendingPlacement ? (
-        <div role="status" className={builder.placement}>
-          Placing {pendingPlacement.label}.{' '}
-          {placementPreview?.hint ?? 'Move over the grid and click to place.'}{' '}
-          <button
-            type="button"
-            className={styles.button}
-            onClick={() => {
-              setPendingPlacement(null);
-              setPlacementPoint(null);
-            }}
-          >
-            Cancel · Esc
-          </button>
-        </div>
-      ) : null}
       {isBuilderMode ? (
-        <div className={builder.toolbar} role="group" aria-label="Editing history">
-          <label className={builder.floor}>
-            Floor
-            <NativeSelect
-              aria-label="Editing floor"
-              value={selectedViewerMapId ?? ''}
-              onChange={(event) => {
-                setViewerMapId(event.target.value);
-                clearBuilderSelection();
-              }}
-            >
-              {viewerMaps.map((map) => (
-                <option key={map.id} value={map.id}>
-                  {map.name}
-                </option>
-              ))}
-            </NativeSelect>
-          </label>
-          <Button
-            size="sm"
-            variant="ghost"
-            title="Undo · Ctrl Z"
-            disabled={!canUndo}
-            onClick={() => {
-              undo();
-              clearBuilderSelection();
-            }}
-          >
-            <Undo2 />
-            Undo
-          </Button>
-          <Button
-            size="sm"
-            variant="ghost"
-            title="Redo · Ctrl Shift Z"
-            disabled={!canRedo}
-            onClick={() => {
-              redo();
-              clearBuilderSelection();
-            }}
-          >
-            <Redo2 />
-            Redo
-          </Button>
-          <Button
-            size="sm"
-            variant={showWalkability ? 'secondary' : 'ghost'}
-            aria-pressed={showWalkability}
-            onClick={() => setShowWalkability(!showWalkability)}
-          >
-            <Footprints />
-            Walkable tiles
-          </Button>
-          <Button
-            size="sm"
-            variant={builderCameraLocked ? 'secondary' : 'ghost'}
-            aria-pressed={builderCameraLocked}
-            onClick={() => setBuilderCameraLocked(!builderCameraLocked)}
-          >
-            {builderCameraLocked ? <Lock /> : <Unlock />} Lock camera
-          </Button>
-          <Button
-            size="sm"
-            variant="ghost"
-            onClick={() => setBuilderAgentActivityEnabled(!builderAgentActivityEnabled)}
-          >
-            {builderAgentActivityEnabled ? (
-              <>
-                <Pause />
-                Pause roaming
-              </>
-            ) : (
-              <>
-                <Play />
-                Resume roaming
-              </>
-            )}
-          </Button>
-          <span role="status">{draftSaveStatus}</span>
+        <BuilderToolbar
+          tool={tool}
+          preview={!!builderRuntimeDemo}
+          viewerMaps={viewerMaps}
+          selectedViewerMapId={selectedViewerMapId}
+          setViewerMapId={(id) => {
+            setViewerMapId(id);
+            clearBuilderSelection();
+          }}
+          canUndo={canUndo}
+          canRedo={canRedo}
+          undo={() => {
+            undo();
+            clearBuilderSelection();
+          }}
+          redo={() => {
+            redo();
+            clearBuilderSelection();
+          }}
+          setHistoryTarget={setHistoryTarget}
+          collapsed={collapsed}
+          setCollapsed={setCollapsed}
+          trayVisible={tray.visible}
+          onToggleTray={() => {
+            setBuilderCanvasPresentation('builder');
+            tray.toggle();
+          }}
+          onPublish={() => chooseTool('publish')}
+          draftSaveStatus={draftSaveStatus}
+        >
           {newerDeployment &&
           layout?.world.id === newerDeployment.world.id &&
           (layout?.metadata?.version ?? 0) < (newerDeployment.metadata?.version ?? 0) ? (
@@ -1701,178 +1694,19 @@ export default function ObservatoryRuntimeSurface({
               Load newer deployment · v{newerDeployment.metadata?.version}
             </button>
           ) : null}
-        </div>
+        </BuilderToolbar>
       ) : null}
       <div
         className={`${styles.grid} ${isViewerMode || isEmbedMode ? styles.viewerGrid : builder.grid}`}
+        data-collapsed={isBuilderMode ? collapsed : undefined}
       >
+        {isBuilderMode && <BuilderTools tool={tool} onChoose={chooseTool} />}
         {/* The saved draft can reuse the bundled map ID. Resolve it before
             Phaser starts so a late import cannot mount the original hit zones. */}
         {isBuilderMode && !layoutHydrated ? (
           <div className={styles.emptyState} role="status">Loading building…</div>
         ) : renderedLayout ? (
-          <div className={styles.canvasColumn} ref={canvasColumn}>
-            {isBuilderMode ? (
-              <div className={builder.preview}>
-                <div role="group" aria-label="Canvas framing">
-                  {(
-                    [
-                      ['builder', 'Builder'],
-                      ['viewerCompact', 'Compact'],
-                      ['viewerFull', 'Full 1024'],
-                    ] as const
-                  ).map(([mode, label]) => (
-                    <Button
-                      key={mode}
-                      size="sm"
-                      variant={builderCanvasPresentation === mode ? 'default' : 'ghost'}
-                      aria-pressed={builderCanvasPresentation === mode}
-                      onClick={() => setBuilderCanvasPresentation(mode)}
-                    >
-                      {label}
-                    </Button>
-                  ))}
-                </div>
-                <details className={builder.settings}>
-                  <summary>
-                    Runtime preview{builderRuntimeDemo && ' · ' + builderRuntimeDemo.label}
-                  </summary>
-                  <div className={builder.fields}>
-                    <label>
-                      Scenario
-                      <NativeSelect
-                        value={builderRuntimeDemoId}
-                        onChange={(event) => {
-                          setBuilderRuntimeDemoId(event.target.value);
-                          setViewerMapId(null);
-                          clearBuilderSelection();
-                        }}
-                      >
-                        <option value="none">No active demo</option>
-                        {observatoryRuntimeDemoFixtures.map((fixture) => (
-                          <option key={fixture.id} value={fixture.id}>
-                            {fixture.label}
-                          </option>
-                        ))}
-                      </NativeSelect>
-                    </label>
-                    <label>
-                      Default agents in Runs
-                      <NativeSelect
-                        value={builderAgentVisibilityDefault}
-                        onChange={(event) => {
-                          const mode = event.target.value as typeof builderAgentVisibilityDefault;
-                          setBuilderAgentVisibilityDefault(mode);
-                          writeObservatoryAgentVisibilityMode(mode);
-                        }}
-                      >
-                        <option value="workflow">Workflow agents</option>
-                        <option value="executedWorkflow">Executed workflows</option>
-                        <option value="all">All agents</option>
-                      </NativeSelect>
-                    </label>
-                  </div>
-                  {builderRuntimeDemo && <p>{builderRuntimeDemo.description}</p>}
-                  <div className={styles.demoMetricRow}>
-                    <RuntimeStatusMetric label="Runs" value={runtimeStatus.previewRunCount} />
-                    <RuntimeStatusMetric label="Workflows" value={runtimeStatus.workflowCount} />
-                    <RuntimeStatusMetric label="Events" value={runtimeStatus.eventCount} />
-                    <RuntimeStatusMetric label="Logs" value={runtimeStatus.logCount} />
-                  </div>
-                  <div className={styles.actions}>
-                    <button
-                      disabled={paused}
-                      className={styles.button}
-                      type="button"
-                      onClick={() => {
-                        if (!paused) {
-                          runtimeStore.reduceEvents(normalizedSampleEvents);
-                          appendReplayEvents(normalizedSampleEvents);
-                          setAcceptedEventCount((count) => count + normalizedSampleEvents.length);
-                          setBridgeIssues([]);
-                          setRawEventIssues([]);
-                        }
-                      }}
-                    >
-                      Replay sample events
-                    </button>
-                    <button
-                      className={`${styles.button} ${styles.buttonSecondary}`}
-                      type="button"
-                      onClick={() => {
-                        runtimeStore.reset();
-                        setAcceptedEventCount(0);
-                        clearReplayEvents();
-                        setBridgeIssues([]);
-                        setRawEventIssues([]);
-                      }}
-                    >
-                      Reset runtime state
-                    </button>
-                  </div>
-                </details>
-              </div>
-            ) : null}
-            {isBuilderMode &&
-              !builderRuntimeDemo &&
-              !canvasWallEditEnabled &&
-              !pendingPlacement && (
-                <div className={builder.tools} role="group" aria-label="Furniture tools">
-                  <Button
-                    size="sm"
-                    variant={batch ? 'secondary' : 'ghost'}
-                    aria-pressed={!!batch}
-                    disabled={!layoutHydrated || paused}
-                    onClick={() => {
-                      if (!batch && canvasSelection?.kind !== 'object') setPrimarySelection(null);
-                      setBatch(batch ? null : []);
-                    }}
-                  >
-                    <SquareMousePointer />
-                    Multi-select
-                  </Button>
-                  {picks.length > 0 && (
-                    <>
-                      <Button
-                        size="sm"
-                        variant="ghost"
-                        disabled={!layoutHydrated || paused}
-                        onClick={duplicateSelectedObjectFromCanvas}
-                      >
-                        <Copy />
-                        Duplicate selection
-                      </Button>
-                      <Button
-                        size="sm"
-                        variant="ghost"
-                        title="Turn the selected artwork 90° clockwise without changing navigation tiles"
-                        disabled={!layoutHydrated || paused}
-                        onClick={() => {
-                          if (!layout || !editingMap) return;
-                          const result = rotateOfficeArtwork(layout, editingMap.id, picks);
-                          if (result.changed) setLayout(result.layout);
-                          setCanvasEditResult(result);
-                        }}
-                      >
-                        <RotateCw />
-                        Rotate artwork
-                      </Button>
-                    </>
-                  )}
-                  <span role="status">
-                    {batch
-                      ? `${picks.length} selected · ${batchObjects?.length ?? 0} parts. Click to add or remove.`
-                      : picks.length
-                        ? `Drag to snap to tiles · Artwork ${(selectedCanvasObjectState?.render?.quarterTurns ?? 0) * 90}°`
-                        : 'Drag furniture from Assets or click to select.'}
-                  </span>
-                  {canvasEditResult && !canvasEditResult.changed && (
-                    <span role="alert" style={{ visibility: paletteDrag ? 'hidden' : undefined }}>
-                      {canvasEditResult.message}
-                    </span>
-                  )}
-                </div>
-              )}
+          <div className={[styles.canvasColumn, isBuilderMode && builder.stage].filter(Boolean).join(' ')} ref={canvasColumn}>
             <ObservatoryGameCanvas
               batchObjects={batchObjects}
               onAssetDrop={
@@ -1895,7 +1729,9 @@ export default function ObservatoryRuntimeSurface({
                     }
                   : undefined
               }
-              enableMovementTest={isBuilderMode && !builderRuntimeDemo}
+              enableMovementTest={isBuilderMode && !builderRuntimeDemo && tool === 'test'}
+              movementTarget={isBuilderMode && !collapsed && tool === 'test' ? testTarget : null}
+              viewportHeight={isBuilderMode && builderCanvasPresentation === 'builder' ? 'var(--builder-height)' : undefined}
               key={selectedViewerMapId}
               activeWallEditRoomId={canvasWallEditEnabled ? (canvasWallEditRoom?.id ?? null) : null}
               activeWallEditDoorCount={
@@ -1927,7 +1763,7 @@ export default function ObservatoryRuntimeSurface({
                 setDoorPlan(null);
                 setCanvasWallEditTool(tool);
               }}
-              onGridClick={isBuilderMode ? moveSelectedObjectToGrid : undefined}
+              onGridClick={isBuilderMode && !builderRuntimeDemo && (inspecting || pendingPlacement) ? moveSelectedObjectToGrid : undefined}
               onSelectedObjectClose={isBuilderMode ? () => setCanvasSelection(null) : undefined}
               onSelectedObjectDuplicate={
                 isBuilderMode && selectedCanvasObjectState
@@ -1985,7 +1821,7 @@ export default function ObservatoryRuntimeSurface({
                   : undefined
               }
               onRoomResizeCommit={
-                isBuilderMode && !canvasWallEditEnabled ? resizeRoomFromCanvas : undefined
+                isBuilderMode && inspecting && !canvasWallEditEnabled ? resizeRoomFromCanvas : undefined
               }
               onSelectedRoomBoundsApply={
                 isBuilderMode && activeRoomHudState ? updateSelectedRoomBoundsFromDrawer : undefined
@@ -2007,7 +1843,7 @@ export default function ObservatoryRuntimeSurface({
                   ? toggleSelectedRoomWallEditFromDrawer
                   : undefined
               }
-              onGridHover={isBuilderMode ? setPlacementPoint : undefined}
+              onGridHover={isBuilderMode && pendingPlacement ? setPlacementPoint : undefined}
               doorwayPreview={guide}
               walkabilityCells={showWalkability ? layoutInspection?.walkable : undefined}
               placementActive={Boolean(pendingPlacement)}
@@ -2015,7 +1851,7 @@ export default function ObservatoryRuntimeSurface({
               previewPaletteDrop={paletteDrag ? point =>
                 previewPlacement({kind: 'asset', assetId: paletteDrag, label: paletteDrag}, point) : undefined}
               onSelectionDrag={
-                isBuilderMode && !pendingPlacement && !canvasWallEditEnabled
+                isBuilderMode && inspecting && !pendingPlacement && !canvasWallEditEnabled && !builderRuntimeDemo
                   ? ({ id, kind, from, to }) => {
                       if (!layout) return;
                       const map = editingMap;
@@ -2048,7 +1884,7 @@ export default function ObservatoryRuntimeSurface({
                     }
                   : undefined
               }
-              onSelectionChange={isEmbedMode ? undefined : handleCanvasSelectionChange}
+              onSelectionChange={isEmbedMode || (isBuilderMode && (tool === 'test' || !!builderRuntimeDemo)) ? undefined : handleCanvasSelectionChange}
               presentation={
                 isViewerMode || isEmbedMode ? 'viewerCompact' : builderCanvasPresentation
               }
@@ -2181,12 +2017,259 @@ export default function ObservatoryRuntimeSurface({
               showDebugCoordinates={isBuilderMode && !builderCameraLocked}
               viewFilter={canvasViewFilter}
             />
+            {isBuilderMode && builderCanvasPresentation === 'builder' && (
+              <div className={builder.context}>
+                <Magnet size={15} aria-hidden />
+                <span>{canvasSelection?.label ?? 'Snap to grid'}</span>
+              </div>
+            )}
+            {isBuilderMode &&
+              tray.visible &&
+              builderCanvasPresentation === 'builder' &&
+              !builderRuntimeDemo && (
+                <QuickTray
+                  tray={tray}
+                  assets={registryAssetsById}
+                  onPlace={requestPlacement}
+                  disabled={paused || !layoutHydrated}
+                  onBrowse={() => chooseTool('furnish')}
+                  activeId={pendingPlacement?.kind === 'setup' ? pendingPlacement.setup.id : undefined}
+                />
+              )}
+            {isBuilderMode && pendingPlacement ? (
+              <div role="status" className={builder.placement}>
+                Placing {pendingPlacement.label}.{' '}
+                {placementPreview?.hint ?? 'Move over the grid and click to place.'}{' '}
+                <button
+                  type="button"
+                  className={styles.button}
+                  onClick={() => {
+                    setPendingPlacement(null);
+                    setPlacementPoint(null);
+                  }}
+                >
+                  Cancel · Esc
+                </button>
+              </div>
+            ) : null}
+            {isBuilderMode && builderRuntimeDemo && (
+              <Button className={builder.exit} size="sm" onClick={() => setBuilderRuntimeDemoId('none')}>
+                Exit preview
+              </Button>
+            )}
           </div>
         ) : (
           <PublishedLayoutEmptyState issues={viewerLayoutIssues} status={viewerLayoutStatus} />
         )}
         {isBuilderMode && layout && editingMap ? (
-          <div className={[styles.sidePanel, builder.side].join(' ')}>
+          <div className={builder.side} hidden={collapsed} role="region" aria-label="Builder panel">
+            <h2 className={builder.heading} key={tool} ref={scrollPanelToTop}>
+              {panelTitle[tool]}
+            </h2>
+            {tool === 'more' && (
+              <>
+                <div className={builder.tools}>{builderActions}</div>
+                <div className={builder.tools}>
+                  <Button
+                    size="sm"
+                    variant={builderCameraLocked ? 'secondary' : 'ghost'}
+                    aria-pressed={builderCameraLocked}
+                    onClick={() => setBuilderCameraLocked(!builderCameraLocked)}
+                  >
+                    {builderCameraLocked ? <Lock /> : <Unlock />} Lock camera
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    onClick={() => setBuilderAgentActivityEnabled(!builderAgentActivityEnabled)}
+                  >
+                    {builderAgentActivityEnabled ? (
+                      <>
+                        <Pause />
+                        Pause roaming
+                      </>
+                    ) : (
+                      <>
+                        <Play />
+                        Resume roaming
+                      </>
+                    )}
+                  </Button>
+                </div>
+                <div className={builder.preview}>
+                  <div role="group" aria-label="Canvas framing">
+                    {(
+                      [
+                        ['builder', 'Builder'],
+                        ['viewerCompact', 'Compact'],
+                        ['viewerFull', 'Full 1024'],
+                      ] as const
+                    ).map(([mode, label]) => (
+                      <Button
+                        key={mode}
+                        size="sm"
+                        variant={builderCanvasPresentation === mode ? 'default' : 'ghost'}
+                        aria-pressed={builderCanvasPresentation === mode}
+                        onClick={() => setBuilderCanvasPresentation(mode)}
+                      >
+                        {label}
+                      </Button>
+                    ))}
+                  </div>
+                  <details className={builder.settings}>
+                    <summary>
+                      Runtime preview{builderRuntimeDemo && ' · ' + builderRuntimeDemo.label}
+                    </summary>
+                    <div className={builder.fields}>
+                      <label>
+                        Scenario
+                        <NativeSelect
+                          value={builderRuntimeDemoId}
+                          onChange={(event) => {
+                            setBuilderRuntimeDemoId(event.target.value);
+                            setViewerMapId(null);
+                            clearBuilderSelection();
+                          }}
+                        >
+                          <option value="none">No active demo</option>
+                          {observatoryRuntimeDemoFixtures.map((fixture) => (
+                            <option key={fixture.id} value={fixture.id}>
+                              {fixture.label}
+                            </option>
+                          ))}
+                        </NativeSelect>
+                      </label>
+                      <label>
+                        Default agents in Runs
+                        <NativeSelect
+                          value={builderAgentVisibilityDefault}
+                          onChange={(event) => {
+                            const mode = event.target.value as typeof builderAgentVisibilityDefault;
+                            setBuilderAgentVisibilityDefault(mode);
+                            writeObservatoryAgentVisibilityMode(mode);
+                          }}
+                        >
+                          <option value="workflow">Workflow agents</option>
+                          <option value="executedWorkflow">Executed workflows</option>
+                          <option value="all">All agents</option>
+                        </NativeSelect>
+                      </label>
+                    </div>
+                    {builderRuntimeDemo && <p>{builderRuntimeDemo.description}</p>}
+                    <div className={styles.demoMetricRow}>
+                      <RuntimeStatusMetric label="Runs" value={runtimeStatus.previewRunCount} />
+                      <RuntimeStatusMetric label="Workflows" value={runtimeStatus.workflowCount} />
+                      <RuntimeStatusMetric label="Events" value={runtimeStatus.eventCount} />
+                      <RuntimeStatusMetric label="Logs" value={runtimeStatus.logCount} />
+                    </div>
+                    <div className={styles.actions}>
+                      <button
+                        disabled={paused}
+                        className={styles.button}
+                        type="button"
+                        onClick={() => {
+                          if (!paused) {
+                            runtimeStore.reduceEvents(normalizedSampleEvents);
+                            appendReplayEvents(normalizedSampleEvents);
+                            setAcceptedEventCount((count) => count + normalizedSampleEvents.length);
+                            setBridgeIssues([]);
+                            setRawEventIssues([]);
+                          }
+                        }}
+                      >
+                        Replay sample events
+                      </button>
+                      <button
+                        className={`${styles.button} ${styles.buttonSecondary}`}
+                        type="button"
+                        onClick={() => {
+                          runtimeStore.reset();
+                          setAcceptedEventCount(0);
+                          clearReplayEvents();
+                          setBridgeIssues([]);
+                          setRawEventIssues([]);
+                        }}
+                      >
+                        Reset runtime state
+                      </button>
+                    </div>
+                  </details>
+                </div>
+              </>
+            )}
+            <div ref={setTestTarget} hidden={tool !== 'test'} />
+            {tool === 'test' && (
+              <Button
+                size="sm"
+                variant={showWalkability ? 'secondary' : 'ghost'}
+                aria-pressed={showWalkability}
+                onClick={() => setShowWalkability(!showWalkability)}
+              >
+                <Footprints />
+                Walkable tiles
+              </Button>
+            )}
+            {tool === 'select' && !builderRuntimeDemo && !canvasWallEditEnabled && !pendingPlacement && (
+              <div className={builder.tools} role="group" aria-label="Furniture tools">
+                <Button
+                  size="sm"
+                  variant={batch ? 'secondary' : 'ghost'}
+                  aria-pressed={!!batch}
+                  disabled={!layoutHydrated || paused}
+                  onClick={() => {
+                    if (!batch && canvasSelection?.kind !== 'object') setPrimarySelection(null);
+                    setReplacing(null);
+                    setBatch(batch ? null : []);
+                  }}
+                >
+                  <SquareMousePointer />
+                  Multi-select
+                </Button>
+                {picks.length > 0 && (
+                  <>
+                    {batch && (
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        disabled={!layoutHydrated || paused}
+                        onClick={duplicateSelectedObjectFromCanvas}
+                      >
+                        <Copy />
+                        Duplicate selection
+                      </Button>
+                    )}
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      title="Turn the selected artwork 90° clockwise without changing navigation tiles"
+                      disabled={!layoutHydrated || paused}
+                      onClick={() => {
+                        if (!layout || !editingMap) return;
+                        const result = rotateOfficeArtwork(layout, editingMap.id, picks);
+                        if (result.changed) setLayout(result.layout);
+                        setCanvasEditResult(result);
+                      }}
+                    >
+                      <RotateCw />
+                      Rotate artwork
+                    </Button>
+                  </>
+                )}
+                <span role="status">
+                  {batch
+                    ? `${picks.length} selected · ${batchObjects?.length ?? 0} parts. Click to add or remove.`
+                    : picks.length
+                      ? `Drag to snap to tiles · Artwork ${(selectedCanvasObjectState?.render?.quarterTurns ?? 0) * 90}°`
+                      : 'Select a room or item on the floor.'}
+                </span>
+                {canvasEditResult && !canvasEditResult.changed && (
+                  <span role="alert" style={{ visibility: paletteDrag ? 'hidden' : undefined }}>
+                    {canvasEditResult.message}
+                  </span>
+                )}
+              </div>
+            )}
+
             {guide && (
               <DoorwayGuide
                 plan={guide}
@@ -2195,11 +2278,74 @@ export default function ObservatoryRuntimeSurface({
                 onCancel={() => setDoorPlan(null)}
               />
             )}
-            <div ref={setInspectorTarget} className={styles.inspectorHost} />
-            {layoutInspection ? (
+            {inspecting && selectedCanvasObjectState && (
+              <div className={builder.selection}>
+                <SetupPreview
+                  parts={observatoryObjectGroup(editingMap, selectedCanvasObjectState.id)}
+                  assets={registryAssetsById}
+                  tile={layout.world.grid.tileSize}
+                />
+              </div>
+            )}
+            <div ref={setInspectorTarget} className={styles.inspectorHost} hidden={!inspecting} />
+            {inspecting && selectedCanvasObjectState && (
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => {
+                  chooseTool('test');
+                  setShowWalkability(true);
+                }}
+              >
+                <Footprints /> Test access
+              </Button>
+            )}
+            {inspecting && selectedCanvasObjectState && !batch && (
+              <details
+                className={builder.replace}
+                key={selectedCanvasObjectState.id}
+                open={replacing === selectedCanvasObjectState.id}
+                onToggle={(event) => {
+                  setReplacing(event.currentTarget.open ? selectedCanvasObjectState.id : null);
+                }}
+              >
+                <summary>Replace setup</summary>
+                {replacing === selectedCanvasObjectState.id && (
+                  <>
+                    <p>
+                      Choose a complete setup to replace the selection in this room. Undo restores the
+                      original.
+                    </p>
+                    <SetupShelf
+                      tray={tray}
+                      assets={registryAssetsById}
+                      disabled={paused || !layoutHydrated}
+                      onReplace={(setup) => {
+                        const result = replaceSetup(
+                          layout,
+                          editingMap.id,
+                          selectedCanvasObjectState.id,
+                          setup,
+                          registryAssetsById
+                        );
+                        setCanvasEditResult(result);
+                        if (!result.changed || !result.selectedObjectId) return;
+                        setLayout(result.layout);
+                        setCanvasSelection({
+                          kind: 'object',
+                          id: result.selectedObjectId,
+                          label: setup.label,
+                        });
+                      }}
+                    />
+                  </>
+                )}
+              </details>
+            )}
+            {layoutInspection && (inspecting || tool === 'test' || tool === 'publish') ? (
               <details
                 className={`${styles.canvasTuner} ${styles.layoutChecks}`}
-                open={layoutInspection.issues.some((issue) => issue.severity === 'error')}
+                open={tool === 'test' || layoutInspection.issues.some((issue) => issue.severity === 'error')}
               >
                 <summary>
                   Layout checks · {layoutInspection.issues.length}{' '}
@@ -2263,8 +2409,12 @@ export default function ObservatoryRuntimeSurface({
             ) : null}
             {
               <ManualLayoutEditorPanel
+                tool={tool}
+                tray={tray}
+                activeSetupId={pendingPlacement?.kind === 'setup' ? pendingPlacement.setup.id : undefined}
+                historyTarget={historyTarget}
                 createDefaultLayout={createRepoPublishedLayout}
-                disabled={paused || !layoutHydrated}
+                disabled={paused || !layoutHydrated || !!builderRuntimeDemo}
                 draftSaveStatus={draftSaveStatus}
                 hasPlacementErrors={Boolean(
                   layoutInspection?.issues.some((issue) => issue.severity === 'error')
@@ -2310,15 +2460,7 @@ export default function ObservatoryRuntimeSurface({
                   setCanvasSelection(null);
                   setCanvasEditResult(null);
                 }}
-                onPlacementRequest={(request) => {
-                  // Stacked tools may be several screens below the placement surface.
-                  canvasColumn.current?.scrollIntoView?.({ block: 'nearest' });
-                  setCanvasEditResult(null);
-                  setPendingPlacement(request);
-                  setPlacementPoint(null);
-                  setCanvasSelection(null);
-                  setCanvasWallEditEnabled(false);
-                }}
+                onPlacementRequest={requestPlacement}
                 onPaletteDrag={setPaletteDrag}
                 onPaletteSelectionChange={setBuilderPaletteSelection}
                 onResetBlank={() => {
@@ -2336,75 +2478,79 @@ export default function ObservatoryRuntimeSurface({
                 }}
               />
             }
-            <section className={styles.debugGate} aria-label="Observatory debug panels">
-              <div>
-                <h3 className={styles.debugTitle}>Runtime tools</h3>
-                <p className={styles.debugDescription}>
-                  Keep the page lean by showing feeds, replay, raw events, and source details only
-                  when debugging.
-                </p>
-              </div>
-              <button
-                aria-expanded={debugPanelOpen}
-                className={`${styles.button} ${debugPanelOpen ? '' : styles.buttonSecondary}`}
-                onClick={() => setDebugPanelOpen((open) => !open)}
-                type="button"
-              >
-                {debugPanelOpen ? 'Hide debug' : 'Show debug'}
-              </button>
-            </section>
-            {debugPanelOpen ? (
-              <div className={styles.debugStack}>
-                <DebugAccordion title="Runtime state" defaultOpen>
-                  <RuntimeStateSummary state={state} />
-                </DebugAccordion>
-                {compact || readOnly ? null : (
-                  <DebugAccordion title="Replay timeline">
-                    <RuntimeReplayControls
-                      cursor={replayCursor}
-                      disabled={paused}
-                      events={replayEvents}
-                      onCursorChange={applyReplayCursor}
-                      onReplayLatest={replayLatest}
-                    />
-                  </DebugAccordion>
-                )}
-                <DebugAccordion title="Source manager">
-                  <RuntimeSourceManager
-                    acceptedEventCount={acceptedEventCount}
-                    disabled={paused || readOnly}
-                    issues={bridgeIssues}
-                    onPushSampleEvent={pushNextSampleEvent}
-                    sourceStatuses={sourceStatuses}
-                  />
-                </DebugAccordion>
-                {readOnly ? null : (
-                  <DebugAccordion title="Raw event injection">
-                    <RuntimeRawEventPanel
-                      disabled={paused}
-                      issues={rawEventIssues}
-                      onPushRawEvent={pushRawEvent}
-                      sampleEvent={observatorySampleExternalRuntimeEvents[0]}
-                    />
-                  </DebugAccordion>
-                )}
-                <DebugAccordion title="Activity feed">
-                  <RuntimeActivityFeed
-                    levelFilter={levelFilter}
-                    onClear={() => {
-                      runtimeStore.reset();
-                      setAcceptedEventCount(0);
-                      clearReplayEvents();
-                    }}
-                    onLevelFilterChange={setLevelFilter}
-                    onPausedChange={setPaused}
-                    paused={paused}
-                    readOnly={readOnly}
-                    state={state}
-                  />
-                </DebugAccordion>
-              </div>
-            ) : null}
+            {tool === 'more' && (
+              <>
+                <section className={styles.debugGate} aria-label="Observatory debug panels">
+                  <div>
+                    <h3 className={styles.debugTitle}>Runtime tools</h3>
+                    <p className={styles.debugDescription}>
+                      Keep the page lean by showing feeds, replay, raw events, and source details only when
+                      debugging.
+                    </p>
+                  </div>
+                  <button
+                    aria-expanded={debugPanelOpen}
+                    className={`${styles.button} ${debugPanelOpen ? '' : styles.buttonSecondary}`}
+                    onClick={() => setDebugPanelOpen((open) => !open)}
+                    type="button"
+                  >
+                    {debugPanelOpen ? 'Hide debug' : 'Show debug'}
+                  </button>
+                </section>
+                {debugPanelOpen ? (
+                  <div className={styles.debugStack}>
+                    <DebugAccordion title="Runtime state" defaultOpen>
+                      <RuntimeStateSummary state={state} />
+                    </DebugAccordion>
+                    {compact || readOnly ? null : (
+                      <DebugAccordion title="Replay timeline">
+                        <RuntimeReplayControls
+                          cursor={replayCursor}
+                          disabled={paused}
+                          events={replayEvents}
+                          onCursorChange={applyReplayCursor}
+                          onReplayLatest={replayLatest}
+                        />
+                      </DebugAccordion>
+                    )}
+                    <DebugAccordion title="Source manager">
+                      <RuntimeSourceManager
+                        acceptedEventCount={acceptedEventCount}
+                        disabled={paused || readOnly}
+                        issues={bridgeIssues}
+                        onPushSampleEvent={pushNextSampleEvent}
+                        sourceStatuses={sourceStatuses}
+                      />
+                    </DebugAccordion>
+                    {readOnly ? null : (
+                      <DebugAccordion title="Raw event injection">
+                        <RuntimeRawEventPanel
+                          disabled={paused}
+                          issues={rawEventIssues}
+                          onPushRawEvent={pushRawEvent}
+                          sampleEvent={observatorySampleExternalRuntimeEvents[0]}
+                        />
+                      </DebugAccordion>
+                    )}
+                    <DebugAccordion title="Activity feed">
+                      <RuntimeActivityFeed
+                        levelFilter={levelFilter}
+                        onClear={() => {
+                          runtimeStore.reset();
+                          setAcceptedEventCount(0);
+                          clearReplayEvents();
+                        }}
+                        onLevelFilterChange={setLevelFilter}
+                        onPausedChange={setPaused}
+                        paused={paused}
+                        readOnly={readOnly}
+                        state={state}
+                      />
+                    </DebugAccordion>
+                  </div>
+                ) : null}
+              </>
+            )}
           </div>
         ) : null}
       </div>

@@ -1,6 +1,11 @@
 'use client';
 import { roomOutline } from '../engine/world/roomShape';
 import { useEffect, useMemo, useState } from 'react';
+import { createPortal } from 'react-dom';
+import { Button } from '@/components/library/shadcn/button';
+import type { BuilderTool } from '../builder/BuilderTools';
+import type { StudioTab } from '../studio/Studio';
+import builder from '../app/BuilderToolbar.module.css';
 import { useSession } from 'next-auth/react';
 import dynamic from 'next/dynamic';
 import {
@@ -12,7 +17,8 @@ import {
   Plus,
   X,
   Trash2,
-  LayoutGrid,
+  History,
+  ChevronRight,
 } from 'lucide-react';
 import {
   Dialog,
@@ -29,7 +35,8 @@ import {
   loadSetups,
   type AssetIndex,
 } from '../engine/world/setupCapture';
-import { furnitureGroups, type FurnitureSetup } from '../engine/world/furnitureCombinations';
+import { officeSetups } from '../builder/Furniture';
+import type { FurnitureSetup } from '../engine/world/furnitureCombinations';
 import type {
   ObservatoryMap,
   ObservatoryLayoutDocument,
@@ -59,6 +66,8 @@ function summarize(labels: string[]) {
 }
 
 type Props = {
+  tool?: BuilderTool;
+  historyTarget?: HTMLElement | null;
   layout: ObservatoryLayoutDocument;
   map: ObservatoryMap;
   room?: ObservatoryRoom;
@@ -80,7 +89,15 @@ type Mode =
   | 'expand'
   | 'optimize'
   | 'campus';
-const office = furnitureGroups.flatMap((g) => g.options);
+const designTools = [
+  ['plan', 'Furnish room'],
+  ['floor', 'Redesign floor'],
+  ['building', 'Redesign building'],
+  ['generate', 'Generate building'],
+  ['expand', 'Expand building'],
+  ['optimize', 'Optimize building'],
+  ['campus', 'Campus'],
+] as const;
 const actions = new Map(Object.entries(catalog.actions));
 const contactNames: Record<string, string> = {
   cushion: 'On the cushion',
@@ -98,6 +115,12 @@ export function SetupLibrary(props: Props) {
 
 function FloorLibrary(props: Props) {
   const [open, setOpen] = useState<Mode>();
+  const [studioTab, setStudioTab] = useState<StudioTab>('Playtest');
+  const { tool, historyTarget } = props;
+  const launchStudio = (tab: StudioTab) => {
+    setStudioTab(tab);
+    setOpen('studio');
+  };
   const [ids, setIds] = useState<string[]>([]);
   const { map, selected, disabled, layout } = props;
   useEffect(() => {
@@ -114,50 +137,101 @@ function FloorLibrary(props: Props) {
   const included = !!selected && pieces.includes(selected);
   const mixed = !!pieces.length && selected?.roomId !== pieces[0]?.roomId;
   return (
-    <section className={styles.launch}>
-      <button
-        type="button"
-        disabled={disabled}
-        onClick={() => setOpen('browse')}
-        className={styles.launchButton}
-      >
-        <Library size={17} />
-        Setup library
-      </button>
-      {selected && (
-        <button
-          type="button"
-          disabled={disabled || mixed}
-          title={mixed ? 'Finish the current room first' : undefined}
-          onClick={() =>
-            setIds(
-              included
-                ? pieces.filter((o) => !selectedGroup.includes(o)).map((o) => o.id)
-                : [...ids, selected.id]
-            )
-          }
-        >
-          {included ? <X size={14} /> : <Plus size={14} />}
-          {included ? 'Unpick' : 'Pick'} {selectedGroup.length > 1 ? 'setup' : 'piece'}
-        </button>
-      )}
-      {pieces.length > 0 && (
-        <div className={styles.basket}>
-          <SetupPreview parts={pieces} assets={props.assets} tile={layout.world.grid.tileSize} />
-          <div>
-            <b>
-              {pieces.length} {pieces.length === 1 ? 'part' : 'parts'} picked
-            </b>
-            <p>Pick more on the canvas or save now.</p>
-            <button type="button" onClick={() => setOpen('save')} disabled={disabled}>
-              <BookmarkPlus size={14} />
-              Save setup
+    <>
+      {historyTarget &&
+        createPortal(
+          <Button
+            size="sm"
+            variant="ghost"
+            title="Version history"
+            aria-label="Version history"
+            disabled={disabled}
+            onClick={() => launchStudio('History')}
+          >
+            <History />
+          </Button>,
+          historyTarget
+        )}
+      {tool === 'design' && (
+        <div className={builder.commands}>
+          {designTools.map(([id, label]) => (
+            <button key={id} type="button" disabled={disabled} onClick={() => setOpen(id)}>
+              {label}
+              <ChevronRight size={15} />
             </button>
-            <button type="button" onClick={() => setIds([])}>
-              Clear
-            </button>
-          </div>
+          ))}
         </div>
+      )}
+      {(tool === 'test' || tool === 'furnish') && (
+        <div className={builder.commands}>
+          {(tool === 'test'
+            ? ([
+                ['Playtest', 'Check all floors'],
+                ['Workday', 'Simulate workday'],
+              ] as const)
+            : ([
+                ['Rooms', 'Room templates'],
+                ['Designer', 'Setup designer'],
+              ] as const)
+          ).map(([tab, label]) => (
+            <button key={tab} type="button" disabled={disabled} onClick={() => launchStudio(tab)}>
+              {label}
+              <ChevronRight size={15} />
+            </button>
+          ))}
+        </div>
+      )}
+      {(!tool || tool === 'select' || tool === 'furnish') && (
+        <section className={styles.launch}>
+          <button
+            type="button"
+            disabled={disabled}
+            onClick={() => setOpen('browse')}
+            className={styles.launchButton}
+          >
+            <Library size={17} />
+            Setup library
+          </button>
+          {selected && (
+            <button
+              type="button"
+              disabled={disabled || mixed}
+              title={mixed ? 'Finish the current room first' : undefined}
+              onClick={() =>
+                setIds(
+                  included
+                    ? pieces.filter((o) => !selectedGroup.includes(o)).map((o) => o.id)
+                    : [...ids, selected.id]
+                )
+              }
+            >
+              {included ? <X size={14} /> : <Plus size={14} />}
+              {included ? 'Unpick' : 'Pick'} {selectedGroup.length > 1 ? 'setup' : 'piece'}
+            </button>
+          )}
+          {pieces.length > 0 && (
+            <div className={styles.basket}>
+              <SetupPreview
+                parts={pieces}
+                assets={props.assets}
+                tile={layout.world.grid.tileSize}
+              />
+              <div>
+                <b>
+                  {pieces.length} {pieces.length === 1 ? 'part' : 'parts'} picked
+                </b>
+                <p>Pick more on the canvas or save now.</p>
+                <button type="button" onClick={() => setOpen('save')} disabled={disabled}>
+                  <BookmarkPlus size={14} />
+                  Save setup
+                </button>
+                <button type="button" onClick={() => setIds([])}>
+                  Clear
+                </button>
+              </div>
+            </div>
+          )}
+        </section>
       )}
       <Dialog
         open={!!open}
@@ -171,19 +245,20 @@ function FloorLibrary(props: Props) {
               {...props}
               pieces={pieces}
               initial={open}
+              studioTab={studioTab}
               close={() => setOpen(undefined)}
               done={() => setIds([])}
             />
           </DialogContent>
         )}
       </Dialog>
-    </section>
+    </>
   );
 }
-
 type LibraryProps = Props & {
   pieces: ObservatoryObject[];
   initial: Mode;
+  studioTab: StudioTab;
   close: () => void;
   done: () => void;
 };
@@ -202,6 +277,7 @@ function LibraryContent({
   room,
   pieces,
   initial,
+  studioTab,
   onPlace,
   onLocate,
   onEdit,
@@ -238,7 +314,7 @@ function LibraryContent({
       return { saved: [], error: 'Cannot read saved setups on this device.' };
     }
   });
-  const setups = useMemo(() => [...library.saved, ...office], [library.saved]);
+  const setups = useMemo(() => [...library.saved, ...officeSetups], [library.saved]);
   const groups = [...new Set(setups.map((s) => s.group))];
   const matches = setups.filter(
     (s) =>
@@ -401,7 +477,7 @@ function LibraryContent({
         </DialogClose>
       </header>
       {mode === 'studio' ? (
-        <Studio {...{layout, map, room, assets, setups, current, pieces, storageKey, disabled, onEdit, onLocate, close, saveEntry}} />
+        <Studio initialTab={initial === 'studio' ? studioTab : undefined} {...{layout, map, room, assets, setups, current, pieces, storageKey, disabled, onEdit, onLocate, close, saveEntry}} />
       ) : mode === 'save' ? (
         <section className={styles.form}>
           <SetupPreview parts={pieces} assets={assets} tile={tile} large />
@@ -695,74 +771,24 @@ function LibraryContent({
                 <option key={g}>{g}</option>
               ))}
             </NativeSelect>
-            <button type="button" className={styles.primary} onClick={() => setMode('studio')}>
-              Building studio
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                setStyle(group);
-                setMode('plan');
-                resetPlan();
-              }}
-            >
-              <LayoutGrid size={15} />
-              Furnish room
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                resetPlan();
-                setMode('floor');
-              }}
-            >
-              Redesign floor
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                resetPlan();
-                setMode('building');
-              }}
-            >
-              Redesign building
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                resetPlan();
-                setMode('generate');
-              }}
-            >
-              Generate building
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                resetPlan();
-                setMode('expand');
-              }}
-            >
-              Expand building
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                resetPlan();
-                setMode('optimize');
-              }}
-            >
-              Optimize building
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                resetPlan();
-                setMode('campus');
-              }}
-            >
-              Campus
-            </button>
+            <div className={builder.libraryLinks} role="group" aria-label="Design shortcuts">
+              <button type="button" onClick={() => setMode('studio')}>
+                Building studio
+              </button>
+              {designTools.map(([id, label]) => (
+                <button
+                  key={id}
+                  type="button"
+                  onClick={() => {
+                    if (id === 'plan') setStyle(group);
+                    resetPlan();
+                    setMode(id);
+                  }}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
           </div>
           <div className={styles.body}>
             <div className={styles.list}>

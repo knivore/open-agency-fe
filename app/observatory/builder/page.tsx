@@ -2,7 +2,6 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { ArrowLeft } from 'lucide-react';
 
-import PageHeader from '@/components/app-shell/PageHeader';
 import { Button } from '@/components/library/shadcn/button';
 import ObservatoryRuntimeSurface from '@/modules/observatory/app/ObservatoryRuntimeSurface';
 import StandaloneThemeToggle from '@/components/theme/StandaloneThemeToggle';
@@ -20,11 +19,9 @@ export const metadata: Metadata = {
 export default function ObservatoryBuilderPage() {
   return (
     <main className={styles.page} aria-label="Observatory layout builder">
-      <PageHeader
-        compact
-        title="Observatory Builder"
-        description="Select a room or item to edit it. Choose an asset or setup to place it on the floor."
-        actions={
+      <ObservatoryRuntimeSurface
+        mode="builder"
+        builderActions={
           <>
             <Button asChild variant="ghost">
               <Link href="/workspace">
@@ -39,7 +36,6 @@ export default function ObservatoryBuilderPage() {
           </>
         }
       />
-      <ObservatoryRuntimeSurface mode="builder" />
     </main>
   );
 }

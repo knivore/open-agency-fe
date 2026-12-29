@@ -36,6 +36,7 @@ export interface ObservatoryGameCanvasProps {
   liveStates?: import('../engine/rendering/agentVisualState').ObservatoryAgentVisualState[];
   viewportHeight?: string;
   enableMovementTest?: boolean;
+  movementTarget?: HTMLElement | null;
   doorwayPreview?: DoorwayPlan | null;
   walkabilityCells?: Array<{ x: number; y: number }>;
   inspectorTarget?: HTMLElement | null;
@@ -303,6 +304,7 @@ export default function ObservatoryGameCanvas({
   liveStates,
   viewportHeight,
   enableMovementTest = false,
+  movementTarget = null,
   doorwayPreview,
   walkabilityCells,
   inspectorTarget = null,
@@ -547,8 +549,8 @@ export default function ObservatoryGameCanvas({
   const setRoomColsInput = (value: string) => updateRoomControlsDraft({ cols: value });
   const setRoomRowsInput = (value: string) => updateRoomControlsDraft({ rows: value });
   const footprint = getObservatoryLayoutFootprint(layout);
-  const fillsAvailableViewport = presentation === 'viewer' || presentation === 'viewerCompact';
-  const showStatus = presentation !== 'viewer' && presentation !== 'viewerCompact';
+  const fillsAvailableViewport = (presentation === 'builder' && !!viewportHeight) || presentation === 'viewer' || presentation === 'viewerCompact';
+  const showStatus = !(presentation === 'builder' && viewportHeight) && presentation !== 'viewer' && presentation !== 'viewerCompact';
   const isBuilderPresentation = presentation === 'builder';
   const baseTileDisplayPx =
     presentation === 'viewerFull'
@@ -1025,8 +1027,7 @@ export default function ObservatoryGameCanvas({
                 >
                   <div className={styles.objectHudHeader}>
                     <div className={styles.objectHudTitleGroup}>
-                      <strong>Object actions</strong>
-                      <span>{selectedObjectLabel ?? selectedObjectId}</span>
+                      <strong>{selectedObjectLabel ?? selectedObjectId}</strong>
                     </div>
                     <button
                       className={styles.objectHudClose}
@@ -1051,9 +1052,7 @@ export default function ObservatoryGameCanvas({
                     <span className={styles.objectHudBadge}>
                       {selectedObjectBlocksMovement ? 'Blocks movement' : 'Pass-through'}
                     </span>
-                    <span className={styles.objectHudBadge}>
-                      {batchObjects?.length ? `${batchObjects.length} parts · move, duplicate or remove together` : 'Selected on canvas'}
-                    </span>
+                    {!!batchObjects?.length && <span className={styles.objectHudBadge}>{batchObjects.length} parts</span>}
                   </div>
                   <div className={styles.objectHudEditor}>
                     {selectedSetupSize > 1 ? (
@@ -1207,7 +1206,6 @@ export default function ObservatoryGameCanvas({
                           </button>
                         </div>
                       </div>
-                    </details>
                     <div className={styles.objectHudSectionLabel}>Scale (proportional)</div>
                     <div className={styles.objectHudInlineRow}>
                       <Input
@@ -1252,14 +1250,15 @@ export default function ObservatoryGameCanvas({
                         Reset
                       </button>
                     </div>
+                    </details>
                     <div className={styles.objectHudButtonRow}>
-                      <button
+                      {!batchObjects && <button
                         className={styles.objectHudActionSecondary}
                         onClick={onSelectedObjectDuplicate}
                         type="button"
                       >
-                        {batchObjects?.length ? `Duplicate ${batchObjects.length}` : 'Duplicate'}
-                      </button>
+                        Duplicate
+                      </button>}
                       <button
                         className={styles.objectHudActionSecondary}
                         onClick={onSelectedObjectToggleBlocksMovement}
@@ -1269,6 +1268,8 @@ export default function ObservatoryGameCanvas({
                       </button>
                     </div>
                   </div>
+                  <details className={styles.advancedControls}>
+                    <summary>Fine position</summary>
                   <div className={styles.objectHudMovePad}>
                     <button
                       className={`${styles.objectHudMoveButton} ${styles.objectHudMoveUp}`}
@@ -1298,6 +1299,9 @@ export default function ObservatoryGameCanvas({
                     >
                       Down
                     </button>
+                  </div>
+                  </details>
+                  <div>
                     <button
                       className={styles.objectHudRemove}
                       onClick={onSelectedObjectDelete}
@@ -1311,8 +1315,7 @@ export default function ObservatoryGameCanvas({
                 <div className={styles.roomHud} aria-label="Selected room canvas guide">
                   <div className={styles.roomHudHeader}>
                     <div className={styles.roomHudTitleGroup}>
-                      <strong>Room actions</strong>
-                      <span>{selectedRoomLabel ?? selectedRoomId}</span>
+                      <strong>{selectedRoomLabel ?? selectedRoomId}</strong>
                     </div>
                     <button
                       className={styles.roomHudClose}
@@ -1329,12 +1332,12 @@ export default function ObservatoryGameCanvas({
                     {selectedRoomSizeLabel ? (
                       <span className={styles.roomHudBadge}>{selectedRoomSizeLabel}</span>
                     ) : null}
-                    <span className={styles.roomHudBadge}>Openings {selectedRoomOpeningCount}</span>
-                    <span className={styles.roomHudBadge}>Doors {selectedRoomDoorCount}</span>
-                    <span className={styles.roomHudBadge}>Selected on canvas</span>
+                    <span className={styles.roomHudBadge}>Openings {activeWallEditOpeningCount || selectedRoomOpeningCount}</span>
+                    <span className={styles.roomHudBadge}>Doors {activeWallEditDoorCount || selectedRoomDoorCount}</span>
                   </div>
+                  <details>
+                    <summary>Room bounds</summary>
                   <div className={styles.roomHudEditor}>
-                    <div className={styles.objectHudSectionLabel}>Room bounds</div>
                     <div className={styles.objectHudInlineRow}>
                       <div className={styles.objectHudFieldRow}>
                         <label className={styles.objectHudField}>
@@ -1409,8 +1412,10 @@ export default function ObservatoryGameCanvas({
                       </div>
                     </div>
                   </div>
+                  </details>
+                  <details>
+                    <summary>Room surfaces</summary>
                   <div className={styles.roomHudEditor}>
-                    <div className={styles.objectHudSectionLabel}>Room surfaces</div>
                     <div className={styles.roomHudMeta}>
                       <span className={styles.roomHudBadge}>
                         Surface tools use the selected floor or wall brush.
@@ -1473,25 +1478,12 @@ export default function ObservatoryGameCanvas({
                       </button>
                     </div>
                   </div>
+                  </details>
                   <div className={styles.roomHudEditor}>
                     <div className={styles.objectHudSectionLabel}>Edit surfaces</div>
-                    <div className={styles.roomHudMeta}>
-                      <span className={styles.roomHudBadge}>
-                        {showWallEditOverlay ? 'Surface edit active' : 'Surface edit off'}
-                      </span>
-                      <span className={styles.roomHudBadge}>
-                        {activeWallEditTool === 'floor' ? 'Room cells' : 'Perimeter cells'}
-                      </span>
-                      <span className={styles.roomHudBadge}>
-                        Openings {activeWallEditOpeningCount || selectedRoomOpeningCount}
-                      </span>
-                      <span className={styles.roomHudBadge}>
-                        Doors {activeWallEditDoorCount || selectedRoomDoorCount}
-                      </span>
-                    </div>
                     <div className={styles.wallEditHudTools}>
                       <button
-                        className={`${styles.wallEditHudToggle} ${activeWallEditTool === 'floor' ? styles.wallEditHudToggleActive : ''}`}
+                        className={`${styles.wallEditHudToggle} ${showWallEditOverlay && activeWallEditTool === 'floor' ? styles.wallEditHudToggleActive : ''}`}
                         onClick={() => {
                           if (showWallEditOverlay && activeWallEditTool === 'floor') {
                             onActiveWallEditClose?.();
@@ -1507,7 +1499,7 @@ export default function ObservatoryGameCanvas({
                         Paint floor
                       </button>
                       <button
-                        className={`${styles.wallEditHudToggle} ${activeWallEditTool === 'paint' ? styles.wallEditHudToggleActive : ''}`}
+                        className={`${styles.wallEditHudToggle} ${showWallEditOverlay && activeWallEditTool === 'paint' ? styles.wallEditHudToggleActive : ''}`}
                         onClick={() => {
                           if (showWallEditOverlay && activeWallEditTool === 'paint') {
                             onActiveWallEditClose?.();
@@ -1523,7 +1515,7 @@ export default function ObservatoryGameCanvas({
                         Paint wall
                       </button>
                       <button
-                        className={`${styles.wallEditHudToggle} ${activeWallEditTool === 'opening' ? styles.wallEditHudToggleActive : ''}`}
+                        className={`${styles.wallEditHudToggle} ${showWallEditOverlay && activeWallEditTool === 'opening' ? styles.wallEditHudToggleActive : ''}`}
                         onClick={() => {
                           if (showWallEditOverlay && activeWallEditTool === 'opening') {
                             onActiveWallEditClose?.();
@@ -1539,7 +1531,7 @@ export default function ObservatoryGameCanvas({
                         Remove wall
                       </button>
                       <button
-                        className={`${styles.wallEditHudToggle} ${activeWallEditTool === 'tile' ? styles.wallEditHudToggleActive : ''}`}
+                        className={`${styles.wallEditHudToggle} ${showWallEditOverlay && activeWallEditTool === 'tile' ? styles.wallEditHudToggleActive : ''}`}
                         onClick={() => {
                           if (showWallEditOverlay && activeWallEditTool === 'tile') {
                             onActiveWallEditClose?.();
@@ -1555,7 +1547,7 @@ export default function ObservatoryGameCanvas({
                         Remove tile
                       </button>
                       <button
-                        className={`${styles.wallEditHudToggle} ${activeWallEditTool === 'door' ? styles.wallEditHudToggleActive : ''}`}
+                        className={`${styles.wallEditHudToggle} ${showWallEditOverlay && activeWallEditTool === 'door' ? styles.wallEditHudToggleActive : ''}`}
                         onClick={() => {
                           if (showWallEditOverlay && activeWallEditTool === 'door') {
                             onActiveWallEditClose?.();
@@ -1580,11 +1572,10 @@ export default function ObservatoryGameCanvas({
                           : activeWallEditTool === 'tile'
                             ? 'Click north wall tiles to hide or restore the wall tile while keeping the white room border.'
                             : 'Click perimeter wall cells on the canvas to paint, remove, or place doors with the current wall brush. Painting the same wall as the room default will not look different.'
-                        : 'Choose a surface tool to paint floor cells, paint wall cells grid by grid, remove wall cells back to floor, hide top wall tiles, or place door segments.'}
+                        : 'Choose a tool, then click a tile in the room.'}
                     </p>
                   </div>
                   <div className={styles.roomHudEditor}>
-                    <div className={styles.objectHudSectionLabel}>Room actions</div>
                     <div className={styles.roomHudActions}>
                       <button
                         className={styles.roomHudActionMuted}
@@ -1595,8 +1586,7 @@ export default function ObservatoryGameCanvas({
                       </button>
                     </div>
                     <p className={styles.roomHudHint}>
-                      Use the explicit room controls to move rooms. Resize from the east, south, or
-                      corner handle on the canvas.
+                      Drag a right, bottom or corner handle to resize.
                     </p>
                   </div>
                 </div>
@@ -1605,61 +1595,63 @@ export default function ObservatoryGameCanvas({
           </InspectorPortal>
         ) : null}
       </div>
-      {enableMovementTest ? (
-        <div className={styles.movementTest} aria-label="Office movement test">
-          <label>
-            Test agent{' '}
-            <NativeSelect
-              aria-label="Walkthrough agent"
-              value={activeTestAgentId}
-              disabled={walkthroughActive}
-              onChange={(event) => setWalkthroughAgentId(event.target.value)}
-            >
-              {testAgents.map((agent) => (
-                <option key={agent.id} value={agent.id}>
-                  {agent.name}
-                </option>
-              ))}
-            </NativeSelect>
-          </label>
-          <button
-            type="button"
-            className={styles.objectHudActionSecondary}
-            disabled={!cameraView || !activeTestAgentId}
-            onClick={() => {
-              if (walkthroughActive) {
-                gameRef.current?.stopOfficeWalkthrough();
-                return;
-              }
-              setWalkthroughVisits([]);
-              gameRef.current?.startOfficeWalkthrough(activeTestAgentId, (progress) => {
-                setWalkthroughProgress(progress);
-                if (progress.status === 'interacting')
-                  setWalkthroughVisits((visits) => [
-                    ...visits,
-                    `${progress.label} (${progress.point?.x}, ${progress.point?.y})`,
-                  ]);
-              });
-            }}
-          >
-            {walkthroughActive ? 'Stop walkthrough' : 'Run office walkthrough'}
-          </button>
-          <p role="status" aria-label="Movement test progress">
-            {walkthroughProgress
-              ? `${walkthroughProgress.status === 'interacting' ? 'Visiting' : walkthroughProgress.status} · ${walkthroughProgress.label} · ${walkthroughProgress.completed}/${walkthroughProgress.total} stops`
-              : 'Watch an agent visit every room, workstation, meeting table and coffee counter on this floor.'}
-          </p>
-          {walkthroughVisits.length ? (
-            <details>
-              <summary>Visited stops ({walkthroughVisits.length})</summary>
-              <ol>
-                {walkthroughVisits.map((visit, index) => (
-                  <li key={index}>{visit}</li>
+      {enableMovementTest || walkthroughActive ? (
+        <InspectorPortal target={movementTarget}>
+          <div className={styles.movementTest} aria-label="Office movement test">
+            <label>
+              Test agent{' '}
+              <NativeSelect
+                aria-label="Walkthrough agent"
+                value={activeTestAgentId}
+                disabled={walkthroughActive}
+                onChange={(event) => setWalkthroughAgentId(event.target.value)}
+              >
+                {testAgents.map((agent) => (
+                  <option key={agent.id} value={agent.id}>
+                    {agent.name}
+                  </option>
                 ))}
-              </ol>
-            </details>
-          ) : null}
-        </div>
+              </NativeSelect>
+            </label>
+            <button
+              type="button"
+              className={styles.objectHudActionSecondary}
+              disabled={!cameraView || !activeTestAgentId}
+              onClick={() => {
+                if (walkthroughActive) {
+                  gameRef.current?.stopOfficeWalkthrough();
+                  return;
+                }
+                setWalkthroughVisits([]);
+                gameRef.current?.startOfficeWalkthrough(activeTestAgentId, (progress) => {
+                  setWalkthroughProgress(progress);
+                  if (progress.status === 'interacting')
+                    setWalkthroughVisits((visits) => [
+                      ...visits,
+                      `${progress.label} (${progress.point?.x}, ${progress.point?.y})`,
+                    ]);
+                });
+              }}
+            >
+              {walkthroughActive ? 'Stop walkthrough' : 'Run office walkthrough'}
+            </button>
+            <p role="status" aria-label="Movement test progress">
+              {walkthroughProgress
+                ? `${walkthroughProgress.status === 'interacting' ? 'Visiting' : walkthroughProgress.status} · ${walkthroughProgress.label} · ${walkthroughProgress.completed}/${walkthroughProgress.total} stops`
+                : 'Watch an agent visit every room, workstation, meeting table and coffee counter on this floor.'}
+            </p>
+            {walkthroughVisits.length ? (
+              <details>
+                <summary>Visited stops ({walkthroughVisits.length})</summary>
+                <ol>
+                  {walkthroughVisits.map((visit, index) => (
+                    <li key={index}>{visit}</li>
+                  ))}
+                </ol>
+              </details>
+            ) : null}
+          </div>
+        </InspectorPortal>
       ) : null}
       {showStatus || error ? (
         <p className={`${styles.status} ${error ? styles.error : ''}`}>

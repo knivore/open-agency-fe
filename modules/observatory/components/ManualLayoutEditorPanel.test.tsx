@@ -70,20 +70,19 @@ it('retains a picked surface across filters and applies it only to the chosen ro
 
 it('keeps filters across tools and makes an empty search recoverable without editing', async () => {
   const onLayoutChange = vi.fn();
-  await act(async () => {
-    render(
-      <ManualLayoutEditorPanel
-        layout={published as ObservatoryLayoutDocument}
-        onLayoutChange={onLayoutChange}
-      />
-    );
-  });
+  const panel = (tool: 'furnish' | 'publish') => (
+    <ManualLayoutEditorPanel tool={tool}
+      layout={published as ObservatoryLayoutDocument}
+      onLayoutChange={onLayoutChange}
+    />
+  );
+  const view = await act(async () => render(panel('furnish')));
   const search = () => screen.getByRole('searchbox', { name: 'Search manifest assets' });
   fireEvent.change(search(), { target: { value: 'nonexistent-item-name' } });
   expect(screen.getByText('No matching assets')).toBeTruthy();
-  fireEvent.mouseDown(screen.getByRole('tab', { name: 'Layout' }), { button: 0 });
+  view.rerender(panel('publish'));
   expect(screen.getByRole('button', { name: 'Deploy' })).toBeTruthy();
-  fireEvent.mouseDown(screen.getByRole('tab', { name: 'Assets' }), { button: 0 });
+  view.rerender(panel('furnish'));
   expect((search() as HTMLInputElement).value).toBe('nonexistent-item-name');
   fireEvent.click(screen.getByRole('button', { name: 'Reset filters' }));
   expect((search() as HTMLInputElement).value).toBe('');

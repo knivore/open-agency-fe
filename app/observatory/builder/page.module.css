@@ -3,15 +3,4 @@
   min-height: 100dvh;
   background-color: var(--agency-shell-bg);
   color: var(--agency-shell-text);
-  padding: 16px;
-}
-
-.page > :first-child {
-  margin-bottom: 16px;
-}
-
-@media (min-width: 1024px) {
-  .page {
-    padding: 24px;
-  }
 }

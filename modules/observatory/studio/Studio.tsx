@@ -18,8 +18,10 @@ import { Rooms, Versions } from './Collections';
 import { Day } from './Day';
 
 import styles from './studio.module.css';
-const tabs = ['Playtest', 'Designer', 'Rooms', 'History', 'Workday'];
+const tabs = ['Playtest', 'Designer', 'Rooms', 'History', 'Workday'] as const;
+export type StudioTab = (typeof tabs)[number];
 type Props = {
+  initialTab?: StudioTab;
   layout: Layout;
   map: Floor;
   room?: Room;
@@ -39,6 +41,7 @@ export default function Studio(props: Props) {
   return <Session key={props.layout.world.id} {...props} />;
 }
 function Session({
+  initialTab,
   layout,
   map,
   room,
@@ -53,7 +56,7 @@ function Session({
   close,
   saveEntry,
 }: Props) {
-  const [tab, setTab] = useState(tabs[0]);
+  const [tab, setTab] = useState<StudioTab>(initialTab ?? tabs[0]);
   const [floorId, setFloor] = useState(map.id);
   const source = layout;
   const report = useMemo(() => inspectBuilding(source, assets), [source, assets]);

@@ -1,5 +1,8 @@
 'use client';
 
+import type { BuilderTool } from '../builder/BuilderTools';
+import { SetupShelf, type Tray } from '../builder/Furniture';
+import builder from '../app/BuilderToolbar.module.css';
 import WorkspaceSearch from '@/components/app-shell/WorkspaceSearch';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/library/shadcn/tabs';
 import { Textarea } from '@/components/library/shadcn/textarea';
@@ -75,6 +78,10 @@ import {
 } from '../engine/world/placementPreview';
 
 export interface ManualLayoutEditorPanelProps {
+  tool?: BuilderTool;
+  tray?: Tray;
+  activeSetupId?: string;
+  historyTarget?: HTMLElement | null;
   createDefaultLayout?: () => ObservatoryLayoutDocument;
   draftSaveStatus?: string;
   hasPlacementErrors?: boolean;
@@ -107,6 +114,10 @@ export interface ManualLayoutEditorPanelProps {
 }
 
 export default function ManualLayoutEditorPanel({
+  tool = 'furnish',
+  tray,
+  activeSetupId,
+  historyTarget,
   createDefaultLayout,
   onOpenAssetPack,
   canvasEditResult,
@@ -126,6 +137,7 @@ export default function ManualLayoutEditorPanel({
 }: ManualLayoutEditorPanelProps) {
   const map = layout.world.maps.find((candidate) => candidate.id === mapId) ?? layout.world.maps[0];
   const [selectedRoomId, setSelectedRoomId] = useState(map?.rooms[0]?.id ?? '');
+  const [furnishTab, setFurnishTab] = useState(tray ? 'library' : 'assets');
   const [assetSearch, setAssetSearch] = useState('');
   const [presetId, setPresetId] = useState<OfficePresetId>('desktop');
   const combination = furnitureCombination(presetId);
@@ -854,28 +866,42 @@ export default function ManualLayoutEditorPanel({
     await publishManagedLayout();
   };
 
+  const browsingRooms = tool === 'select' && !canvasSelection;
   const contentKey = observatoryLayoutContentKey(currentManagedLayout());
   return (
-    <section className={styles.panel} aria-label="Observatory manual layout editor">
-      <div className={styles.header}>
-        <h2 className={styles.title}>Floor tools</h2>
-        <span className={styles.meta}>
-          {map.rooms.length} rooms · {map.objects.length} objects · {map.size.width} ×{' '}
-          {map.size.height}
-        </span>
-      </div>
-      <SetupLibrary
-        onLocate={onLocate}
-        layout={layout}
-        map={map}
-        room={selectedRoom}
-        assets={registryAssetsById}
-        selected={canvasSelectedObject ?? undefined}
-        disabled={disabled}
-        onPlace={onPlacementRequest}
-        onEdit={applyEdit}
-      />
+    <section className={builder.editor} aria-label="Observatory manual layout editor">
+      {tool === 'build' && (
+        <>
+          <button
+            className={`${styles.button} ${styles.buttonSecondary}`}
+            disabled={disabled || busy}
+            onClick={createRoom}
+            type="button"
+          >
+            Create room
+          </button>
 
+          {!canvasSelection && <p>Choose a room to edit its walls, doors and floor.</p>}
+        </>
+      )}
+      {(tool === 'build' || (browsingRooms && !assetSearch)) && (
+        <div className={builder.commands}>
+          <span>
+            {map.rooms.length} rooms · {map.size.width} × {map.size.height} tiles
+          </span>
+          {map.rooms.map((room) => (
+            <button
+              type="button"
+              key={room.id}
+              disabled={disabled}
+              aria-pressed={canvasSelection?.kind === 'room' && canvasSelection.id === room.id}
+              onClick={() => onLocate?.(map.id, undefined, room.id)}
+            >
+              {room.name}
+            </button>
+          ))}
+        </div>
+      )}
       {lastResult || canvasEditResult ? (
         <div role="status" className={styles.status}>
           {(canvasEditResult ?? lastResult)?.message}
@@ -886,12 +912,25 @@ export default function ManualLayoutEditorPanel({
           ))}
         </div>
       ) : null}
-      <Tabs defaultValue="assets" className="mt-2">
-        <TabsList aria-label="Floor tools" className="grid grid-cols-3">
-          <TabsTrigger value="assets">Assets</TabsTrigger>
-          <TabsTrigger value="setups">Presets</TabsTrigger>
-          <TabsTrigger value="layout">Layout</TabsTrigger>
-        </TabsList>
+      <Tabs
+        value={tool === 'publish' ? 'layout' : tool === 'furnish' ? furnishTab :
+          browsingRooms ? 'assets' : ''}
+        onValueChange={setFurnishTab}
+        className={builder.tabs}
+      >
+        {tool === 'furnish' && (
+          <TabsList aria-label="Furniture library" className={tray ? 'grid grid-cols-3' : 'grid grid-cols-2'}>
+            {tray && <TabsTrigger value="library">Setups</TabsTrigger>}
+            <TabsTrigger value="assets">Assets</TabsTrigger>
+            <TabsTrigger value="setups">Presets</TabsTrigger>
+          </TabsList>
+        )}
+        {tray && (
+          <TabsContent value="library">
+            <SetupShelf tray={tray} assets={registryAssetsById} onPlace={onPlacementRequest}
+              disabled={disabled} activeId={activeSetupId} />
+          </TabsContent>
+        )}
         <TabsContent value="setups">
           <div className={styles.assetPaletteHeader}>
             <label className={styles.field}>
@@ -1020,6 +1059,7 @@ export default function ManualLayoutEditorPanel({
               placeholder="Search desks, lights, floors…"
               value={assetSearch}
             />
+            {tool === 'furnish' && <>
             <div className={styles.filterRow}>
               <label className={styles.field}>
                 <span>Theme</span>
@@ -1078,7 +1118,9 @@ export default function ManualLayoutEditorPanel({
               />
               Include unreviewed assets
             </label>
+            </>}
           </div>
+          {(tool === 'furnish' || !!assetSearch) && <>
           <div className={styles.results}>
             <span role="status">
               {paletteAssets.length ? paletteAssets.length + ' matches' : 'No matching assets'}
@@ -1238,48 +1280,9 @@ export default function ManualLayoutEditorPanel({
               Inspect asset pack
             </button>
           )}
+          </>}
         </TabsContent>
         <TabsContent value="layout">
-          <details className={styles.accordion}>
-            <summary className={styles.summary}>Generate a layout</summary>
-            <label className={styles.field}>
-              <span>Prompt-to-layout</span>
-              <Textarea
-                className={`${styles.textarea} ${styles.textareaCompact}`}
-                disabled={disabled}
-                onChange={(event) => setLayoutPrompt(event.target.value)}
-                rows={2}
-                value={layoutPrompt}
-              />
-            </label>
-            <div className={styles.buttons}>
-              <button
-                className={`${styles.button} ${styles.buttonSecondary}`}
-                disabled={disabled}
-                onClick={generateCorridor}
-                type="button"
-              >
-                Generate corridor
-              </button>
-              <button
-                className={`${styles.button} ${styles.buttonSecondary}`}
-                disabled={disabled}
-                onClick={applyProceduralRules}
-                type="button"
-              >
-                Apply procedural rules
-              </button>
-              <button
-                className={`${styles.button} ${styles.buttonSecondary}`}
-                disabled={disabled || layoutPrompt.trim().length === 0}
-                onClick={previewPromptLayout}
-                type="button"
-              >
-                Generate prompt preview
-              </button>
-            </div>
-          </details>
-
           <div className={styles.managementSectionStack}>
             <section className={styles.managementCard}>
               <div className={styles.managementCardHeader}>
@@ -1408,14 +1411,6 @@ export default function ManualLayoutEditorPanel({
                   type="button"
                 >
                   Save copy
-                </button>
-                <button
-                  className={`${styles.button} ${styles.buttonSecondary}`}
-                  disabled={disabled || busy}
-                  onClick={createRoom}
-                  type="button"
-                >
-                  Create room
                 </button>
                 <button
                   className={`${styles.button} ${styles.buttonSecondary}`}
@@ -1554,6 +1549,63 @@ export default function ManualLayoutEditorPanel({
           </div>
         </TabsContent>
       </Tabs>
+      <SetupLibrary
+        tool={tool}
+        historyTarget={historyTarget}
+        onLocate={onLocate}
+        layout={layout}
+        map={map}
+        room={selectedRoom}
+        assets={registryAssetsById}
+        selected={canvasSelectedObject ?? undefined}
+        disabled={disabled}
+        onPlace={onPlacementRequest}
+        onEdit={applyEdit}
+      />
+
+      {tool === 'design' && (
+        <>
+          <details className={styles.accordion}>
+            <summary className={styles.summary}>Generate a layout</summary>
+            <label className={styles.field}>
+              <span>Prompt-to-layout</span>
+              <Textarea
+                className={`${styles.textarea} ${styles.textareaCompact}`}
+                disabled={disabled}
+                onChange={(event) => setLayoutPrompt(event.target.value)}
+                rows={2}
+                value={layoutPrompt}
+              />
+            </label>
+            <div className={styles.buttons}>
+              <button
+                className={`${styles.button} ${styles.buttonSecondary}`}
+                disabled={disabled}
+                onClick={generateCorridor}
+                type="button"
+              >
+                Generate corridor
+              </button>
+              <button
+                className={`${styles.button} ${styles.buttonSecondary}`}
+                disabled={disabled}
+                onClick={applyProceduralRules}
+                type="button"
+              >
+                Apply procedural rules
+              </button>
+              <button
+                className={`${styles.button} ${styles.buttonSecondary}`}
+                disabled={disabled || layoutPrompt.trim().length === 0}
+                onClick={previewPromptLayout}
+                type="button"
+              >
+                Generate prompt preview
+              </button>
+            </div>
+          </details>
+        </>
+      )}
     </section>
   );
 }

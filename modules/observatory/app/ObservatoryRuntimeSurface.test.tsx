@@ -97,11 +97,43 @@ describe('Observatory builder background activity', () => {
     ).toBe(true);
   });
 
+  it('scopes tools to the builder and cancels quick placement on tool changes', async () => {
+    await act(async () => {
+      render(<ObservatoryRuntimeSurface mode="builder" />);
+    });
+    const canvas = () =>
+      renderCanvas.mock.calls.at(-1)![0] as ObservatoryGameCanvasProps;
+    const click = (name: string) =>
+      fireEvent.click(screen.getByRole('button', { name }));
+    expect(
+      screen.getByRole('navigation', { name: 'Builder tools' })
+    ).toBeTruthy();
+    expect(
+      screen.queryByRole('group', { name: 'Quick-access furniture' })
+    ).toBeNull();
+    const before = canvas().layout!.world.maps[0].objects;
+    click('Quick tray');
+    const tray = screen.getByRole('group', { name: 'Quick-access furniture' });
+    fireEvent.click(tray.querySelector('button')!);
+    expect(canvas().placementActive).toBe(true);
+    expect(canvas().enableMovementTest).toBe(false);
+    click('Test');
+    expect(canvas().placementActive).toBe(false);
+    expect(canvas().enableMovementTest).toBe(true);
+    expect(canvas().layout!.world.maps[0].objects).toEqual(before);
+    click('Furnish');
+    click('Collapse panel');
+    expect(screen.getByRole('button', { name: 'Expand panel' })).toBeTruthy();
+    click('Build');
+    expect(screen.getByRole('button', { name: 'Collapse panel' })).toBeTruthy();
+  });
+
   it('switches canvas framing and locks both camera controls without editing', async () => {
     await act(async () => {
       render(<ObservatoryRuntimeSurface mode="builder" />);
     });
     const before = renderCanvas.mock.calls.at(-1)![0].layout;
+    fireEvent.click(screen.getByRole('button', { name: 'More' }));
     fireEvent.click(screen.getByRole('button', { name: 'Compact' }));
     fireEvent.click(screen.getByRole('button', { name: 'Lock camera' }));
     expect(renderCanvas.mock.calls.at(-1)![0]).toMatchObject({
@@ -137,6 +169,7 @@ describe('Observatory builder background activity', () => {
     await act(async () => {
       render(<ObservatoryRuntimeSurface mode="builder" />);
     });
+    fireEvent.click(screen.getByRole('button', { name: 'More' }));
     fireEvent.click(screen.getByRole('button', { name: 'Pause roaming' }));
     await act(async () => {
       await vi.advanceTimersByTimeAsync(1_000);
