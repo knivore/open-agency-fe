@@ -15,6 +15,16 @@ const routes = pageRoutes([
   { name: 'Assistant', path: '/assistant', description: '' },
 ]);
 const size = { width: 1240, height: 720 };
+
+it('keeps FAQ voice shortcuts when only Documentation is in the sidebar', () => {
+  const pages = pageRoutes([{ name: 'Documentation', path: '/docs', description: '' }]);
+  for (const phrase of ['open FAQ', 'open help', 'show frequently asked questions']) {
+    expect(windowCommand(phrase, pages, [])).toMatchObject({
+      type: 'open',
+      routes: [{ path: '/docs/faq' }],
+    });
+  }
+});
 const apply = (text: string, items: PageWindow[] = []) =>
   updateWindows(items, windowCommand(text, routes, items, [], 'Nova')!, size);
 
@@ -38,6 +48,7 @@ it('resolves only explicit local page requests, including a dynamic wake name', 
   expect(opened[0].route.path).toBe('/observatory/embed');
   expect(apply('Open the activity page in a new window.')[0].route.path).toBe('/runs');
   for (const request of [
+    'Open workspace',
     'Open Assistant',
     'Show diagnostics',
     'Do not close it',

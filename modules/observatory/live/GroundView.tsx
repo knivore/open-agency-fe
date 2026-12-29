@@ -5,6 +5,7 @@ import type {
 import { switchId, interactive as switchable } from '../world-sim/objects';
 import { useId, useMemo, useRef, useState, type PointerEvent, type ReactNode } from 'react';
 import { size, key, type Grounds, type Item, type Point } from '../world-sim/grounds';
+import { spaceWalkers } from './walkerSpacing';
 import { Amenity, Walker } from './GardenArt';
 import { Pavilion, exterior } from './Pavilion';
 import styles from './Campus.module.css';
@@ -48,7 +49,7 @@ export function GroundView({
   snow = false,
   target,
   night,
-  walkers,
+  walkers: rawWalkers,
   selected,
   onTile,
   onEnter,
@@ -101,6 +102,7 @@ export function GroundView({
   const pose = manual?.object === objectId && manual?.agent === selected ? manual?.view : undefined;
   if (manual && !pose) setManual(undefined);
   const drag = useRef<{ start: Point; origin: Point; moved: boolean } | undefined>(undefined);
+  const walkers = spaceWalkers(rawWalkers);
   const follow = walkers.find((w) => w.id === selected);
   const focusPoint = target ?? follow?.point;
   const zoom = pose?.zoom ?? (focusPoint && interactive ? 1.7 : 1);
@@ -210,9 +212,13 @@ export function GroundView({
             if (!d || d.moved) return;
             const p = touch(e),
               tile = { x: Math.floor(left + p.x), y: Math.floor(top + p.y) };
-            const walker = walkers.find(
-              (t) => Math.abs(t.point.x - tile.x) < 0.8 && Math.abs(t.point.y - tile.y) < 1.2
-            );
+            const walker = walkers
+              .map((w) => ({
+                id: w.id,
+                d: Math.hypot(w.point.x + 0.5 - left - p.x, w.point.y - top - p.y),
+              }))
+              .filter((w) => w.d < 0.95)
+              .sort((a, b) => a.d - b.d)[0];
             if (walker && onFollow) {
               setPose();
               onItem?.('');
@@ -355,12 +361,7 @@ export function GroundView({
               key={id}
               className={styles.walker}
               style={{
-                transform:
-                  'translate(' +
-                  (pos(point.x) + (atStop ? 0 : ((i % 3) - 1) * 1.5)) +
-                  'px,' +
-                  (pos(point.y) + 2) +
-                  'px)',
+                transform: 'translate(' + pos(point.x) + 'px,' + (pos(point.y) + 2) + 'px)',
               }}
             >
               <title>{name}</title>

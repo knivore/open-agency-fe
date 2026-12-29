@@ -2,9 +2,8 @@
 
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
-import { usePathname } from 'next/navigation';
+import { usePathname, useRouter } from 'next/navigation';
 import {
-  AudioLines,
   Activity,
   Layers,
   Sparkle,
@@ -12,7 +11,6 @@ import {
   BrainCircuit,
   BrainCog,
   Database,
-  CircleHelp,
   CircleUserRound,
   BookOpen,
   Package,
@@ -31,7 +29,7 @@ import {
 import { useQuery } from '@tanstack/react-query';
 import { useSession } from 'next-auth/react';
 
-import AgencyMark from './AgencyMark';
+import { AgencyWordmark } from './PublicBrand';
 import AppearancePicker from '@/components/theme/AppearancePicker';
 import {
   AssistantPageContextProvider,
@@ -49,16 +47,19 @@ import UserAvatar from '@/components/navbar/UserAvatar';
 import { assistantOpenEvent } from '@/lib/assistant/events';
 import { physicalDevicesApi } from '@/lib/api/backend/physicalDevices';
 import { smartHomeApi } from '@/lib/api/backend/smartHome';
-import { useAgencyUserPreferences } from '@/lib/userPreferences';
+import { useAgencyUserPreferences, type InterfaceMode } from '@/lib/userPreferences';
 import { queryKeys } from '@/lib/react-query/queryKeys';
 import { cn } from '@/lib/utils';
 
 import {
+  OpenWorkspaceMenu,
+  OfficePhoneSlot,
   WorkspaceChrome,
-  ViewSwitcher,
+  homeForMode,
   WorkspaceNavigation,
   workspaceSections,
 } from '@/components/workspace/WorkspaceChrome';
+import CommandPalette from './CommandPalette';
 import workspaceStyles from '@/components/workspace/workspace.module.css';
 import { InterfaceModeMenu } from './InterfaceModeMenu';
 import { useVoicePreferences } from '@/lib/voicePreferences';
@@ -161,12 +162,6 @@ const navSections: NavSection[] = [
         description: 'Review findings, approvals, and repository gates',
       },
       {
-        name: 'Voice',
-        path: '/assistant',
-        icon: AudioLines,
-        description: 'Open the voice view for your main agent',
-      },
-      {
         name: 'Devices',
         path: '/operations/devices',
         icon: TabletSmartphone,
@@ -226,13 +221,7 @@ const navSections: NavSection[] = [
         name: 'Documentation',
         path: '/docs',
         icon: BookOpen,
-        description: 'Read the Open Agency handbook',
-      },
-      {
-        name: 'FAQ',
-        path: '/help/faq',
-        icon: CircleHelp,
-        description: 'Find answers and setup guidance',
+        description: 'Read the Open Agency handbook and FAQ',
       },
     ],
   },
@@ -313,23 +302,29 @@ type ShellProps = { children: React.ReactNode };
 function AppShellChrome({ children }: ShellProps) {
   const pathname = usePathname();
   const getAssistantContextMetadata = useAssistantPageContextMetadata();
+  const router = useRouter();
   const [mobileOpen, setMobileOpen] = useState(false);
   const mobileMenuRef = useRef<HTMLButtonElement>(null);
+  const [phone, setPhone] = useState<HTMLDivElement | null>(null);
   const [assistantOpen, setAssistantOpen] = useState(false);
   const {
+    isLoaded,
     preferences: { interfaceMode, assistantLauncherMode, assistantLauncherIcon, sidebarCollapsed },
     setInterfaceMode,
   } = useAgencyUserPreferences();
-  const assistantHome = pathname === '/assistant';
-  const workspaceHome = pathname === '/workspace';
+  const home = homeForMode(interfaceMode);
+  const homeRoute = pathname === '/assistant' || pathname === '/workspace';
+  // Resolve the saved mode first so a stale home cookie cannot apply
+  // Voice's startup behavior to an Advanced workspace.
+  const assistantHome = isLoaded && homeRoute && home.path === '/assistant';
+  const workspaceHome = isLoaded && homeRoute && home.path === '/workspace';
   useEffect(() => {
-    // A restored background tab must not overwrite the last foreground view.
-    if (document.hidden || (!workspaceHome && !assistantHome)) return;
+    if (!isLoaded) return;
+    if (homeRoute && pathname !== home.path) router.replace(home.path);
+    if (document.hidden) return;
     document.cookie =
-      'agency.home=' +
-      (workspaceHome ? 'workspace' : 'assistant') +
-      '; Path=/; Max-Age=31536000; SameSite=Lax';
-  }, [workspaceHome, assistantHome]);
+      'agency.home=' + home.path.slice(1) + '; Path=/; Max-Age=31536000; SameSite=Lax';
+  }, [isLoaded, homeRoute, home.path, pathname, router]);
   const available = useVisibleNavSections(interfaceMode !== 'basic');
   const groups = useMemo(
     () => workspaceSections(available, interfaceMode),
@@ -345,15 +340,23 @@ function AppShellChrome({ children }: ShellProps) {
       ? '/operations/devices'
       : destination?.path;
   const commandPaletteRoutes = useMemo(() => groups.flatMap((group) => group.items), [groups]);
+  const showRecent = (path: string) => {
+    const target = path.split(/[?#]/, 1)[0];
+    const item = currentDestination(navSections, target);
+    return (
+      target === home.path ||
+      (target !== '/assistant' && commandPaletteRoutes.some((route) => route.path === item?.path))
+    );
+  };
   const { data: session } = useSession();
   const user = session?.user;
   const { settings: voiceSettings } = useVoicePreferences(user?.id);
   const [voiceOwner, setVoiceOwner] = useState<string>();
-  // Entering Workspace directly or opening its chat must never start capture.
-  const nextOwner = assistantHome ? user?.id : undefined;
-  if ((assistantHome || user?.id !== voiceOwner) && voiceOwner !== nextOwner) {
-    setVoiceOwner(nextOwner);
-  }
+  // Only restore wake-name standby on Workspace entry. Continuous listening
+  // requires a gesture there. Keep the same session across in-app navigation.
+  const resumeWake = workspaceHome && voiceSettings.enabled && !voiceSettings.always;
+  const nextOwner = assistantHome || resumeWake || voiceOwner === user?.id ? user?.id : undefined;
+  if (voiceOwner !== nextOwner) setVoiceOwner(nextOwner);
   if (assistantHome && assistantOpen) setAssistantOpen(false);
   const carryingVoice = Boolean(user?.id && user.id === voiceOwner);
   const [dismissed, setDismissed] = useState(false);
@@ -361,7 +364,8 @@ function AppShellChrome({ children }: ShellProps) {
   // A hidden launcher must not strand an active microphone without a stop control.
   const floating =
     !assistantHome &&
-    (assistantOpen ||
+    (workspaceHome ||
+      assistantOpen ||
       (carryingVoice && voiceSettings.enabled) ||
       (!dismissed && assistantLauncherMode !== 'hidden'));
   useEffect(() => {
@@ -374,12 +378,12 @@ function AppShellChrome({ children }: ShellProps) {
     // Match the navigation breakpoint so a hidden drawer cannot retain the modal lock.
     const desktop = window.matchMedia('(min-width: 1024px)');
     const closeOnDesktop = () => {
-      if (desktop.matches && !assistantHome) setMobileOpen(false);
+      if (desktop.matches && !assistantHome && !workspaceHome) setMobileOpen(false);
     };
     desktop.addEventListener('change', closeOnDesktop);
     closeOnDesktop();
     return () => desktop.removeEventListener('change', closeOnDesktop);
-  }, [assistantHome]);
+  }, [assistantHome, workspaceHome]);
 
   useEffect(() => {
     if (!destination || assistantHome) return;
@@ -391,9 +395,17 @@ function AppShellChrome({ children }: ShellProps) {
     });
   }, [assistantHome, destination, pathname]);
 
+  function changeMode(mode: InterfaceMode) {
+    setMobileOpen(false);
+    setInterfaceMode(mode);
+  }
+
+  if (!isLoaded && homeRoute) return null;
+
   return (
     <div
       data-voice-home={assistantHome || undefined}
+      data-workspace-home={workspaceHome || undefined}
       className="h-dvh overflow-hidden bg-(--agency-shell-bg) text-(--agency-shell-text)"
     >
       <a
@@ -410,7 +422,11 @@ function AppShellChrome({ children }: ShellProps) {
           className="flex w-[min(90vw,21rem)] flex-col gap-0 bg-background p-0"
           onCloseAutoFocus={(event) => {
             event.preventDefault();
-            if (!assistantHome && window.matchMedia('(min-width: 1024px)').matches) {
+            if (
+              !assistantHome &&
+              !workspaceHome &&
+              window.matchMedia('(min-width: 1024px)').matches
+            ) {
               document.getElementById('main-content')?.focus();
             } else {
               mobileMenuRef.current?.focus();
@@ -418,7 +434,9 @@ function AppShellChrome({ children }: ShellProps) {
           }}
         >
           <div className="flex items-center justify-between border-b px-5 py-3">
-            <SheetTitle>Open Agency navigation</SheetTitle>
+            <SheetTitle aria-label="Open Agency navigation">
+              <AgencyWordmark />
+            </SheetTitle>
             <Button
               type="button"
               variant="ghost"
@@ -430,7 +448,18 @@ function AppShellChrome({ children }: ShellProps) {
             </Button>
           </div>
           <SheetDescription className="sr-only">Workspace pages and preferences</SheetDescription>
+          {workspaceHome && (
+            <div
+              className="flex flex-wrap items-center gap-3 px-4"
+              onClick={(event) => {
+                if ((event.target as Element).closest('a')) setMobileOpen(false);
+              }}
+            >
+              <CommandPalette workspace routes={commandPaletteRoutes} showRecent={showRecent} />
+            </div>
+          )}
           <WorkspaceNavigation
+            mode={interfaceMode}
             groups={groups}
             current={current}
             onNavigate={() => setMobileOpen(false)}
@@ -439,7 +468,7 @@ function AppShellChrome({ children }: ShellProps) {
             <AppearancePicker />
           </div>
           <div className="flex shrink-0 items-center justify-between gap-2 p-4">
-            <InterfaceModeMenu mode={interfaceMode} onChange={setInterfaceMode} />
+            <InterfaceModeMenu mode={interfaceMode} onChange={changeMode} />
             <div
               onClick={(event) => {
                 if ((event.target as Element).closest('a')) setMobileOpen(false);
@@ -452,7 +481,10 @@ function AppShellChrome({ children }: ShellProps) {
       </Sheet>
 
       <div
-        className={cn('flex h-full min-w-0 flex-col', !assistantHome && workspaceStyles.shell)}
+        className={cn(
+          'flex h-full min-w-0 flex-col',
+          !assistantHome && !workspaceHome && workspaceStyles.shell
+        )}
         data-compact={sidebarCollapsed || undefined}
       >
         {assistantHome ? (
@@ -465,40 +497,38 @@ function AppShellChrome({ children }: ShellProps) {
               aria-label="Open navigation menu"
               variant="ghost"
               size="icon"
-              className="lg:hidden"
               onClick={() => setMobileOpen(true)}
             >
               <Menu />
             </Button>
-            <Link href="/workspace" className="voice-brand hidden lg:flex">
-              <AgencyMark />
-              Open Agency
+            <Link href={home.path} className="voice-brand mr-auto flex">
+              <AgencyWordmark />
             </Link>
-            <ViewSwitcher voice />
             <div className="flex shrink-0 items-center gap-2">
               <div className="hidden sm:block">
-                <InterfaceModeMenu mode={interfaceMode} onChange={setInterfaceMode} />
+                <InterfaceModeMenu mode={interfaceMode} onChange={changeMode} />
               </div>
               <div title={user?.name || 'Your profile'}>
                 <UserAvatar />
               </div>
             </div>
           </header>
+        ) : workspaceHome ? (
+          <div className="sr-only focus-within:not-sr-only focus-within:absolute focus-within:z-40 focus-within:bg-background">
+            <button type="button" ref={mobileMenuRef} onClick={() => setMobileOpen(true)}>
+              Open navigation menu
+            </button>
+            {!mobileOpen && (
+              <CommandPalette workspace routes={commandPaletteRoutes} showRecent={showRecent} />
+            )}
+          </div>
         ) : (
           <WorkspaceChrome
             current={current}
             groups={groups}
-            showRecent={(path) => {
-              const target = path.split(/[?#]/, 1)[0];
-              const item = currentDestination(navSections, target);
-              return (
-                target === '/workspace' ||
-                (target !== '/assistant' &&
-                  commandPaletteRoutes.some((route) => route.path === item?.path))
-              );
-            }}
+            showRecent={showRecent}
             mode={interfaceMode}
-            onChange={setInterfaceMode}
+            onChange={changeMode}
             menuRef={mobileMenuRef}
             openMobile={() => setMobileOpen(true)}
           />
@@ -508,17 +538,23 @@ function AppShellChrome({ children }: ShellProps) {
           tabIndex={-1}
           className={cn(
             'min-h-0 min-w-0 flex-1 overflow-y-auto outline-none',
-            !assistantHome && workspaceStyles.canvas
+            !assistantHome && !workspaceHome && workspaceStyles.canvas
           )}
         >
           <div
             className={
               assistantHome
                 ? 'grid h-full min-h-full'
-                : cn(workspaceStyles.content, !workspaceHome && workspaceStyles.feature)
+                : workspaceHome
+                  ? 'h-full overflow-hidden'
+                  : cn(workspaceStyles.content, workspaceStyles.feature)
             }
           >
-            {children}
+            <OpenWorkspaceMenu.Provider value={() => setMobileOpen(true)}>
+              <OfficePhoneSlot.Provider value={setPhone}>
+                {(!homeRoute || pathname === home.path) && children}
+              </OfficePhoneSlot.Provider>
+            </OpenWorkspaceMenu.Provider>
             {(assistantHome || floating) && (
               <ConversationWorkspace
                 key={user?.id}
@@ -530,7 +566,10 @@ function AppShellChrome({ children }: ShellProps) {
                   floating
                     ? {
                         workspace: true,
-                        placement: assistantLauncherMode,
+                        pinned: workspaceHome,
+                        officePhone: workspaceHome ? phone : undefined,
+                        placement: workspaceHome ? 'floating' : assistantLauncherMode,
+                        enableVoice: () => setVoiceOwner(user?.id),
                         icon: assistantLauncherIcon,
                         manualOnly: !carryingVoice,
                         expanded: assistantOpen,

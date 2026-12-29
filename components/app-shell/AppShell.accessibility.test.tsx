@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import AppShell from '@/components/app-shell/AppShell';
 import type { InterfaceMode } from '@/lib/userPreferences';
 
-const navigation = vi.hoisted(() => ({ pathname: '/runs' }));
+const navigation = vi.hoisted(() => ({ pathname: '/runs', replace: vi.fn() }));
 const availability = vi.hoisted(() => ({ devices: false, smartHome: false, diagnostics: false }));
 const desktopMedia = vi.hoisted(() => ({ matches: false, onChange: null as (() => void) | null }));
 const interfacePreference = vi.hoisted(() => ({
@@ -15,7 +15,7 @@ const interfacePreference = vi.hoisted(() => ({
 
 vi.mock('next/navigation', () => ({
   usePathname: () => navigation.pathname,
-  useRouter: () => ({ push: vi.fn() }),
+  useRouter: () => ({ push: vi.fn(), replace: navigation.replace }),
 }));
 
 vi.mock('next-auth/react', () => ({
@@ -39,6 +39,7 @@ vi.mock('@/app/providers', () => ({
 vi.mock('@/lib/userPreferences', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/lib/userPreferences')>()),
   useAgencyUserPreferences: () => ({
+    isLoaded: true,
     preferences: {
       interfaceMode: interfacePreference.mode,
       showDiagnostics: availability.diagnostics,
@@ -103,6 +104,7 @@ vi.mock('@/components/navbar/UserAvatar', () => ({
 
 describe('AppShell accessibility', () => {
   beforeEach(() => {
+    navigation.replace.mockClear();
     navigation.pathname = '/runs';
     interfacePreference.mode = 'advanced';
     interfacePreference.collapsed = false;
@@ -152,6 +154,25 @@ describe('AppShell accessibility', () => {
     expect(within(nav).queryByRole('link', { name: 'Runtime' })).not.toBeInTheDocument();
   });
 
+  it('uses the login wordmark in the sidebar, compact header and assistant', () => {
+    const { rerender } = render(<AppShell>{null}</AppShell>);
+    function checkBrand(href = '/workspace') {
+      const home = screen.getByRole('link', { name: 'Open Agency' });
+      expect(home).toHaveAttribute('href', href);
+      const wordmark = within(home).getByText('Open Agency');
+      expect(wordmark).toHaveClass('agency-display');
+      expect(wordmark.querySelector('svg.agency-mark')).toBeInTheDocument();
+    }
+    checkBrand();
+    fireEvent.click(screen.getByRole('button', { name: 'Collapse sidebar' }));
+    rerender(<AppShell>{null}</AppShell>);
+    checkBrand();
+    interfacePreference.mode = 'basic';
+    navigation.pathname = '/assistant';
+    rerender(<AppShell>{null}</AppShell>);
+    checkBrand('/assistant');
+  });
+
   it('keeps the current destination and conversation when collapsing the sidebar', () => {
     navigation.pathname = '/operators/op-1';
     const { rerender } = render(<AppShell>{null}</AppShell>);
@@ -169,7 +190,7 @@ describe('AppShell accessibility', () => {
     expect(screen.getByText('Assistant conversation')).toBe(session);
   });
 
-  it.each(['intermediate', 'advanced'] as const)(
+  it.each(['basic', 'intermediate'] as const)(
     'retains one assistant across %s page navigation',
     (mode) => {
       interfacePreference.mode = mode;
@@ -192,77 +213,76 @@ describe('AppShell accessibility', () => {
     }
   );
 
-  it.each(['basic', 'intermediate', 'advanced'] as const)(
-    'keeps one conversation when switching to the %s Workspace',
-    (mode) => {
-      interfacePreference.mode = mode;
-      navigation.pathname = '/assistant';
-      const { rerender } = render(<AppShell>{null}</AppShell>);
-      const session = screen.getByText('Assistant conversation');
-      expect(screen.getByRole('link', { name: 'Workspace' })).toHaveAttribute('href', '/workspace');
-      navigation.pathname = '/workspace';
-      rerender(
-        <AppShell>
-          <h1>My workspace</h1>
-        </AppShell>
-      );
-      expect(document.cookie).toContain('agency.home=workspace');
-      expect(screen.getByText('Assistant conversation')).toBe(session);
-      expect(session).toHaveAttribute('data-floating', 'true');
-      const nav = screen.getByRole('navigation', { name: 'Workspace navigation' });
-      expect(within(nav).queryByRole('link', { name: 'Agents' }) !== null).toBe(mode !== 'basic');
-      expect(within(nav).queryByRole('link', { name: 'Agency Graph' }) !== null).toBe(
-        mode === 'advanced'
-      );
-      navigation.pathname = '/workflows';
-      rerender(
-        <AppShell>
-          <h1>Workflow list</h1>
-        </AppShell>
-      );
-      expect(screen.getByText('Assistant conversation')).toBe(session);
-      expect(screen.getByRole('navigation', { name: 'Home view' })).toBeInTheDocument();
-      navigation.pathname = '/assistant';
-      rerender(<AppShell>{null}</AppShell>);
-      expect(screen.getByText('Assistant conversation')).toBe(session);
-      expect(document.cookie).toContain('agency.home=assistant');
-    }
-  );
+  it.each(['basic', 'intermediate'] as const)('uses only Voice as the %s home', (mode) => {
+    interfacePreference.mode = mode;
+    navigation.pathname = '/workspace';
+    const { rerender } = render(
+      <AppShell>
+        <h1>Old workspace</h1>
+      </AppShell>
+    );
+    expect(navigation.replace).toHaveBeenCalledWith('/assistant');
+    expect(screen.queryByText('Old workspace')).toBeNull();
+    expect(screen.getByText('Assistant conversation')).toHaveAttribute('data-floating', 'false');
+    expect(document.cookie).toContain('agency.home=assistant');
+    expect(screen.queryByRole('navigation', { name: 'Home view' })).toBeNull();
+    navigation.pathname = '/runs';
+    rerender(<AppShell>{null}</AppShell>);
+    const nav = screen.getByRole('navigation', { name: 'Workspace navigation' });
+    expect(within(nav).getByRole('link', { name: 'Voice' })).toHaveAttribute('href', '/assistant');
+    expect(within(nav).queryByRole('link', { name: /Workspace home/ })).toBeNull();
+    expect(within(nav).queryByRole('link', { name: 'Agents' }) !== null).toBe(
+      mode === 'intermediate'
+    );
+  });
 
-  it.each(['basic', 'intermediate', 'advanced'] as const)(
-    'shows only Voice on Assistant and opens chat in place in the %s workspace',
-    (mode) => {
-      interfacePreference.mode = mode;
-      navigation.pathname = '/assistant';
-      const { rerender } = render(<AppShell>{null}</AppShell>);
-      const session = screen.getByText('Assistant conversation');
-      const header = screen.getByRole('banner');
-      const voiceHeader = '[data-voice-home] [data-assistant-header]';
-      expect(header.matches(voiceHeader)).toBe(true);
-      expect(within(header).queryByRole('button', { name: /^(Voice|Chat)$/ })).toBeNull();
-      navigation.pathname = '/workspace';
-      rerender(
-        <AppShell>
-          <h1>My workspace</h1>
-        </AppShell>
-      );
-      const nav = screen.getByRole('navigation', { name: 'Workspace navigation' });
-      expect(within(nav).queryByRole('link', { name: 'Coding' })).toBeNull();
-      expect(within(nav).queryByRole('link', { name: 'Voice' })).toBeNull();
-      expect(
-        within(screen.getByRole('banner')).getByRole('link', { name: 'Voice' })
-      ).toHaveAttribute('href', '/assistant');
-      expect(
-        within(screen.getByRole('banner')).queryByRole('button', { name: /assistant|chat/i })
-      ).toBeNull();
-      act(() => requestAssistantOpen());
-      expect(screen.getByRole('heading', { name: 'My workspace' })).toBeVisible();
-      expect(session).toHaveAttribute('data-expanded', 'true');
-      fireEvent.click(screen.getByRole('button', { name: 'Collapse assistant' }));
-      expect(session).toHaveAttribute('data-expanded', 'false');
-      expect(screen.getByText('Assistant conversation')).toBe(session);
-    }
-  );
+  it('opens Advanced on Workspace with a pinned manual companion even after hiding other launchers', async () => {
+    interfacePreference.hidden = true;
+    navigation.pathname = '/assistant';
+    const { rerender } = render(<AppShell>{null}</AppShell>);
+    expect(navigation.replace).toHaveBeenCalledWith('/workspace');
+    const session = screen.getByText('Assistant conversation');
+    expect(session).toHaveAttribute('data-manual', 'true');
+    expect(session).toHaveAttribute('data-placement', 'floating');
+    navigation.pathname = '/workspace';
+    rerender(
+      <AppShell>
+        <h1>My workspace</h1>
+      </AppShell>
+    );
+    expect(document.cookie).toContain('agency.home=workspace');
+    expect(screen.queryByRole('banner')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Open navigation menu' }));
+    expect(within(screen.getByRole('dialog')).queryByRole('link', { name: 'Voice' })).toBeNull();
+    expect(screen.getByRole('link', { name: 'Agency Graph' })).toBeVisible();
+    fireEvent.click(screen.getByRole('button', { name: 'Close navigation menu' }));
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: 'Open navigation menu' })).toHaveFocus()
+    );
+    act(() => requestAssistantOpen());
+    expect(screen.getByRole('heading', { name: 'My workspace' })).toBeVisible();
+    expect(session).toHaveAttribute('data-expanded', 'true');
+    fireEvent.click(screen.getByRole('button', { name: 'Collapse assistant' }));
+    expect(screen.getByText('Assistant conversation')).toBe(session);
+    expect(session).toHaveAttribute('data-expanded', 'false');
+  });
+
+  it('keeps the conversation when the selected mode changes homes', () => {
+    interfacePreference.mode = 'basic';
+    navigation.pathname = '/assistant';
+    const { rerender } = render(<AppShell>{null}</AppShell>);
+    const session = screen.getByText('Assistant conversation');
+    interfacePreference.mode = 'advanced';
+    rerender(<AppShell>{null}</AppShell>);
+    expect(navigation.replace).toHaveBeenCalledWith('/workspace');
+    expect(session).toHaveAttribute('data-floating', 'true');
+    navigation.pathname = '/workspace';
+    interfacePreference.mode = 'intermediate';
+    rerender(<AppShell>{null}</AppShell>);
+    expect(navigation.replace).toHaveBeenLastCalledWith('/assistant');
+    expect(screen.getByText('Assistant conversation')).toBe(session);
+    expect(session).toHaveAttribute('data-floating', 'false');
+  });
 
   it('does not let a background Assistant tab replace the selected home', () => {
     document.cookie = 'agency.home=workspace; Path=/';
@@ -322,6 +342,7 @@ describe('AppShell accessibility', () => {
       'href',
       '/docs'
     );
+    expect(within(drawer).queryByRole('link', { name: 'FAQ' })).not.toBeInTheDocument();
     const appearance = within(drawer).getByRole('group', { name: 'Appearance' });
     expect(within(appearance).getAllByRole('button')).toHaveLength(2);
     expect(within(appearance).getByRole('button', { name: 'Light', pressed: true })).toBeVisible();
@@ -404,12 +425,48 @@ describe('AppShell accessibility', () => {
     expect(screen.getByText('/integrations/smart-home')).toBeVisible();
   });
 
+  it.each(['/workspace', '/assistant'])('resumes saved wake standby on Advanced entry through %s', (path) => {
+    navigation.pathname = path;
+    interfacePreference.hidden = true;
+    localStorage.setItem('agency:voice:v1:dev-user', '{"enabled":true,"always":false}');
+    try {
+      const { rerender } = render(<AppShell>{null}</AppShell>);
+      const session = screen.getByText('Assistant conversation');
+      expect(session).toHaveAttribute('data-manual', 'false');
+      expect(session).toHaveAttribute('data-expanded', 'false');
+      navigation.pathname = '/runs';
+      rerender(<AppShell>{null}</AppShell>);
+      expect(screen.getByText('Assistant conversation')).toBe(session);
+      expect(session).toHaveAttribute('data-manual', 'false');
+    } finally {
+      localStorage.removeItem('agency:voice:v1:dev-user');
+    }
+  });
+
+  it.each([
+    ['disabled voice', 'dev-user', { enabled: false }],
+    ['continuous listening', 'dev-user', { enabled: true, always: true }],
+    ['another account', 'another-user', { enabled: true }],
+  ] as const)('keeps Advanced manual for %s', (_, userId, settings) => {
+    navigation.pathname = '/workspace';
+    const key = 'agency:voice:v1:' + userId;
+    localStorage.setItem(key, JSON.stringify(settings));
+    try {
+      render(<AppShell>{null}</AppShell>);
+      expect(screen.getByText('Assistant conversation')).toHaveAttribute('data-manual', 'true');
+    } finally {
+      localStorage.removeItem(key);
+    }
+  });
+
   it('keeps a carried voice session reachable even with a hidden launcher', () => {
     interfacePreference.hidden = true;
     localStorage.setItem('agency:voice:v1:dev-user', '{"enabled":true}');
     try {
+      interfacePreference.mode = 'basic';
       navigation.pathname = '/assistant';
       const { rerender } = render(<AppShell>{null}</AppShell>);
+      interfacePreference.mode = 'advanced';
       navigation.pathname = '/workspace';
       rerender(<AppShell>{null}</AppShell>);
       act(() => requestAssistantOpen());

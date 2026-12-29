@@ -169,3 +169,149 @@ it('distinguishes a visitor approaching a particular chair from someone at an ad
   rerender(<SelectionDetails {...details} states={[]} />);
   expect(screen.queryByText(/Sam/)).toBeNull();
 });
+
+it('shows declared responsibilities and the reason for the selected task without leaking prompt fields', () => {
+  const person = {
+    id: 'kai',
+    name: 'Kai',
+    role: 'Editor',
+    config: {
+      toolIds: [],
+      handoffAgentIds: [],
+      instructions: 'private instructions',
+      systemPrompt: 'private system',
+      metadata: {
+        responsibilities: [
+          'Review drafts',
+          'Check references',
+          'Review drafts',
+          { raw: 'private note' },
+        ],
+      },
+    },
+  };
+  const item = {
+    key: 'run:r',
+    agentId: 'kai',
+    title: 'Morning brief',
+    step: 'Check citations',
+    origin: 'Scheduled run',
+    status: 'running',
+    approval: false,
+  };
+  const props = { ...controls(), person, agent: floor.agents[0], item };
+  const { rerender, container } = render(<SelectionDetails {...props} />);
+  expect(screen.getByText('Editor')).toBeVisible();
+  expect(screen.getByText('Check citations')).toBeVisible();
+  expect(screen.getByText('Scheduled run')).toBeVisible();
+  expect(screen.getByText('Review drafts')).toBeVisible();
+  expect(screen.getByText('Check references')).toBeVisible();
+  expect(container.textContent).not.toContain('private');
+  rerender(
+    <SelectionDetails {...props} item={{ ...item, approval: true, status: 'Awaiting approval' }} />
+  );
+  expect(screen.getByText(/decision is needed/i)).toBeVisible();
+  expect(screen.queryByText('Scheduled run')).toBeNull();
+  rerender(
+    <SelectionDetails
+      {...props}
+      person={{ id: 'next', name: 'New agent' }}
+      item={undefined}
+      stale
+    />
+  );
+  expect(screen.queryByText('Review drafts')).toBeNull();
+  expect(screen.queryByText('Idle')).toBeNull();
+  expect(screen.getByText('Updates delayed')).toBeVisible();
+});
+
+it('separates observed position and intended destination until the selected agent settles', () => {
+  const props = { ...controls(), person: { name: 'Kai', id: 'kai' }, agent: floor.agents[0] };
+  const map = {
+    ...floor,
+    rooms: [
+      { ...floor.rooms[0], bounds: { x: 0, y: 0, width: 4, height: 7 } },
+      {
+        ...floor.rooms[0],
+        id: 'lobby',
+        name: 'Lobby',
+        bounds: { x: 4, y: 0, width: 3, height: 7 },
+      },
+    ],
+  };
+  const target = { x: 1, y: 3 };
+  const state = {
+    agentId: 'sprite',
+    visit: { purpose: 'desk' as const, reducedMotion: false },
+    targetPoint: target,
+    targetObjectId: 'desk',
+  };
+  const inputs = { ...props, floor: map, states: [state], marker: { x: 6, y: 1 } };
+  const { rerender } = render(<SelectionDetails {...inputs} settledTile={() => undefined} />);
+  expect(screen.getByText('Level 1 · Lobby')).toBeVisible();
+  expect(screen.getByText('Heading to')).toBeVisible();
+  expect(screen.getByText('Studio · Workstation')).toBeVisible();
+  rerender(<SelectionDetails {...inputs} settledTile={() => target} />);
+  expect(screen.queryByText('Heading to')).toBeNull();
+  expect(screen.queryByText(/Lobby/)).toBeNull();
+  expect(screen.getByText('Level 1 · Studio')).toBeVisible();
+  expect(screen.getByText('At workstation')).toBeVisible();
+  rerender(
+    <SelectionDetails {...props} states={[]} travelling location="Crossing campus to Level 2" />
+  );
+  expect(screen.queryByText('At workstation')).toBeNull();
+  expect(screen.getByText('Crossing campus to Level 2')).toBeVisible();
+});
+
+it('shows a furniture activity only after arrival and clears it for incoming work', () => {
+  const state = {
+    agentId: 'sprite',
+    targetPoint: { x: 2, y: 2 },
+    visit: {
+      purpose: 'break' as const,
+      reducedMotion: false,
+      interaction: {
+        objectId: 'desk',
+        point: { x: 2, y: 2 },
+        direction: 'up' as const,
+        action: 'idle' as const,
+        offsetPx: { x: 0, y: 0 },
+        furniture: {
+          id: 'coffee',
+          group: 'pantry' as const,
+          label: 'Make coffee',
+          message: 'Break',
+          contact: 'front' as const,
+          animation: 'idle' as const,
+        },
+      },
+    },
+  };
+  const props = {
+    ...controls(),
+    person: { id: 'kai', name: 'Kai', objective: 'Lead research' },
+    agent: floor.agents[0],
+    states: [state],
+    settledTile: () => state.targetPoint,
+  };
+  const { rerender } = render(<SelectionDetails {...props} />);
+  expect(screen.getByText('Make coffee')).toBeVisible();
+  expect(screen.getByText('Lead research')).toBeVisible();
+  rerender(<SelectionDetails {...props} travelling />);
+  expect(screen.getByText('On break')).toBeVisible();
+  rerender(
+    <SelectionDetails
+      {...props}
+      settledTile={() => undefined}
+      item={{
+        key: 'run:now',
+        agentId: 'kai',
+        title: 'New work',
+        status: 'running',
+        approval: false,
+      }}
+    />
+  );
+  expect(screen.queryByText(/Make coffee/)).toBeNull();
+  expect(screen.getByText('running')).toBeVisible();
+});

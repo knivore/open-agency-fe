@@ -3093,6 +3093,13 @@ export default function RunDetailWorkspace({ runId }: { runId: string }) {
                 Review approvals ({pendingApprovalCount})
               </Button>
             ) : null}
+            {canCancel && (
+              <Button asChild variant="outline">
+                <Link href={'/workspace?focus=' + encodeURIComponent('run:' + run.id)}>
+                  Locate in workspace
+                </Link>
+              </Button>
+            )}
             {workflowBackHref ? (
               <Button asChild type="button" variant="outline">
                 <Link href={workflowBackHref}>Back to Workflow Runs</Link>

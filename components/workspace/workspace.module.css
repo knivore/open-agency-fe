@@ -1,13 +1,16 @@
-.shell {
+.shell,
+.home {
   --paper: var(--agency-shell-bg);
   --tile: var(--agency-shell-panel);
   --ink: var(--agency-shell-text);
   --rule: var(--agency-shell-border);
   --action-ink: hsl(var(--primary));
   --selected-surface: var(--agency-active-bg);
+  --space: clamp(14px, 1.34vw, 22px);
+}
+.shell {
   --rail: clamp(234px, 17vw, 266px);
   --bar: clamp(64px, 4.9vw, 74px);
-  --space: clamp(14px, 1.34vw, 22px);
   padding-left: var(--rail);
   background: var(--paper);
 }
@@ -34,7 +37,6 @@
   width: var(--rail);
   border-right: 1px solid var(--rule);
 }
-.brand,
 .title h1,
 .home h2,
 .latest h3 {
@@ -63,8 +65,8 @@
   gap: 8px;
 }
 .railHead .brand {
-  font-size: 20px;
-  margin: 0 0 0 5px;
+  --wordmark-size: clamp(19px, 1.4vw, 20px);
+  margin: 0;
   white-space: nowrap;
 }
 .railFoot {
@@ -93,9 +95,9 @@
 .navLink:hover {
   background: color-mix(in srgb, var(--agency-active-bg) 60%, transparent);
 }
-.railHead svg,
+.railHead button svg,
 .railFoot > button svg,
-.top svg,
+.top button svg,
 .navLink svg {
   width: 18px;
   height: auto;
@@ -227,31 +229,8 @@
   font-size: 14px;
 }
 .brand {
-  font-size: 22px;
+  --wordmark-size: 22px;
   margin-right: 1vw;
-}
-.views {
-  display: flex;
-  border: 1px solid var(--agency-shell-border);
-  border-radius: 16px;
-  padding: 2px;
-  font-size: 14px;
-}
-.views a {
-  min-height: 38px;
-  padding: 5px 1.4vw;
-  display: grid;
-  place-items: center;
-  border-radius: 14px;
-}
-.views a[aria-current] {
-  background: var(--agency-active-bg);
-  color: hsl(var(--primary));
-  font-weight: 600;
-}
-.views a[href='/workspace']:hover {
-  text-decoration: underline;
-  text-underline-offset: 4px;
 }
 .search {
   margin-left: auto;
@@ -277,7 +256,7 @@
 .search button > span > span {
   opacity: 0.68;
 }
-.top svg {
+.top button svg {
   width: clamp(21px, 1.75vw, 27px);
 }
 .bell {
@@ -388,8 +367,8 @@
 .column .overview {
   isolation: isolate;
   overflow: hidden;
-  background: var(--selected-surface);
-  color: var(--action-ink);
+  background: var(--tile);
+  color: var(--ink);
   min-height: clamp(197px, 16.7vw, 278px);
   padding: clamp(26px, 2.55vw, 40px) clamp(22px, 2vw, 32px);
   font-size: 15px;
@@ -397,27 +376,11 @@
 .landscape {
   position: absolute;
   z-index: -1;
-  bottom: 0;
-  right: 0;
-  width: 100%;
-  height: 100%;
-  pointer-events: none;
-}
-.landscape:before {
-  content: '';
-  position: absolute;
-  right: 10%;
-  top: 16%;
-  width: min(68px, 14%);
-  aspect-ratio: 1;
-  border-radius: 50%;
-  background: light-dark(#fffdf5, #d1e9ff);
-}
-.landscape svg {
-  width: 100%;
-  height: 100%;
-  position: absolute;
   inset: 0;
+  pointer-events: none;
+  background: var(--landscape) center 45% / cover;
+  /* Keep the greeting readable when widgets share a narrow column. */
+  mask-image: linear-gradient(to right, transparent max(180px, 32%), black 90%);
 }
 .overview h2 {
   font-size: 30px;
@@ -930,11 +893,6 @@
     width: 34px;
     height: 42px;
   }
-  .views a {
-    font-size: 14px;
-    padding: 4px 10px;
-    min-height: 34px;
-  }
   .search button,
   .top .bell {
     width: 36px;
@@ -963,7 +921,6 @@
   }
   .column .overview {
     padding: 22px 16px;
-    background-position: 60% center;
   }
   .overview h2 {
     font-size: 30px;
@@ -1046,9 +1003,6 @@
     gap: 3px;
     padding-inline: 7px;
   }
-  .views a {
-    padding-inline: 8px;
-  }
 }
 @media (max-width: 365px) {
   .title .custom span {
@@ -1056,10 +1010,6 @@
     clip-path: inset(100%);
     width: 1px;
     height: 1px;
-  }
-  .views a {
-    font-size: 13px;
-    padding-inline: 5px;
   }
   .counts {
     font-size: 12px;
@@ -1071,20 +1021,13 @@
 
 @media (max-width: 540px) {
   .landscape {
-    height: 46%;
-    width: 125%;
-  }
-  .landscape:before {
-    right: 8%;
-    width: 42px;
-    top: 2%;
+    mask-image: linear-gradient(to bottom, transparent 35%, black 90%);
   }
   .column .overview {
     padding-bottom: 66px;
   }
 }
 @media (max-width: 760px) {
-  .views a,
   .top .bell,
   .top .mobile,
   .search button {

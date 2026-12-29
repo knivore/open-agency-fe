@@ -27,7 +27,7 @@ export default function ObservatoryBuilderPage() {
         actions={
           <>
             <Button asChild variant="ghost">
-              <Link href="/observatory">
+              <Link href="/workspace">
                 <ArrowLeft />
                 Observatory
               </Link>

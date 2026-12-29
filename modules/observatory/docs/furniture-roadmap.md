@@ -252,3 +252,45 @@ The [facility chooser](../live/FacilityVisit.tsx) offers a cafeteria, exercise s
 The [portable TypeScript package](../world-sim/README.md) exposes layout generation, routing, group reservations, routine selection, object switches and room demand through a [single entry point](../world-sim/index.ts). Run `npm --prefix modules/observatory/world-sim run demo` from the repository root. The [standalone lunch](../world-sim/example.ts) and the [live camera](../live/Campus.tsx) use the same journey timing. The host handles work, seated agents, rendering and storage. No app dependencies, credentials or asset catalogs are needed to build the package.
 
 [Engine tests](../world-sim/journey.test.ts) cover staggered departures and separate spots at the counter. [Travel tests](../live/floorTravel.test.ts) cover work interruption, reservations and desk returns. [Browser checks](../../../e2e/observatory.spec.ts) exercise reversible edits, a shared lunch, object state after reload, camera follow, mobile viewing and review without publishing.
+
+## Phase 37 agent activity and responsibilities
+
+Select an agent in the Observatory to see their role, responsibilities, current step, reason and destination. The [agent brief](../live/agentBrief.ts) distinguishes observed room, planned destination, settled activity and delayed updates. [Live assignments](../live/activity.ts) reconcile the workflow snapshot with later step, handoff and approval events. They never turn an instruction, event payload or task description into display copy.
+
+[Regression checks](../live/SelectionDetails.test.tsx) cover arrival, work interruption, missing data and privacy. The [browser scenario](../../../e2e/observatory.spec.ts) follows a scheduled task into review and back on desktop and mobile without acting on the request.
+
+## Phase 38 walking and seating
+
+The [planner](../live/floorTravel.ts), [renderer](../engine/rendering/stride.ts) and [outdoor journeys](../world-sim/journey.ts) use the same 385 ms step. A shorter approach to a chair takes less time. Sofa occupants slide from the aisle to the cushion without moving the collision tile. Reduced motion skips the slide. Nearby [walkers](../live/walkerSpacing.ts) separate visually while reserved places stay fixed.
+
+Gate crossings use the saved paths. Shared lunches wait up to 35 seconds beyond the first arrival. Work still interrupts a visit immediately. [Travel tests](../live/floorTravel.test.ts) cover unequal routes, delayed frames, busy guests, return lanes and permanent desks. Test a two-person lunch, pan, follow and switch to a mobile viewport before the return.
+
+## Phase 39 workflow connections
+
+[Workflow connections](../live/WorkFlow.tsx) shows incoming, current and possible next steps for the selected run in the full view. Named participants with a floor can be followed across levels. A requested or completed handoff is shown separately from configured edges. Unresolved ownership or ambiguous task changes suppress stale dependencies. [Tests](../live/WorkFlow.test.tsx) cover cycles, duplicate edges, missing nodes, fresh transfers and privacy.
+
+## Phase 40 needs attention
+
+[Needs attention](../live/Attention.tsx) ranks pending decisions, input and event waits, paused work and failures among recent runs. A linked decision appears once. Multiple decisions on one run remain independent. Inspect a row or open its [existing review surface](../live/workPath.ts). Delayed feeds suppress queue links. No payloads, stack traces or inline decisions appear. [Tests](../live/Attention.test.tsx) verify routing, deduplication and recovery.
+
+## Phase 41 automatic camera framing
+
+The opt-in tour uses [view geometry](../engine/rendering/liveCameraGeometry.ts) to hold two visible handoff participants in frame, widen idle scenes and bring a review closer. Travel time scales with distance. New events for the same agent restart the shot. [Camera tests](../engine/rendering/liveCamera.test.ts) protect manual views and saved preferences. The browser check covers automatic review framing and returning control to the user.
+
+## Phase 42 roster performance
+
+The [agent index](../live/agentIndex.ts) resolves the mini-map marker and priority work in a single pass per collection. The simulation and floor travel use the same selection rules. Run `OFFICE_BENCHMARK=1 npm run test -- modules/observatory/live/agentIndex.test.ts` to compare identical lookups. Local median milliseconds per batch across 15 samples of five runs, including index construction, for 30, 300 and 1,000 agents were 0.015 → 0.006, 0.372 → 0.049 and 4.281 → 0.120. These timings cover lookups only. The regression check compares results independently of machine speed.
+
+## Phase 43 placement and walking paths
+
+[Placement guidance](../engine/world/placementGuide.ts) checks collision footprints against connected walkable tiles, stairs, doors and agent positions. Preview and drop use the same candidate. [Tests](../engine/world/placementGuide.test.ts) cover disconnected aisles and room boundaries. The browser test rejects a blocked reception aisle, aligns a plant nearby, moves it and undoes the move.
+
+## Phase 44 activity replay
+
+[Recent activity](../live/WorkHistory.tsx) can replay up to 32 known milestones for the selected run. Playback has no command, storage or camera access. [Tests](../live/WorkHistory.test.tsx) cover new arrivals, account changes, reduced motion, backgrounding and end of playback.
+
+## Phase 45 floor insights
+
+The optional mini-map layers show peak room occupancy, observed handoff time and sustained sharing of a tile. [Sampling](../live/usage.ts) keeps one previous frame. Per-floor totals contain no identities or conversation content. [Tests](../live/usage.test.ts) distinguish handoffs from idle groups and exclude interrupted or split meetings. Builder review still receives room totals only.
+
+Phases 37–45 are implemented. Further outdoor art is deferred until new assets are available.

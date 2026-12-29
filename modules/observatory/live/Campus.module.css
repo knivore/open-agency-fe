@@ -127,6 +127,19 @@
   color: var(--accent);
   overflow-wrap: anywhere;
 }
+/* Reserve space for the workspace companion and keep facility controls
+   reachable on short screens. Only the full outdoor view owns the stage. */
+.panel[aria-label='Outdoor view'] {
+  box-sizing: border-box;
+  max-height: 100dvh;
+  overflow-y: auto;
+  width: min(100%, max(520px, calc((100dvh - 238px) * 1.7)));
+  margin-inline: auto;
+  padding: 8px 12px 96px;
+  align-content: start;
+  grid-auto-rows: max-content;
+  scroll-padding-block: 8px 96px;
+}
 .controls {
   display: flex;
   align-items: center;

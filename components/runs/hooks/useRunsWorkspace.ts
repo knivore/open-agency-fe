@@ -1,9 +1,8 @@
 'use client';
 
-import { useCallback, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { usePathname, useRouter, useSearchParams } from 'next/navigation';
-import type { RunSessionSummary, RunViewMode } from '@/types/runtime';
+import type { RunSessionSummary } from '@/types/runtime';
 import { useRunsModule } from '@/components/runs/context';
 
 const TERMINAL_STATUSES = new Set(['completed', 'failed', 'cancelled']);
@@ -59,28 +58,8 @@ export function useRunsWorkspace({
   workflowNamesById?: ReadonlyMap<string, string>;
 } = {}) {
   const { api, queryKeys } = useRunsModule();
-  const router = useRouter();
-  const pathname = usePathname();
-  const searchParams = useSearchParams();
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState<RunsStatusFilter>('all');
-  const viewMode: RunViewMode = 'list';
-  const setViewMode = useCallback(
-    (nextViewMode: RunViewMode) => {
-      const currentParams = new URLSearchParams(searchParams.toString());
-      if (nextViewMode === 'list') {
-        currentParams.delete('view');
-      } else {
-        currentParams.set('view', nextViewMode);
-      }
-      const nextHref = currentParams.toString()
-        ? `${pathname}?${currentParams.toString()}`
-        : pathname;
-      router.replace(nextHref, { scroll: false });
-    },
-    [pathname, router, searchParams]
-  );
-
   const runsQuery = useQuery({
     queryKey: queryKeys.activeRunSessions(),
     queryFn: () => api.runSessions.listRunSessions(),
@@ -157,8 +136,6 @@ export function useRunsWorkspace({
     setSearch,
     statusFilter,
     setStatusFilter,
-    viewMode,
-    setViewMode,
     statusFilters: STATUS_FILTERS,
   };
 }

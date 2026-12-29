@@ -73,3 +73,25 @@ describe('live office camera', () => {
     expect(readFocus(JSON.stringify(focus))).toEqual(focus);
   });
 });
+
+it('frames both participants with breathing room and slows long directed moves', () => {
+  for (const viewport of [
+    { width: 810, height: 660 },
+    { width: 340, height: 480 },
+  ]) {
+    const g = cameraGeometry(size, viewport);
+    const a = { x: 5, y: 7 },
+      b = { x: 19, y: 16 };
+    const pair = g.subject(a, 'handoff', b);
+    for (const p of [a, b]) {
+      expect(Math.abs(p.x - pair.x)).toBeLessThanOrEqual(pair.width / 2 - 1);
+      expect(Math.abs(p.y - pair.y)).toBeLessThanOrEqual(pair.height / 2 - 1);
+    }
+    expect(g.subject(a, 'review').zoom).toBeGreaterThan(g.subject(a, 'overview').zoom);
+    expect(g.subject(a).zoom).toBe(3.1);
+    expect(g.duration(g.view(g.floor), g.subject(b, 'review'))).toBeGreaterThan(
+      g.duration(pair, pair)
+    );
+    expect(g.duration(pair, g.subject(b, 'review'))).toBeLessThanOrEqual(950);
+  }
+});

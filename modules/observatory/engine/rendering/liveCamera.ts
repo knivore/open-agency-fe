@@ -24,6 +24,7 @@ export function remember(key: string, value: string) {
 }
 
 type Hooks = {
+  onCanvasTap?: () => void;
   inspect: (agentId?: string) => void;
   inspectObject?: (id: string) => void;
   changeFloor: (step: number) => void;
@@ -79,7 +80,10 @@ export class LiveCamera {
   private notify() {
     this.listeners.forEach((fn) => fn());
   }
-  private save = () => remember(this.key, JSON.stringify(this.focus));
+  private save = () => {
+    if (this.focus.kind === 'agent' && this.focus.shot) return;
+    remember(this.key, JSON.stringify(this.focus));
+  };
 
   // Explicit choices from the roster travel one way. Only canvas gestures need to
   // send a selection back, so a run link keeps its workflow/approval context.
@@ -139,7 +143,7 @@ export class LiveCamera {
       flightAt(flights, { x, y }, Math.min(0.45, 3 / (geometry.fit * shown.zoom)));
     let target = shown;
     let animating = false;
-    let transition: { from: View; elapsed: number } | undefined;
+    let transition: { from: View; elapsed: number; duration: number } | undefined;
     let lastOverview = -Infinity;
     const resolve = () => {
       const focus = this.focus;
@@ -150,7 +154,13 @@ export class LiveCamera {
       }
       if (focus.kind === 'agent') {
         const p = renderer.agentFocus?.(focus.id);
-        if (p) return geometry.view({ x: p.x / tile, y: p.y / tile, zoom: 3.1 });
+        const other = focus.peer && renderer.agentFocus?.(focus.peer);
+        if (p)
+          return geometry.subject(
+            { x: p.x / tile, y: p.y / tile },
+            focus.shot,
+            other ? { x: other.x / tile, y: other.y / tile } : undefined
+          );
       }
       return geometry.view(geometry.floor);
     };
@@ -191,7 +201,10 @@ export class LiveCamera {
       target = resolve();
       element.dataset.cameraMode = this.focus.kind;
       animating = !snap && !motion.matches;
-      transition = animating ? { from: shown, elapsed: 0 } : undefined;
+      const directed = this.focus.kind === 'agent' && this.focus.shot;
+      transition = animating
+        ? { from: shown, elapsed: 0, duration: directed ? geometry.duration(shown, target) : 320 }
+        : undefined;
       if (!animating) paint(target);
     };
     const resize = () => {
@@ -241,7 +254,7 @@ export class LiveCamera {
       if (transition) {
         const { from } = transition;
         transition.elapsed += delta;
-        const t = Math.min(1, transition.elapsed / 320);
+        const t = Math.min(1, transition.elapsed / transition.duration);
         if (motion.matches || t === 1) {
           transition = undefined;
           animating = false;
@@ -275,6 +288,8 @@ export class LiveCamera {
         );
     };
     const tap = (at: Point) => {
+      // Directory picks share the selection methods below but should keep Browse open.
+      this.hooks?.onCanvasTap?.();
       const x = shown.x + at.x * shown.width,
         y = shown.y + at.y * shown.height;
       const stair = stairsAt(x, y);

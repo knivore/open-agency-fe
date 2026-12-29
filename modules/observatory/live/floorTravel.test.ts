@@ -645,3 +645,36 @@ it('keeps reserved Social participants and busy agents out of scheduled lunches'
     )
   ).toBe(true);
 });
+
+it('keeps the table booked for ten seconds after the longer walk arrives', () => {
+  const lunch = park.items.find((i) => i.kind === 'cafeteria')!;
+  const pair = groupTrip([plan, assets, tile, park], ['p0', people[1].id], lunch, [], pulse(), []);
+  expect(pair).toHaveLength(2);
+  const outside = pair.map((t, i) => ({ ...t, outsideSince: 1000 + i * 1000 }));
+  const result = advanceTrips(outside, [], pulse(3500), maps[0], {});
+  const times = result.map((t) => t.outsideSince! + (t.route.garden!.path.length - 1) * 385);
+  expect(Math.abs(times[1] - times[0])).not.toBe(1000);
+  expect(result.map((t, i) => times[i] + t.route.garden!.stay)).toEqual(
+    times.map(() => Math.max(...times) + 10000)
+  );
+});
+
+it('honours a late gate arrival while still cancelling a stalled walk or a call back to work', () => {
+  const journey = gardenTrip(
+    plan,
+    assets,
+    tile,
+    park,
+    'p0',
+    park.items.find((i) => i.kind === 'bench')!,
+    [],
+    pulse(),
+    []
+  )!;
+  const gate = journey.route.out.entry;
+  expect(advanceTrip(journey, [], pulse(36000), true, gate)?.outsideSince).toBe(36000);
+  expect(advanceTrip(journey, [], pulse(36000), true)).toBeUndefined();
+  expect(
+    advanceTrip(journey, [{ ...task, agentId: 'p0', handoff: undefined }], pulse(36000), true, gate)
+  ).toBeUndefined();
+});

@@ -1,4 +1,7 @@
-import { sharedStay, outdoorMs, visitFrame } from '../world-sim/journey';
+import { indexAgents } from './agentIndex';
+import { resolveGrounds } from '../world-sim/grounds';
+import { sites } from '../engine/world/sites';
+import { sharedStay, walkMs, visitFrame, createCrossings, stepMs } from '../world-sim/journey';
 import type { ObservatoryAssetDefinition } from '../engine/assets/assetRegistry';
 import type { ObservatoryAgentVisualState as State } from '../engine/rendering/agentVisualState';
 import type { ObservatoryAgent, ObservatoryMap } from '../engine/world/layoutTypes';
@@ -20,6 +23,30 @@ import {
 } from './simulation';
 
 type Roster = ReturnType<typeof placeRoster>;
+type Leg = ReturnType<typeof walkToStairs>[number] & { crossingMs?: number };
+
+// Floor IDs and site IDs differ at a gate on an upper floor. Resolve both
+// directions because the two adjacent buildings can have different heights.
+export function campusGrounds({ maps, grounds }: Roster) {
+  return resolveGrounds(
+    sites(maps).map((s) => s.floors[0].id),
+    grounds
+  );
+}
+function campusLegs(roster: Roster) {
+  const cross = createCrossings(campusGrounds(roster));
+  const byFloor = new Map<string, string>();
+  for (const site of sites(roster.maps)) {
+    for (const floor of site.floors) byFloor.set(floor.id, site.floors[0].id);
+  }
+  return (leg: Leg): Leg => {
+    if (!leg.depart.outdoor) return leg;
+    const from = byFloor.get(leg.map.id)!;
+    const to = byFloor.get(leg.depart.destination)!;
+    return { ...leg, crossingMs: cross.duration(from, to) };
+  };
+}
+
 type Phase = 'leaving' | 'visiting' | 'returning' | 'home';
 type Route = {
   id: string;
@@ -38,8 +65,8 @@ type Route = {
   automatic: boolean;
   handoff?: string;
   paths: Record<Phase, Point[]>;
-  outward: ReturnType<typeof walkToStairs>;
-  inward: ReturnType<typeof walkToStairs>;
+  outward: Leg[];
+  inward: Leg[];
   turnarounds: Point[][];
 };
 export type Trip = {
@@ -51,7 +78,6 @@ export type Trip = {
   arrived?: number;
 };
 export type Pulse = { now: number; elapsed: number; reduced: boolean };
-const stepMs = 450;
 
 export function busy(id: string, work: Work[], now: number) {
   return work.some((task) => task.agentId === id || activeHandoff(task, now)?.from === id);
@@ -82,6 +108,7 @@ export function buildingRoutes(
   assets: Map<string, ObservatoryAssetDefinition>,
   tile: number
 ) {
+  const timeLeg = campusLegs(roster);
   const { maps, seats, ids } = roster;
   return (
     id: string,
@@ -139,8 +166,8 @@ export function buildingRoutes(
         map.agents.filter((a) => a.id !== seat.agent.id).map((a) => a.position),
         tile
       );
-    const outbound = walkToStairs(outward, seat.agent.position, path);
-    if (outbound.some((leg) => !leg.path.length)) return;
+    const outbound = walkToStairs(outward, seat.agent.position, path).map(timeLeg);
+    if (outbound.some((leg) => !leg.path.length || (leg.depart.outdoor && !leg.crossingMs))) return;
     const guest = {
       ...seat.agent,
       roomId: undefined,
@@ -167,8 +194,8 @@ export function buildingRoutes(
     if (edge && (!host || host.speechGroupKey !== handoff || ids.get(host.agentId) !== edge.to))
       return;
     const companion = outing && host ? ids.get(host.agentId) : undefined;
-    const inbound = walkToStairs(crossings(maps, to, from), visit.targetPoint, path);
-    if (inbound.some((leg) => !leg.path.length)) return;
+    const inbound = walkToStairs(crossings(maps, to, from), visit.targetPoint, path).map(timeLeg);
+    if (inbound.some((leg) => !leg.path.length || (leg.depart.outdoor && !leg.crossingMs))) return;
     const turnarounds = outbound
       .slice(1)
       .map(({ map, start }, i) => path(map, start, inbound[inbound.length - 1 - i].depart.entry));
@@ -201,7 +228,7 @@ export function buildingRoutes(
         Date.parse(edge.timestamp) +
         (outbound.reduce((n, leg) => n + leg.path.length, 0) + paths.visiting.length) * stepMs +
         (outbound.length - 1) * 1000 +
-        outbound.filter((leg) => leg.depart.outdoor).length * outdoorMs +
+        outbound.reduce((n, leg) => n + (leg.crossingMs ?? 0), 0) +
         4000 >=
         handoffWindow
     )
@@ -265,7 +292,20 @@ export function advanceTrip(
       work.filter((w) => w !== edge),
       clock.now
     );
-  if (phase === 'leaving' && (interrupted || (trip.outsideSince === undefined && age > 35000))) {
+  const target = travelTarget(trip);
+  const steps = Math.max(
+    tripPath(trip).length,
+    phase === 'visiting' ? (r.hostPath?.length ?? 0) : 0
+  );
+  // Only one floor is mounted. Wait for a real tile arrival on screen, and
+  // advance an off-screen leg at walking speed while its canvas is unmounted.
+  const at = visible
+    ? !!settled && !!target && settled.x === target.x && settled.y === target.y
+    : age >= steps * stepMs + 1000;
+  // Honour a settled tile even on a delayed frame. A long route gets its
+  // full walking budget, but a blocked departure still releases the booking.
+  const stalled = !at && age > Math.max(35000, steps * stepMs + 8000);
+  if (phase === 'leaving' && (interrupted || (trip.outsideSince === undefined && stalled))) {
     if (!trip.leg) return;
     // Already upstairs. Turn around on this landing, then follow the booked
     // chain home. A visible sprite walks from its actual current position.
@@ -289,20 +329,11 @@ export function advanceTrip(
   // A review has its own destination, so release the route after spawning.
   if (
     phase === 'home' &&
-    (age > 35000 || (age > 0 && work.some((w) => w.agentId === r.id && w.approval)))
+    (stalled || (age > 0 && work.some((w) => w.agentId === r.id && w.approval)))
   )
     return;
-  if (phase === 'visiting' && (interrupted || age > 35000)) return next('returning');
-  const target = travelTarget(trip);
-  const steps = Math.max(
-    tripPath(trip).length,
-    phase === 'visiting' ? (r.hostPath?.length ?? 0) : 0
-  );
-  // Only one floor is mounted. Wait for a real tile arrival on screen, and
-  // advance an off-screen leg at walking speed while its canvas is unmounted.
-  const at = visible
-    ? !!settled && settled.x === target.x && settled.y === target.y
-    : age >= steps * stepMs + 1000;
+  if (phase === 'visiting' && (interrupted || age > Math.max(35000, steps * stepMs + 18000)))
+    return next('returning');
   // Outdoor transit is part of this particular leg. A return visit can
   // traverse several buildings, and each gate owns its own arrival lane.
   if (trip.outsideSince !== undefined) {
@@ -310,7 +341,7 @@ export function advanceTrip(
       if (!visitFrame(r.garden, clock.elapsed - trip.outsideSince).complete) return trip;
       return next('home');
     }
-    if (clock.elapsed - trip.outsideSince < outdoorMs) return trip;
+    if (clock.elapsed - trip.outsideSince < (crossing(trip)?.crossingMs ?? 0)) return trip;
   } else {
     if (!at) return trip;
     if (crossing(trip)?.depart.outdoor) return { ...trip, outsideSince: clock.elapsed };
@@ -349,8 +380,12 @@ export function advanceTrips(
       // away by work stops extending the wait on the next pulse.
       const peers = trips.filter((t) => t.route.party === r.party && t.phase === 'leaving');
       const stay = sharedStay(
-        original.outsideSince,
-        peers.map((t) => t.outsideSince),
+        original.outsideSince + walkMs(r.garden.path),
+        peers.map((t) =>
+          t.outsideSince === undefined || !t.route.garden
+            ? undefined
+            : t.outsideSince + walkMs(t.route.garden.path)
+        ),
         clock.elapsed
       );
       if (r.garden.stay !== stay)
@@ -437,6 +472,7 @@ export function floorStates(
   trips: Trip[]
 ) {
   const states = simulate(work, clock.now, clock.elapsed, clock.reduced, reservations(map, trips));
+  const tasks = trips.length ? indexAgents(work) : undefined;
   const present = new Map(states.map((s) => [s.agentId, s]));
   const occupied = new Set<string>();
   for (const trip of trips) {
@@ -449,8 +485,7 @@ export function floorStates(
     if (away(trip) && map === r.from) present.delete(id);
     if (map !== tripFloor(trip)) continue;
     const entry = { ...r.guest, position: resumePoint(trip, clock.elapsed, occupied) };
-    const task =
-      work.find((w) => w.agentId === r.id && w.approval) ?? work.find((w) => w.agentId === r.id);
+    const task = tasks?.get(r.id);
     const state = away(trip) ? { ...r.visit, ...workVisuals(task) } : present.get(id)!;
     if (phase === 'visiting' || phase === 'home') {
       if (

@@ -1,0 +1,71 @@
+.flow {
+  display: grid;
+  gap: 10px;
+  padding-block: 10px;
+  border-block: 1px solid var(--line);
+  font-size: 13px;
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+.flow ol {
+  display: grid;
+  gap: 10px;
+  max-height: 270px;
+  overflow: auto;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.flow li {
+  display: grid;
+  grid-template-columns: 18px minmax(0, 1fr);
+  gap: 6px;
+  position: relative;
+}
+.flow li:not(:last-child)::after {
+  content: '';
+  position: absolute;
+  left: 7px;
+  top: 20px;
+  bottom: -8px;
+  border-left: 1px solid var(--line);
+}
+.flow svg {
+  width: 16px;
+  height: 16px;
+  color: var(--muted);
+}
+.flow small,
+.flow span {
+  color: var(--muted);
+  font-size: 12px;
+}
+.flow [aria-current] :is(svg, small) {
+  color: var(--accent);
+  font-weight: 600;
+}
+.step {
+  display: grid;
+  justify-items: start;
+  gap: 2px;
+}
+.step + .step {
+  margin-top: 6px;
+}
+.transfer {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.flow button {
+  color: var(--accent);
+  text-align: left;
+  font-size: 12px;
+  padding: 4px;
+  margin-inline: -4px;
+  white-space: normal;
+  height: auto;
+  min-height: 30px;
+  max-width: 100%;
+}

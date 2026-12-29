@@ -305,7 +305,7 @@ Manrope at weight 630 sets the wordmark, agent name, page, section and dialog he
 
 AppShell owns the Workspace and Voice switch, global search, and the Build, Operate, Knowledge, System and Help groups. Chat opens over the current page. The avatar menu holds personal settings and the Observatory builder. The desktop sidebar remembers its expanded or compact state. Basic surfaces everyday workflows, runs and approvals. Intermediate adds agent configuration, goals and integrations. Advanced exposes all available destinations. Capability availability and permissions stay with the feature services.
 
-Keep the same conversation mounted when changing pages. A direct Workspace visit requires an explicit voice request before microphone capture. Keep a live conversation accessible even when the idle launcher is hidden.
+Keep the same conversation mounted when changing pages. Workspace resumes wake-name standby for the current account after hands-free opt-in. Keep continuous listening manual on a fresh Workspace visit and pause capture while hidden. Keep a live conversation accessible even when the idle launcher is hidden.
 
 Active nested routes select their parent destination. Mobile uses the existing focus-trapped Sheet. It returns focus on dismissal and closes when the desktop navigation becomes available at 1024px.
 

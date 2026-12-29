@@ -1,3 +1,4 @@
+import { indexAgents } from './agentIndex';
 import type { ObservatoryAssetDefinition } from '../engine/assets/assetRegistry';
 import type { ObservatoryAgentVisualState as State } from '../engine/rendering/agentVisualState';
 import type { ObservatoryMap, ObservatoryObject } from '../engine/world/layoutTypes';
@@ -73,13 +74,9 @@ export function directorTargets(work: Work[], now: number) {
   const candidates = work.filter((w) => w.agentId);
   const rank = (w: Work) =>
     w.approval ? 0 : activeHandoff(w, now) ? 1 : w.status === 'running' ? 2 : 3;
-  return [
-    ...new Set(
-      candidates
-        .sort((a, b) => rank(a) - rank(b) || a.key.localeCompare(b.key))
-        .map((w) => w.agentId!)
-    ),
-  ];
+  // Keep the ranked event with its subject. Looking up the agent again in the
+  // unsorted feed can frame an ordinary run instead of a pending review.
+  return indexAgents(candidates.sort((a, b) => rank(a) - rank(b) || a.key.localeCompare(b.key)));
 }
 
 // Compile furniture contacts once per layout and roster. No React, Phaser or network
@@ -204,9 +201,8 @@ export function createFloorSimulation(
       reserved?: Slot[];
     } = {}
   ) => {
-    const tasks = people.map(
-      (id) => work.find((w) => w.agentId === id && w.approval) ?? work.find((w) => w.agentId === id)
-    );
+    const assignments = indexAgents(work);
+    const tasks = people.map((id) => assignments.get(id));
     // A later departure must not move an earlier guest to a different chair.
     const taken: Slot[] = [...(reserved ?? [])];
     const visits = new Map<

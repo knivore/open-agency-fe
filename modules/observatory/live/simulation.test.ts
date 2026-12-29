@@ -89,8 +89,14 @@ describe('floor simulation', () => {
   it('prioritizes approvals, then handoffs, without duplicating a busy agent', () => {
     const approval = { ...work, agentId: 'a_6', approval: true, key: 'approval:req' };
     expect(
-      directorTargets([{ ...work, agentId: 'a_1' }, transfer, approval, approval], now)
+      [...directorTargets([{ ...work, agentId: 'a_1' }, transfer, approval, approval], now).keys()]
     ).toEqual(['a_6', 'a_2', 'a_1']);
+  });
+
+  it('keeps the ranked event for each camera subject when another run appears first', () => {
+    const review = { ...work, key: 'review', approval: true };
+    expect(directorTargets([work, transfer], now).get('a_2')).toBe(transfer);
+    expect(directorTargets([work, transfer, review], now).get('a_2')).toBe(review);
   });
 
   for (const map of maps) {

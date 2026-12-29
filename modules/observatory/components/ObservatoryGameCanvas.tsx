@@ -39,7 +39,8 @@ export interface ObservatoryGameCanvasProps {
   doorwayPreview?: DoorwayPlan | null;
   walkabilityCells?: Array<{ x: number; y: number }>;
   inspectorTarget?: HTMLElement | null;
-  placementPreview?: { objects: ObservatoryObject[]; valid: boolean } | null;
+  placementPreview?: { objects: ObservatoryObject[]; valid: boolean; hint?: string; aligned?: boolean; blocked?: { x: number; y: number }[] } | null;
+  previewPaletteDrop?: (point: ObservatoryCanvasGridClick) => { objects: ObservatoryObject[]; valid: boolean; hint?: string; aligned?: boolean; blocked?: { x: number; y: number }[]; issue: string | null } | null;
   selectedSetupSize?: number;
   editWholeSetup?: boolean;
   onEditWholeSetupChange?: (value: boolean) => void;
@@ -305,7 +306,8 @@ export default function ObservatoryGameCanvas({
   doorwayPreview,
   walkabilityCells,
   inspectorTarget = null,
-  placementPreview = null,
+  placementPreview: clickPreview = null,
+  previewPaletteDrop,
   selectedSetupSize = 1,
   editWholeSetup = true,
   onEditWholeSetupChange,
@@ -395,6 +397,10 @@ export default function ObservatoryGameCanvas({
   const [dropTile, setDropTile] = useState<ObservatoryCanvasGridClick | null>(null);
   const tile = layout?.world.grid.tileSize ?? 48;
   // Account for camera scroll and zoom before snapping, just like Phaser's pointer events.
+  const dropPreview = dropTile && previewPaletteDrop ? previewPaletteDrop(dropTile) : null;
+  const dropHint = dropPreview?.hint ?? dropPreview?.issue;
+  const placementPreview = dropPreview ?? clickPreview;
+  const showPreview = placementActive || Boolean(previewPaletteDrop);
   const dropPoint = (event: React.DragEvent<HTMLDivElement>) => {
     if (!onAssetDrop || !cameraView || !event.dataTransfer.types.includes(paletteDragType)) return;
     event.preventDefault();
@@ -407,10 +413,10 @@ export default function ObservatoryGameCanvas({
   // Validate and index the pack once for a placement session. Hovering a
   // multi-part setup otherwise revalidates every sprite for every part.
   const previewAssets = useMemo(
-    () => placementActive
+    () => showPreview
       ? new Map(getObservatoryFullModuleAssetRegistry().assets.map(asset => [asset.id, asset]))
       : undefined,
-    [placementActive]
+    [showPreview]
   );
   const [walkthroughAgentId, setWalkthroughAgentId] = useState('');
   const [walkthroughProgress, setWalkthroughProgress] = useState<OfficeWalkthroughProgress | null>(
@@ -846,7 +852,7 @@ export default function ObservatoryGameCanvas({
           <div className={styles.placementLayer} aria-hidden>
             {[
               ...(batchObjects ?? []),
-              ...(dropTile ? [{ id: 'drop', position: dropTile, size: undefined }] : []),
+              ...(dropTile && !dropPreview ? [{ id: 'drop', position: dropTile, size: undefined }] : []),
             ].map(({id,position,size})=>(
               <div key={id} style={{
                 position:'absolute',
@@ -860,9 +866,10 @@ export default function ObservatoryGameCanvas({
             ))}
           </div>
         ) : null}
-        {(walkabilityCells || doorwayPreview) && cameraView ? (
+        {(walkabilityCells || doorwayPreview || placementPreview?.blocked?.length) && cameraView ? (
           <div className={styles.placementLayer} aria-hidden="true">
             {[
+              { cells: placementPreview?.blocked ?? [], background: '#ef444466', border: '2px dashed #dc2626' },
               { cells: walkabilityCells ?? [], background: '#14b8a633', border: '1px solid #0d948866' },
               {
                 cells: doorwayPreview?.issue ? [doorwayPreview.point] : [],
@@ -894,6 +901,15 @@ export default function ObservatoryGameCanvas({
             )))}
           </div>
         ) : null}
+        {dropPreview && dropHint && cameraView && dropTile && (
+          <div role="status" style={{
+            position:'absolute', pointerEvents:'none', zIndex:10, padding:'6px 9px', borderRadius:6,
+            fontSize:13, maxWidth:'min(285px, 85%)', color:'white',
+            background:dropPreview.valid?'#115e59':'#991b1b',
+            left: `clamp(8px, ${(dropTile.x * tile - (cameraView.viewX ?? cameraView.scrollX)) * cameraView.zoom}px, 100% - 308px)`,
+            top: `clamp(8px, ${((dropTile.y + 1) * tile - (cameraView.viewY ?? cameraView.scrollY)) * cameraView.zoom + 8}px, 100% - 72px)`,
+          }}>{dropHint}</div>
+        )}
         {placementPreview && cameraView ? (
           <div className={styles.placementLayer} aria-hidden="true">
             {[...placementPreview.objects]

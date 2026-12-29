@@ -2377,15 +2377,64 @@ describe('ConversationWorkspace', () => {
       finishPlayback: () => act(() => sources.at(-1)?.onended?.())};
   }
 
-  it('opens Workspace chat without starting voice, even with a saved wake name', async () => {
+  it('starts and stops voice from the Advanced corner without opening chat', async () => {
+    const {tracks} = mockLiveVoiceInput();
+    function Corner() {
+      const [manualOnly, setManualOnly] = React.useState(true);
+      return <ConversationWorkspace voiceFirst interfaceMode="advanced" companion={{
+        expanded:false, setExpanded:vi.fn(), dismiss:vi.fn(), workspace:true, pinned:true, officePhone:null,
+        manualOnly, enableVoice:()=>setManualOnly(false),
+      }} />;
+    }
+    render(<QueryClientProvider client={new QueryClient()}><Corner /></QueryClientProvider>);
+    const mic = await screen.findByRole('button',{name:'Start voice'});
+    await waitFor(()=>expect(mic).toBeEnabled());
+    expect(screen.getByRole('button',{name:'Expand Main conversation'})).toBeVisible();
+    expect(screen.queryByRole('button',{name:'Dismiss assistant'})).toBeNull();
+    expect(navigator.mediaDevices.getUserMedia).not.toHaveBeenCalled();
+    fireEvent.click(mic);
+    await waitFor(()=>expect(navigator.mediaDevices.getUserMedia).toHaveBeenCalledOnce());
+    expect(screen.queryByRole('region',{name:'Assistant chat'})).toBeNull();
+    fireEvent.click(await screen.findByRole('button',{name:'Turn voice off'}));
+    await waitFor(()=>expect(tracks[0].stop).toHaveBeenCalled());
+    expect(await screen.findByRole('button',{name:'Start voice'})).toBeVisible();
+  });
+
+  it('restores Advanced standby without opening chat and remembers Turn voice off', async () => {
+    const {configure, preview, speak, wake, tracks} = mockLiveVoiceInput();
+    localStorage.setItem('agency:voice:v1:dev-user', '{"enabled":true}');
+    const props = {voiceFirst:true, interfaceMode:'advanced', companion:{
+      expanded:false, setExpanded:vi.fn(), dismiss:vi.fn(), workspace:true, pinned:true, manualOnly:false,
+    }} as const;
+    const view = renderConversationWorkspace(props);
+    const launcher = await screen.findByRole('button', {name:'Expand Main conversation'});
+    await waitFor(() => expect(launcher).toHaveTextContent('Hey Main'));
+    expect(configure).toHaveBeenCalledWith({type:'configure', name:'Main'});
+    expect(navigator.mediaDevices.getUserMedia).toHaveBeenCalledOnce();
+    expect(screen.queryByRole('region', {name:'Assistant chat'})).toBeNull();
+    preview();
+    speak(3);
+    expect(conversationsApi.previewLiveSpeech).not.toHaveBeenCalled();
+    expect(conversationsApi.postAudioMessage).not.toHaveBeenCalled();
+    wake();
+    await waitFor(() => expect(launcher).toHaveTextContent('Listening'));
+    fireEvent.click(screen.getByRole('button', {name:'Turn voice off'}));
+    await waitFor(() => expect(tracks[0].stop).toHaveBeenCalledOnce());
+    view.unmount();
+    renderConversationWorkspace(props);
+    await waitFor(() => expect(screen.getByRole('button', {name:'Start voice'})).toBeEnabled());
+    expect(navigator.mediaDevices.getUserMedia).toHaveBeenCalledOnce();
+  });
+
+  it('keeps manually opened chat silent outside the home page', async () => {
     mockLiveVoiceInput();
     localStorage.setItem('agency:voice:v1:dev-user', '{"enabled":true}');
     renderConversationWorkspace({voiceFirst:true, interfaceMode:'advanced', companion:{
       expanded:true, setExpanded:vi.fn(), dismiss:vi.fn(), workspace:true, manualOnly:true,
     }});
     expect(await screen.findByRole('textbox',{name:'Message Main'})).toBeVisible();
-    expect(screen.getByRole('link',{name:'Open Voice'})).toHaveAttribute('href','/assistant');
-    expect(screen.queryByRole('button',{name:'Enable voice'})).toBeNull();
+    expect(screen.queryByRole('link',{name:'Open Voice'})).toBeNull();
+    expect(screen.getByRole('button',{name:'Start voice'})).toBeVisible();
     fireEvent.click(screen.getByRole('button',{name:'Conversation history'}));
     expect(screen.getByRole('button',{name:'New conversation'})).toBeVisible();
     fireEvent.click(screen.getByRole('button',{name:'Back to chat'}));

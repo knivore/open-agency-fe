@@ -1,7 +1,8 @@
+import { createPortal } from 'react-dom';
 import { useRef, useState, type ReactNode } from 'react';
-import Link from 'next/link';
 import {
-  AudioLines,
+  Mic,
+  MicOff,
   ChevronDown,
   ChevronUp,
   History,
@@ -16,6 +17,9 @@ import styles from './voice.module.css';
 
 export type CompanionControls = {
   workspace?: boolean;
+  pinned?: boolean;
+  officePhone?: HTMLElement | null;
+  enableVoice?: () => void;
   placement?: 'dock' | 'floating' | 'hidden';
   icon?: 'bot' | 'initial' | 'sparkles';
   manualOnly?: boolean;
@@ -69,14 +73,33 @@ export function VoiceCompanion({
   const trigger = useRef<HTMLButtonElement>(null);
   const drag = useRef<{ x: number; y: number } | null>(null);
   const { expanded, setExpanded, dismiss } = controls;
+  const voiceLabel = active ? 'Turn voice off' : 'Start voice';
+  const VoiceIcon = active ? MicOff : Mic;
   const close = () => {
     setExpanded(false);
-    // The idle launcher is hidden while the chat is expanded.
     window.requestAnimationFrame(() => trigger.current?.focus({ preventScroll: true }));
   };
+  // Use the desk mic while it is in view. Keep the pinned launcher for
+  // loading, off-camera phones, open chats and calls (including Stop).
+  if (controls.officePhone && !expanded && !active) {
+    return createPortal(
+      <button
+        type="button"
+        ref={trigger}
+        aria-label={voiceLabel}
+        title={voiceLabel}
+        disabled={disabled}
+        onClick={onToggle}
+      >
+        <Mic aria-hidden />
+      </button>,
+      controls.officePhone
+    );
+  }
   return (
     <aside
       className={styles.workspace + ' ' + styles.companion}
+      data-pinned={controls.pinned || undefined}
       data-corner={corners[position]}
       data-shortcuts={(intermediate && !controls.workspace) || undefined}
       data-workspace={controls.workspace || undefined}
@@ -94,9 +117,6 @@ export function VoiceCompanion({
         <div className={styles.panel} role="region" aria-label="Assistant chat">
           <div className={styles.panelHeader}>
             <strong>{agent}</strong>
-            <Link href="/assistant" aria-label="Open Voice" title="Open Voice">
-              <AudioLines size={17} />
-            </Link>
             <button
               type="button"
               aria-pressed={historyOpen}
@@ -120,21 +140,26 @@ export function VoiceCompanion({
           </div>
           {context && !historyOpen && <p className={styles.context}>{context}</p>}
           {children}
-          {active && (
+          {active && phase === 'standby' && (
             <div className={styles.controls}>
-              {phase === 'standby' && (
-                <button type="button" disabled={disabled} onClick={onListenNow}>
-                  Listen now
-                </button>
-              )}
-              <button type="button" disabled={disabled} onClick={onToggle}>
-                Turn voice off
+              <button type="button" disabled={disabled} onClick={onListenNow}>
+                Listen now
               </button>
             </div>
           )}
         </div>
       )}
-      <div className={styles.launcher} hidden={expanded && !active}>
+      <div className={styles.launcher}>
+        <button
+          type="button"
+          className={styles.microphone}
+          aria-label={voiceLabel}
+          title={voiceLabel}
+          disabled={!active && disabled}
+          onClick={onToggle}
+        >
+          <VoiceIcon size={20} aria-hidden />
+        </button>
         <button
           type="button"
           ref={trigger}
@@ -189,7 +214,7 @@ export function VoiceCompanion({
           </span>
           {expanded ? <ChevronDown size={18} aria-hidden /> : <ChevronUp size={18} aria-hidden />}
         </button>
-        {!active && (
+        {!active && !expanded && !controls.pinned && (
           <button
             type="button"
             className={styles.dismiss}

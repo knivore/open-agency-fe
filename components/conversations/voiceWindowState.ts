@@ -2,7 +2,6 @@ import type { VoiceRoute } from './VoiceConsole';
 
 const common: VoiceRoute[] = [
   { name: 'Observatory', path: '/observatory/embed', description: 'Live runtime visualization' },
-  { name: 'Workspace', path: '/workspace', description: 'Workspace overview' },
 ];
 
 const aliases: Record<string, string[]> = {
@@ -13,15 +12,17 @@ const aliases: Record<string, string[]> = {
   '/operations/main-agent-monitor': ['approvals', 'main agent monitor'],
   '/observatory/builder': ['observatory builder', 'observatory editor'],
   '/observatory/embed': ['live observatory', 'the observatory'],
-  '/workspace': ['workspace home'],
   '/profile': ['my profile'],
-  '/help/faq': ['help', 'frequently asked questions'],
+  '/docs/faq': ['help', 'frequently asked questions'],
 };
 
 export function pageRoutes(routes: VoiceRoute[]) {
   // AppShell has already filtered these destinations by availability and mode.
   return [
     ...common,
+    ...(routes.some((route) => route.path === '/docs')
+      ? [{ name: 'FAQ', path: '/docs/faq', description: 'Frequently asked questions' }]
+      : []),
     ...routes.filter(
       (r) => r.path !== '/assistant' && /^\/[a-z0-9/-]+$/.test(r.path) && !r.path.startsWith('//')
     ),

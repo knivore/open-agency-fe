@@ -91,6 +91,7 @@ export interface ManualLayoutEditorPanelProps {
   onCanvasWallEditRoomChange?: (room: { id: string; label: string } | null) => void;
   onCanvasWallEditToolChange?: (tool: 'door' | 'floor' | 'opening' | 'paint' | 'tile') => void;
   onCanvasSelectionClear?: () => void;
+  onPaletteDrag?: (assetId: string | null) => void;
   onPaletteSelectionChange?: (
     selection: {
       assetId: string;
@@ -115,6 +116,7 @@ export default function ManualLayoutEditorPanel({
   disabled = false,
   layout,
   onCanvasSelectionClear,
+  onPaletteDrag,
   onPaletteSelectionChange,
   onResetBlank,
   onLayoutChange,
@@ -1207,6 +1209,7 @@ export default function ManualLayoutEditorPanel({
                       selectedAssetId: selectedPaletteAsset?.assetId,
                     })
                   : renderPaletteAssetGrid({
+                      onPaletteDrag,
                       disabled,
                       expanded: Boolean(expandedAssetGroups[group.id]),
                       groupId: group.id,
@@ -1602,6 +1605,7 @@ function renderSurfacePaletteGroup({
 }
 
 function renderPaletteAssetGrid({
+  onPaletteDrag,
   disabled,
   expanded,
   groupId,
@@ -1615,6 +1619,7 @@ function renderPaletteAssetGrid({
   expanded: boolean;
   groupId: string;
   assets: ObservatoryPaletteAsset[];
+  onPaletteDrag?: (assetId: string | null) => void;
   onExpandChange: (expanded: boolean) => void;
   onSelectAsset: (assetId: string) => void;
   registryAssetsById: Map<
@@ -1639,6 +1644,7 @@ function renderPaletteAssetGrid({
             key={asset.assetId}
             aria-pressed={selectedAssetId === asset.assetId}
             draggable={!disabled && asset.category !== 'floor' && asset.category !== 'wall'}
+            onDragEnd={() => onPaletteDrag?.(null)}
             onDragStart={(event) => {
               if (disabled || asset.category === 'floor' || asset.category === 'wall') {
                 event.preventDefault();
@@ -1646,6 +1652,7 @@ function renderPaletteAssetGrid({
               }
               event.dataTransfer.effectAllowed = 'copy';
               event.dataTransfer.setData(paletteDragType, asset.assetId);
+              onPaletteDrag?.(asset.assetId);
             }}
             onClick={() => onSelectAsset(asset.assetId)}
             title={[

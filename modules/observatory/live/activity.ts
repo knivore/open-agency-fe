@@ -3,7 +3,7 @@ import type { Agent, AgentDefinition } from '@/types/agents';
 import { departmentFor, type Department } from './departments';
 import type { ApprovalRequest } from '@/types/conversations';
 import type { AgentRun, ExecutionEventRecord } from '@/types/runtime';
-import type { Workflow } from '@/types/workflows';
+import type { Workflow, WorkflowNode } from '@/types/workflows';
 
 export interface Handoff {
   from: string;
@@ -72,7 +72,8 @@ export function advance(
     const changedTask =
       type === 'task.started' || (event.task_id && event.task_id !== previous?.taskId);
     next.agentId = agent || (changedTask ? undefined : previous?.agentId);
-    next.taskId = event.task_id || (changedTask ? undefined : previous?.taskId);
+    const changedOwner = agent && (transfer || previous?.agentId) && previous?.agentId !== agent;
+    next.taskId = event.task_id || (changedTask || changedOwner ? undefined : previous?.taskId);
     next.timestamp = event.timestamp;
   }
   if (type.startsWith('approval.') || type === 'execution.resumed')
@@ -86,7 +87,13 @@ export function advance(
   return next;
 }
 
+export type FlowStep = { name: string; agentId?: string };
+export type Flow = { before: FlowStep[]; current: FlowStep; after: FlowStep[] };
+
 export interface Work {
+  flow?: Flow;
+  step?: string;
+  origin?: string;
   workflowId?: string;
   project?: { floor: string; room: string };
   history?: Milestone[];
@@ -144,22 +151,100 @@ export function executionReviews(runs: AgentRun[], pending: ApprovalRequest[]) {
   return runs.filter((r) => r.status === 'waiting_for_approval' && !linked.has(r.id));
 }
 
-export function assignedAgent(run: AgentRun, workflow?: Workflow | null, progress?: Progress) {
+// Resolve the label and owner together. A newer task can precede the next node snapshot.
+function assignment(run: AgentRun, workflow?: Workflow | null, progress?: Progress) {
   const node = workflow?.nodes?.find((n) => n.id === run.currentNodeId);
+  const snapshotTask = node?.task_id
+    ? workflow?.task_definitions?.find((t) => t.id === node.task_id)
+    : undefined;
+  const snapshotOwner = node?.agent_id || snapshotTask?.agent_id;
   // A newer node snapshot wins over a replay from an earlier task in the same execution.
   const previousTask =
     node &&
     progress &&
     ((node.task_id && progress.taskId && node.task_id !== progress.taskId) ||
-      (node.agent_id && node.agent_id !== progress.agentId)) &&
+      (snapshotOwner && snapshotOwner !== progress.agentId)) &&
     // A missing snapshot timestamp is not evidence against a dated live event.
     (!Number.isFinite(Date.parse(progress.timestamp ?? '')) ||
       Date.parse(progress.timestamp ?? '') <= Date.parse(run.updatedAt ?? ''));
-  const taskId = (!previousTask && progress?.taskId) || node?.task_id;
-  const task = taskId && workflow?.task_definitions?.find((t) => t.id === taskId);
-  return (
-    (!previousTask && progress?.agentId) || node?.agent_id || (task && task.agent_id) || undefined
-  );
+  const live = previousTask ? undefined : progress;
+  const sameTask = !live?.taskId || node?.task_id === live.taskId;
+  const task = sameTask
+    ? snapshotTask
+    : workflow?.task_definitions?.find((t) => t.id === live?.taskId);
+  const owner = (sameTask ? node?.agent_id : undefined) || task?.agent_id;
+  const agentId = live?.agentId || owner || undefined;
+  // A handoff event can change the owner without identifying the recipient's task.
+  const differentOwner = live?.agentId && owner !== live.agentId;
+  const step =
+    differentOwner && !live.taskId
+      ? undefined
+      : task?.name?.trim() || (sameTask ? node?.name?.trim() : undefined);
+  const matching =
+    !sameTask && live?.taskId
+      ? workflow?.nodes?.filter((n) => n.task_id === live.taskId)
+      : undefined;
+  const current =
+    differentOwner && !live?.taskId
+      ? undefined
+      : sameTask
+        ? node
+        : matching?.length === 1
+          ? matching[0]
+          : undefined;
+  return { agentId, step, current };
+}
+
+// Edges are possibilities, never proof that a node ran. Do not walk through
+// conditions or expose configuration, expressions or unrelated branches.
+function flowFor(
+  workflow: Workflow | undefined,
+  current?: WorkflowNode,
+  agentId?: string
+): Flow | undefined {
+  if (!workflow?.edges?.length || !current) return;
+  const before = new Set<string>(),
+    after = new Set<string>();
+  for (const { source_node_id: a, target_node_id: b } of workflow.edges) {
+    if (a === b) continue;
+    if (b === current.id) before.add(a);
+    if (a === current.id) after.add(b);
+  }
+  if (!before.size && !after.size) return;
+  const result: Flow = { before: [], after: [], current: { name: current.name, agentId } };
+  const tasks = new Map(workflow.task_definitions?.map((t) => [t.id, t]));
+  for (const node of workflow.nodes ?? []) {
+    if (!before.has(node.id) && !after.has(node.id) && node.id !== current.id) continue;
+    const task = node.task_id ? tasks.get(node.task_id) : undefined;
+    const step = {
+      name: task?.name?.trim() || node.name?.trim() || 'Workflow step',
+      agentId: node.agent_id || task?.agent_id || undefined,
+    };
+    if (before.has(node.id)) result.before.push(step);
+    if (after.has(node.id)) result.after.push(step);
+    if (node.id === current.id) result.current = { ...step, agentId };
+  }
+  if (result.before.length || result.after.length) return result;
+}
+
+export function assignedAgent(run: AgentRun, workflow?: Workflow | null, progress?: Progress) {
+  return assignment(run, workflow, progress).agentId;
+}
+
+function runOrigin(trigger: AgentRun['triggerType']) {
+  switch (trigger) {
+    case 'scheduled':
+    case 'schedule':
+      return 'Scheduled run';
+    case 'manual':
+      return 'Started manually';
+    case 'webhook':
+      return 'Webhook triggered';
+    case 'event':
+      return 'Event triggered';
+    case 'api':
+      return 'API request';
+  }
 }
 
 export function residentRoster(agents: Person[], profile?: Record<string, unknown> | null) {
@@ -202,7 +287,7 @@ export function officeActivity(
     const progress = events.get(run.id);
     if (progress?.terminal || ['completed', 'failed', 'cancelled'].includes(run.status)) continue;
     const workflow = definitions.get(run.workflowId ?? '');
-    const agentId = assignedAgent(run, workflow, progress);
+    const { agentId, step, current } = assignment(run, workflow, progress);
     const assigned = workflow?.agent_definitions?.find((a) => a.id === agentId);
     if (assigned && !people.has(assigned.id)) people.set(assigned.id, assigned);
     if (agentId && progress?.agentId === agentId && !people.has(agentId)) {
@@ -215,9 +300,12 @@ export function officeActivity(
       people.set(handoff.from, source ?? { id: handoff.from, name: handoff.from });
     }
     work.push({
+      flow: flowFor(workflow, current, agentId),
       history: progress?.history,
       handoff,
       key: 'run:' + run.id,
+      step,
+      origin: runOrigin(run.triggerType),
       workflowId: run.workflowId ?? undefined,
       title: workflow?.name || run.workflowId || 'Run ' + run.id,
       status: approval ? 'Awaiting approval' : run.status.replaceAll('_', ' '),
@@ -231,9 +319,15 @@ export function officeActivity(
     // Keep a linked run selected as its review opens. The request itself owns
     // the review action, even if a workflow agent has since moved on.
     if (linked && !linked.reviewId) linked.reviewId = request.id;
+    const related =
+      !request.requested_by_agent_id || request.requested_by_agent_id === linked?.agentId
+        ? linked
+        : undefined;
     work.push({
       reviewId: request.id,
+      flow: related?.flow,
       history: linked?.history,
+      step: related?.step,
       runId: linked?.runId,
       workflowId: linked?.workflowId,
       key: 'approval:' + request.id,

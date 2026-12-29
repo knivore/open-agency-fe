@@ -22,7 +22,7 @@ to focused agents, inspect execution evidence, and make explicit approval decisi
 
 The existing Next.js frontend accompanies the Open Agency backend. Core surfaces
 include Integrations, Agents, Workflows, Operators, Goals, Persona, Runs, Models,
-Assistant, Profile, FAQ, Memory Ops, Monitor, and Agency Graph.
+Assistant, Profile, Documentation (including FAQ), Memory Ops, Monitor, and Agency Graph.
 
 ## Capabilities and Constraints
 
@@ -34,7 +34,7 @@ Assistant, Profile, FAQ, Memory Ops, Monitor, and Agency Graph.
 - Compose pages and forms from reusable, configurable components.
 - Support a capability catalog with hundreds of operations and continued growth.
 - Preserve Open Agency branding and stable backend protocol identifiers.
-- Keep voice accessible across Workspace pages and preserve the dedicated Assistant view.
+- Basic and Intermediate use Voice as their home. Advanced opens Workspace with a bottom-right microphone and chat control. After opt-in, Workspace resumes local wake-name standby while visible. Continuous listening requires a manual start on fresh Workspace visits. Keep the conversation and any active voice session when switching modes.
 
 ## Evidence on Hand
 

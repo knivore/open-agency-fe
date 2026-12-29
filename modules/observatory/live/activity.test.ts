@@ -123,3 +123,102 @@ describe('live activity', () => {
     expect(output.map((e) => e.agent_id)).toEqual(['Zoë', 'Zoë']);
   });
 });
+it('ties the visible step to the same assignment as the task owner, without exposing workflow instructions', () => {
+  const tasks = [
+    ...workflow.task_definitions,
+    {
+      id: 'send',
+      name: 'Send brief',
+      agent_id: 'a',
+      description: 'private notes',
+      instructions: 'private prompt',
+    },
+  ];
+  const flow = { ...workflow, task_definitions: tasks };
+  const snapshot = {
+    ...run,
+    currentNodeId: 'n',
+    triggerType: 'schedule',
+    updatedAt: '2026-04-02T12:15:00Z',
+  };
+  const data = (timestamp: string) =>
+    officeActivity(
+      roster,
+      [flow],
+      [snapshot],
+      [],
+      new Map([['r', { timestamp, sequence: 1, taskId: 'send' }]])
+    ).work[0];
+  expect(data('2026-04-02T12:14:59Z')).toMatchObject({ agentId: 'b', step: 'Draft' });
+  expect(data('2026-04-02T12:15:01Z')).toMatchObject({
+    agentId: 'a',
+    step: 'Send brief',
+    origin: 'Scheduled run',
+  });
+  expect(JSON.stringify(data('2026-04-02T12:15:01Z'))).not.toContain('private');
+});
+
+it('drops the previous step when a handoff has a new owner and no matching task', () => {
+  const data = officeActivity(
+    roster,
+    [workflow],
+    [{ ...run, currentNodeId: 'n' }],
+    [],
+    new Map([['r', { sequence: 2, agentId: 'a', timestamp: '2026-04-02T12:15:01Z' }]])
+  ).work[0];
+  expect(data.agentId).toBe('a');
+  expect(data.step).toBeUndefined();
+});
+
+it('clears the previous task on live transfer and respects a newer snapshot with an implicit owner', () => {
+  const prev = advance('r', undefined, { ...event, agent_id: 'b', task_id: 'draft' });
+  const reassigned = advance('r', prev, {
+    ...event,
+    sequence: 3,
+    event_type: 'handoff.requested',
+    agent_id: 'a',
+    timestamp: '2026-04-02T12:15:00Z',
+    payload: { source_agent_id: 'b', target_agent_id: 'a' },
+  })!;
+  const assigned = (updatedAt: string) =>
+    officeActivity(
+      roster,
+      [workflow],
+      [{ ...run, currentNodeId: 'n', updatedAt }],
+      [],
+      new Map([['r', reassigned]])
+    ).work[0];
+  expect(assigned('2026-04-02T12:14:59Z').step).toBeUndefined();
+  expect(assigned('2026-04-02T12:14:59Z').agentId).toBe('a');
+  expect(assigned('2026-04-02T12:15:01Z')).toMatchObject({ agentId: 'b', step: 'Draft' });
+});
+
+it('preserves the reviewer’s own role and hides unrelated step details on a linked approval', () => {
+  const { work } = officeActivity(
+    roster,
+    [workflow],
+    [{ ...run, currentNodeId: 'n' }],
+    [{ ...request, metadata: { execution_id: 'r' } }],
+    new Map()
+  );
+  expect(work[0]).toMatchObject({ agentId: 'a', approval: true });
+  expect(work[0].step).toBeUndefined();
+  expect(work[1]).toMatchObject({ agentId: 'b', step: 'Draft' });
+});
+
+it('keeps a task started before its first agent step arrives', () => {
+  const started = advance('r', undefined, {
+    ...event,
+    event_type: 'task.started',
+    task_id: 'draft',
+    agent_id: undefined,
+  });
+  const step = advance('r', started, {
+    ...event,
+    sequence: 3,
+    event_type: 'agent.step.started',
+    task_id: undefined,
+    agent_id: 'b',
+  });
+  expect(step).toMatchObject({ taskId: 'draft', agentId: 'b' });
+});

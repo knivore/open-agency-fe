@@ -1,5 +1,6 @@
+import { indexAgents } from './agentIndex';
 import { roomOutline } from '../engine/world/roomShape';
-import { useState, useSyncExternalStore } from 'react';
+import { useMemo, useState, useSyncExternalStore } from 'react';
 import { Maximize2, Minimize2 } from 'lucide-react';
 import { Button } from '@/components/library/shadcn/button';
 import { NativeSelect } from '@/components/library/shadcn/select';
@@ -71,7 +72,8 @@ export function FloorMap({
   states: ObservatoryAgentVisualState[];
   controls?: ReturnType<typeof useFloorActivity>;
 }) {
-  const activity = useFloorSample(floor, camera, controls);
+  const byAgent = useMemo(() => indexAgents(states), [states]);
+  const activity = useFloorSample(floor, camera, states, controls);
   const color = roomHeat(activity);
   const dots = useSyncExternalStore(camera.subscribe, camera.markers);
   const view = useSyncExternalStore(camera.subscribe, camera.overview);
@@ -171,7 +173,7 @@ export function FloorMap({
         )}
         {floor.agents.map((a) => {
           const p = dots.get(a.id);
-          const state = states.find((s) => s.agentId === a.id);
+          const state = byAgent.get(a.id);
           return (
             p && (
               <circle

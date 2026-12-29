@@ -812,9 +812,9 @@ export default function ProfilePage() {
                       Main Agent launcher
                     </p>
                     <p className="mt-1 max-w-2xl text-sm text-muted-foreground">
-                      Keep help at the right edge, float it over the workspace, or hide the
-                      launcher. The full Assistant page remains available from navigation and
-                      search.
+                      Choose where the assistant appears on other pages. Advanced keeps voice
+                      and chat in the bottom corner of Workspace. Basic and Intermediate open
+                      directly in Voice.
                     </p>
                   </div>
                   <Badge variant={assistantLauncherMode === 'hidden' ? 'secondary' : 'successful'}>

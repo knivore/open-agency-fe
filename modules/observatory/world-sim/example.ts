@@ -5,7 +5,7 @@ import {
   reserve,
   sharedStay,
   visitFrame,
-  outdoorMs,
+  walkMs,
   type Stop,
 } from './index';
 
@@ -29,10 +29,13 @@ export function simulateLunch() {
     stops.push(stop);
   }
   const departures = [0, 2000];
-  stops[0].stay = sharedStay(departures[0], departures, 2000);
+  const arrivals = stops.map((stop, i) => departures[i] + walkMs(stop.path));
+  stops.forEach((stop, i) => {
+    stop.stay = sharedStay(arrivals[i], arrivals, 2000);
+  });
   const frame = (ms: number) => stops.map((s, i) => visitFrame(s, ms - departures[i]));
-  const together = frame(outdoorMs + 2000);
-  const home = frame(2 * outdoorMs + stops[0].stay);
+  const together = frame(Math.max(...arrivals));
+  const home = frame(Math.max(...stops.map((s, i) => arrivals[i] + s.stay + walkMs(s.path))));
   if (!together.every((f) => f.atStop) || !home.every((f) => f.complete))
     throw Error('Incomplete trip');
   return { kind, together, home };

@@ -11,9 +11,9 @@ import {
 import { interfaceModes, type InterfaceMode } from '@/lib/userPreferences';
 
 const modeDetails = {
-  basic: { label: 'Basic', description: 'Essentials, activity and approvals' },
-  intermediate: { label: 'Intermediate', description: 'Workflows, agents and integrations' },
-  advanced: { label: 'Advanced', description: 'Full workspace navigation and tools' },
+  basic: { label: 'Basic', description: 'Voice with essential controls' },
+  intermediate: { label: 'Intermediate', description: 'Voice with workflows and agents' },
+  advanced: { label: 'Advanced', description: 'Workspace with voice in the corner' },
 } satisfies Record<InterfaceMode, { label: string; description: string }>;
 
 export function InterfaceModeMenu({

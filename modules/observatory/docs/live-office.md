@@ -1,9 +1,17 @@
 # Live office
 
-The dashboard and Observatory share the same roster, camera and movement planner. The dashboard opens on an occupied room and keeps controls off the canvas. Use the Observatory title to open the full floor.
+In Advanced mode, open **Workspace** for the live office. The `/observatory` link opens the same workspace. Choose **Office directory → Browse** for agent details, workflow connections, pending decisions, replay and the mini-map. If the directory is out of view, pan back, pinch to zoom out or press **Home** with the camera focused. Keyboard users can also tab to **Office directory**.
 
 See the [furniture roadmap](furniture-roadmap.md) for setup editing, idle interactions,
 placement rules and verification steps.
+
+## Understand an agent’s activity
+
+Select an agent on the floor or in **Agents**. The inspector shows current work and why it needs attention, followed by the role and responsibilities available in the agent profile. **Now in** uses the observed position. **Heading to** shows the intended destination until the agent settles. A permanent workstation can be on another floor. **Updates delayed** means the live feed needs to refresh.
+
+Select active work to see the incoming steps and possible next steps. These are workflow connections. Only the handoff line reports an observed transfer. Select a colleague’s name and floor to follow them.
+
+**Needs attention** appears on the full view when decisions, waits or recent failures need inspection. Select the title to locate the work. **Review** and **View run** open the existing workspaces. Approval remains an explicit action there.
 
 ## Departments and home workstations
 
@@ -49,6 +57,8 @@ Handoffs and reviews prefer reachable furniture in the project room. Agents keep
 
 ## Decorate a furnished room
 
+Drag a palette item over the floor to check its footprint and grid coordinates. Green shows the proposed placement. “Aligned to” means the preview moved to a clear adjacent tile in the same room. Red explains what blocks the drop. Keep stair and doorway landings clear and choose a different tile if an aisle would be cut off.
+
 Choose **Setup library → Furnish room → Plan → Decorate only**. Select a room and use **Open**, **Balanced** or **Detailed** to try up to one, two or three accents. Review current and proposed layouts before applying. Every existing object stays in place. A room with no safe gaps can remain unchanged.
 
 ## Lighting and weather
@@ -61,7 +71,7 @@ Choose **Setup library → Campus**. Name each floor’s building, keeping the f
 
 Use **Generate grounds** for a **Central courtyard** or **Woodland walk**. Buildings with more workstations get first choice of positions near the commons. Choose a landscape tool and select a tile, or use arrow keys and Enter. Moving a building clears paving under it. Move other obstructions first. Keep each entrance connected and leave space beside amenities. **Reset grounds** removes pending outdoor edits. **Apply campus to draft** is undoable.
 
-In the full Observatory choose **Explore grounds**, including for a single building. Drag to pan and use the zoom controls or the plus and minus keys. Select a building to enter its first level. Stairs connect levels in a building and gates connect neighboring buildings. Each outdoor leg lasts five simulated seconds. Choose **Back inside** to leave the garden. The dashboard keeps the compact office camera.
+In **Directory → Browse** choose **Explore grounds**, including for a single building. Drag to pan and use the zoom controls or the plus and minus keys. Select a building to enter its first level. Stairs connect levels in a building and gates connect neighboring buildings. Agents walk the actual length of each route at the indoor pace. Guests wait for the last arrival before starting their shared break. Choose **Back inside** to leave the garden. Returning indoors restores the office camera.
 
 Use **Find a facility or lamp** to zoom to an object and highlight it, even on a distant part of the map. The list marks reserved and closed facilities. Drag to inspect the area. **Fit grounds** or the **0** key clears the highlight and returns to the overview. Tall campuses scroll vertically.
 
@@ -77,8 +87,21 @@ Select a lamp to override its automatic lighting or a free facility to close or 
 
 See the [simulation package](../world-sim/README.md) for the standalone two-person lunch example.
 
+## Read the floor activity report
+
+Switch the mini-map from Live agents to room usage or traffic. Room usage shows person-seconds, the highest simultaneous occupancy and the room with the most observed handoff time. Both agents must be at their meeting spots. Traffic counts tile entries and highlights the tile with the most accumulated time shared by two or more stationary agents. A shared tile suggests an aisle worth checking.
+
+Only the displayed floor is sampled while the tab is visible. Background time, long gaps and private conversations are excluded. Clear activity resets every floor. Switching to Live agents stops measurement and discards it. The optional builder review receives the same room totals as before.
+
+## Replay a run
+
+In Browse, select a run with two or more milestones. Under Recent activity, select Replay activity. Step through events in order or press Play for a fixed pace. Reduced motion keeps the manual controls. Exit replay returns to the latest activity. This is a local view of recorded milestones. The run continues independently.
+
 ## Camera
 
+Automatic framing includes both visible participants in a handoff and moves closer for approvals. Longer camera moves take up to 950 ms. Choose a room, pan or zoom to take over. Automatic shots are temporary and never replace your saved view.
+
+- Choose **Office directory → Browse** for selection details and **My views**. Close the panel to return to the canvas.
 - Tap a room or agent to focus. Drag to pan. Pinch to zoom around your fingers. On a dashboard, click inside the office before using the wheel to zoom.
 - With the office focused, use the arrow keys to pan, plus and minus to zoom, Home to fit the floor, and Page Up or Page Down to switch levels.
 - Choose **Auto · Follow activity** on the Observatory or press **D** with the camera focused. Priority goes to approvals and handoffs. Pan, zoom or make a selection to take over. Reduced motion disables automatic direction, walking and ambient animation.
@@ -98,19 +121,19 @@ The actions represent workflow state. A character's physical position is simulat
 
 ### Travelling between levels
 
-Tap the stairs in the dashboard or Observatory to move one level in the direction of the sign. Page Up and Page Down stop at the ends of the building. Single floors have no stairs. Live layouts derive reciprocal flights from the published floor order. The builder's saved furniture stays unchanged.
+Tap the stairs in the office to move one level in the direction of the sign. Page Up and Page Down stop at the ends of the building. Single floors have no stairs. Live layouts derive reciprocal flights from the published floor order. The builder's saved furniture stays unchanged.
 
 In the Observatory, select an idle agent and choose **Visit Level** to follow a round trip to a shared space. Pan to stop following. This visual visit does not start a task or change the agent's assigned desk. Select another idle agent to start a second trip while the first is underway. Each traveller keeps their own destination and home desk. Opposite directions use separate lanes. Travellers headed the same way follow as soon as the landing clears. A fresh handoff between neighbouring levels can send the source agent to join the recipient at a shared table. Short transfers, inaccessible routes, busy agents and reduced motion use the remote exchange. Only the visible floor is rendered. Other floors estimate progress from the path length.
 
 ### Idle visits
 
-The dashboard and Observatory also arrange short visits between neighbouring floors. After at least 14 seconds without assigned work, a traveller may meet an idle colleague at a shared table, visit the pantry or use another free facility. Both people must arrive before a chat begins. The office spaces departures about a minute apart and gives recent participants a 90-second cooldown. An agent already taking a local break stays on that floor.
+The office also arranges short visits between neighbouring floors. After at least 14 seconds without assigned work, a traveller may meet an idle colleague at a shared table, visit the pantry or use another free facility. Both people must arrive before a chat begins. The office spaces departures about a minute apart and gives recent participants a 90-second cooldown. An agent already taking a local break stays on that floor.
 
 These visits and greetings are local animations. They create no messages, runs or approvals. Work for either participant ends the break. A guest already on another floor walks back via the stairs, and the home desk stays assigned. New visits pause during connection problems or reduced motion. Single-floor layouts keep their local breaks.
 
 For a regression check, run the Observatory, dashboard, run, review and route tests, then try these interactions on desktop and touch.
 
-1. Check pan, pinch, room focus and manual takeover on both pages. Verify zero in-office controls on the dashboard.
+1. Check pan, pinch, room focus and manual takeover. Verify signs move with their furniture and that selecting a room or object closes open panels. Open **Runs** from the printer and verify that it shows the records without a second office.
 2. Follow a test workflow from one agent to a second on the same floor and a third on another level. Confirm the approval indicator, the correct review destination, resumption and completion.
 3. Save a view and two favourites. Reopen them across floors and verify isolation with another test account. Repeat with reduced motion.
 4. Verify the tracked asset inventory and run the asset registry tests. Record whether the browser used fixture data, an isolated native execution or an authenticated deployment.

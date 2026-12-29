@@ -19,10 +19,12 @@ import type {
   ObservatoryObject,
   ObservatoryRoom,
 } from '../engine/world/layoutTypes';
+import { agentBrief } from './agentBrief';
 import type { Person, Work } from './activity';
 import styles from './SelectionDetails.module.css';
 
 type Props = FurnitureContext & {
+  hidden?: boolean;
   floor: ObservatoryMap;
   assets: Map<string, ObservatoryAssetDefinition>;
   object?: ObservatoryObject | null;
@@ -31,6 +33,8 @@ type Props = FurnitureContext & {
   person?: Person;
   agent?: ObservatoryAgent;
   agentContext?: AgentContext;
+  marker?: { x: number; y: number };
+  stale?: boolean;
   location?: string;
   breakStatus?: string;
   travelling: boolean;
@@ -173,6 +177,7 @@ function Panel({
 }
 
 export function SelectionDetails({
+  hidden,
   floor,
   assets,
   object,
@@ -184,6 +189,8 @@ export function SelectionDetails({
   states,
   settledTile,
   tileSize,
+  marker,
+  stale,
   location,
   breakStatus,
   travelling,
@@ -193,6 +200,7 @@ export function SelectionDetails({
   onClose,
   children,
 }: Props) {
+  if (hidden) return null;
   const level = floor.name.split(' - ')[0];
   if (object) {
     const asset = assets.get(object.assetId);
@@ -245,6 +253,21 @@ export function SelectionDetails({
   }
   if (person || item) {
     const review = item?.approval || item?.reviewId;
+    const state = agent && states?.find((s) => s.agentId === agent.id);
+    const brief =
+      person &&
+      agentBrief({
+        person,
+        floor,
+        state,
+        marker: state && marker,
+        stale,
+        item,
+        travelling,
+        location,
+        breakStatus,
+        settled: state && settledTile?.(state.agentId),
+      });
     return (
       <Panel
         title={
@@ -256,7 +279,7 @@ export function SelectionDetails({
                 : 'Run'
               : (item?.title ?? 'Run')
         }
-        subtitle={item?.status || breakStatus || (travelling ? 'On the move' : 'Idle')}
+        subtitle={brief?.status || item?.status || 'Run'}
         image={
           person ? (
             <Portrait asset={agent && assets.get(agent.assetId)} />
@@ -272,7 +295,7 @@ export function SelectionDetails({
           item={item}
           floor={floor}
           travelling={travelling}
-          location={location}
+          brief={brief}
           onObject={onObject}
           context={agentContext}
         >

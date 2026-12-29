@@ -1,5 +1,5 @@
 import { it, expect } from 'vitest';
-import { createUsage } from './usage';
+import { createUsage, settledHandoffs } from './usage';
 import type { ObservatoryMap } from '../engine/world/layoutTypes';
 
 const floor: Pick<ObservatoryMap, 'id' | 'size' | 'rooms'> = {
@@ -52,4 +52,58 @@ it('does not draw an invented route when a marker disappears or teleports', () =
   history.sample(floor, new Map(), 500);
   history.sample(floor, at(1), 1000);
   expect(history.sample(floor, at(5), 1500).tiles.size).toBe(0);
+});
+
+it('counts sustained shared tiles once and retains only per-room peaks and aggregates', () => {
+  const store = createUsage();
+  const group = at(1);
+  group.set('second', { x: 1.3, y: 1 });
+  group.set('third', { x: 1.7, y: 1 });
+  store.sample(floor, group, 0);
+  store.sample(floor, group, 300);
+  const data = store.snapshot(floor.id);
+  expect([...data.peak]).toEqual([['office', 3]]);
+  expect([...data.crowding]).toEqual([[7, 300]]);
+  expect(data.handoffs.size).toBe(0);
+  store.pause();
+  store.sample(floor, group, 600);
+  store.sample(floor, group, 3000);
+  store.sample(floor, at(1), 3300);
+  expect([...store.snapshot(floor.id).crowding]).toEqual([[7, 300]]);
+  store.sample(floor, group, 3600);
+  store.sample(floor, group, 3900);
+  expect(data.crowding.get(7)).toBe(300);
+});
+it('counts a work handoff only across consecutive frames in the same room with both agents at their targets', () => {
+  const store = createUsage();
+  const dots = at(1);
+  dots.set('second', { x: 2, y: 1 });
+  const states = Array.from(dots, ([agentId, targetPoint]) => ({
+    agentId,
+    targetPoint,
+    visit: { purpose: 'handoff' as const, reducedMotion: false },
+    speechGroupKey: 'private-run',
+  }));
+  expect(settledHandoffs(states, () => undefined).size).toBe(0);
+  expect(settledHandoffs(states, () => ({ x: 0, y: 0 })).size).toBe(0);
+  expect(
+    settledHandoffs(
+      states.map((s) => ({ ...s, visit: { purpose: 'break', reducedMotion: false } })),
+      (id) => dots.get(id)
+    ).size
+  ).toBe(0);
+  const ready = settledHandoffs(states, (id) => dots.get(id));
+  store.sample(floor, dots, 0, ready);
+  store.sample(floor, dots, 300, ready);
+  store.sample(floor, dots, 600);
+  store.sample(floor, dots, 900, ready);
+  const split = new Map(dots);
+  split.set('second', { x: 4, y: 1 });
+  store.sample(floor, split, 1200, ready);
+  store.sample(floor, split, 1500, ready);
+  const data = store.snapshot(floor.id);
+  expect([...data.handoffs]).toEqual([['office', 300]]);
+  expect(JSON.stringify([...data.handoffs, ...data.peak, ...data.crowding])).not.toMatch(
+    /private|second/
+  );
 });

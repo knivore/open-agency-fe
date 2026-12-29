@@ -7,15 +7,25 @@ export function useFloorFullscreen() {
   const [active, setActive] = useState(false);
   const [error, setError] = useState(false);
 
+  // Navigation and confirmations are portaled to the document body, outside
+  // the camera. Fullscreen must include these and the active call controls.
+  function fullscreenTarget() {
+    return panel.current?.ownerDocument.documentElement;
+  }
+
   useEffect(() => {
-    const node = panel.current!;
+    const node = fullscreenTarget();
     const sync = () => setActive(document.fullscreenElement === node);
     document.addEventListener('fullscreenchange', sync);
-    return () => document.removeEventListener('fullscreenchange', sync);
+    return () => {
+      document.removeEventListener('fullscreenchange', sync);
+      if (node && document.fullscreenElement === node)
+        void document.exitFullscreen().catch(() => {});
+    };
   }, []);
 
   async function toggle() {
-    const node = panel.current;
+    const node = fullscreenTarget();
     if (!node) return;
     setError(false);
     try {

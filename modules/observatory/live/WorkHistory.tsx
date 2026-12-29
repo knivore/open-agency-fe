@@ -1,3 +1,6 @@
+import { useEffect, useState } from 'react';
+import { Button } from '@/components/library/shadcn/button';
+import type { Milestone } from './history';
 import { useQuery } from '@tanstack/react-query';
 import { executionsApi } from '@/lib/api/backend/executions';
 import type { Work } from './activity';
@@ -14,9 +17,11 @@ export function WorkHistory({
   item,
   accountId,
   name,
+  reduced,
 }: {
   item: Work;
   accountId?: string;
+  reduced: boolean;
   name: (id: string) => string;
 }) {
   const runId = item.runId;
@@ -42,37 +47,154 @@ export function WorkHistory({
   });
   const entries = mergeHistory(earlier.data, item.history);
   return (
-    <details className={styles.history} open>
+    <Timeline
+      key={JSON.stringify([accountId, runId])}
+      entries={entries}
+      name={name}
+      reduced={reduced}
+      empty={
+        earlier.isPending
+          ? 'Loading activity…'
+          : earlier.isError
+            ? 'Activity unavailable'
+            : 'No recorded activity yet'
+      }
+    />
+  );
+}
+
+type Replay = { events: Milestone[]; index: number; playing: boolean };
+
+function Timeline({
+  entries,
+  name,
+  reduced,
+  empty,
+}: {
+  entries: Milestone[];
+  name: (id: string) => string;
+  reduced: boolean;
+  empty: string;
+}) {
+  const [replay, setReplay] = useState<Replay>();
+  const pause = () =>
+    setReplay((current) => (current?.playing ? { ...current, playing: false } : current));
+  if (replay?.playing && reduced) pause();
+  useEffect(() => {
+    if (!replay?.playing || reduced) return;
+    const hide = () => {
+      if (document.hidden) pause();
+    };
+    document.addEventListener('visibilitychange', hide);
+    const timer = window.setTimeout(() => {
+      if (document.hidden) {
+        pause();
+        return;
+      }
+      const index = replay.index + 1;
+      setReplay({ ...replay, index, playing: index < replay.events.length - 1 });
+    }, 2200);
+    return () => {
+      window.clearTimeout(timer);
+      document.removeEventListener('visibilitychange', hide);
+    };
+  }, [replay, reduced]);
+
+  // Freeze only projected milestones. Live updates can continue while a viewer
+  // steps through an earlier handoff without moving the agents or the camera.
+  const shown = replay ? [replay.events[replay.index]] : entries;
+  const last = replay && replay.index === replay.events.length - 1;
+  return (
+    <details
+      className={styles.history}
+      open
+      onToggle={(e) => {
+        if (!e.currentTarget.open) pause();
+      }}
+    >
       <summary>Recent activity</summary>
-      {entries.length ? (
-        <ol>
-          {entries.map((e) => (
-            <li key={e.sequence}>
-              <div>
-                <strong>{e.label}</strong>
-                {e.agent && (
-                  <span>
-                    {e.from && name(e.from) + ' → '}
-                    {name(e.agent)}
-                  </span>
+      {shown.length ? (
+        <div
+          role={replay ? 'region' : undefined}
+          aria-label={replay ? 'Activity replay' : undefined}
+        >
+          {replay && (
+            <p>
+              Replay · {replay.index + 1} of {replay.events.length}
+            </p>
+          )}
+          <ol aria-live={replay ? 'polite' : 'off'}>
+            {shown.map((e) => (
+              <li key={e.sequence}>
+                <div>
+                  <strong>{e.label}</strong>
+                  {e.agent && (
+                    <span>
+                      {e.from && name(e.from) + ' → '}
+                      {name(e.agent)}
+                    </span>
+                  )}
+                </div>
+                {e.at && (
+                  <time dateTime={e.at} title={new Date(e.at).toLocaleString()}>
+                    {time.format(new Date(e.at))}
+                  </time>
                 )}
-              </div>
-              {e.at && (
-                <time dateTime={e.at} title={new Date(e.at).toLocaleString()}>
-                  {time.format(new Date(e.at))}
-                </time>
+              </li>
+            ))}
+          </ol>
+          {replay ? (
+            <div className={styles.replay}>
+              <Button
+                size="sm"
+                variant="outline"
+                type="button"
+                disabled={!replay.index}
+                onClick={() => setReplay({ ...replay, index: replay.index - 1, playing: false })}
+              >
+                Previous event
+              </Button>
+              {!reduced && (
+                <Button
+                  size="sm"
+                  variant="outline"
+                  type="button"
+                  disabled={last}
+                  onClick={() => setReplay({ ...replay, playing: !replay.playing })}
+                >
+                  {replay.playing ? 'Pause' : 'Play'}
+                </Button>
               )}
-            </li>
-          ))}
-        </ol>
+              <Button
+                size="sm"
+                variant="outline"
+                type="button"
+                disabled={last}
+                onClick={() => setReplay({ ...replay, index: replay.index + 1, playing: false })}
+              >
+                Next event
+              </Button>
+              <Button size="sm" variant="ghost" type="button" onClick={() => setReplay(undefined)}>
+                Exit replay
+              </Button>
+            </div>
+          ) : (
+            entries.length > 1 && (
+              <Button
+                size="sm"
+                variant="outline"
+                type="button"
+                onClick={() =>
+                  setReplay({ events: entries.slice().reverse(), index: 0, playing: false })
+                }
+              >
+                Replay activity
+              </Button>
+            )
+          )}
+        </div>
       ) : (
-        <p>
-          {earlier.isPending
-            ? 'Loading activity…'
-            : earlier.isError
-              ? 'Activity unavailable'
-              : 'No recorded activity yet'}
-        </p>
+        <p>{empty}</p>
       )}
     </details>
   );

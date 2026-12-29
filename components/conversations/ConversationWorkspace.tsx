@@ -5830,7 +5830,7 @@ export default function ConversationWorkspace({
     return () => document.removeEventListener('visibilitychange', visibility);
   }, []);
   const {always, enabled, seconds, interrupt} = voiceSettings;
-  // Workspace chat may carry an existing voice session, but cannot start one on a direct visit.
+  // The shell decides whether this tab can resume a saved voice session.
   const canStartVoice = !companion?.manualOnly;
   const readyForVoice = voiceFirst && visible && Boolean(user?.id && mainAgentId && !mainAgentLookupError);
   const autoStart = useRef<() => void>(() => {});
@@ -5858,7 +5858,11 @@ export default function ConversationWorkspace({
     setLiveRecordingError(null);
     if (live !== 'off') clearQueuedLiveRecordings();
     if (live !== 'off') updateVoice({enabled: false});
-    else if (!enabled) updateVoice({enabled: true});
+    else if (companion?.manualOnly) {
+      // The activation effect starts capture once, after this tab owns the session.
+      companion.enableVoice?.();
+      if (!enabled) updateVoice({enabled: true});
+    } else if (!enabled) updateVoice({enabled: true});
     else startHandsFree();
   }
 
@@ -6559,7 +6563,7 @@ export default function ConversationWorkspace({
         ) : (
           <div className="mx-auto max-w-4xl space-y-3">
             {transcriptGroups.map(group => {
-              const rows = group.rows.map(({ message, index }) => {
+              const rows = group.rows.map(({ message }) => {
               const approval = message.approval_request_id
                 ? approvals[message.approval_request_id]
                 : undefined;

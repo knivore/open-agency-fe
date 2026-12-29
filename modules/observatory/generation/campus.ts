@@ -2,17 +2,8 @@ import type { ObservatoryMap, ObservatoryLayoutDocument } from '../engine/world/
 import { navigationMaps } from '../engine/world/stairs';
 import type { AssetIndex } from '../engine/world/setupCapture';
 import { inspectBuilding } from './redesignBuilding';
-
-export function sites(maps: ObservatoryMap[]) {
-  const result: { name: string; floors: ObservatoryMap[] }[] = [];
-  for (const map of maps) {
-    const name = map.building ?? 'Main';
-    const site = result.at(-1);
-    if (site?.name === name) site.floors.push(map);
-    else result.push({ name, floors: [map] });
-  }
-  return result;
-}
+import { sites } from '../engine/world/sites';
+export { sites };
 
 export function campusPlan(source: ObservatoryLayoutDocument, names: string[], assets: AssetIndex) {
   const stop = (message: string) => ({ layout: source, message });

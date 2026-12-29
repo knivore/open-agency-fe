@@ -3,8 +3,9 @@ import Link from 'next/link';
 import { Armchair, ArrowUpRight, LocateFixed, MapPin, Pause } from 'lucide-react';
 import { Button } from '@/components/library/shadcn/button';
 import { NativeSelect } from '@/components/library/shadcn/select';
-import { reviewPath } from '@/components/workspace/dashboard';
+import { workPath } from './workPath';
 import type { ObservatoryAgent, ObservatoryMap } from '../engine/world/layoutTypes';
+import type { AgentBrief } from './agentBrief';
 import type { Person, Work } from './activity';
 import type { AgentContext, RoomVisit } from './useAgentContext';
 import styles from './AgentDetails.module.css';
@@ -16,7 +17,7 @@ type Props = {
   person?: Person;
   agent?: ObservatoryAgent;
   item?: Work;
-  location?: string;
+  brief?: AgentBrief;
   travelling: boolean;
   context?: AgentContext;
   onObject: (id: string) => void;
@@ -71,18 +72,14 @@ export function AgentDetails({
   person,
   agent,
   item,
-  location,
+  brief,
   travelling,
   context,
   onObject,
   children,
 }: Props) {
   const review = item?.approval || item?.reviewId;
-  const href = review
-    ? reviewPath(item?.reviewId, item?.runId)
-    : item?.runId
-      ? '/runs/' + encodeURIComponent(item.runId)
-      : undefined;
+  const href = workPath(item);
   // A visiting sprite may be on a different floor from its assigned desk.
   // Do not send a home object ID to the current floor's camera.
   const workstation =
@@ -94,9 +91,8 @@ export function AgentDetails({
   const latest = item?.history?.[0];
   return (
     <>
-      {(person?.role || location || ended) && (
-        <p>{[person?.role, location, ended].filter(Boolean).join(' · ')}</p>
-      )}
+      {person?.role && <p>{person.role}</p>}
+      {ended && <p>{ended}</p>}
       {context && person && context.tasks.length > 1 && (
         <label className={styles.tasks}>
           Active work ({context.tasks.length})
@@ -115,6 +111,58 @@ export function AgentDetails({
         </details>
       ) : (
         item && person && <strong>{item.title}</strong>
+      )}
+      {brief && (
+        <dl className={styles.brief} aria-label="Agent activity">
+          {item?.step && (
+            <div>
+              <dt>Step</dt>
+              <dd>{item.step}</dd>
+            </div>
+          )}
+          {brief.why && (
+            <div>
+              <dt>Why</dt>
+              <dd>{brief.why}</dd>
+            </div>
+          )}
+          {brief.place && (
+            <div>
+              <dt>Now in</dt>
+              <dd>{brief.place}</dd>
+            </div>
+          )}
+          {brief.location && (
+            <div>
+              <dt>Visit</dt>
+              <dd>{brief.location}</dd>
+            </div>
+          )}
+          {brief.heading && (
+            <div>
+              <dt>Heading to</dt>
+              <dd>{brief.heading}</dd>
+            </div>
+          )}
+          {brief.action && (
+            <div>
+              <dt>Activity</dt>
+              <dd>{brief.action}</dd>
+            </div>
+          )}
+          {brief.duties.length > 0 && (
+            <div className={styles.duties}>
+              <dt>Responsibilities</dt>
+              <dd>
+                <ul>
+                  {brief.duties.map((line) => (
+                    <li key={line}>{line}</li>
+                  ))}
+                </ul>
+              </dd>
+            </div>
+          )}
+        </dl>
       )}
       {latest && person && (
         <p>

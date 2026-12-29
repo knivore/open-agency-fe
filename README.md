@@ -7,6 +7,8 @@ read [Installation](content/docs/installation.md) directly from this repository.
 stored in `content/docs`. Register each guide in `catalog.ts`, start its sections at level two
 and run `npm test -- content/docs/catalog.test.ts proxy.test.ts` to check links and route access.
 
+During [setup](http://localhost:3000/setup), enter the display name you want in **Agent name**. The [main agent guide](docs/main-agent.md) explains how the interface uses it.
+
 The public product name is **Open Agency**. The repository names are `open-agency` and
 `open-agency-fe`. Existing `AGENCY_*` environment variables and `x-agency-*` headers remain stable compatibility
 identifiers shared with the backend.
@@ -31,12 +33,15 @@ The Open Agency Compose stack automatically installs Jarvis medium for Piper rep
 small.en for English transcription on first start. Allow about 550 MB for the two downloads. Both the web
 app and paired phone use the backend voice. The Main Agent name controls the wake phrase independently.
 
-On Assistant, choose **Enable voice** once and grant microphone access over HTTPS or localhost.
-Say “Hey” followed by the full Main Agent name. While waiting, the browser checks the phrase locally.
-After activation, speech goes to the configured backend for transcription and normal request processing.
-Basic releases the microphone when you leave Assistant. In Intermediate and Advanced the conversation
-moves into a floating panel on other Open Agency pages. Hide the tab to pause capture, or expand the
-panel and choose **Turn voice off**. Drag the ring to a corner or use **Move assistant** in the panel.
+In Basic or Intermediate, choose **Enable voice** on Voice. In Advanced, select the bottom-right
+microphone on Workspace once. Grant microphone access over HTTPS or localhost.
+When **Standby** appears, say “Hey” followed by the full main agent name. The browser checks
+the phrase locally. After activation, speech goes to the configured backend for transcription.
+
+Advanced resumes wake-name standby when you return to Workspace with the same account and browser.
+Hide the tab to pause capture. Choose **Turn voice off** to disable automatic standby.
+Continuous listening without a wake word requires a manual start on a fresh Workspace visit.
+If your browser blocks automatic audio, select the microphone to resume.
 
 If Assistant stays on Standby, open **… → Voice options** and check the **Input level** while speaking.
 Choose your physical microphone if the default points to a virtual cable. The choice stays in this
@@ -386,8 +391,8 @@ The integrations surface includes provider setup and connector operations in one
   - direct `Test now` actions for credential-backed connectors
 
 Connector setup stays inside `/integrations`, where capability checks, secure setup sessions, required metadata,
-verification, and health results remain attached to the connector being configured. End-user help is intentionally
-limited to the in-app FAQ and the Main Agent assistant.
+verification, and health results remain attached to the connector being configured. Open Documentation (`/docs`)
+for guides and the searchable FAQ (`/docs/faq`). Ask Assistant for help with your installation.
 
 Runtime outbound webhooks and internal sub-agent callbacks are backend runtime features documented in
 `../open-agency/docs/runtime/outbound-webhooks.md` and `../open-agency/docs/runtime/subagent-callbacks.md`. They are not
@@ -420,18 +425,16 @@ Agency refuses to iframe a same-origin OneCLI URL. This ensures Open Agency Java
 fields. Setup URLs contain only non-secret prefill values such as host, path, connection name, header name, and value
 format.
 
-Routing is verified against OneCLI `v1.27.0`: supported native providers use `/connections?connect=<provider>`, verified
-header-injection connectors use a prefilled Generic Secret form, and other connectors open OneCLI's secret chooser
-without guessing provider configuration. Re-check OneCLI's app registry and Generic Secret query contract when the image
-is upgraded.
+For supported native providers, Open Agency opens OneCLI at `/connections?connect=<provider>`. Other connectors
+use a prefilled Generic Secret form when their injection settings are known, or the OneCLI secret chooser.
+Check the app registry and Generic Secret form after upgrading OneCLI.
 
-The backend capability field `runtimeSecretRequired` controls whether Open Agency must request an encrypted runtime
-mirror. Telegram is currently the only exception because its token is embedded in the Bot API URL path. Discord can use
-the owner-scoped OneCLI header proxy and therefore completes without sending its token back to Open Agency. OneCLI
-`v1.27.0`
-does not emit an Open Agency completion event, so the Integrations dialog retains an explicit **Complete setup** action
-and status polling around the iframe. A new-tab fallback is always available for authentication or OAuth popup
-restrictions.
+The backend reports whether a connector requires an encrypted runtime copy through `runtimeSecretRequired`.
+Discord uses owner-scoped header injection. Telegram uses OneCLI URL-path injection with the
+`/bot{value}` template. Both can complete setup without sending the token back to Open Agency.
+
+After saving the secret in OneCLI, select **Verify and activate**. The Integrations dialog polls for status
+and offers a new tab if the browser blocks authentication or OAuth popups in the embedded view.
 
 Tool definitions from the backend use split identities: `id` is stable registry identity, `name` is the callable-safe
 agent/runtime name, and `display_name` is the human label. Frontend tool lists should render labels with
@@ -498,7 +501,7 @@ Copyright 2026 Open Agency contributors.
 ## Chrome snapshots in Local Access
 
 `/integrations/local-access` offers on-demand allowed-tab discovery and a locally reviewed screenshot preview. Reload
-the Agency extension version 0.2.0, pair selected origins, choose a listed tab, request its screenshot, select that tab
+the Open Agency extension (version 0.3.2 or newer), pair selected origins, choose a listed tab, request its screenshot, select that tab
 in Chrome and approve in the extension popup. This uses temporary `activeTab` permission from user invocation. It does
 not automatically open or focus tabs.
 

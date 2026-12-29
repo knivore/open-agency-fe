@@ -1,12 +1,13 @@
 import { useRouter } from 'next/navigation';
 import { share, snapshot, clearBrief } from './observationBrief';
 import { minimumMs } from '../world-sim/pressure';
-import { useEffect, useState } from 'react';
+import type { ObservatoryAgentVisualState } from '../engine/rendering/agentVisualState';
+import { useEffect, useRef, useState } from 'react';
 import type { ObservatoryLayoutDocument, ObservatoryMap } from '../engine/world/layoutTypes';
 import type { LiveCamera } from '../engine/rendering/liveCamera';
 import { Button } from '@/components/library/shadcn/button';
 import { NativeSelect } from '@/components/library/shadcn/select';
-import { createUsage, emptyUsage } from './usage';
+import { createUsage, emptyUsage, settledHandoffs } from './usage';
 import styles from './FloorActivity.module.css';
 
 type Layer = 'off' | 'rooms' | 'traffic';
@@ -15,11 +16,15 @@ export function useFloorActivity(layout: ObservatoryLayoutDocument, owner?: stri
   // Keep the same session across floor switches. Discard it immediately
   // on layout replacement or when observation is switched off.
   const [session, setSession] = useState<{
+    owner?: string;
     layout: ObservatoryLayoutDocument;
     store: ReturnType<typeof createUsage>;
   }>();
-  const clear = () => setSession({ layout, store: createUsage() });
-  if (session && session.layout !== layout) clear();
+  const clear = () => setSession({ layout, owner, store: createUsage() });
+  if (session && session.owner !== owner) {
+    setSession(undefined);
+    setLayer('off');
+  } else if (session && session.layout !== layout) clear();
   function change(next: Layer) {
     if (next === 'off') setSession(undefined);
     else if (!session) clear();
@@ -41,7 +46,17 @@ export function useFloorActivity(layout: ObservatoryLayoutDocument, owner?: stri
   };
 }
 type Controls = ReturnType<typeof useFloorActivity>;
-export function useFloorSample(floor: ObservatoryMap, camera: LiveCamera, controls?: Controls) {
+export function useFloorSample(
+  floor: ObservatoryMap,
+  camera: LiveCamera,
+  states: ObservatoryAgentVisualState[],
+  controls?: Controls
+) {
+  // Roster updates must not restart the sampling interval or discard its previous frame.
+  const latest = useRef(states);
+  useEffect(() => {
+    latest.current = states;
+  }, [states]);
   const store = controls?.store;
   const [frame, setFrame] = useState<{
     key: symbol;
@@ -55,7 +70,12 @@ export function useFloorSample(floor: ObservatoryMap, camera: LiveCamera, contro
         store.pause();
         return;
       }
-      store.sample(floor, camera.markers(), performance.now());
+      store.sample(
+        floor,
+        camera.markers(),
+        performance.now(),
+        settledHandoffs(latest.current, camera.settledTile)
+      );
       setFrame({ key: store.key, id: floor.id, data: store.snapshot(floor.id) });
     };
     read();
@@ -127,6 +147,12 @@ export function Traffic({ activity, width }: { activity: Activity; width: number
     </g>
   );
 }
+function highest<Key>(totals: ReadonlyMap<Key, number>) {
+  let best: [Key, number] | undefined;
+  for (const pair of totals) if (!best || pair[1] > best[1]) best = pair;
+  return best;
+}
+
 export function ActivityReport({
   activity,
   floor,
@@ -160,7 +186,12 @@ export function ActivityReport({
   const popular = floor.rooms
     .filter((r) => usage.rooms.has(r.id))
     .sort((a, b) => usage.rooms.get(b.id)! - usage.rooms.get(a.id)!);
-  const busy = Array.from(usage.tiles).sort((a, b) => b[1] - a[1])[0];
+  const busy = highest(usage.tiles);
+  const peak = highest(usage.peak);
+  const crowd = highest(usage.crowding);
+  const handoff = highest(usage.handoffs);
+  const roomName = (id: string) => floor.rooms.find((r) => r.id === id)?.name ?? 'Room';
+  const seconds = (ms: number) => Number((ms / 1000).toFixed(1)) + 's';
   return (
     <section className={styles.report} aria-label="Local floor activity">
       <div>
@@ -199,7 +230,36 @@ export function ActivityReport({
       ) : (
         <p>Waiting for movement…</p>
       )}
+      {rooms ? (
+        <>
+          <p>
+            <strong>Peak occupancy</strong> ·{' '}
+            {peak
+              ? roomName(peak[0]) + ' · ' + peak[1] + (peak[1] === 1 ? ' agent' : ' agents')
+              : 'Waiting for agents'}
+          </p>
+          <p>
+            <strong>Most time in handoffs</strong> ·{' '}
+            {handoff ? roomName(handoff[0]) + ' · ' + seconds(handoff[1]) : 'None observed'}
+          </p>
+        </>
+      ) : (
+        <p>
+          <strong>Longest shared tile time</strong> ·{' '}
+          {crowd
+            ? '(' +
+              (crowd[0] % floor.size.width) +
+              ', ' +
+              Math.floor(crowd[0] / floor.size.width) +
+              ') · ' +
+              seconds(crowd[1])
+            : 'None observed'}
+        </p>
+      )}
       <small>
+        {rooms
+          ? 'Handoffs count when both agents reach their meeting spots. '
+          : 'Sharing a tile can indicate crowding. It does not confirm a blockage. '}
         Estimated from visible agents on this floor. Switch to Live agents to clear all floors.
         {owner && ' You can send room totals to the builder in this tab for 10 minutes.'}
       </small>

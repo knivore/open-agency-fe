@@ -58,12 +58,10 @@ import {
   observatoryAssetSourceSize,
   scaleObservatoryObject,
 } from '@/modules/observatory/engine/world/objectGeometry';
-import { placeParts } from '../engine/world/furnitureCombinations';
+import { placementGuide } from '../engine/world/placementGuide';
 import type { ObservatoryPlacementRequest } from '../engine/world/placementPreview';
 import {
   assemblyPlacementIssue,
-  attachOfficeAccessory,
-  createOfficeAssetAssembly,
   createOfficePreset,
   placeOfficeAssembly,
   deleteOfficeAssembly,
@@ -296,6 +294,7 @@ export default function ObservatoryRuntimeSurface({
   const [pendingPlacement, setPendingPlacement] = useState<ObservatoryPlacementRequest | null>(
     null
   );
+  const [paletteDrag, setPaletteDrag] = useState<string | null>(null);
   const [placementPoint, setPlacementPoint] = useState<ObservatoryCanvasGridClick | null>(null);
   const {
     layout,
@@ -470,38 +469,18 @@ export default function ObservatoryRuntimeSurface({
       ),
     [effectiveRuntimeContext, effectiveRuntimePreviewMode, renderedLayout, selectedRuntimeContext]
   );
-  const placementObjects = useMemo(() => {
-    if (!pendingPlacement || !placementPoint || !layout) return [];
-    if (pendingPlacement.kind === 'setup')
-      return placeParts(pendingPlacement.setup, placementPoint, layout.world.grid.tileSize);
-    if (pendingPlacement.kind === 'preset')
-      return createOfficePreset(
-        pendingPlacement.presetId,
-        pendingPlacement.style,
-        placementPoint,
-        layout.world.grid.tileSize,
-        pendingPlacement.seatSide
-      );
-    const asset = registryAssetsById.get(pendingPlacement.assetId);
-    return asset
-      ? createOfficeAssetAssembly(
-          asset,
-          placementPoint,
-          registryAssetsById,
-          layout.world.grid.tileSize
-        )
-      : [];
-  }, [pendingPlacement, placementPoint, layout, registryAssetsById]);
-  const placementRoom = editingMap?.rooms.find(
-    (room) => placementPoint && pointInRoom(placementPoint, room)
+  const previewPlacement = useMemo(
+    () => editingMap && layout
+      ? placementGuide(editingMap, registryAssetsById, layout.world.grid.tileSize)
+      : () => null,
+    [editingMap, layout, registryAssetsById]
   );
-  const placementIssue =
-    editingMap && placementObjects.length
-      ? assemblyPlacementIssue(
-          editingMap!,
-          placementObjects.map((object) => ({ ...object, roomId: placementRoom?.id }))
-        )
-      : null;
+  const placementPreview = useMemo(
+    () => pendingPlacement && placementPoint
+      ? previewPlacement(pendingPlacement, placementPoint)
+      : null,
+    [pendingPlacement, placementPoint, previewPlacement]
+  );
   const layoutInspection = useMemo(() => {
     if (!builderMaps || !editingMap || !layout) return;
     const inspection = inspectObservatoryMap(
@@ -861,33 +840,15 @@ export default function ObservatoryRuntimeSurface({
     }
 
     if (request) {
-      const objects =
-        request.kind === 'setup'
-          ? placeParts(request.setup, point, layout.world.grid.tileSize)
-          : request.kind === 'preset'
-            ? createOfficePreset(
-                request.presetId,
-                request.style,
-                point,
-                layout.world.grid.tileSize,
-                request.seatSide
-              )
-            : (() => {
-                const asset = registryAssetsById.get(request.assetId);
-                return asset
-                  ? createOfficeAssetAssembly(
-                      asset,
-                      point,
-                      registryAssetsById,
-                      layout.world.grid.tileSize
-                    )
-                  : [];
-              })();
-      if (!objects.length) return;
-      const room = map.rooms.find((candidate) => pointInRoom(point, candidate));
-      if (request.kind === 'asset')
-        objects[0] = attachOfficeAccessory(objects[0], map, registryAssetsById);
-      const result = placeOfficeAssembly(layout, map.id, objects, room?.id);
+      const preview = previewPlacement(request, point);
+      if (!preview) return;
+      if (!preview.valid) {
+        const message = preview.issue ?? 'Choose a clear grid position.';
+        setCanvasEditResult({ changed: false, layout, message, issues: [{ path: 'objects', reason: message }] });
+        return;
+      }
+      const result = placeOfficeAssembly(layout, map.id, preview.objects, preview.objects[0].roomId);
+      if (result.changed && preview.aligned) result.message += ' ' + preview.hint + '.';
       setCanvasEditResult(result);
       if (result.changed) {
         setLayout(result.layout);
@@ -1636,7 +1597,7 @@ export default function ObservatoryRuntimeSurface({
       {isBuilderMode && pendingPlacement ? (
         <div role="status" className={builder.placement}>
           Placing {pendingPlacement.label}.{' '}
-          {placementIssue ?? 'Move over the grid and click to place.'}{' '}
+          {placementPreview?.hint ?? 'Move over the grid and click to place.'}{' '}
           <button
             type="button"
             className={styles.button}
@@ -1906,7 +1867,9 @@ export default function ObservatoryRuntimeSurface({
                         : 'Drag furniture from Assets or click to select.'}
                   </span>
                   {canvasEditResult && !canvasEditResult.changed && (
-                    <span role="alert">{canvasEditResult.message}</span>
+                    <span role="alert" style={{ visibility: paletteDrag ? 'hidden' : undefined }}>
+                      {canvasEditResult.message}
+                    </span>
                   )}
                 </div>
               )}
@@ -2048,11 +2011,9 @@ export default function ObservatoryRuntimeSurface({
               doorwayPreview={guide}
               walkabilityCells={showWalkability ? layoutInspection?.walkable : undefined}
               placementActive={Boolean(pendingPlacement)}
-              placementPreview={
-                pendingPlacement && placementPoint
-                  ? { objects: placementObjects, valid: !placementIssue }
-                  : null
-              }
+              placementPreview={placementPreview}
+              previewPaletteDrop={paletteDrag ? point =>
+                previewPlacement({kind: 'asset', assetId: paletteDrag, label: paletteDrag}, point) : undefined}
               onSelectionDrag={
                 isBuilderMode && !pendingPlacement && !canvasWallEditEnabled
                   ? ({ id, kind, from, to }) => {
@@ -2334,11 +2295,13 @@ export default function ObservatoryRuntimeSurface({
                 onPlacementRequest={(request) => {
                   // Stacked tools may be several screens below the placement surface.
                   canvasColumn.current?.scrollIntoView?.({ block: 'nearest' });
+                  setCanvasEditResult(null);
                   setPendingPlacement(request);
                   setPlacementPoint(null);
                   setCanvasSelection(null);
                   setCanvasWallEditEnabled(false);
                 }}
+                onPaletteDrag={setPaletteDrag}
                 onPaletteSelectionChange={setBuilderPaletteSelection}
                 onResetBlank={() => {
                   setCanvasSelection(null);

@@ -286,7 +286,7 @@ export function useConversationVoice(microphoneId = '', spokenReplies = true, wo
         if (liveSession.current === session && context?.state === 'suspended') {
           endLiveSession();
           setLive('off');
-          setCaptureError('Select Enable voice to resume audio in this browser.');
+          setCaptureError('Select the microphone to resume voice in this browser.');
         }
       }, 4000);
       void resumed.then(() => clearTimeout(resumeTimeout), () => clearTimeout(resumeTimeout));

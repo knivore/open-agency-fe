@@ -44,9 +44,11 @@ export function arrangeNameplates(labels: Nameplate[], bounds?: { width: number;
 
 export type Pose = Point & { zoom: number };
 export type View = Pose & { width: number; height: number };
+export type Shot = 'overview' | 'work' | 'handoff' | 'review';
 export type Focus =
   | { kind: 'floor' }
-  | { kind: 'room' | 'agent'; id: string }
+  | { kind: 'room'; id: string }
+  | { kind: 'agent'; id: string; shot?: Shot; peer?: string }
   | { kind: 'free'; pose: Pose };
 
 const clamp = (n: number, low: number, high: number) => Math.min(high, Math.max(low, n));
@@ -93,18 +95,36 @@ export function cameraGeometry(size: ObservatoryGridSize, viewport: ObservatoryG
       zoom: next.zoom,
     });
   }
-  return { fit, floor, view, room, gesture };
+  function subject(point: Point, shot?: Shot, peer?: Point) {
+    if (shot === 'handoff' && peer) {
+      // Include both nameplates, even when they approach from opposite doors.
+      const zoom = Math.min(
+        3,
+        viewport.width / (fit * (Math.abs(point.x - peer.x) + 4)),
+        viewport.height / (fit * (Math.abs(point.y - peer.y) + 4))
+      );
+      return view({ x: (point.x + peer.x) / 2, y: (point.y + peer.y) / 2, zoom });
+    }
+    const zoom = shot === 'overview' ? 2.15 : shot === 'review' ? 3.35 : shot ? 2.75 : 3.1;
+    return view({ ...point, zoom });
+  }
+  function duration(from: View, to: View) {
+    const screens = Math.hypot((to.x - from.x) / from.width, (to.y - from.y) / from.height);
+    return Math.min(
+      950,
+      Math.round(320 + screens * 260 + 160 * Math.abs(Math.log(to.zoom / from.zoom)))
+    );
+  }
+  return { fit, floor, view, room, gesture, subject, duration };
 }
 
 export function readFocus(value: string | null): Focus | undefined {
   if (!value) return;
   try {
     const focus = JSON.parse(value);
-    if (
-      focus?.kind === 'floor' ||
-      ((focus?.kind === 'room' || focus?.kind === 'agent') && typeof focus.id === 'string')
-    )
-      return focus;
+    if (focus?.kind === 'floor') return { kind: 'floor' };
+    if ((focus?.kind === 'agent' || focus?.kind === 'room') && typeof focus.id === 'string')
+      return { kind: focus.kind, id: focus.id };
     if (
       focus?.kind === 'free' &&
       [focus.pose?.x, focus.pose?.y, focus.pose?.zoom].every(Number.isFinite)

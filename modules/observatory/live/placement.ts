@@ -188,5 +188,5 @@ export function placeRoster(
   }
   const visitors = [...new Set(maps.flatMap((m) => m.agents.map((a) => a.assetId)))];
   for (const map of maps) if (map.stairs?.length) map.visitorAssetIds = visitors;
-  return { maps, seats, ids };
+  return { maps, seats, ids, grounds: layout.world.grounds };
 }

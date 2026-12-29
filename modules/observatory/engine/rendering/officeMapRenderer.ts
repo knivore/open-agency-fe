@@ -5,6 +5,7 @@ import {
 } from './officeWalkthrough';
 import type Phaser from 'phaser';
 import { roomOutline, pointInRoom } from '../world/roomShape';
+import { strideMs, seatApproach } from './stride';
 import { officeSeatPose } from './seatPose';
 import { showFurnitureEffect } from './furnitureEffects';
 import { arrangeNameplates } from './liveCameraGeometry';
@@ -145,6 +146,7 @@ interface RenderedAgentHandle {
     depth: number;
     labelOffset: number;
     pose: ReturnType<typeof officeSeatPose>;
+    shiftX: number;
     shiftY: number;
   };
   agent: ObservatoryAgent;
@@ -365,13 +367,14 @@ export function renderObservatoryOfficeMap(
       // Far occupants go behind the desk edge. The near-side crop ends at
       // the raised chair back, in front of the keyboard and the seat cushion.
       const deskDepth = desk?.render?.depth ?? 18;
+      const smooth = animate && !handle.liveIntent?.visit?.reducedMotion;
       const seat = {
         id: seatId,
         onCushion: Boolean(cushionPx),
         direction,
         depth: direction === 'down' && !standalone ? deskDepth - 0.5 : 28,
         pose,
-        shiftY: animate ? 0 : pose.travelY,
+        ...seatApproach(pose, !!cushionPx, smooth),
         labelOffset:
           cushionPx && surface ? surface.y + surface.height - foot.y :
           direction === 'down' && surface && !standalone
@@ -390,20 +393,13 @@ export function renderObservatoryOfficeMap(
           Math.round(handle.sprite.height * pose.visibleFraction)
         );
       }
-      objectHandles.get(seatId)?.setSeatShift?.(pose.travelY, animate);
-      if (animate && cushionPx && !handle.liveIntent?.visit?.reducedMotion) {
-        // Ease the last few pixels into the cushion without moving the
-        // reserved navigation tile or the shared sofa itself.
-        seat.shiftY = -grid.tileSize * 0.14;
-        scene.tweens.add({
-          targets: seat, shiftY: 0, duration: 280, ease: 'Back.easeOut',
-          onUpdate: () => placeAgentHandleAtCenter(handle, handle.center),
-        });
-      } else if (animate && pose.travelY) {
+      objectHandles.get(seatId)?.setSeatShift?.(pose.travelY, smooth);
+      if (smooth && (cushionPx || pose.travelY)) {
         scene.tweens.add({
           targets: seat,
+          shiftX: 0,
           shiftY: pose.travelY,
-          duration: 180,
+          duration: cushionPx ? 280 : 180,
           ease: 'Sine.easeOut',
           onUpdate: () => placeAgentHandleAtCenter(handle, foot),
           onComplete: () => {
@@ -1815,7 +1811,7 @@ export function renderObservatoryOfficeMap(
     playAgentAction(handle, 'walk', movementDirection);
 
     handle.movementTween = scene.tweens.add({
-      duration: handle.liveIntent ? 385 : agentWalkTileDurationMs,
+      duration: handle.liveIntent ? strideMs(startCenter, targetCenter, grid.tileSize) : agentWalkTileDurationMs,
       ease: 'Linear',
       targets: tweenPoint,
       x: targetCenter.x,
@@ -3315,7 +3311,7 @@ function placeAgentHandleAtCenter(handle: RenderedAgentHandle, center: { x: numb
   const seat = handle.seat;
   const spriteY = footY + (seat ? seat.pose.spriteY + seat.shiftY : 0);
   const depth = seat?.depth ?? 28 + footY / 100000;
-  handle.sprite.setPosition(center.x + (seat?.pose.spriteX ?? 0), spriteY).setDepth(depth);
+  handle.sprite.setPosition(center.x + (seat ? seat.pose.spriteX + seat.shiftX : 0), spriteY).setDepth(depth);
   handle.badge.setPosition(center.x + 10, spriteY - handle.sprite.displayHeight + 12);
   const labelY = footY + (handle.seat?.labelOffset ?? 0);
   handle.label.setPosition(handle.sprite.x, labelY + 4);

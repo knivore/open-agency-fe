@@ -14,10 +14,12 @@ import {
 import { switchId } from './objects';
 
 // Time belongs to the host. Pausing a renderer must never advance a journey.
-export const outdoorMs = 5000;
-export function sharedStay(departed: number, peers: (number | undefined)[], now: number) {
-  const last = Math.max(departed, ...peers.map((t) => t ?? now));
-  return pauseMs + Math.min(35000, last - departed);
+export const stepMs = 385;
+// Outdoor paths include the gate itself. Only edges take time.
+export const walkMs = (path: readonly Point[]) => Math.max(1, path.length - 1) * stepMs;
+export function sharedStay(arrived: number, peers: (number | undefined)[], now: number) {
+  const last = Math.max(arrived, ...peers.map((t) => t ?? now));
+  return pauseMs + Math.min(35000, last - arrived);
 }
 export function reserve(
   g: Grounds,
@@ -34,6 +36,7 @@ export function reserve(
   return item && stopAt(g, entrance(lot), item, others);
 }
 export function visitFrame(stop: Stop, elapsed: number) {
+  const outdoorMs = walkMs(stop.path);
   const returning = elapsed - outdoorMs - stop.stay;
   const atStop = elapsed >= outdoorMs && returning <= 0;
   return {
@@ -47,7 +50,7 @@ export function visitFrame(stop: Stop, elapsed: number) {
 export function createCrossings(g: Grounds) {
   const gates = new Map(g.lots.map((l) => [l.id, entrance(l)]));
   const routes = new Map<string, Point[]>();
-  return (from: string, to: string, elapsed: number) => {
+  function route(from: string, to: string) {
     const a = gates.get(from),
       b = gates.get(to);
     if (!a || !b) return;
@@ -57,6 +60,15 @@ export function createCrossings(g: Grounds) {
       path = trail(g, a, b);
       routes.set(pair, path);
     }
-    return path.length ? location(path, elapsed / outdoorMs) : undefined;
+    return path.length ? path : undefined;
+  }
+  function sample(from: string, to: string, elapsed: number) {
+    const path = route(from, to);
+    if (path) return location(path, elapsed / walkMs(path));
+  }
+  sample.duration = (from: string, to: string) => {
+    const path = route(from, to);
+    return path && walkMs(path);
   };
+  return sample;
 }

@@ -1,7 +1,7 @@
-import AgencyMark from '@/components/app-shell/AgencyMark';
-import { useEffect, useRef, useState, type Ref } from 'react';
+import { AgencyWordmark } from '@/components/app-shell/PublicBrand';
+import { createContext, useEffect, useRef, useState, type Ref } from 'react';
 import Link from 'next/link';
-import { Bell, House, Menu, PanelLeftClose, PanelLeftOpen } from 'lucide-react';
+import { AudioLines, Bell, House, Menu, PanelLeftClose, PanelLeftOpen } from 'lucide-react';
 import CommandPalette, { type CommandPaletteRoute } from '@/components/app-shell/CommandPalette';
 import { InterfaceModeMenu } from '@/components/app-shell/InterfaceModeMenu';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/library/shadcn/popover';
@@ -17,25 +17,31 @@ import { monitorPath } from './dashboard';
 import { useReviews } from './useDashboard';
 import styles from './workspace.module.css';
 
+// The directory uses the shell's existing permission-filtered navigation drawer.
+export const OfficePhoneSlot = createContext<Ref<HTMLDivElement>>(null);
+export const OpenWorkspaceMenu = createContext<() => void>(() => {});
+
 export type WorkspaceSection = { title: string; items: CommandPaletteRoute[] };
 
-const home = {
+const workspaceHome = {
   name: 'Workspace home',
   path: '/workspace',
   icon: House,
   description: 'Overview, runs and reviews',
 };
+const voiceHome = {
+  name: 'Voice',
+  path: '/assistant',
+  icon: AudioLines,
+  description: 'Talk to your main agent',
+};
+
+export function homeForMode(mode: InterfaceMode) {
+  return mode === 'advanced' ? workspaceHome : voiceHome;
+}
+
 const shortcuts = ['/workflows', '/agents', '/runs', '/goals', '/memory-graph', '/integrations'];
-const everyday = [
-  '/workflows',
-  '/runs',
-  monitorPath,
-  '/profile',
-  '/help/faq',
-  '/assistant',
-  '/module-manager',
-  '/docs',
-];
+const everyday = ['/workflows', '/runs', monitorPath, '/profile', '/module-manager', '/docs'];
 const productivity = [
   ...everyday,
   '/agents',
@@ -56,19 +62,6 @@ export function workspaceSections(sections: WorkspaceSection[], mode: InterfaceM
       items: section.items.filter((item) => mode === 'advanced' || paths.includes(item.path)),
     }))
     .filter((group) => group.items.length);
-}
-
-export function ViewSwitcher({ voice = false }: { voice?: boolean }) {
-  return (
-    <nav className={styles.views} aria-label="Home view">
-      <Link href="/workspace" aria-current={!voice ? 'page' : undefined}>
-        Workspace
-      </Link>
-      <Link href="/assistant" aria-current={voice ? 'page' : undefined}>
-        Voice
-      </Link>
-    </nav>
-  );
 }
 
 function Notifications({ home }: { home: boolean }) {
@@ -150,11 +143,13 @@ function NavLink({
 }
 
 export function WorkspaceNavigation({
+  mode,
   groups,
   current,
   onNavigate,
   compact = false,
 }: {
+  mode: InterfaceMode;
   groups: WorkspaceSection[];
   current?: string;
   onNavigate?: () => void;
@@ -179,17 +174,14 @@ export function WorkspaceNavigation({
     observer.observe(nav);
     return () => observer.disconnect();
   }, [current, compact, groups]);
-  // Voice lives in the header, device setup under Devices and account pages
+  // Device setup lives under Devices and account pages
   // under the avatar. Keep all of them discoverable by search and speech.
   const sections = groups
     .filter((group) => group.title !== 'Account')
     .map((group) => ({
       ...group,
       items: group.items.filter(
-        (item) =>
-          !['/assistant', '/integrations/smart-home', '/operations/physical-devices'].includes(
-            item.path
-          )
+        (item) => !['/integrations/smart-home', '/operations/physical-devices'].includes(item.path)
       ),
     }));
   const routes = sections.flatMap((group) => group.items);
@@ -206,7 +198,12 @@ export function WorkspaceNavigation({
         className={compact ? styles.pinned : styles.groups}
         aria-label={compact ? 'Workspace shortcuts' : 'Workspace navigation'}
       >
-        <NavLink item={home} current={current} compact={compact} onNavigate={onNavigate} />
+        <NavLink
+          item={homeForMode(mode)}
+          current={current}
+          compact={compact}
+          onNavigate={onNavigate}
+        />
         {compact
           ? pinned.map((item) => <NavLink key={item.path} item={item} current={current} compact />)
           : sections.map((group) => (
@@ -246,15 +243,15 @@ export function WorkspaceChrome({
   const compact = Boolean(sidebarCollapsed);
   const expandLabel = compact ? 'Expand sidebar' : 'Collapse sidebar';
   const Toggle = compact ? PanelLeftOpen : PanelLeftClose;
+  const home = homeForMode(mode);
   const routes = [home, ...groups.flatMap((group) => group.items)];
   return (
     <>
       <aside className={styles.rail} aria-label="Workspace sidebar" data-compact={compact}>
         <div className={styles.railHead}>
           {!compact && (
-            <Link className={styles.brand} href="/workspace">
-              <AgencyMark />
-              Open Agency
+            <Link className={styles.brand} href={home.path}>
+              <AgencyWordmark />
             </Link>
           )}
           <button
@@ -266,7 +263,7 @@ export function WorkspaceChrome({
             <Toggle />
           </button>
         </div>
-        <WorkspaceNavigation groups={groups} current={current} compact={compact} />
+        <WorkspaceNavigation mode={mode} groups={groups} current={current} compact={compact} />
         <div className={styles.railFoot}>
           {!compact && <InterfaceModeMenu mode={mode} onChange={onChange} />}
           <div className={styles.avatar}>
@@ -284,12 +281,10 @@ export function WorkspaceChrome({
           <Menu />
         </button>
         {compact && (
-          <Link className={styles.brand} href="/workspace">
-            <AgencyMark />
-            Open Agency
+          <Link className={styles.brand} href={home.path}>
+            <AgencyWordmark />
           </Link>
         )}
-        <ViewSwitcher />
         <div className={styles.search}>
           <CommandPalette workspace routes={routes} showRecent={showRecent} />
         </div>

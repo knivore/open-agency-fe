@@ -1,4 +1,4 @@
-import { type ReactNode, type Ref, useRef, useEffect, useState } from 'react';
+import { type ReactNode, type Ref, useRef, useEffect, useState, useSyncExternalStore } from 'react';
 import { VoiceConsole, type VoiceRoute } from './VoiceConsole';
 import { AudioLines, Ellipsis, History, MessageSquare, Maximize, Minimize } from 'lucide-react';
 import { Button } from '@/components/library/shadcn/button';
@@ -20,11 +20,16 @@ export type VoiceLink = { label: string; title: string; href: string };
 
 function FullScreenControl() {
   const [full, setFull] = useState(false);
-  const [available, setAvailable] = useState(false);
+  // Capability is static per document; reading it via useSyncExternalStore keeps SSR output
+  // (false) consistent without calling setState synchronously inside an effect.
+  const available = useSyncExternalStore(
+    () => () => {},
+    () => document.fullscreenEnabled,
+    () => false,
+  );
   const [error, setError] = useState(false);
   useEffect(() => {
     const sync = () => setFull(Boolean(document.fullscreenElement));
-    setAvailable(document.fullscreenEnabled);
     sync();
     document.addEventListener('fullscreenchange', sync);
     return () => document.removeEventListener('fullscreenchange', sync);

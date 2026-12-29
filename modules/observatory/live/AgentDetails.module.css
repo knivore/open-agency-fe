@@ -61,3 +61,48 @@
   font-size: 12px;
   font-variant-numeric: tabular-nums;
 }
+.brief {
+  display: grid;
+  gap: 5px;
+  font-size: 13px;
+  margin: 0;
+  padding: 9px 0;
+  border-block: 1px solid var(--line);
+}
+.brief:empty {
+  display: none;
+}
+.brief > div {
+  display: grid;
+  grid-template-columns: 72px minmax(0, 1fr);
+  gap: 6px;
+}
+.brief dt {
+  color: var(--muted);
+  font-weight: 500;
+}
+.brief dd,
+.brief ul {
+  margin: 0;
+  padding: 0;
+}
+.brief .duties {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 3px;
+}
+.duties ul {
+  max-height: 7.5em;
+  overflow: auto;
+  list-style: none;
+}
+.duties li + li {
+  margin-top: 4px;
+}
+.duties li:not(:only-child) {
+  display: list-item;
+  list-style: disc;
+  margin-inline-start: 16px;
+}
+.duties li::marker {
+  color: var(--accent);
+}

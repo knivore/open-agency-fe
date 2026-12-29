@@ -219,3 +219,13 @@ describe('camera input', () => {
     detach();
   });
 });
+
+it('never saves an automatic handoff or resurrects it after a manual view', () => {
+  const make = () => new LiveCamera('manual', false, 'lab', ['lab', 'pantry']);
+  const camera = make();
+  camera.go({ kind: 'room', id: 'pantry' });
+  camera.go({ kind: 'agent', id: 'robin', shot: 'handoff', peer: 'pat' });
+  expect(make().current()).toEqual({ kind: 'room', id: 'pantry' });
+  camera.go({ kind: 'agent', id: 'robin' });
+  expect(make().current()).toEqual({ kind: 'agent', id: 'robin' });
+});

@@ -20,7 +20,7 @@ export default function VoicePreferences({ userId }: { userId: string }) {
   return (
     <FormSection
       title="Hands-free voice"
-      description="Voice starts on Assistant. In Intermediate and Advanced, it stays active across workspaces while this tab is visible."
+      description="Advanced resumes wake-name standby when you open Workspace in this browser. Hiding the tab pauses listening. Turn voice off to stop automatic standby."
     >
       <div className="space-y-5">
         {(
@@ -29,13 +29,13 @@ export default function VoicePreferences({ userId }: { userId: string }) {
               'enabled',
               'Enable hands-free voice',
               name
-                ? `Say “Hey ${name}” to start. Standby audio stays on this device.`
+                ? `With wake mode on, say “Hey ${name}” to start. Standby audio stays on this device.`
                 : 'The wake phrase follows your main agent’s name.',
             ],
             [
               'always',
               'Always listen without a wake word',
-              'When hands-free voice is enabled, nearby speech can be sent for transcription and treated as a request.',
+              'Nearby speech can be sent for transcription and treated as a request. This mode requires a microphone click on each fresh Workspace visit.',
             ],
             ['interrupt', 'Allow voice interruptions', 'Keep listening while speaking. Agency checks overlapping speech locally before interrupting the reply.'],
             ['spoken', 'Speak replies aloud', 'Read replies to your voice requests automatically.'],

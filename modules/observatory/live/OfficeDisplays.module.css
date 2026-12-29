@@ -1,0 +1,352 @@
+.world {
+  position: relative;
+  width: 100%;
+  height: 100dvh;
+  overflow: hidden;
+  isolation: isolate;
+  background: var(--agency-shell-bg);
+  --paper: var(--agency-shell-bg);
+  --tile: var(--agency-shell-panel);
+  --rule: var(--agency-shell-border);
+  --ink: var(--agency-shell-text);
+  --action-ink: hsl(var(--primary));
+  --selected-surface: var(--agency-active-bg);
+}
+.world [aria-label='Office camera'] {
+  border: 0;
+  border-radius: 0;
+  max-height: none;
+}
+.world [aria-label='Office camera'] canvas {
+  display: block;
+}
+.layer {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+  z-index: 3;
+  container-type: size;
+}
+.station {
+  position: absolute;
+  display: grid;
+  place-items: center;
+  min-height: 34px;
+  min-width: 34px;
+  transform: translate(-50%, -50%);
+  white-space: nowrap;
+  border: 0;
+  padding: 0;
+  background: transparent;
+  cursor: pointer;
+  pointer-events: auto;
+  user-select: none;
+  touch-action: manipulation;
+  font:
+    700 clamp(11px, min(1.15cqw, 1.62cqh), 17px)/1.15 'Consolas',
+    monospace;
+}
+.station > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3em;
+  padding: 0.32em 0.55em;
+  background: #253b52;
+  color: #fff;
+  border: 2px solid #182c42;
+  box-shadow:
+    inset 0 2px #ffffff2b,
+    0 2px #11233955;
+}
+.station svg {
+  width: 1.1em;
+  height: 1.1em;
+}
+.station[data-tone='screen'] > span {
+  color: #87f4dd;
+  background: #14273d;
+  border-color: #384e69;
+}
+.station[data-tone='amber'] > span {
+  background: #ffcf72;
+  color: #4c280b;
+  border-color: #7f5329;
+}
+.station[data-tone='paper'] > span {
+  background: #fff5dd;
+  border-color: #775655;
+  color: #3a3341;
+  box-shadow:
+    inset 0 3px #eba18e,
+    0 2px #11233955;
+}
+.station[data-display='activity'] > span {
+  flex-direction: column;
+  gap: 0.25em;
+  padding: 0.25em 0.5em;
+}
+.bars {
+  height: 1em;
+  width: 100%;
+  display: flex;
+  align-items: end;
+  gap: 2px;
+}
+.bars i {
+  flex: 1;
+  background: #53dacc;
+}
+.station:hover > span,
+.station[aria-expanded='true'] > span {
+  filter: brightness(1.16);
+  outline: 2px solid #fff9;
+  outline-offset: 1px;
+}
+.station:focus-visible,
+.world :is(button, a, select):focus-visible {
+  outline: 3px solid #e88422;
+  outline-offset: 2px;
+  z-index: 5;
+}
+/* Keep the directory in the tab order when the saved camera crops out
+   reception. Pointer users can return to the sign by panning or zooming. */
+.recover {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  z-index: 4;
+  pointer-events: auto;
+}
+.recover:not(:focus-visible) {
+  clip-path: inset(50%);
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  pointer-events: none;
+}
+.world [aria-label='Observatory Phaser canvas'],
+.world [aria-label='Office camera'] {
+  border-radius: 0;
+}
+.pop {
+  position: absolute;
+  z-index: 8;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  --w: min(370px, 100% - 20px);
+  width: var(--w);
+  max-height: min(640px, calc(100% - 20px));
+  left: clamp(
+    10px,
+    calc(var(--anchor-x, 50%) - var(--w) / 2),
+    calc(100% - var(--w) - 10px)
+  );
+  top: clamp(10px, calc(var(--anchor-y, 4%) + 24px), max(10px, 100% - 650px));
+  background: var(--panel);
+  color: var(--ink);
+  border: 2px solid #253a50;
+  box-shadow:
+    0 4px #142a4259,
+    0 12px 28px #101c3045;
+  border-radius: 5px;
+  font-size: 14px;
+  container-type: inline-size;
+}
+.pop[data-side='above'] {
+  top: auto;
+  bottom: clamp(
+    10px,
+    calc(100% - var(--anchor-y, 96%) + 25px),
+    max(10px, 100% - 650px)
+  );
+}
+.pop[data-large] {
+  --w: min(510px, 100% - 20px);
+  left: auto;
+  right: 10px;
+  top: 10px;
+  bottom: auto;
+  /* The floating assistant must not cover review links or replay controls. */
+  max-height: calc(100% - clamp(78px, 12dvh, 100px));
+}
+.cap {
+  background: #20374f;
+  color: #fff;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 2px 5px 2px 15px;
+  font:
+    700 15px/1.25 Consolas,
+    monospace;
+}
+.scroll {
+  padding: 14px;
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  overflow-wrap: anywhere;
+}
+.shortcuts {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 7px;
+}
+.shortcuts button,
+.shortcuts a {
+  padding-inline: 4px;
+  font-size: 13px;
+  white-space: normal;
+  min-height: 40px;
+  height: auto;
+}
+.rows {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+}
+.rows > :is(a, button, p, div) {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 10px 5px;
+  min-height: 44px;
+  height: auto;
+  border-bottom: 1px solid var(--line);
+  font-size: 14px;
+  white-space: normal;
+  text-align: left;
+}
+.rows :is(a, button) {
+  font-weight: 600;
+  color: var(--action-ink);
+}
+.rows svg {
+  width: 16px;
+  height: 16px;
+  flex-shrink: 0;
+}
+.rows small,
+.rows time {
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--muted);
+  text-align: right;
+  flex-shrink: 0;
+}
+.rows a:hover {
+  text-decoration: underline;
+}
+.task button {
+  flex-direction: column;
+  align-items: start;
+  min-width: 0;
+  white-space: normal;
+  text-align: left;
+  padding: 4px;
+  height: auto;
+}
+.task a {
+  display: flex;
+  align-items: center;
+  flex-shrink: 0;
+}
+.warning {
+  margin-bottom: 10px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+@container (max-width:650px) {
+  .station {
+    font-size: 11px;
+    min-width: 32px;
+    min-height: 32px;
+  }
+  .station > span {
+    padding: 3px 4px;
+    border-width: 1px;
+  }
+  .bars {
+    display: none;
+  }
+  .station[data-display='phone'] {
+    min-height: 22px;
+  }
+}
+@media (pointer: coarse) and (min-width: 820px) {
+  .station {
+    min-height: 44px;
+    min-width: 44px;
+  }
+}
+
+.mic {
+  position: absolute;
+  transform: translate(3px, -50%);
+  pointer-events: auto;
+}
+.mic button {
+  width: 34px;
+  height: 34px;
+  display: grid;
+  place-items: center;
+  background: #205c61;
+  color: white;
+  border: 2px solid #163044;
+  box-shadow:
+    inset 0 2px #ffffff2b,
+    0 2px #11233955;
+  cursor: pointer;
+}
+.mic button:hover {
+  background: #267177;
+}
+.mic svg {
+  width: 17px;
+  height: 17px;
+}
+.station[data-display='phone'] {
+  transform: translate(calc(-100% - 3px), -50%);
+}
+.station[data-display='phone'] > span {
+  height: 34px;
+  min-width: 34px;
+  justify-content: center;
+}
+
+/* Leave the reception furniture available while reviewing the queue. */
+@container (min-width:820px) {
+  .pop[data-station='reviews'] {
+    left: clamp(
+      10px,
+      calc(var(--anchor-x, 50%) + 90px),
+      calc(100% - var(--w) - 10px)
+    );
+  }
+}
+@container (max-width:650px) {
+  .station[data-display='reviews'] {
+    margin-top: 12px;
+  }
+  .station[data-display='phone'] > span,
+  .mic button {
+    height: 30px;
+    min-width: 30px;
+    width: 30px;
+  }
+  .station[data-display='running'] > span {
+    max-width: 24cqw;
+    white-space: normal;
+    text-align: center;
+  }
+  .station[data-display='next'] > span {
+    max-width: 18cqw;
+    white-space: normal;
+    text-align: center;
+  }
+}
