@@ -4,3 +4,4 @@ export * from './journey';
 export * from './objects';
 export * from './pressure';
 export * from './routines';
+export * from './day';

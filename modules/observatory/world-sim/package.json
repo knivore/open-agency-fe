@@ -5,6 +5,7 @@
   "main": "dist/index.js",
   "types": "dist/index.d.ts",
   "scripts": {
+    "benchmark": "npm run build && node benchmark.cjs",
     "build": "tsc -p tsconfig.json",
     "demo": "npm run build && node -e \"console.log(require('./dist/example').simulateLunch())\""
   }

@@ -1,6 +1,24 @@
 # World simulation
 
-This is the headless TypeScript package used by the Observatory garden and campus editor. It uses only ES2022 and has no runtime dependencies. All coordinates are zero-based tiles and all elapsed times are milliseconds. The host owns the clock, participants, permissions, work priority, renderer and storage.
+This is the headless TypeScript package used by the Observatory garden, campus editor and Building studio. It uses only ES2022 and has no runtime dependencies. Garden coordinates are zero-based tiles and journey times are milliseconds. Workday routes use opaque tile keys and integer ticks. The host owns the clock, participants, permissions, work priority, renderer and storage.
+
+## Replay a building day
+
+In [Building studio](../studio/README.md), run Workday and choose **Export routes**. Build with `npm --prefix modules/observatory/world-sim run build`. From a Node host, pass the exported JSON to the package.
+
+```js
+const { simulateDay } = require('./modules/observatory/world-sim/dist')
+const scenario = require('./observatory-day.json')
+if (scenario.schema !== 'observatory.day.v1') throw Error('Unsupported scenario')
+const result = simulateDay(scenario.routes, scenario.options)
+console.log(result.visits, result.returned, result.waits)
+```
+
+Each route supplies a unique ID, activity, optional work flag and nonempty outward and return tile arrays. The host verifies adjacency and supplies reciprocal stairs. The last outward tile must start the return and the last return tile must be the origin. Builder names tiles by zero-based level and grid coordinates, such as `1/8,4`. The export includes geometry and generic work or break labels. Supply your own rendering assets.
+
+One step takes one tick. A visitor holds the destination for the configured stay. Work rounds reuse the same desk. Break rounds rotate available destinations. If a category is absent, visitors use available routes. A first-in first-out queue reserves a complete excursion before departure. It prevents tile collisions and opposing swaps but does not model live rerouting. Visitors wait outside the map between trips. The cutoff counts only completed returns. For playback, use `times[i]` and `frames[i]` together. The samples omit intermediate ticks on long runs. Use zero samples for totals alone.
+
+Run `npm --prefix modules/observatory/world-sim run benchmark` to measure three rounds for 30, 300 and 1,000 visitors on 1, 4 and 13 synthetic levels. The script checks visits and returns on every run and reports the median of three measured runs after warm-up. It measures route scheduling only. Rendering, path generation, API calls and network latency are outside these timings.
 
 ## Try the example
 
