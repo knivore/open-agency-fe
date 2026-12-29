@@ -6,7 +6,17 @@ import { FormEvent, useCallback, useEffect, useState } from 'react';
 import { signIn, useSession } from 'next-auth/react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { CheckCircle2, Globe2, Save, Workflow } from 'lucide-react';
+import {
+  ArrowRight,
+  CheckCircle2,
+  CircleAlert,
+  Globe2,
+  LoaderCircle,
+  LockKeyhole,
+  RefreshCw,
+  Save,
+  Workflow,
+} from 'lucide-react';
 import { Badge } from '@/components/library/shadcn/badge';
 import { Button } from '@/components/library/shadcn/button';
 import { Input } from '@/components/library/shadcn/input';
@@ -15,7 +25,7 @@ import { agencyApiClient } from '@/lib/api/clientInstances';
 import { getAgencyApiBaseUrl } from '@/lib/api/config';
 import type { ModelProfileDefinition } from '@/types/integrations';
 import OpenVoiceSettingsCard from '@/components/profile/OpenVoiceSettingsCard';
-import StandaloneThemeToggle from '@/components/theme/StandaloneThemeToggle';
+import { PublicAccessPage } from '@/components/app-shell/PublicAccessPage';
 import SetupConfigurationGuide from '@/modules/onboarding/components/SetupConfigurationGuide';
 
 type SetupStatus = {
@@ -77,10 +87,12 @@ type TunnelPreference = {
   };
 };
 
-const STATUS_URL = `${getAgencyApiBaseUrl()}/setup/status`;
-const BOOTSTRAP_URL = `${getAgencyApiBaseUrl()}/auth/bootstrap`;
-// These requests go through agencyApiClient, which already applies the
-// configured `/backend` prefix for same-origin Docker deployments.
+// The authenticated API proxy cannot be used to check or create the first account.
+// Docker exposes these two public endpoints through the backend rewrite.
+const apiBase = getAgencyApiBaseUrl();
+const setupBase = apiBase === '/api/agency' ? '/backend' : apiBase;
+const STATUS_URL = `${setupBase}/setup/status`;
+const BOOTSTRAP_URL = `${setupBase}/auth/bootstrap`;
 const SETUP_MODEL_PROFILE_URL = '/setup/model-profile';
 const SETUP_MAIN_AGENT_URL = '/setup/main-agent';
 const SETUP_RECOMMENDED_AGENTS_URL = '/setup/recommended-agents';
@@ -97,18 +109,6 @@ const BLOCKER_LABELS: Record<string, string> = {
   main_agent_not_configured:
     'Finish main-agent setup so Open Agency has a default runtime entrypoint.',
 };
-
-type StepState = 'complete' | 'current' | 'locked';
-
-function stepTone(state: StepState) {
-  if (state === 'complete') {
-    return 'border-(--agency-success-border) bg-(--agency-success-bg) text-(--agency-success-text)';
-  }
-  if (state === 'current') {
-    return 'border-primary/25 bg-(--agency-active-bg) text-(--agency-shell-text)';
-  }
-  return 'border-(--agency-shell-border) bg-muted/35 text-(--agency-shell-muted)';
-}
 
 const setupSelectClassName =
   'flex h-10 w-full rounded-lg border border-input bg-(--agency-input-bg) px-3 py-2 text-sm text-(--agency-shell-text) shadow-(--agency-input-shadow) outline-none focus:border-primary focus:ring-2 focus:ring-ring/25';
@@ -147,18 +147,32 @@ export default function LocalSetupPage() {
   const [isLoadingProfiles, setIsLoadingProfiles] = useState(false);
   const [isSavingTunnel, setIsSavingTunnel] = useState(false);
 
-  const refreshStatus = useCallback(async () => {
-    setIsLoading(true);
-    try {
-      const nextStatus = await loadStatus();
-      setSetupStatus(nextStatus);
-      setErrorMessage(null);
-    } catch (error) {
-      setErrorMessage(error instanceof Error ? error.message : 'Failed to load setup status.');
-    } finally {
-      setIsLoading(false);
-    }
-  }, []);
+  const [tunnelError, setTunnelError] = useState<string | null>(null);
+  const [tunnelNotice, setTunnelNotice] = useState<string | null>(null);
+
+  const refreshStatus = () => setIsLoading(true);
+
+  useEffect(() => {
+    if (!isLoading) return;
+    let cancelled = false;
+    loadStatus().then(
+      (status) => {
+        if (cancelled) return;
+        setSetupStatus(status);
+        setErrorMessage(null);
+        setIsLoading(false);
+      },
+      (error: unknown) => {
+        if (cancelled) return;
+        setSetupStatus(null);
+        setErrorMessage(error instanceof Error ? error.message : 'Failed to load setup status.');
+        setIsLoading(false);
+      }
+    );
+    return () => {
+      cancelled = true;
+    };
+  }, [isLoading]);
 
   const refreshProfiles = useCallback(
     async (nextStatus: SetupStatus | null = setupStatus) => {
@@ -195,61 +209,31 @@ export default function LocalSetupPage() {
     [sessionStatus, setupStatus]
   );
 
+  // Optional settings must never delay the public readiness check.
   useEffect(() => {
+    if (sessionStatus !== 'authenticated') return;
     let cancelled = false;
-
-    async function loadInitialSetupState() {
+    async function loadTunnel() {
       try {
-        const [statusResult, preferenceResult] = await Promise.allSettled([
-          loadStatus(),
-          agencyApiClient.get<TunnelPreference>(TUNNEL_PREFERENCE_URL),
-        ]);
-
-        if (cancelled) {
-          return;
-        }
-
-        // Status and tunnel readiness are independent; one failure must not erase
-        // useful state from the other setup boundary.
-        const errors: string[] = [];
-        if (statusResult.status === 'fulfilled') {
-          setSetupStatus(statusResult.value);
-        } else {
-          setSetupStatus(null);
-          errors.push(
-            statusResult.reason instanceof Error
-              ? statusResult.reason.message
-              : 'Failed to load setup status.'
-          );
-        }
-
-        if (preferenceResult.status === 'fulfilled') {
-          const preference = preferenceResult.value;
-          setTunnelPreference(preference);
-          setTunnelProvider(preference.provider);
-          setTunnelCustomDomain(preference.custom_domain ?? '');
-        } else {
-          errors.push(
-            preferenceResult.reason instanceof Error
-              ? preferenceResult.reason.message
-              : 'Failed to load tunnel preference.'
-          );
-        }
-
-        setErrorMessage(errors.length ? errors.join(' ') : null);
-      } finally {
+        const preference = await agencyApiClient.get<TunnelPreference>(TUNNEL_PREFERENCE_URL);
+        if (cancelled) return;
+        setTunnelPreference(preference);
+        setTunnelProvider(preference.provider);
+        setTunnelCustomDomain(preference.custom_domain ?? '');
+        setTunnelError(null);
+      } catch (error) {
         if (!cancelled) {
-          setIsLoading(false);
+          setTunnelError(
+            error instanceof Error ? error.message : 'Failed to load tunnel preference.'
+          );
         }
       }
     }
-
-    void loadInitialSetupState();
-
+    void loadTunnel();
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [sessionStatus]);
 
   useEffect(() => {
     if (sessionStatus !== 'authenticated' || !setupStatus || setupStatus.ready) {
@@ -364,7 +348,7 @@ export default function LocalSetupPage() {
       }
       setPassword('');
       setConfirmPassword('');
-      await refreshStatus();
+      refreshStatus();
       router.refresh();
     } catch (error) {
       setErrorMessage(error instanceof Error ? error.message : 'Bootstrap failed.');
@@ -409,8 +393,8 @@ export default function LocalSetupPage() {
           ? 'Runtime is configured. The main agent and recommended supporting agents are ready.'
           : 'Runtime is configured. Open Agency is ready.'
       );
-      await refreshStatus();
-      await refreshProfiles();
+      refreshStatus();
+      setProviderApiKey('');
       router.refresh();
     } catch (error) {
       setErrorMessage(error instanceof Error ? error.message : 'Setup failed.');
@@ -422,8 +406,8 @@ export default function LocalSetupPage() {
   const handleTunnelPreferenceSave = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     setIsSavingTunnel(true);
-    setErrorMessage(null);
-    setInfoMessage(null);
+    setTunnelError(null);
+    setTunnelNotice(null);
 
     try {
       const preference = await agencyApiClient.put<TunnelPreference>(TUNNEL_PREFERENCE_URL, {
@@ -433,11 +417,11 @@ export default function LocalSetupPage() {
       setTunnelPreference(preference);
       setTunnelProvider(preference.provider);
       setTunnelCustomDomain(preference.custom_domain ?? '');
-      setInfoMessage(
+      setTunnelNotice(
         'Tunnel preference saved. It will take precedence the next time Open Agency starts or restarts.'
       );
     } catch (error) {
-      setErrorMessage(
+      setTunnelError(
         error instanceof Error ? error.message : 'Failed to save the tunnel preference.'
       );
     } finally {
@@ -445,316 +429,289 @@ export default function LocalSetupPage() {
     }
   };
 
-  const statusList = setupStatus?.blockers ?? null;
-  const hasAdmin = Boolean(setupStatus?.users.has_admin);
-  const hasModelProfile = Boolean(setupStatus?.models.has_usable_model_profiles);
-  const hasMainAgent = Boolean(setupStatus?.main_agent.configured);
+  const busy = isLoading || sessionStatus === 'loading';
+  const databaseProblem = setupStatus && !setupStatus.database.reachable;
   const isReady = Boolean(setupStatus?.ready);
-  const databaseReachable = Boolean(setupStatus?.database.reachable);
-  const databaseDetail = setupStatus?.database.detail ?? null;
+  const needsSignIn = sessionStatus !== 'authenticated' && !canBootstrapAdmin;
+  const blocked =
+    !setupStatus ||
+    databaseProblem ||
+    (!isReady && !needsSignIn && !canBootstrapAdmin && !canConfigureRuntime);
 
-  const adminStepState: StepState = hasAdmin ? 'complete' : 'current';
-  const runtimeStepState: StepState =
-    hasModelProfile && hasMainAgent ? 'complete' : hasAdmin ? 'current' : 'locked';
-  const finishStepState: StepState = isReady
-    ? 'complete'
-    : hasAdmin && hasModelProfile && hasMainAgent
-      ? 'current'
-      : 'locked';
+  if (busy || !setupStatus || blocked || needsSignIn) {
+    const Icon = busy ? LoaderCircle : blocked ? CircleAlert : isReady ? CheckCircle2 : LockKeyhole;
+    const title = busy
+      ? 'Checking your setup'
+      : !setupStatus
+        ? 'Can’t check setup'
+        : databaseProblem
+          ? 'Database unavailable'
+          : blocked
+            ? 'Setup needs attention'
+            : isReady
+              ? 'Open Agency is ready'
+              : 'Sign in to finish setup';
+
+    return (
+      <PublicAccessPage setup>
+        <div className="flex flex-col items-center text-center">
+          <span className="mb-5 grid size-16 place-items-center rounded-full bg-primary/10 text-primary">
+            <Icon
+              className={busy ? 'size-8 motion-safe:animate-spin' : 'size-9'}
+              aria-hidden="true"
+            />
+          </span>
+          <h1 id="setup-title" className="agency-display text-balance text-3xl sm:text-4xl">
+            {title}
+          </h1>
+          <div
+            className="mt-3 text-balance text-[15px] leading-6 text-muted-foreground"
+            role={blocked && !busy ? 'alert' : 'status'}
+          >
+            {busy ? (
+              'Checking the connection to your workspace…'
+            ) : !setupStatus ? (
+              <>{errorMessage} Check that the Open Agency backend is running, then try again.</>
+            ) : databaseProblem ? (
+              setupStatus.database.configured ? (
+                'Start the database and check that the backend can reach it.'
+              ) : (
+                'Configure the database connection, then restart the backend.'
+              )
+            ) : blocked ? (
+              setupStatus.blockers.map((item) => BLOCKER_LABELS[item] ?? item).join(' ')
+            ) : isReady ? (
+              'Sign in to open your workspace.'
+            ) : (
+              'An administrator account already exists. Sign in to connect your model and main agent.'
+            )}
+          </div>
+          {!busy && !blocked && (
+            <Button asChild size="lg" className="mt-7 h-12 w-full text-base font-semibold">
+              <Link href={isReady ? '/login' : '/login?callbackUrl=/setup'}>
+                Sign in <ArrowRight aria-hidden="true" />
+              </Link>
+            </Button>
+          )}
+          {!busy && (
+            <Button
+              type="button"
+              variant={blocked ? 'default' : 'ghost'}
+              className={blocked ? 'mt-7 h-12 w-full' : 'mt-3 h-11 text-primary'}
+              onClick={refreshStatus}
+            >
+              <RefreshCw aria-hidden="true" /> {blocked ? 'Try again' : 'Refresh status'}
+            </Button>
+          )}
+        </div>
+      </PublicAccessPage>
+    );
+  }
 
   return (
-    <div className="min-h-dvh bg-(--agency-shell-bg) px-4 py-8 text-(--agency-shell-text) sm:py-10">
-      <StandaloneThemeToggle className="fixed right-4 top-4 z-20 sm:right-6 sm:top-6" />
-      <div className="mx-auto grid max-w-6xl gap-8 lg:grid-cols-[1.15fr_0.85fr]">
-        <section className="agency-card rounded-2xl border p-6 backdrop-blur sm:p-8">
-          <div className="max-w-2xl">
-            <p className="text-xs font-medium uppercase tracking-[0.28em] text-primary">
-              Local setup
+    <PublicAccessPage setup wide>
+      <h1 id="setup-title" className="agency-display text-center text-3xl sm:text-4xl">
+        {isReady ? 'Open Agency is ready' : 'Set up Open Agency'}
+      </h1>
+      {!isReady && (
+        <ol aria-label="Setup progress" className="mt-6 flex gap-2 text-center text-xs font-medium">
+          {['Administrator', 'Model & agent', 'Ready'].map((label, index) => {
+            const current = canBootstrapAdmin ? 0 : 1;
+            return (
+              <li
+                key={label}
+                aria-current={index === current ? 'step' : undefined}
+                className={`flex-1 border-t-4 pt-2 ${index <= current ? 'border-primary text-primary' : 'border-foreground/15 text-muted-foreground'}`}
+              >
+                {label}
+              </li>
+            );
+          })}
+        </ol>
+      )}
+      {errorMessage ? (
+        <div
+          role="alert"
+          className="mt-6 rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700 dark:border-red-400/30 dark:bg-red-500/10 dark:text-red-100"
+        >
+          {errorMessage}
+        </div>
+      ) : null}
+
+      {infoMessage ? (
+        <div className="mt-6 rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800 dark:border-emerald-400/30 dark:bg-emerald-500/10 dark:text-emerald-100">
+          {infoMessage}
+        </div>
+      ) : null}
+
+      {canBootstrapAdmin ? (
+        <form className="mt-7 space-y-5" onSubmit={handleBootstrap}>
+          <div>
+            <h2 className="agency-display text-2xl text-foreground">
+              Step 1: Create the local admin
+            </h2>
+            <p className="mt-2 text-sm leading-6 text-muted-foreground">
+              Use this account to sign in and manage your workspace.
             </p>
-            <h1 className="agency-display mt-3 text-4xl sm:text-[2.8rem]">
-              Set up Open Agency
-            </h1>
-            <p className="mt-4 text-base leading-7 text-muted-foreground">
-              Create an administrator account, connect a model, and name your main agent.
-            </p>
-            <Link href="/docs/installation" className="mt-2 inline-block font-medium text-primary underline">
-              Read the installation guide
-            </Link>
           </div>
 
-          <div className="mt-8 grid gap-3 md:grid-cols-3">
-            <div className={`rounded-(--agency-radius-panel) border px-4 py-4 ${stepTone(adminStepState)}`}>
-              <p className="text-xs font-semibold uppercase tracking-[0.2em]">Step 1</p>
-              <p className="mt-2 text-base font-semibold">Create local admin</p>
-              <p className="mt-1 text-sm">
-                {hasAdmin ? 'Completed' : 'Required before anything else.'}
-              </p>
-            </div>
-            <div className={`rounded-(--agency-radius-panel) border px-4 py-4 ${stepTone(runtimeStepState)}`}>
-              <p className="text-xs font-semibold uppercase tracking-[0.2em]">Step 2</p>
-              <p className="mt-2 text-base font-semibold">Connect model + agent</p>
-              <p className="mt-1 text-sm">
-                {hasModelProfile && hasMainAgent
-                  ? 'Model profile and main agent are configured.'
-                  : hasAdmin
-                    ? 'Choose OpenAI or Ollama, then create the default agent.'
-                    : 'Locked until the admin account exists.'}
-              </p>
-            </div>
-            <div className={`rounded-(--agency-radius-panel) border px-4 py-4 ${stepTone(finishStepState)}`}>
-              <p className="text-xs font-semibold uppercase tracking-[0.2em]">Step 3</p>
-              <p className="mt-2 text-base font-semibold">Enter Open Agency</p>
-              <p className="mt-1 text-sm">
-                {isReady
-                  ? 'Setup complete. Open Workspace or Assistant.'
-                  : 'The app becomes ready once all blockers are cleared.'}
-              </p>
-              {isReady && sessionStatus === 'authenticated' ? (
-                <Button asChild size="sm" className="mt-3 md:hidden">
-                  <Link href="/workflows">Open workflows</Link>
-                </Button>
-              ) : null}
-            </div>
+          <FormFieldGroup columns={2} className="grid gap-5 md:grid-cols-2">
+            <FormField label="Admin name" htmlFor="display-name">
+              <Input
+                id="display-name"
+                value={displayName}
+                onChange={(event) => setDisplayName(event.target.value)}
+                placeholder="Local Admin"
+              />
+            </FormField>
+            <FormField label="Email" htmlFor="email">
+              <Input
+                id="email"
+                type="email"
+                autoComplete="email"
+                value={email}
+                onChange={(event) => setEmail(event.target.value)}
+                placeholder="admin@example.com"
+                required
+              />
+            </FormField>
+          </FormFieldGroup>
+
+          <FormFieldGroup columns={2} className="grid gap-5 md:grid-cols-2">
+            <FormField label="Password" htmlFor="password">
+              <Input
+                id="password"
+                type="password"
+                autoComplete="new-password"
+                value={password}
+                onChange={(event) => setPassword(event.target.value)}
+                placeholder="At least 8 characters"
+                required
+              />
+            </FormField>
+            <FormField label="Confirm password" htmlFor="confirm-password">
+              <Input
+                id="confirm-password"
+                type="password"
+                autoComplete="new-password"
+                value={confirmPassword}
+                onChange={(event) => setConfirmPassword(event.target.value)}
+                placeholder="Repeat the password"
+                required
+              />
+            </FormField>
+          </FormFieldGroup>
+
+          <div className="flex flex-wrap items-center gap-3 pt-2">
+            <Button className="min-h-11" type="submit" disabled={isSubmitting}>
+              {isSubmitting ? 'Creating admin…' : 'Create local admin'}
+            </Button>
+            <Button type="button" variant="outline" onClick={refreshStatus}>
+              Refresh status
+            </Button>
+          </div>
+        </form>
+      ) : null}
+      {canConfigureRuntime ? (
+        <form className="mt-7 space-y-5" onSubmit={handleRuntimeSetup}>
+          <div>
+            <h2 className="agency-display text-2xl text-foreground">Step 2: Connect the runtime</h2>
+            <p className="mt-2 text-sm leading-6 text-muted-foreground">
+              Choose a model and enter the name you want your main agent to use.
+            </p>
           </div>
 
-          {isLoading ? (
-            <div className="mt-10 rounded-(--agency-radius-panel) border border-dashed border-border bg-muted px-5 py-6 text-sm text-muted-foreground">
-              Loading setup status…
-            </div>
-          ) : null}
-
-          {errorMessage ? (
-            <div className="mt-6 rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700 dark:border-red-400/30 dark:bg-red-500/10 dark:text-red-100">
-              {errorMessage}
-            </div>
-          ) : null}
-
-          {infoMessage ? (
-            <div className="mt-6 rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800 dark:border-emerald-400/30 dark:bg-emerald-500/10 dark:text-emerald-100">
-              {infoMessage}
-            </div>
-          ) : null}
-
-          {canBootstrapAdmin ? (
-            <form
-              className="mt-10 space-y-5 rounded-(--agency-radius-panel) border border-border bg-muted p-6"
-              onSubmit={handleBootstrap}
-            >
-              <div>
-                <h2 className="agency-display text-2xl text-foreground">
-                  Step 1: Create the local admin
-                </h2>
-                <p className="mt-2 text-sm leading-6 text-muted-foreground">
-                  This account becomes the local operator for this install. After sign-in, the same
-                  screen continues directly into runtime setup.
-                </p>
-              </div>
-
-              <FormFieldGroup columns={2} className="grid gap-5 md:grid-cols-2">
-                <FormField label="Admin name" htmlFor="display-name">
-                  <Input
-                    id="display-name"
-                    value={displayName}
-                    onChange={(event) => setDisplayName(event.target.value)}
-                    placeholder="Local Admin"
-                  />
-                </FormField>
-                <FormField label="Email" htmlFor="email">
-                  <Input
-                    id="email"
-                    type="email"
-                    autoComplete="email"
-                    value={email}
-                    onChange={(event) => setEmail(event.target.value)}
-                    placeholder="admin@example.com"
-                    required
-                  />
-                </FormField>
-              </FormFieldGroup>
-
-              <FormFieldGroup columns={2} className="grid gap-5 md:grid-cols-2">
-                <FormField label="Password" htmlFor="password">
-                  <Input
-                    id="password"
-                    type="password"
-                    autoComplete="new-password"
-                    value={password}
-                    onChange={(event) => setPassword(event.target.value)}
-                    placeholder="At least 8 characters"
-                    required
-                  />
-                </FormField>
-                <FormField label="Confirm password" htmlFor="confirm-password">
-                  <Input
-                    id="confirm-password"
-                    type="password"
-                    autoComplete="new-password"
-                    value={confirmPassword}
-                    onChange={(event) => setConfirmPassword(event.target.value)}
-                    placeholder="Repeat the password"
-                    required
-                  />
-                </FormField>
-              </FormFieldGroup>
-
-              <div className="flex flex-wrap items-center gap-3 pt-2">
-                <Button type="submit" disabled={isSubmitting}>
-                  {isSubmitting ? 'Creating admin…' : 'Create local admin'}
-                </Button>
-                <Button type="button" variant="outline" onClick={() => void refreshStatus()}>
-                  Refresh status
-                </Button>
-              </div>
-            </form>
-          ) : null}
-
-          {!canBootstrapAdmin && !isLoading && setupStatus ? (
-            <div className="mt-10 rounded-(--agency-radius-panel) border border-border bg-muted p-6">
-              <h2 className="agency-display text-2xl text-foreground">
-                {isReady ? 'Open Agency is ready' : 'Step 1 is complete'}
-              </h2>
-              <p className="mt-2 text-sm leading-6 text-muted-foreground">
-                {isReady
-                  ? 'Setup is complete. Continue to workflows, or stay here to review public tunnel settings.'
-                  : 'The local admin exists. Stay on this page to finish model and main-agent setup, or sign in first if this browser session is not authenticated yet.'}
+          {availableProfiles.length ? (
+            <div className="space-y-2">
+              <Label htmlFor="model-profile-choice">Model profile</Label>
+              <NativeSelect
+                id="model-profile-choice"
+                className={setupSelectClassName}
+                value={selectedProfileValue}
+                onChange={(event) => setSelectedProfileValue(event.target.value)}
+              >
+                {availableProfiles.map((profile) => (
+                  <option key={profile.id} value={profile.id}>
+                    {profile.name} ({profile.model})
+                  </option>
+                ))}
+                <option value={CREATE_NEW_PROFILE_VALUE}>Create a new model profile</option>
+              </NativeSelect>
+              <p className="text-sm leading-6 text-muted-foreground">
+                Reuse an existing runtime profile when you already trust its provider and model
+                settings. Create a new one only when you actually need a different runtime path.
               </p>
-              <div className="mt-5 flex flex-wrap gap-3">
-                <Button asChild>
-                  {isReady && sessionStatus === 'authenticated' ? (
-                    <Link href="/workflows">Open workflows</Link>
-                  ) : (
-                    <Link href="/login?callbackUrl=/setup">Sign in</Link>
-                  )}
-                </Button>
-                <Button type="button" variant="outline" onClick={() => void refreshStatus()}>
-                  Refresh status
-                </Button>
-              </div>
             </div>
           ) : null}
 
-          {canConfigureRuntime ? (
-            <form
-              className="mt-10 space-y-5 rounded-(--agency-radius-panel) border border-border bg-muted p-6"
-              onSubmit={handleRuntimeSetup}
-            >
-              <div>
-                <h2 className="agency-display text-2xl text-foreground">
-                  Step 2: Connect the runtime
-                </h2>
-                <p className="mt-2 text-sm leading-6 text-muted-foreground">
-                  Use an existing model profile or create a new one, then bind it to the default
-                  main agent in one pass. Keep the quick setup option enabled if you also want the
-                  recommended supporting agents provisioned now.
-                </p>
-              </div>
+          {selectedExistingProfile ? (
+            <div className="rounded-2xl border border-border bg-card px-4 py-4 text-sm text-foreground">
+              <p className="font-medium text-foreground">Selected existing profile</p>
+              <p className="mt-2">{selectedExistingProfile.name}</p>
+              <p className="mt-1 text-muted-foreground">
+                Provider: <code>{selectedExistingProfile.provider}</code>
+              </p>
+              <p className="mt-1 text-muted-foreground">
+                Model: <code>{selectedExistingProfile.model}</code>
+              </p>
+            </div>
+          ) : null}
 
-              {availableProfiles.length ? (
-                <div className="space-y-2">
-                  <Label htmlFor="model-profile-choice">Model profile</Label>
+          {shouldCreateNewProfile ? (
+            <>
+              <FormFieldGroup columns={2} className="grid gap-5 md:grid-cols-2">
+                <FormField label="Provider" htmlFor="provider">
                   <NativeSelect
-                    id="model-profile-choice"
+                    id="provider"
                     className={setupSelectClassName}
-                    value={selectedProfileValue}
-                    onChange={(event) => setSelectedProfileValue(event.target.value)}
+                    value={provider}
+                    onChange={(event) => {
+                      const nextProvider = event.target.value === 'ollama' ? 'ollama' : 'openai';
+                      setProvider(nextProvider);
+                      setModel(nextProvider === 'ollama' ? 'llama3.1:8b' : 'gpt-4.1-mini');
+                    }}
                   >
-                    {availableProfiles.map((profile) => (
-                      <option key={profile.id} value={profile.id}>
-                        {profile.name} ({profile.model})
-                      </option>
-                    ))}
-                    <option value={CREATE_NEW_PROFILE_VALUE}>Create a new model profile</option>
+                    <option value="openai">OpenAI</option>
+                    <option value="ollama">Ollama</option>
                   </NativeSelect>
-                  <p className="text-sm leading-6 text-muted-foreground">
-                    Reuse an existing runtime profile when you already trust its provider and model
-                    settings. Create a new one only when you actually need a different runtime path.
-                  </p>
-                </div>
-              ) : null}
+                </FormField>
+                <FormField label="Model" htmlFor="model">
+                  <Input
+                    id="model"
+                    value={model}
+                    onChange={(event) => setModel(event.target.value)}
+                    placeholder={provider === 'ollama' ? 'llama3.1:8b' : 'gpt-4.1-mini'}
+                    required
+                  />
+                </FormField>
+              </FormFieldGroup>
 
-              {selectedExistingProfile ? (
-                <div className="rounded-2xl border border-border bg-card px-4 py-4 text-sm text-foreground">
-                  <p className="font-medium text-foreground">
-                    Selected existing profile
-                  </p>
-                  <p className="mt-2">{selectedExistingProfile.name}</p>
-                  <p className="mt-1 text-muted-foreground">
-                    Provider: <code>{selectedExistingProfile.provider}</code>
-                  </p>
-                  <p className="mt-1 text-muted-foreground">
-                    Model: <code>{selectedExistingProfile.model}</code>
-                  </p>
-                </div>
-              ) : null}
-
-              {shouldCreateNewProfile ? (
-                <>
-                  <FormFieldGroup columns={2} className="grid gap-5 md:grid-cols-2">
-                    <FormField label="Provider" htmlFor="provider">
-                      <NativeSelect
-                        id="provider"
-                        className={setupSelectClassName}
-                        value={provider}
-                        onChange={(event) => {
-                          const nextProvider =
-                            event.target.value === 'ollama' ? 'ollama' : 'openai';
-                          setProvider(nextProvider);
-                          setModel(nextProvider === 'ollama' ? 'llama3.1:8b' : 'gpt-4.1-mini');
-                        }}
-                      >
-                        <option value="openai">OpenAI</option>
-                        <option value="ollama">Ollama</option>
-                      </NativeSelect>
-                    </FormField>
-                    <FormField label="Model" htmlFor="model">
-                      <Input
-                        id="model"
-                        value={model}
-                        onChange={(event) => setModel(event.target.value)}
-                        placeholder={provider === 'ollama' ? 'llama3.1:8b' : 'gpt-4.1-mini'}
-                        required
-                      />
-                    </FormField>
-                  </FormFieldGroup>
-
-                  <div className="grid gap-5 md:grid-cols-2">
-                    {provider === 'openai' ? (
-                      <FormField label="API key" htmlFor="provider-api-key">
-                        <Input
-                          id="provider-api-key"
-                          type="password"
-                          value={providerApiKey}
-                          onChange={(event) => setProviderApiKey(event.target.value)}
-                          placeholder="sk-..."
-                          required
-                        />
-                      </FormField>
-                    ) : (
-                      <FormField
-                        label="Base URL"
-                        htmlFor="provider-base-url"
-                        description="Keep Ollama running locally before you finish setup. The launcher starts Open Agency services, but it does not install Ollama for you."
-                      >
-                        <Input
-                          id="provider-base-url"
-                          value={providerBaseUrl}
-                          onChange={(event) => setProviderBaseUrl(event.target.value)}
-                          placeholder="http://localhost:11434"
-                        />
-                      </FormField>
-                    )}
-                    <FormField label="Agent name" htmlFor="agent-name">
-                      <Input
-                        id="agent-name"
-                        value={agentName}
-                        onChange={(event) => setAgentName(event.target.value)}
-                        placeholder="Main Agent"
-                        required
-                      />
-                    </FormField>
-                  </div>
-                </>
-              ) : (
+              <div className="grid gap-5 md:grid-cols-2">
+                {provider === 'openai' ? (
+                  <FormField label="API key" htmlFor="provider-api-key">
+                    <Input
+                      id="provider-api-key"
+                      type="password"
+                      value={providerApiKey}
+                      onChange={(event) => setProviderApiKey(event.target.value)}
+                      placeholder="sk-..."
+                      required
+                    />
+                  </FormField>
+                ) : (
+                  <FormField
+                    label="Base URL"
+                    htmlFor="provider-base-url"
+                    description="Keep Ollama running locally before you finish setup. The launcher starts Open Agency services, but it does not install Ollama for you."
+                  >
+                    <Input
+                      id="provider-base-url"
+                      value={providerBaseUrl}
+                      onChange={(event) => setProviderBaseUrl(event.target.value)}
+                      placeholder="http://localhost:11434"
+                    />
+                  </FormField>
+                )}
                 <FormField label="Agent name" htmlFor="agent-name">
                   <Input
                     id="agent-name"
@@ -764,325 +721,253 @@ export default function LocalSetupPage() {
                     required
                   />
                 </FormField>
-              )}
-
-              {isLoadingProfiles ? (
-                <div className="rounded-2xl border border-dashed border-border bg-card px-4 py-3 text-sm text-muted-foreground">
-                  Loading available model profiles…
-                </div>
-              ) : null}
-
-              <label className="flex items-start gap-3 rounded-2xl border border-border bg-card px-4 py-4 text-sm text-foreground">
-                <Input
-                  type="checkbox"
-                  className="mt-1 h-4 w-4 rounded border-neutral-300"
-                  checked={setupRecommendedAgents}
-                  onChange={(event) => setSetupRecommendedAgents(event.target.checked)}
-                />
-                <span>
-                  <span className="block font-medium text-foreground">
-                    Optional: add recommended supporting agents
-                  </span>
-                  <span className="mt-1 block text-muted-foreground">
-                    Also provision the default Coder, Embedding, and Evaluation agents so you do not
-                    need the older aggregate setup command later.
-                  </span>
-                </span>
-              </label>
-
-              <div className="flex flex-wrap items-center gap-3 pt-2">
-                <Button type="submit" disabled={isSubmitting}>
-                  {isSubmitting ? 'Configuring Open Agency…' : 'Finish Open Agency setup'}
-                </Button>
-                <Button type="button" variant="outline" onClick={() => void refreshStatus()}>
-                  Refresh status
-                </Button>
-                <Button type="button" variant="outline" onClick={() => void refreshProfiles()}>
-                  Refresh profiles
-                </Button>
               </div>
-            </form>
-          ) : null}
+            </>
+          ) : (
+            <FormField label="Agent name" htmlFor="agent-name">
+              <Input
+                id="agent-name"
+                value={agentName}
+                onChange={(event) => setAgentName(event.target.value)}
+                placeholder="Main Agent"
+                required
+              />
+            </FormField>
+          )}
 
-          {sessionStatus === 'authenticated' ? (
-            <div className="mt-10">
-              <OpenVoiceSettingsCard id="setup-openvoice" context="setup" />
-            </div>
-          ) : null}
-        </section>
-
-        <aside className="agency-card rounded-2xl border p-6 sm:p-8">
-          <p className="text-xs font-medium uppercase tracking-[0.24em] text-amber-700 dark:text-amber-300">
-            Readiness
-          </p>
-          <h2 className="agency-display mt-3 text-3xl text-foreground">
-            {isReady ? 'Ready to use' : 'What is left'}
-          </h2>
-          <p className="mt-3 text-sm leading-6 text-muted-foreground">
-            {isReady ? (
-              <>All required local services and runtime settings are configured.</>
-            ) : (
-              <>
-                Finish these steps to start using Workspace and Assistant.
-              </>
-            )}
-          </p>
-
-          <div className="mt-8 space-y-3">
-            {statusList === null ? (
-              <div className="rounded-xl border border-(--agency-warning-border) bg-(--agency-warning-bg) px-4 py-3 text-sm text-(--agency-warning-text)">
-                Readiness is unknown because the local setup status could not be loaded. Refresh the
-                status before changing setup configuration.
-              </div>
-            ) : statusList.length ? (
-              statusList.map((blocker) => (
-                <div
-                  key={blocker}
-                  className="rounded-2xl border border-border bg-card px-4 py-3 text-sm text-foreground"
-                >
-                  {BLOCKER_LABELS[blocker] ?? blocker}
-                </div>
-              ))
-            ) : (
-              <div className="rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800 dark:border-emerald-400/30 dark:bg-emerald-500/10 dark:text-emerald-100">
-                Setup is complete. You can continue into Open Agency.
-              </div>
-            )}
-          </div>
-
-          {isReady ? (
-            <div className="mt-6 rounded-(--agency-radius-panel) border border-primary/20 bg-(--agency-active-bg) p-5">
-              <div className="flex items-start gap-3">
-                <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-primary text-primary-foreground">
-                  <Workflow className="size-5" aria-hidden="true" />
-                </span>
-                <div>
-                  <p className="font-semibold text-(--agency-shell-text)">
-                    Build your first workflow
-                  </p>
-                  <p className="mt-1 text-sm leading-6 text-(--agency-shell-muted)">
-                    Start with one agent and one task. Your main agent can help build the rest.
-                  </p>
-                </div>
-              </div>
-              <ol className="mt-4 space-y-2 text-sm">
-                <li className="flex items-center gap-2 text-(--agency-success-text)">
-                  <CheckCircle2 className="size-4" aria-hidden="true" />
-                  Model connected
-                </li>
-                <li className="flex items-center gap-2 text-(--agency-success-text)">
-                  <CheckCircle2 className="size-4" aria-hidden="true" />
-                  Main Agent ready
-                </li>
-                <li className="flex items-center gap-2 font-medium text-(--agency-shell-text)">
-                  <span className="flex size-4 items-center justify-center rounded-full border border-primary text-[0.65rem] text-primary">
-                    3
-                  </span>
-                  Create and run a small workflow
-                </li>
-              </ol>
-              <div className="mt-4 flex flex-wrap gap-2">
-                <Button asChild>
-                  <Link href="/workflows">Create first workflow</Link>
-                </Button>
-                <Button asChild variant="outline">
-                  <Link href="/workspace">Open workspace</Link>
-                </Button>
-                <Button asChild variant="outline">
-                  <Link href="/assistant">Ask the Main Agent</Link>
-                </Button>
-              </div>
+          {isLoadingProfiles ? (
+            <div className="rounded-2xl border border-dashed border-border bg-card px-4 py-3 text-sm text-muted-foreground">
+              Loading available model profiles…
             </div>
           ) : null}
 
-          <div className="mt-8 space-y-4 rounded-(--agency-radius-panel) border bg-card p-5">
-            <div>
-              <p className="text-sm font-medium text-foreground">
-                Backend database
-              </p>
-              <p className="mt-1 text-sm text-muted-foreground">
-                {setupStatus ? (databaseReachable ? 'Reachable' : 'Not ready yet') : 'Unknown'}
-              </p>
-              {databaseDetail ? (
-                <p className="mt-1 text-xs leading-5 text-muted-foreground">
-                  {databaseDetail}
-                </p>
-              ) : null}
-            </div>
-            <div>
-              <p className="text-sm font-medium text-foreground">
-                Local admin
-              </p>
-              <p className="mt-1 text-sm text-muted-foreground">
-                {setupStatus ? (hasAdmin ? 'Created' : 'Still required') : 'Unknown'}
-              </p>
-            </div>
-            <div>
-              <p className="text-sm font-medium text-foreground">
-                Model provider
-              </p>
-              <p className="mt-1 text-sm text-muted-foreground">
-                {setupStatus ? (hasModelProfile ? 'Configured' : 'Still required') : 'Unknown'}
-              </p>
-            </div>
-            <div>
-              <p className="text-sm font-medium text-foreground">Main agent</p>
-              <p className="mt-1 text-sm text-muted-foreground">
-                {setupStatus ? (hasMainAgent ? 'Configured' : 'Still required') : 'Unknown'}
-              </p>
-            </div>
-          </div>
-
-          <div className="mt-8">
-            <SetupConfigurationGuide
-              statusKnown={Boolean(setupStatus)}
-              tunnelKnown={Boolean(tunnelPreference)}
-              databaseReady={databaseReachable}
-              adminReady={hasAdmin}
-              modelReady={hasModelProfile}
-              mainAgentReady={hasMainAgent}
-              openVoiceReady={Boolean(setupStatus?.openvoice?.ready)}
-              tunnelProvider={tunnelProvider}
+          <label className="flex items-start gap-3 rounded-2xl border border-border bg-card px-4 py-4 text-sm text-foreground">
+            <Input
+              type="checkbox"
+              className="mt-1 h-4 w-4 rounded border-neutral-300"
+              checked={setupRecommendedAgents}
+              onChange={(event) => setSetupRecommendedAgents(event.target.checked)}
             />
-          </div>
+            <span>
+              <span className="block font-medium text-foreground">
+                Optional: add recommended supporting agents
+              </span>
+              <span className="mt-1 block text-muted-foreground">
+                Create the Coder, Embedding, and Evaluation agents now. You can also add them later.
+              </span>
+            </span>
+          </label>
 
-          <form
-            id="public-tunnel"
-            className="mt-8 border-t border-border pt-8"
-            onSubmit={handleTunnelPreferenceSave}
-          >
+          <div className="flex flex-wrap items-center gap-3 pt-2">
+            <Button className="min-h-11" type="submit" disabled={isSubmitting}>
+              {isSubmitting ? 'Configuring Open Agency…' : 'Finish Open Agency setup'}
+            </Button>
+            <Button type="button" variant="outline" onClick={refreshStatus}>
+              Refresh status
+            </Button>
+            <Button type="button" variant="outline" onClick={() => void refreshProfiles()}>
+              Refresh profiles
+            </Button>
+          </div>
+        </form>
+      ) : null}
+      {isReady && (
+        <section className="mt-6">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h2 className="agency-display text-2xl">Ready to use</h2>
+            <Link className="font-medium text-primary underline" href="/workflows">
+              Open workflows
+            </Link>
+          </div>
+          <p className="mt-1 text-sm text-muted-foreground">
+            Your model and main agent are connected.
+          </p>
+          <div className="mt-6 rounded-(--agency-radius-panel) border border-primary/20 bg-(--agency-active-bg) p-5">
+            <div className="flex items-start gap-3">
+              <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-primary text-primary-foreground">
+                <Workflow className="size-5" aria-hidden="true" />
+              </span>
+              <div>
+                <p className="font-semibold text-(--agency-shell-text)">
+                  Build your first workflow
+                </p>
+                <p className="mt-1 text-sm leading-6 text-(--agency-shell-muted)">
+                  Start with one agent and one task. Your main agent can help build the rest.
+                </p>
+              </div>
+            </div>
+            <ol className="mt-4 space-y-2 text-sm">
+              <li className="flex items-center gap-2 text-(--agency-success-text)">
+                <CheckCircle2 className="size-4" aria-hidden="true" />
+                Model connected
+              </li>
+              <li className="flex items-center gap-2 text-(--agency-success-text)">
+                <CheckCircle2 className="size-4" aria-hidden="true" />
+                Main Agent ready
+              </li>
+              <li className="flex items-center gap-2 font-medium text-(--agency-shell-text)">
+                <span className="flex size-4 items-center justify-center rounded-full border border-primary text-[0.65rem] text-primary">
+                  3
+                </span>
+                Create and run a small workflow
+              </li>
+            </ol>
+            <div className="mt-4 flex flex-wrap gap-2">
+              <Button asChild>
+                <Link href="/workflows">Create first workflow</Link>
+              </Button>
+              <Button asChild variant="outline">
+                <Link href="/workspace">Open workspace</Link>
+              </Button>
+              <Button asChild variant="outline">
+                <Link href="/assistant">Ask the Main Agent</Link>
+              </Button>
+            </div>
+          </div>
+        </section>
+      )}
+      <details className="mt-7 border-t border-foreground/15 pt-3">
+        <summary className="cursor-pointer py-3 font-semibold text-primary">
+          Setup details and settings
+        </summary>
+        <SetupConfigurationGuide
+          statusKnown={Boolean(setupStatus)}
+          tunnelKnown={Boolean(tunnelPreference)}
+          databaseReady={setupStatus.database.reachable}
+          adminReady={setupStatus.users.has_admin}
+          modelReady={setupStatus.models.has_usable_model_profiles}
+          mainAgentReady={setupStatus.main_agent.configured}
+          openVoiceReady={Boolean(setupStatus?.openvoice?.ready)}
+          tunnelProvider={tunnelProvider}
+        />
+      </details>
+      {sessionStatus === 'authenticated' && (
+        <>
+          <section id="public-tunnel" className="mt-6 border-t border-foreground/15 pt-6">
             <div className="flex items-center gap-2 text-foreground">
               <Globe2 className="h-5 w-5" aria-hidden="true" />
               <h3 className="text-lg font-semibold">Public tunnel</h3>
               <Badge variant="secondary">Optional</Badge>
             </div>
-            <p className="mt-2 text-sm leading-6 text-muted-foreground">
-              Open Agency starts with a public tunnel by default when one is available. Use the
-              current public URL below as the backend base URL for webhook callbacks and external
-              integrations.
-            </p>
 
-            <FormField label="Tunnel provider" htmlFor="tunnel-provider" className="mt-5 ">
-              <NativeSelect
-                id="tunnel-provider"
-                className={setupSelectClassName}
-                value={tunnelProvider}
-                disabled={sessionStatus !== 'authenticated'}
-                onChange={(event) => {
-                  const nextProvider = event.target.value as TunnelProvider;
-                  setTunnelProvider(nextProvider);
-                  if (nextProvider === 'auto' || nextProvider === 'none') {
-                    setTunnelCustomDomain('');
-                  }
-                }}
-              >
-                <option value="auto">Automatic recommendation</option>
-                <option value="none">Local only</option>
-                <option value="cloudflare">Cloudflare Tunnel</option>
-                <option value="ngrok">ngrok</option>
-              </NativeSelect>
-            </FormField>
-
-            <FormField
-              label="Custom domain"
-              htmlFor="tunnel-custom-domain"
-              description="Leave blank to use the provider-assigned URL."
-              className="mt-4 "
-            >
-              <Input
-                id="tunnel-custom-domain"
-                value={tunnelCustomDomain}
-                disabled={!customDomainEnabled || sessionStatus !== 'authenticated'}
-                onChange={(event) => setTunnelCustomDomain(event.target.value)}
-                placeholder="agency.example.com"
-              />
-            </FormField>
-
-            {tunnelProvider === 'ngrok' && tunnelCustomDomain ? (
-              <p className="mt-4 text-xs leading-5 text-amber-800 dark:text-amber-200">
-                The hostname must already be reserved in ngrok and pointed at ngrok with the
-                required DNS CNAME. Custom domains require an ngrok paid plan.
+            {tunnelError && (
+              <p role="alert" className="mt-2 text-sm">
+                {tunnelError}
               </p>
-            ) : null}
-
-            {tunnelProvider === 'cloudflare' && tunnelCustomDomain ? (
-              <p className="mt-4 text-xs leading-5 text-amber-800 dark:text-amber-200">
-                The hostname must already be a published application route on a managed Cloudflare
-                Tunnel.
-                {tunnelPreference?.requirements.cloudflare.managed_tunnel_token_configured
-                  ? ' A managed tunnel token is configured.'
-                  : ' Set AGENCY_CLOUDFLARE_TUNNEL_TOKEN before restarting Open Agency.'}
-              </p>
-            ) : null}
-
-            {tunnelPreference?.current_public_url ? (
-              <div className="mt-4 rounded-2xl border border-primary/25 bg-accent px-4 py-3">
-                <p className="text-xs font-medium uppercase text-muted-foreground">
-                  Current tunnel URL
-                </p>
-                <a
-                  className="mt-1 block break-all text-sm text-sky-700 underline dark:text-sky-300"
-                  href={tunnelPreference.current_public_url}
-                  target="_blank"
-                  rel="noreferrer"
-                >
-                  {tunnelPreference.current_public_url}
-                </a>
-                <p className="mt-2 text-xs leading-5 text-muted-foreground">
-                  For integration setup, use this as the public Open Agency backend base URL.
-                  Personal API tokens and account-specific setup details live on{' '}
-                  <Link
-                    className="font-medium text-sky-700 underline dark:text-sky-300"
-                    href="/profile"
-                  >
-                    your profile
-                  </Link>
-                  .
-                </p>
-              </div>
-            ) : (
-              <div className="mt-4 rounded-2xl border border-dashed border-neutral-300 bg-card px-4 py-3 text-sm text-muted-foreground">
-                No public tunnel URL has been reported yet. After Open Agency starts with a tunnel,
-                the current backend URL will appear here and on your profile.
-              </div>
             )}
-
-            <div className="mt-5">
-              {sessionStatus === 'authenticated' ? (
-                <Button type="submit" disabled={isSavingTunnel}>
-                  <Save data-icon="inline-start" aria-hidden="true" />
-                  {isSavingTunnel ? 'Saving…' : 'Save tunnel preference'}
-                </Button>
-              ) : (
-                <Button asChild type="button" variant="outline">
-                  <Link href="/login?callbackUrl=/setup">Sign in to manage tunnel</Link>
-                </Button>
-              )}
-            </div>
-          </form>
-
-          {isReady ? (
-            <div className="mt-6 rounded-(--agency-radius-panel) border border-emerald-200 bg-emerald-50 p-5 text-sm text-emerald-900 dark:border-emerald-400/30 dark:bg-emerald-500/10 dark:text-emerald-100">
-              <p className="font-medium">Open Agency is ready.</p>
-              <p className="mt-2 leading-6">
-                Continue into the product now. Tunnel changes saved above take effect the next time
-                Open Agency starts or restarts.
+            {tunnelNotice && (
+              <p role="status" className="mt-2 text-sm text-primary">
+                {tunnelNotice}
               </p>
-              <div className="mt-4 flex flex-wrap gap-3">
-                {sessionStatus === 'authenticated' ? (
-                  <Button asChild>
-                    <Link href="/workflows">Open workflows</Link>
-                  </Button>
+            )}
+            {tunnelPreference ? (
+              <form onSubmit={handleTunnelPreferenceSave}>
+                <p className="mt-2 text-sm leading-6 text-muted-foreground">
+                  Open Agency starts with a public tunnel by default when one is available. Use the
+                  current public URL below as the backend base URL for webhook callbacks and
+                  external integrations.
+                </p>
+
+                <FormField label="Tunnel provider" htmlFor="tunnel-provider" className="mt-5 ">
+                  <NativeSelect
+                    id="tunnel-provider"
+                    className={setupSelectClassName}
+                    value={tunnelProvider}
+                    onChange={(event) => {
+                      const nextProvider = event.target.value as TunnelProvider;
+                      setTunnelProvider(nextProvider);
+                      if (nextProvider === 'auto' || nextProvider === 'none') {
+                        setTunnelCustomDomain('');
+                      }
+                    }}
+                  >
+                    <option value="auto">Automatic recommendation</option>
+                    <option value="none">Local only</option>
+                    <option value="cloudflare">Cloudflare Tunnel</option>
+                    <option value="ngrok">ngrok</option>
+                  </NativeSelect>
+                </FormField>
+
+                <FormField
+                  label="Custom domain"
+                  htmlFor="tunnel-custom-domain"
+                  description="Leave blank to use the provider-assigned URL."
+                  className="mt-4 "
+                >
+                  <Input
+                    id="tunnel-custom-domain"
+                    value={tunnelCustomDomain}
+                    disabled={!customDomainEnabled}
+                    onChange={(event) => setTunnelCustomDomain(event.target.value)}
+                    placeholder="agency.example.com"
+                  />
+                </FormField>
+
+                {tunnelProvider === 'ngrok' && tunnelCustomDomain ? (
+                  <p className="mt-4 text-xs leading-5 text-amber-800 dark:text-amber-200">
+                    The hostname must already be reserved in ngrok and pointed at ngrok with the
+                    required DNS CNAME. Custom domains require an ngrok paid plan.
+                  </p>
+                ) : null}
+
+                {tunnelProvider === 'cloudflare' && tunnelCustomDomain ? (
+                  <p className="mt-4 text-xs leading-5 text-amber-800 dark:text-amber-200">
+                    The hostname must already be a published application route on a managed
+                    Cloudflare Tunnel.
+                    {tunnelPreference?.requirements.cloudflare.managed_tunnel_token_configured
+                      ? ' A managed tunnel token is configured.'
+                      : ' Set AGENCY_CLOUDFLARE_TUNNEL_TOKEN before restarting Open Agency.'}
+                  </p>
+                ) : null}
+
+                {tunnelPreference?.current_public_url ? (
+                  <div className="mt-4 rounded-2xl border border-primary/25 bg-accent px-4 py-3">
+                    <p className="text-xs font-medium uppercase text-muted-foreground">
+                      Current tunnel URL
+                    </p>
+                    <a
+                      className="mt-1 block break-all text-sm text-sky-700 underline dark:text-sky-300"
+                      href={tunnelPreference.current_public_url}
+                      target="_blank"
+                      rel="noreferrer"
+                    >
+                      {tunnelPreference.current_public_url}
+                    </a>
+                    <p className="mt-2 text-xs leading-5 text-muted-foreground">
+                      For integration setup, use this as the public Open Agency backend base URL.
+                      Personal API tokens and account-specific setup details live on{' '}
+                      <Link
+                        className="font-medium text-sky-700 underline dark:text-sky-300"
+                        href="/profile"
+                      >
+                        your profile
+                      </Link>
+                      .
+                    </p>
+                  </div>
                 ) : (
-                  <Button asChild>
-                    <Link href="/login">Sign in</Link>
-                  </Button>
+                  <div className="mt-4 rounded-2xl border border-dashed border-neutral-300 bg-card px-4 py-3 text-sm text-muted-foreground">
+                    No public tunnel URL has been reported yet. After Open Agency starts with a
+                    tunnel, the current backend URL will appear here and on your profile.
+                  </div>
                 )}
-              </div>
-            </div>
-          ) : null}
-        </aside>
-      </div>
-    </div>
+
+                <div className="mt-5">
+                  <Button type="submit" disabled={isSavingTunnel}>
+                    <Save data-icon="inline-start" aria-hidden="true" />
+                    {isSavingTunnel ? 'Saving…' : 'Save tunnel preference'}
+                  </Button>
+                </div>
+              </form>
+            ) : (
+              !tunnelError && <p role="status">Loading tunnel settings…</p>
+            )}
+          </section>
+          <div className="mt-8">
+            <OpenVoiceSettingsCard id="setup-openvoice" context="setup" />
+          </div>
+        </>
+      )}
+    </PublicAccessPage>
   );
 }

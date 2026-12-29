@@ -18,6 +18,7 @@ describe('resolveAssistantRouteContext', () => {
     ['/memory-graph', 'agency.graph'],
     ['/profile', 'profile'],
     ['/help/faq', 'faq'],
+    ['/docs/faq', 'faq'],
     ['/operations/memory', 'memory'],
     ['/operations/main-agent-monitor', 'monitor'],
     ['/operations/diagnostics', 'diagnostics'],

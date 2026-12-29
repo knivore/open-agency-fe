@@ -1,9 +1,9 @@
 ## Choose the right record
 
-A conversation, a saved preference and a completed task answer different questions. Suppose JARVIS helped prepare a report last week.
+A conversation, a saved preference and a completed task answer different questions. Suppose your main agent helped prepare a report last week.
 
 - **What did I ask for?** Open the original [conversation](/assistant). Its messages preserve the exchange, tool calls and results.
-- **What should JARVIS remember next time?** A durable memory can record a fact, preference, decision, commitment or summary that is useful beyond this exchange.
+- **What should your main agent remember next time?** A durable memory can record a fact, preference, decision, commitment or summary that is useful beyond this exchange.
 - **Was the report delivered?** Check the [run](/runs) and its delivery receipt. A remembered plan is insufficient evidence of delivery.
 - **Is the project complete?** Check the [goal](/goals), linked executions and acceptance evidence. A conversation summary may omit unfinished work.
 
@@ -11,7 +11,7 @@ A conversation, a saved preference and a completed task answer different questio
 
 A prompt has a finite context window. Open Agency can combine recent messages with selected durable records and compact summaries. A summary preserves useful details in fewer tokens, but can lose a qualifier or outdated exception. Return to the original source when a date, amount or promise matters.
 
-Retrieval uses the record's scope and relevance. An embedding model can help find similar content even when the wording changes. Matching a topic does not guarantee the retrieved claim is current. For live facts such as room occupancy, request a new [sensor reading](/docs/sensors) and check its timestamp.
+Retrieval uses the record's scope and relevance. An embedding model can help find similar content even when the wording changes. Matching a topic does not guarantee the retrieved claim is current. For live facts such as room occupancy, request a new sensor reading and check its timestamp.
 
 ## Set a boundary for shared memory
 
@@ -27,7 +27,7 @@ Native workflow shared memory is opt-in. Check both the workflow settings and it
 
 ## Investigate a recalled fact
 
-1. In [Assistant](/assistant), try a harmless preference such as “For this project, use dates like 14 March.” Ask what preference JARVIS understood.
+1. In [Assistant](/assistant), try a harmless preference such as “For this project, use dates like 14 March.” Ask what preference your main agent understood.
 2. In [Memory operations](/operations/memory), look for a corresponding record if your account has access. Check the scope and source. An acknowledgment alone cannot establish that the preference was saved.
 3. Open [Agency Graph](/memory-graph) and narrow the focus to **Memory**. Follow the links to the source document, conversation or run when available.
 4. If two records disagree, compare their dates and sources. Correct the underlying record with the appropriate owner. Ask again in a fresh conversation within the intended scope.

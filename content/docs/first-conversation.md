@@ -1,6 +1,12 @@
 ## Check a plain answer
 
-Open [Assistant](/assistant) and start a fresh conversation. Paste this small example.
+In **Basic** or **Intermediate**, open [Voice](/assistant). To type in Basic, choose **Voice options** and **Type a message**.
+
+In **Advanced**, open [Workspace](/workspace). Select the bottom-right microphone once and allow access. When you see **Standby**, say “Hey” followed by your main agent’s name. Select the agent’s name to type.
+
+Workspace remembers hands-free voice for this account in this browser. It resumes wake-name standby when you return and pauses when the tab is hidden. **Turn voice off** stops automatic standby. If you choose **Always listen without a wake word**, start that mode manually on each fresh Workspace visit.
+
+Start a fresh conversation and paste this example.
 
 > A shipment contains 12 boxes. Three were returned. How many remain? Give the answer and one line of reasoning. Use no tools.
 
@@ -8,7 +14,7 @@ Expect nine boxes. Follow up with “Two more were returned. How many now?” Th
 
 ## Ask for evidence
 
-If you have [installed Device Gateway](/docs/sensors), grant only its device inventory tool. Ask “Which devices are paired? Use Device Gateway and report only the devices returned.”
+If you have [installed the Device Gateway module](/docs/modules), grant only its device inventory tool. Ask “Which devices are paired? Use Device Gateway and report only the devices returned.”
 
 Inspect the tool call and result. A working gateway with no devices should report an empty inventory. An unavailable tool means the model has no evidence about the devices. Check the account and grants before accepting an answer.
 

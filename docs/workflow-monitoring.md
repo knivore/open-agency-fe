@@ -399,7 +399,7 @@ These overlays are transient UI projections. They are not persisted as standalon
 
 ### Main agent workflow visibility
 
-For an older saved workflow that JARVIS reports as existing but hidden, open Edit Workflow, expand Configuration &
+For an older saved workflow that the main agent reports as existing but hidden, open Edit Workflow, expand Configuration &
 governance and review Main agent access. Visible lets the main agent inspect the definition and use its existing
 execution and monitoring paths, subject to their own policies. Editing permissions and execution approvals remain
 separate. This field uses workflow autosave. Hidden clears both visibility aliases; unrelated metadata is preserved.

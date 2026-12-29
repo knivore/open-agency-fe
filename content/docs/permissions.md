@@ -11,7 +11,7 @@ Changing the interface mode can reveal more navigation options. It cannot grant 
 
 ## Grant one sensor reading
 
-Suppose you want JARVIS to answer whether a room has movement. A motion sensor can answer that question without exposing a camera feed or home controls.
+Suppose you want your main agent to answer whether a room has movement. A motion sensor can answer that question without exposing a camera feed or home controls.
 
 1. Ask the operator to map only the motion entity for your account using the **Backend User ID** in [Profile](/profile).
 2. As an active administrator, expand [Automation keys](/profile#automation-keys). Select `integrations:write`, clear the default `workflows:run` scope and create a dedicated key. This key can manage integrations. Treat it as privileged.

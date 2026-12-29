@@ -2,7 +2,7 @@
 
 Start with a request in [Assistant](/assistant). Add structure when you need a repeatable role, a shared method or a result you can track over time.
 
-- **Main Agent.** JARVIS interprets the request, chooses available tools and can coordinate follow-up work. The harness manages its capabilities. You can change the configured name and model without creating a separate agent for each conversation.
+- **Main Agent.** Enter a display name in **Agent name** during [setup](/setup). Your main agent uses that name in [Assistant](/assistant). It interprets requests, chooses available tools and coordinates follow-up work. You can change the name or model without creating another agent.
 - **Specialist agent.** An [agent](/agents) has instructions, a model profile and assigned capabilities. Use one for a recurring job with a narrow brief. A reviewer who checks supplied copy generally needs no access to messages or files.
 - **Persona.** A [persona](/persona) packages reusable expertise, judgment, examples and style. It helps define how an agent approaches a task. The runtime still determines which actions the agent may take.
 - **Workflow.** A [workflow](/workflows) connects tasks, inputs and agents into a repeatable process. Each execution has its own [run record](/runs).

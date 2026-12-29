@@ -36,7 +36,7 @@ vi.mock('@/lib/api/clientInstances', () => ({
 }));
 
 vi.mock('@/lib/api/config', () => ({
-  getAgencyApiBaseUrl: () => 'http://backend.test',
+  getAgencyApiBaseUrl: () => '/api/agency',
 }));
 
 vi.mock('@/components/profile/OpenVoiceSettingsCard', () => ({
@@ -126,6 +126,68 @@ describe('LocalSetupPage', () => {
     vi.unstubAllGlobals();
   });
 
+  it('checks readiness before sign-in without requesting private settings', async () => {
+    const fetchStatus = vi
+      .fn()
+      .mockResolvedValue(jsonResponse(setupStatus({ ready: true, blockers: [] })));
+    vi.stubGlobal('fetch', fetchStatus);
+    sessionStatus = 'loading';
+    const { rerender } = render(<LocalSetupPage />);
+    await waitFor(() =>
+      expect(fetchStatus).toHaveBeenCalledWith('/backend/setup/status', { cache: 'no-store' })
+    );
+    expect(getMock).not.toHaveBeenCalled();
+    sessionStatus = 'unauthenticated';
+    rerender(<LocalSetupPage />);
+    expect(
+      await screen.findByRole('heading', { name: 'Open Agency is ready' })
+    ).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Sign in' })).toHaveAttribute('href', '/login');
+    expect(screen.queryByLabelText('Tunnel provider')).not.toBeInTheDocument();
+    expect(getMock).not.toHaveBeenCalled();
+  });
+
+  it('retries a failed status check without offering to create another admin', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi
+        .fn()
+        .mockResolvedValueOnce(jsonResponse({}, { status: 503 }))
+        .mockResolvedValueOnce(
+          jsonResponse(
+            setupStatus({
+              blockers: ['no_model_profiles'],
+              users: { has_admin: true, auth_bootstrap_supported: false },
+            })
+          )
+        )
+    );
+    render(<LocalSetupPage />);
+    expect(await screen.findByRole('alert')).toHaveTextContent('503');
+    expect(screen.queryByText('Create local admin')).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
+    expect(await screen.findByRole('link', { name: 'Sign in' })).toHaveAttribute(
+      'href',
+      '/login?callbackUrl=/setup'
+    );
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+
+  it('keeps optional tunnel failures separate from a ready workspace', async () => {
+    sessionStatus = 'authenticated';
+    getMock.mockRejectedValueOnce(new Error('Tunnel unavailable'));
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue(jsonResponse(setupStatus({ ready: true, blockers: [] })))
+    );
+    render(<LocalSetupPage />);
+    expect(await screen.findByRole('link', { name: 'Open workspace' })).toBeInTheDocument();
+    expect(await screen.findByText('Tunnel unavailable')).toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', { name: 'Save tunnel preference' })
+    ).not.toBeInTheDocument();
+  });
+
   it('shows the first-admin step when no admin exists', async () => {
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue(jsonResponse(setupStatus())));
 
@@ -143,6 +205,7 @@ describe('LocalSetupPage', () => {
     expect(
       screen.queryByRole('heading', { name: 'Step 2: Connect the runtime' })
     ).not.toBeInTheDocument();
+    fireEvent.click(screen.getByText('Setup details and settings'));
     expect(screen.getByRole('heading', { name: 'What setup manages' })).toBeInTheDocument();
     expect(screen.getByText('Required for readiness')).toBeInTheDocument();
     expect(screen.getByText('Optional and configurable later')).toBeInTheDocument();
@@ -194,7 +257,7 @@ describe('LocalSetupPage', () => {
 
     await waitFor(() => {
       expect(fetchMock).toHaveBeenCalledWith(
-        'http://backend.test/auth/bootstrap',
+        '/backend/auth/bootstrap',
         expect.objectContaining({
           method: 'POST',
           body: JSON.stringify({
@@ -312,6 +375,7 @@ describe('LocalSetupPage', () => {
     fireEvent.change(await screen.findByLabelText('API key'), {
       target: { value: 'sk-test-setup' },
     });
+    fireEvent.change(screen.getByLabelText('Agent name'), { target: { value: 'Atlas' } });
     fireEvent.click(screen.getByRole('button', { name: 'Finish Open Agency setup' }));
 
     await waitFor(() => {
@@ -326,7 +390,7 @@ describe('LocalSetupPage', () => {
     await waitFor(() => {
       expect(postMock).toHaveBeenNthCalledWith(2, '/setup/main-agent', {
         model_profile_id: 'setup-profile-openai',
-        agent_name: 'Main Agent',
+        agent_name: 'Atlas',
       });
     });
 
@@ -338,12 +402,16 @@ describe('LocalSetupPage', () => {
       });
     });
 
-    expect(await screen.findByText('Open Agency is ready.')).toBeInTheDocument();
-    expect(screen.getByRole('heading', { name: 'Open Agency is ready' })).toBeInTheDocument();
+    expect(
+      await screen.findByRole('heading', { name: 'Open Agency is ready' })
+    ).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Ready to use' })).toBeInTheDocument();
     expect(screen.getAllByRole('link', { name: 'Open workflows' }).length).toBeGreaterThan(0);
     expect(screen.getByText('Build your first workflow')).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Open workspace' })).toHaveAttribute('href', '/workspace');
+    expect(screen.getByRole('link', { name: 'Open workspace' })).toHaveAttribute(
+      'href',
+      '/workspace'
+    );
     expect(screen.getByRole('link', { name: 'Create first workflow' })).toHaveAttribute(
       'href',
       '/workflows'
@@ -436,10 +504,7 @@ describe('LocalSetupPage', () => {
       });
     });
 
-    expect(postMock).not.toHaveBeenCalledWith(
-      '/setup/model-profile',
-      expect.anything()
-    );
+    expect(postMock).not.toHaveBeenCalledWith('/setup/model-profile', expect.anything());
   });
 
   it('saves a browser tunnel preference with a custom domain', async () => {
@@ -503,6 +568,7 @@ describe('LocalSetupPage', () => {
   });
 
   it('shows the active tunnel URL and points users to profile setup details', async () => {
+    sessionStatus = 'authenticated';
     getMock.mockImplementation((path: string) => {
       if (path === '/setup/tunnel-preference') {
         return Promise.resolve(

@@ -27,7 +27,7 @@
 
 - Checked the sidebar, mobile drawer, compact shortcuts, and mode selector in Chrome. Basic, Intermediate, and Advanced progressively reveal available destinations. Returned the browser to Advanced, dark theme, expanded sidebar, and its original viewport.
 - Reviewed Workspace home, Workflows, Runs, Agents, Capabilities, Profile, and Agency Graph at representative widths from 390 to 1440 CSS pixels. The tablet menu is visible at 820 pixels. Feature headings have clear space below the header. Profile sections sit below their navigation.
-- Expanded the conversation on Agency Graph, opened Integrations, and confirmed the same expanded companion and message field remained available. Collapsing it preserves the full JARVIS label. Microphone capture and requests to enable voice were exercised with mocks.
+- Expanded the conversation on Agency Graph, opened Integrations, and confirmed the same expanded companion and message field remained available. Collapsing it preserves the full configured agent name. Microphone capture and requests to enable voice were exercised with mocks.
 - Rechecked graph controls in both themes. The 2D graph gives high-priority labels room first, measures its toolbar and overlays, and elides long text. Confirmed placement after the entrance animation at desktop and phone widths.
 - Reviewed the sign-in implementation and ran the setup tests. The live Chrome session stayed signed in. No workflows, approvals, credentials, or agent permissions were changed.
 

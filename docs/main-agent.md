@@ -1,5 +1,9 @@
 # Main Agent
 
+During [setup](http://localhost:3000/setup), the user chooses a display name in **Agent name**. The form starts with
+`Main Agent` and sends the chosen name as `agent_name` to `POST /setup/main-agent`. Use the saved name for the chat
+label and the agent ID for lookups. “Main Agent” in this guide refers to the role.
+
 This document covers the frontend side of the Agency main agent. The backend-native behavior is documented in
 `../open-agency/docs/main-agent.md`; this file focuses on the `open-agency-fe` setup: UI surfaces, component wiring, page-context
 metadata, stream handling, and how proposals/approvals are rendered.

@@ -22,4 +22,4 @@ Start a manual run. Open [Runs](/runs), select the execution and compare the tas
 
 Add a second task that checks the proposed actions against the notes. Connect the first task to the second, make the first result available as context and verify the sequence in the run timeline. A visual connection alone is insufficient evidence that the second task received the intended text.
 
-Move the example into a workflow input before reusing it. Keep scheduling and external delivery off until a manual run handles missing dates and empty input correctly. See [channel configuration](/docs/integrations) before sending results.
+Move the example into a workflow input before reusing it. Keep scheduling and external delivery off until a manual run handles missing dates and empty input correctly. Check the destination and [delivery permissions](/docs/permissions) before sending results.

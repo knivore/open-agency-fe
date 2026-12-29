@@ -1,0 +1,49 @@
+.page {
+  display: flex;
+  min-height: 100dvh;
+  flex-direction: column;
+  color: hsl(var(--foreground));
+  background:
+    linear-gradient(var(--sky) 4.25rem, transparent 14rem),
+    var(--landscape) center 25% / cover var(--sky);
+}
+
+.panel {
+  width: min(100%, 28rem);
+  padding: clamp(1.5rem, 7vw, 2.5rem) clamp(1.25rem, 6vw, 2.5rem)
+    clamp(1.25rem, 6vw, 2rem);
+  border: 1px solid rgb(255 255 255 / 20%);
+  border-radius: 1.5rem;
+  background: hsl(var(--card));
+  box-shadow:
+    0 24px 60px rgb(9 33 26 / 17%),
+    0 2px 8px rgb(9 33 26 / 6%);
+}
+
+/* Keep the sun and moon beside the form on portrait tablets. */
+@media (min-width: 48rem) and (max-aspect-ratio: 5/4) {
+  .page {
+    background-position:
+      center,
+      calc(79% + 10vw) center;
+  }
+}
+
+.wide {
+  width: min(100%, 42rem);
+  --agency-shell-muted: hsl(var(--muted-foreground));
+  --agency-active-bg: hsl(var(--primary) / 6%);
+}
+
+.page :is(a, button, input):focus-visible {
+  outline: 2px solid hsl(var(--ring));
+  outline-offset: 3px;
+}
+
+.page button:enabled {
+  cursor: pointer;
+}
+
+.page :is(a, button):active {
+  opacity: 0.8;
+}

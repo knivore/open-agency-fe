@@ -12,7 +12,7 @@ For a **GitHub module**, enter a public repository URL and a trusted commit, tag
 
 ## Grant one permission
 
-Select just one read operation and choose **Install module**. For Device Gateway, start with `list_devices`. Ask JARVIS in a new turn which devices are paired. Check the returned tool ID and values against the inventory. Only the current administrator's main agent receives these grants.
+Select just one read operation and choose **Install module**. For Device Gateway, start with `list_devices`. Ask your main agent in a new turn which devices are paired. Check the returned tool ID and values against the inventory. Only the current administrator's main agent receives these grants.
 
 ## Revoke and update
 

@@ -1,6 +1,3 @@
-import { readFile } from 'node:fs/promises';
-import { join } from 'node:path';
-
 // Only the reviewed handbooks below are public. Never resolve request paths against a checkout.
 export const sections = [
   [
@@ -14,12 +11,17 @@ export const sections = [
       [
         'first-conversation',
         'First conversation',
-        'Give JARVIS a small task and check the answer before connecting tools.',
+        'Give your main agent a small task and check the answer before connecting tools.',
       ],
       [
         'models',
         'Connect your first model',
         'Select a provider, test a model profile and assign it to your main agent.',
+      ],
+      [
+        'faq',
+        'FAQ',
+        'Frequently asked questions about setup, runs, integrations, and preferences.',
       ],
     ],
   ],
@@ -40,21 +42,6 @@ export const sections = [
         'modules',
         'Install a module',
         'Review a release, grant one permission and verify revocation.',
-      ],
-      [
-        'voice',
-        'Voice and camera',
-        'Pair the voice companion and test an interactive camera session.',
-      ],
-      [
-        'sensors',
-        'Home sensors',
-        'Connect a paired device or read selected Home Assistant entities.',
-      ],
-      [
-        'integrations',
-        'Channels and devices',
-        'Route a notification to a verified destination and pair a mobile client.',
       ],
     ],
   ],
@@ -107,6 +94,16 @@ export const sections = [
     'Operations',
     [
       [
+        'workspace',
+        'Workspace, runtime and Observatory',
+        'Read the workspace dashboard, manage runtime adapters, run coding sessions and watch agents in the Observatory.',
+      ],
+      [
+        'behavior-profiles',
+        'Behavior profiles',
+        'Create, review, change and retire model presets, and find out why a preset has no effect.',
+      ],
+      [
         'troubleshooting',
         'Troubleshooting',
         'Find the first failed step and recover without resetting your workspace.',
@@ -129,11 +126,3 @@ export const pages = sections.flatMap(([section, items]) =>
     href: '/docs/' + slug,
   }))
 );
-
-export const handbook = () =>
-  Promise.all(
-    pages.map(async (page) => ({
-      ...page,
-      text: await readFile(join(process.cwd(), 'content', 'docs', page.slug + '.md'), 'utf8'),
-    }))
-  );

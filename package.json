@@ -2,6 +2,9 @@
   "name": "open-agency-fe",
   "version": "0.1.0",
   "private": true,
+  "engines": {
+    "node": ">=20.9.0"
+  },
   "scripts": {
     "voice:assets": "node scripts/build-voice-wake.mjs",
     "predev": "npm run voice:assets",

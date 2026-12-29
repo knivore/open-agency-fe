@@ -5,6 +5,28 @@ import { FaqPage } from './HelpPages';
 afterEach(() => window.history.replaceState(null, '', '/'));
 
 describe('searchable help', () => {
+  it('keeps all topics, answers, quick start steps and workspace shortcuts in docs', () => {
+    render(<FaqPage />);
+    expect(screen.getByText('15 answers')).toBeVisible();
+    expect(screen.getAllByRole('option')).toHaveLength(5);
+    fireEvent.click(screen.getByRole('button', { name: 'How do I connect an MCP server?' }));
+    expect(screen.getByRole('link', { name: /Connect a tool/ })).toHaveAttribute(
+      'href',
+      '/docs/tools'
+    );
+    for (const href of [
+      '/assistant',
+      '/integrations',
+      '/operations/diagnostics',
+      '/runs',
+      '/models',
+      '/agents',
+      '/workflows',
+    ]) {
+      expect(document.querySelector(`a[href="${href}"]`)).toBeInTheDocument();
+    }
+  });
+
   it('searches answer content and resets topic and search filters together', () => {
     render(<FaqPage />);
     fireEvent.change(screen.getByRole('combobox', { name: 'FAQ topic' }), {
@@ -19,7 +41,7 @@ describe('searchable help', () => {
   });
 
   it('opens the question addressed by a shared answer link', async () => {
-    window.history.replaceState(null, '', '/help/faq#faq-what-is-open-agency');
+    window.history.replaceState(null, '', '/docs/faq#faq-what-is-open-agency');
     render(<FaqPage />);
     await waitFor(() =>
       expect(screen.getByRole('button', { name: 'What is Open Agency?' })).toHaveAttribute(

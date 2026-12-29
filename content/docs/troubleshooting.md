@@ -11,7 +11,7 @@ On macOS or Linux use `./agency status` and `./agency logs`. Check the first fai
 
 ## The assistant does not respond
 
-Try a short text question without tools. Verify the main agent has an enabled model profile, then test the endpoint from the backend's network. A successful request from the host alone does not prove a container can reach it. If voice alone fails, [isolate transcription and playback](/docs/voice).
+Try a short text question without tools. Verify the main agent has an enabled model profile, then test the endpoint from the backend's network. A successful request from the host alone does not prove a container can reach it. If only voice fails, test transcription and playback separately.
 
 ## A tool is missing
 
@@ -22,6 +22,13 @@ Try a short text question without tools. Verify the main agent has an enabled mo
 ## A workflow stopped
 
 Open [Runs](/runs) and find the first task without a successful result. Check input bindings, assigned agent and model, approval state and runtime events. Inspect [Diagnostics](/operations/diagnostics) for service failures. Before retrying, identify side effects already completed, especially sent messages.
+
+## A scheduled workflow did not start
+
+Compare the expected start time with the schedule’s time zone and next run in [Workflows](/workflows). Confirm the schedule is enabled, then look in [Runs](/runs) for an execution at that time.
+
+- If there is an execution, inspect its first failed task or pending approval. Check the inputs, model, and credentials before retrying.
+- If there is no execution, check backend health in [Diagnostics](/operations/diagnostics) and confirm the selected [runtime adapter](/docs/workspace) is available. Check for delayed or queued runs before starting one manually.
 
 ## Collect a useful report
 

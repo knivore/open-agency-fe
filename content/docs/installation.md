@@ -1,6 +1,6 @@
 ## Before you start
 
-Use a computer with Git, Docker and the Compose plugin, Python 3.12 or newer, and enough space for container images. A native frontend needs Node.js 20.9 or newer and npm. Windows also needs Git Bash. The Windows launcher can run the frontend in Docker.
+Use a computer with Git, Docker and the Compose plugin, Python 3.12 or newer, and enough space for container images. A native frontend needs Node.js 20.9 or newer (the Next.js minimum, also declared in `package.json`) and npm. The Docker image uses Node.js 22. Windows also needs Git Bash. The Windows launcher can run the frontend in Docker.
 
 Choose one language model. For a local setup, start Ollama and download a model that fits your machine. A hosted provider requires its own account and may receive prompts and tool results. A camera, microphone, GPU and smart home hub are optional for this walkthrough.
 
@@ -37,7 +37,7 @@ The first start may take several minutes while images and dependencies download.
 
 1. Check [backend health](http://localhost:8000/health). A successful response means the API can answer requests.
 2. Open [Setup](/setup). Choose **Create local admin** and save the credentials in your password manager. If setup is complete, [sign in](/login) instead.
-3. In **Connect model + agent**, select a provider and enter an available model name. Name the main agent JARVIS or use your own name.
+3. Select a provider and enter an available model name. In **Agent name**, enter the name you want to see in Assistant. You can keep **Main Agent** or choose a name of your own.
 4. Choose **Finish Open Agency setup** and open [Assistant](/assistant).
 
 ## Verify and stop

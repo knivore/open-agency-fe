@@ -9,6 +9,7 @@ import {
   Bot,
   Boxes,
   Box,
+  CircleHelp,
   CodeXml,
   Cpu,
   Database,
@@ -29,12 +30,16 @@ import {
 } from 'lucide-react';
 
 import DocsShell from '@/components/docs/DocsShell';
-import Stack from '@/components/docs/Stack';
+import brand from '@/components/app-shell/publicBrand.module.css';
 import styles from '@/components/docs/docs.module.css';
-import { handbook, sections, pages } from '@/content/docs/catalog';
+import { sections, pages } from '@/content/docs/catalog';
+import { handbook } from '@/content/docs/handbook';
+import { faqEntries } from '@/content/docs/faq';
+import { FaqPage } from '@/components/help/HelpPages';
 
 type Props = { params: Promise<{ slug?: string[] }> };
 const icons = {
+  faq: CircleHelp,
   installation: Download,
   'first-conversation': MessageSquare,
   models: Cpu,
@@ -43,6 +48,9 @@ const icons = {
   voice: Video,
   sensors: HousePlug,
   integrations: Radio,
+  devices: Home,
+  workspace: Rocket,
+  'behavior-profiles': Cpu,
   architecture: Network,
   agents: Bot,
   memory: Database,
@@ -58,34 +66,28 @@ const icons = {
 const paths = [
   [
     'Getting started',
-    'Set up Open Agency and have your first conversation.',
+    'Install Open Agency and start your first conversation.',
     'installation',
     Rocket,
   ],
-  ['Tutorials', 'Hands-on guides to build workflows and connect tools.', 'workflows', Layers],
-  [
-    'Design decisions',
-    'Understand the core concepts and design trade-offs.',
-    'architecture',
-    Network,
-  ],
-  ['Developer guides', 'Build, extend and integrate with Open Agency.', 'development', CodeXml],
+  ['Tutorials', 'Build a workflow and connect your tools.', 'workflows', Layers],
+  ['Concepts', 'Learn how agents, memory, and permissions work.', 'architecture', Network],
+  ['Developer guides', 'Run the development stack and build modules.', 'development', CodeXml],
 ] as const;
 
 function Overview() {
   return (
     <>
-      <section className={styles.hero}>
+      <section className={`${styles.hero} ${brand.landscape}`}>
         <div>
           <h1>Open Agency docs</h1>
-          <p>Set up JARVIS, connect tools and build workflows you can inspect.</p>
+          <p>Set up your workspace, connect a model, and build your first workflow.</p>
           <Link href="/docs/installation" className={styles.primary}>
             Get started <ArrowRight />
           </Link>
         </div>
-        <Stack />
       </section>
-      <h2>Choose your path</h2>
+      <h2>Explore the guides</h2>
       <div className={styles.grid}>
         {paths.map(([title, description, slug, Icon]) => (
           <Link href={'/docs/' + slug} key={slug}>
@@ -102,7 +104,7 @@ function Overview() {
       </div>
       <h2>Popular guides</h2>
       <div className={styles.popular}>
-        {(['models', 'workflows', 'modules'] as const).map((slug) => {
+        {(['models', 'workflows', 'modules', 'faq'] as const).map((slug) => {
           const Icon = slug === 'workflows' ? Workflow : icons[slug];
           return (
             <Link key={slug} href={'/docs/' + slug}>
@@ -179,9 +181,15 @@ export default async function DocsPage({ params }: Props) {
     terms: [title, description, section, text].join(' ').toLowerCase(),
   }));
   return (
-    <DocsShell key={slug ?? 'overview'} navigation={navigation} entries={entries}>
+    <DocsShell
+      key={slug ?? 'overview'}
+      navigation={navigation}
+      entries={[...entries, ...faqEntries]}
+    >
       {!guide ? (
         <Overview />
+      ) : guide.slug === 'faq' ? (
+        <FaqPage />
       ) : (
         <div className={styles.reading}>
           <article>

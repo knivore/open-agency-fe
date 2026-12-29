@@ -123,7 +123,7 @@ export default function SetupConfigurationGuide({
   ];
 
   const tunnelStatus = !tunnelKnown
-    ? 'Checking'
+    ? 'Optional'
     : tunnelProvider === 'auto'
       ? 'Automatic'
       : tunnelProvider === 'none'
@@ -147,8 +147,8 @@ export default function SetupConfigurationGuide({
         'Automatic mode lets the launcher choose an available provider. Saved provider or domain changes apply after restart.',
       status: tunnelStatus,
       statusVariant: 'secondary',
-      updateLabel: 'Public tunnel below',
-      updateHref: '/setup#public-tunnel',
+      updateLabel: tunnelKnown ? 'Public tunnel below' : 'Public tunnel after sign-in',
+      updateHref: tunnelKnown ? '/setup#public-tunnel' : undefined,
     },
     {
       name: 'OpenVoice',

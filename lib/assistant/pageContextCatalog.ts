@@ -603,7 +603,7 @@ const assistantRouteContexts: AssistantRouteContextDefinition[] = [
     ],
   },
   {
-    matches: under('/help/faq'),
+    matches: (path) => under('/docs/faq')(path) || under('/help/faq')(path),
     surface: 'faq',
     title: 'Frequently asked questions',
     description: 'Find concise guidance for using this Open Agency install.',

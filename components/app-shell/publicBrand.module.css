@@ -1,0 +1,31 @@
+.wordmark {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  white-space: nowrap;
+  font-size: var(--wordmark-size, 1.25rem);
+  color: hsl(var(--foreground));
+}
+
+.wordmark > svg {
+  flex: none;
+  color: hsl(var(--primary));
+  width: 1.5em;
+  height: 1.5em;
+}
+
+@media (min-width: 40rem) {
+  .wordmark {
+    font-size: var(--wordmark-size, 1.5rem);
+  }
+}
+
+/* Package these assets with the page so they also load before sign-in. */
+.landscape {
+  --sky: hsl(var(--background));
+  --landscape: url('../../public/images/login-sunrise.webp');
+}
+
+:global(.dark) .landscape {
+  --landscape: url('../../public/images/login-moonlight.webp');
+}

@@ -2,8 +2,8 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 36 36" aria-labelledby="title" role="img">
   <title id="title">Open Agency symbol</title>
   <style>
-    svg { color: #224b6d }
-    @media (prefers-color-scheme: dark) { svg { color: #a0cef3 } }
+    svg { color: hsl(162, 57%, 23%) }
+    @media (prefers-color-scheme: dark) { svg { color: hsl(162, 56%, 72%) } }
   </style>
   <g fill="none" stroke="currentColor" stroke-width="1.9">
     <ellipse cx="18" cy="18" rx="7.3" ry="16"/>

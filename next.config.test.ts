@@ -1,5 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { backendRewrites } from './next.config.mjs';
+import nextConfig, { backendRewrites } from './next.config.mjs';
+
+it('redirects old FAQ bookmarks before the authentication proxy', async () => {
+  expect(await nextConfig.redirects?.()).toContainEqual({
+    source: '/help/faq',
+    destination: '/docs/faq',
+    permanent: true,
+  });
+});
 
 describe('backendRewrites', () => {
   it('does not expose the backend tunnel by default', () => {
