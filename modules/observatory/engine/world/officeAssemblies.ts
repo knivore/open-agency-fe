@@ -551,22 +551,35 @@ export function duplicateOfficeAssembly(
   mapId: string,
   objectId: string,
   wholeSetup = true,
-  additionalIds: string[] = []
+  additionalIds: string[] = [],
+  canCopy?: (parts: ObservatoryObject[]) => boolean
 ): ObservatoryLayoutEditResult {
   const map = layout.world.maps.find((candidate) => candidate.id === mapId);
   if (!map) return result(layout, 'Floor not found.', false);
   const group = selectedOfficeObjects(map, [objectId, ...additionalIds], wholeSetup);
   if (!group.length) return result(layout, 'Select an item to duplicate.', false);
+  // A copied desk keeps its own equipment, never the original's active work.
+  const copies = group.map(object => {
+    if (!object.runtime) return object;
+    const runtime = { ...object.runtime };
+    delete runtime.workflowId;
+    delete runtime.runId;
+    delete runtime.assignedWorkflows;
+    delete runtime.logs;
+    delete runtime.recentEvents;
+    return { ...object, runtime };
+  });
   const offsets: ObservatoryGridPoint[] = [];
   for (let y = -map.size.height; y < map.size.height; y++)
     for (let x = -map.size.width; x < map.size.width; x++) if (x || y) offsets.push({ x, y });
   offsets.sort((a, b) => Math.abs(a.x) + Math.abs(a.y) - Math.abs(b.x) - Math.abs(b.y));
   for (const delta of offsets) {
-    const placed = group.map((object) => ({
+    const placed = copies.map((object) => ({
       ...object,
       position: { x: object.position.x + delta.x, y: object.position.y + delta.y },
     }));
-    if (!assemblyPlacementIssue(map, placed)) return placeOfficeAssembly(layout, mapId, placed);
+    if (canCopy ? canCopy(placed) : !assemblyPlacementIssue(map, placed))
+      return placeOfficeAssembly(layout, mapId, placed);
   }
   return result(
     layout,

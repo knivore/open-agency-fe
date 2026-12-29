@@ -138,6 +138,33 @@ function createPointer(overrides: Partial<FakePointer> = {}): FakePointer {
 }
 
 describe('setupObservatorySceneInteractions', () => {
+  it('preserves a placement drag origin from preview through release and clears it after gameout', () => {
+    const harness = createSceneHarness();
+    const samples: unknown[] = [];
+    setupObservatorySceneInteractions(harness.scene as never, {
+      placementActive: true,
+      grid: { tileSize: 16 },
+      map,
+      renderedMap: renderedMap as never,
+      onGridHover: (p) => samples.push(p),
+      onGridClick: (p) => samples.push(p),
+    });
+    const send = (name: SceneEventName, x: number) =>
+      harness.handlers.get(name)?.(
+        createPointer({ worldX: x * 16, worldY: 64, primaryDown: name !== 'pointerup' })
+      );
+    send('pointerdown', 2);
+    send('pointermove', 8);
+    send('pointerup', 8);
+    const end = { x: 8, y: 4, drag: { from: { x: 2, y: 4 } } };
+    expect(samples.slice(-2)).toEqual([end, end]);
+    send('pointerdown', 7);
+    send('gameout', 7);
+    send('pointerdown', 5);
+    send('pointerup', 5);
+    expect(samples.at(-1)).toEqual({ x: 5, y: 4 });
+  });
+
   it('gives an armed placement priority over existing room selection', () => {
     const harness = createSceneHarness();
     const placed: Array<{ x: number; y: number }> = [];
@@ -187,6 +214,33 @@ describe('setupObservatorySceneInteractions', () => {
       { from: { x: 2, y: 2 }, id: 'desk', kind: 'object', to: { x: 4, y: 2 } },
     ]);
   });
+  it('drags the selection from a secondary setup and previews the delta relative to that grab point', () => {
+    const harness = createSceneHarness();
+    const moves: unknown[] = [];
+    const hovers: unknown[] = [];
+    setupObservatorySceneInteractions(harness.scene as never, {
+      grid: { tileSize: 16 },
+      map: {
+        ...map,
+        rooms: [],
+        objects: [{ id: 'desk', assetId: 'desk', position: { x: 2, y: 2 } }],
+      },
+      renderedMap: { ...renderedMap, getSelectedObjectId: () => 'desk' } as never,
+      selectedFootprints: () => [{ x: 8, y: 2, width: 2, height: 2 }],
+      onGridHover: (p) => hovers.push(p),
+      onSelectionDrag: (m) => moves.push(m),
+    });
+    harness.handlers.get('pointerdown')?.(createPointer({ worldX: 144, worldY: 32 }));
+    harness.handlers.get('pointermove')?.(createPointer({ worldX: 160, worldY: 48 }));
+    expect(hovers.at(-1)).toMatchObject({ drag: { objectId: 'desk', from: { x: 9, y: 2 } } });
+    harness.handlers.get('pointerup')?.(
+      createPointer({ worldX: 160, worldY: 48, primaryDown: false })
+    );
+    expect(moves).toEqual([
+      { id: 'desk', kind: 'object', from: { x: 9, y: 2 }, to: { x: 10, y: 3 } },
+    ]);
+  });
+
   it('drags by visible art outside its footprint without stealing an existing pan', () => {
     const harness = createSceneHarness();
     const movements: unknown[] = [];

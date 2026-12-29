@@ -1,4 +1,3 @@
-import published from '../../layouts/publishedLayout.json';
 import { expect, it } from 'vitest';
 import { getObservatoryFullModuleAssetRegistry } from '../assets/moduleFullAssetRegistry';
 import type { ObservatoryMap } from './layoutTypes';
@@ -69,7 +68,18 @@ it('does not seal a narrow aisle and explains when no same-room correction exist
   expect(preview.blocked).toContainEqual({ x: 5, y: 4 });
 });
 it('protects the reception aisle and suggests a reachable spot on the same floor', () => {
-  const floor = published.world.maps[0] as unknown as ObservatoryMap;
+  // Pin the reception desk and waiting area footprints. The published office
+  // changes independently of the aisle and one-tile correction rules.
+  const floor: ObservatoryMap = {
+    ...map,
+    size: { width: 7, height: 9 },
+    rooms: [{ ...room, name: 'Reception', bounds: { ...room.bounds, width: 7 } }],
+    objects: [
+      [3, 4], [4, 4], [1, 4],
+      [1, 6], [3, 6], [4, 6], [5, 6],
+      [5, 2],
+    ].map(([x, y]) => ({ ...piece, id: x + '-' + y, position: { x, y } })),
+  };
   const test = placementGuide(floor, assets, 48);
   const assetId = Array.from(assets.keys()).find((id) => id.endsWith('small-office-plant'))!;
   const plant = { kind: 'asset' as const, assetId, label: 'plant' };

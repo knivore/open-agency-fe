@@ -25,6 +25,7 @@ export interface ObservatorySceneInteractionOptions {
     viewX: number;
     viewY: number;
   }) => void;
+  selectedFootprints?: () => ObservatoryGridRect[];
   onGridHover?: (point: ObservatoryCanvasGridClick) => void;
   onGridClick?: (point: ObservatoryCanvasGridClick) => void;
   onRoomResizeCommit?: (roomId: string, bounds: ObservatoryGridRect) => void;
@@ -53,6 +54,7 @@ export function setupObservatorySceneInteractions(
     map,
     onCameraStateChange,
     onGridClick,
+    selectedFootprints,
     onGridHover,
     onRoomResizeCommit,
     onSelectionDrag,
@@ -71,6 +73,12 @@ export function setupObservatorySceneInteractions(
   let lastClickAt = 0;
   let didDrag = false;
   let dragStartGridPoint: ObservatoryCanvasGridClick | null = null;
+  function sample(point: ObservatoryCanvasGridClick) {
+    const from = dragStartGridPoint;
+    if (!from || (!placementActive && dragTarget?.kind !== 'object') ||
+        (from.x === point.x && from.y === point.y)) return point;
+    return { ...point, drag: { from, ...(dragTarget ? { objectId: dragTarget.id } : {}) } };
+  }
   let dragTarget: { id: string; kind: 'object' | 'room' } | null = null;
   let resizeZones: Phaser.GameObjects.Zone[] = [];
   let roomResizeDrag: {
@@ -106,7 +114,7 @@ export function setupObservatorySceneInteractions(
     const hoverKey = `${gridPoint.x}:${gridPoint.y}`;
     if (hoverKey !== lastHoverKey) {
       lastHoverKey = hoverKey;
-      onGridHover?.(gridPoint);
+      onGridHover?.(sample(gridPoint));
     }
 
     if (roomResizeDrag) {
@@ -153,7 +161,7 @@ export function setupObservatorySceneInteractions(
             ? { ...target.position, ...(target.size ?? { width: 1, height: 1 }) }
             : target.bounds);
         resizePreviewOverlay.clear();
-        if (bounds) {
+        if (bounds && !(dragTarget.kind === 'object' && selectedFootprints?.().length)) {
           resizePreviewOverlay.lineStyle(2, 0x38bdf8, 0.9);
           resizePreviewOverlay.strokeRect(
             (bounds.x + gridPoint.x - dragStartGridPoint.x) * grid.tileSize,
@@ -188,7 +196,8 @@ export function setupObservatorySceneInteractions(
 
     if (wallEditActive || placementActive) {
       didDrag = false;
-      dragStartGridPoint = null;
+      dragStartGridPoint = placementActive ? gridPoint : null;
+      lastHoverKey = '';
       dragTarget = null;
       return;
     }
@@ -197,6 +206,7 @@ export function setupObservatorySceneInteractions(
       return;
     }
 
+    lastHoverKey = '';
     dragStartGridPoint = gridPoint;
     dragTarget = resolveDragTarget(gridPoint, pointer);
   });
@@ -263,7 +273,7 @@ export function setupObservatorySceneInteractions(
     }
 
     if (placementActive) {
-      onGridClick?.(gridPoint);
+      onGridClick?.(sample(gridPoint));
       lastClickAt = now;
       didDrag = false;
       dragTarget = null;
@@ -324,6 +334,8 @@ export function setupObservatorySceneInteractions(
   });
 
   scene.input.on('gameout', () => {
+    lastHoverKey = '';
+    resizePreviewOverlay.clear();
     renderedMap.hoverAt?.(null);
     scene.input.setDefaultCursor?.('default');
     renderedMap.setWallEditHover(null);
@@ -430,6 +442,7 @@ export function setupObservatorySceneInteractions(
     if (
       selectedObject &&
       ((art && pointInGridRect({ x: pointer.worldX, y: pointer.worldY }, art)) ||
+        selectedFootprints?.().some(rect => pointInGridRect(gridPoint, rect)) ||
         pointInGridRect(gridPoint, {
           ...selectedObject.position,
           ...(selectedObject.size ?? { width: 1, height: 1 }),

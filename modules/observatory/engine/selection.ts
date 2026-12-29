@@ -9,6 +9,8 @@ export interface ObservatoryCanvasSelection {
 }
 
 export interface ObservatoryCanvasGridClick {
+  /** Transient pointer data. Only x and y belong in saved object positions. */
+  drag?: { from: { x: number; y: number }; objectId?: string };
   wallSide?: ObservatoryRoomWallSide;
   x: number;
   y: number;

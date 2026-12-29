@@ -51,6 +51,7 @@ export interface ObservatoryOfficeSceneOptions {
   initialCameraState?: ObservatoryCameraState | null;
   initialZoom?: number | 'fit' | null;
   onCameraStateChange?: (state: ObservatoryCameraState) => void;
+  selectedFootprints?: () => ObservatoryGridRect[];
   onGridHover?: (point: ObservatoryCanvasGridClick) => void;
   onGridClick?: (point: ObservatoryCanvasGridClick) => void;
   onRoomResizeCommit?: (roomId: string, bounds: ObservatoryGridRect) => void;
@@ -428,6 +429,7 @@ export function createOfficeScene(
           grid,
           map,
           onCameraStateChange: emitCameraState,
+          selectedFootprints: options.selectedFootprints,
           onGridHover: options.onGridHover,
           onGridClick: options.onGridClick,
           onRoomResizeCommit: options.onRoomResizeCommit,

@@ -33,6 +33,7 @@ export interface ObservatoryGameOptions {
   initialZoom?: number | 'fit' | null;
   layout?: ObservatoryLayoutDocument;
   onCameraStateChange?: (state: ObservatoryCameraState) => void;
+  selectedFootprints?: () => ObservatoryGridRect[];
   onGridHover?: (point: ObservatoryCanvasGridClick) => void;
   onGridClick?: (point: ObservatoryCanvasGridClick) => void;
   onRoomResizeCommit?: (roomId: string, bounds: ObservatoryGridRect) => void;
@@ -92,6 +93,7 @@ export async function createObservatoryGame({
   layout = sampleLayout as ObservatoryLayoutDocument,
   onCameraStateChange,
   onGridClick,
+  selectedFootprints,
   onGridHover,
   onRoomResizeCommit,
   onSelectionDrag,
@@ -175,6 +177,7 @@ export async function createObservatoryGame({
       | 'enableAmbientAutoplay'
       | 'initialZoom'
       | 'onCameraStateChange'
+      | 'selectedFootprints'
       | 'onGridHover'
       | 'onGridClick'
       | 'onRoomResizeCommit'
@@ -207,6 +210,7 @@ export async function createObservatoryGame({
     enableAmbientAutoplay: nextOptions.enableAmbientAutoplay,
     initialZoom: nextOptions.initialZoom,
     onCameraStateChange: nextOptions.onCameraStateChange,
+    selectedFootprints: nextOptions.selectedFootprints,
     onGridHover: nextOptions.onGridHover,
     onGridClick: nextOptions.onGridClick,
     onRoomResizeCommit: nextOptions.onRoomResizeCommit,
@@ -229,6 +233,7 @@ export async function createObservatoryGame({
     initialZoom,
     onCameraStateChange,
     onGridClick,
+    selectedFootprints,
     onGridHover,
     onRoomResizeCommit,
     onSelectionDrag,

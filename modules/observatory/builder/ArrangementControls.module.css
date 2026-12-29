@@ -1,0 +1,118 @@
+.bar,
+.float,
+.hint {
+  position: absolute;
+  z-index: 7;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  line-height: 1.25;
+  color: var(--agency-shell-text);
+  background: var(--agency-shell-panel);
+  border: 1px solid var(--agency-shell-border);
+  border-radius: 12px;
+  box-shadow: 0 3px 14px #09222936;
+  padding: 4px;
+  transform: translateX(-50%);
+}
+.bar,
+.hint {
+  top: 8px;
+  left: 50%;
+  width: max-content;
+  max-width: calc(100% - 12px);
+  padding-inline-start: 12px;
+}
+.hint {
+  pointer-events: none;
+  padding: 8px 12px;
+}
+.caption {
+  display: grid;
+  min-width: 0;
+  max-width: 320px;
+  gap: 2px;
+}
+.caption strong {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.caption span {
+  font-size: 12px;
+  color: var(--agency-shell-muted);
+}
+.caption[data-error='true'] span,
+.hint[data-error='true'] {
+  color: var(--agency-danger-text);
+}
+.buttons,
+.stepper,
+.float {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  white-space: nowrap;
+}
+.stepper {
+  font-variant-numeric: tabular-nums;
+}
+.bar button,
+.float button {
+  display: flex;
+  gap: 4px;
+  align-items: center;
+  justify-content: center;
+  min-width: 36px;
+  min-height: 36px;
+  background: transparent;
+  color: inherit;
+  border: 0;
+  cursor: pointer;
+  border-radius: 8px;
+  padding-inline: 7px;
+  font-weight: 600;
+}
+.bar button:is(:hover, [aria-pressed='true']),
+.float button:is(:hover, [aria-pressed='true']) {
+  color: var(--accent);
+  background: var(--wash);
+}
+.bar button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+.bar button svg,
+.float button svg {
+  width: 17px;
+  height: 17px;
+}
+.overlay {
+  pointer-events: none;
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  z-index: 5;
+}
+@container (max-width:540px) {
+  .bar {
+    padding: 3px 6px;
+    flex-direction: column;
+    gap: 1px;
+  }
+  .caption {
+    max-width: calc(100cqw - 32px);
+    text-align: center;
+  }
+  .caption strong {
+    display: none;
+  }
+}
+@media (pointer: coarse) {
+  .bar button,
+  .float button {
+    min-height: 44px;
+    min-width: 44px;
+  }
+}

@@ -97,6 +97,32 @@ describe('Observatory builder background activity', () => {
     ).toBe(true);
   });
 
+  it('keeps a two-tap row in preview until the endpoint, then undoes every copy together', async () => {
+    const layout = structuredClone(publishedLayout);
+    layout.world.maps[0].objects = [];
+    layout.world.maps[0].agents = [];
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: true, json: async () => ({ layout }) }));
+    await act(async () => {
+      render(<ObservatoryRuntimeSurface mode="builder" />);
+    });
+    const canvas = () => renderCanvas.mock.calls.at(-1)![0] as ObservatoryGameCanvasProps;
+    const click = (name: string) => fireEvent.click(screen.getByRole('button', { name }));
+    click('Quick tray');
+    click('Place Visitor sign-in table');
+    click('Repeat placement');
+    act(() => canvas().onGridClick!({ x: 9, y: 4 }));
+    act(() => canvas().onGridHover!({ x: 15, y: 4 }));
+    expect(canvas().placementPreview?.objects).toHaveLength(16);
+    expect(canvas().layout!.world.maps[0].objects).toHaveLength(0);
+    act(() => canvas().onGridClick!({ x: 15, y: 4 }));
+    expect(canvas().layout!.world.maps[0].objects).toHaveLength(16);
+    expect(screen.getByText(/4 selected · 16 parts/)).toBeTruthy();
+    click('Undo');
+    expect(canvas().layout!.world.maps[0].objects).toHaveLength(0);
+    click('Redo');
+    expect(canvas().layout!.world.maps[0].objects).toHaveLength(16);
+  });
+
   it('scopes tools to the builder and cancels quick placement on tool changes', async () => {
     await act(async () => {
       render(<ObservatoryRuntimeSurface mode="builder" />);

@@ -1,6 +1,7 @@
 import type { ObservatoryAssetDefinition } from '../assets/assetRegistry';
 import {
   isObservatoryGridWalkable,
+  isObservatoryRoomTransitionPoint,
   objectCollisionGridRect,
   isObservatorySeat,
   observatorySeatContact,
@@ -38,6 +39,12 @@ function aisles(
     lanes.add(key(flight.entry));
     lanes.add(key(flight.exit));
   }
+  // Earlier layouts can use passable wall cells without a door sprite.
+  const entrances = new Set<number>();
+  for (const n of clear) {
+    const point = { x: n % width, y: Math.floor(n / width) };
+    if (map.rooms.some((room) => isObservatoryRoomTransitionPoint(room, point))) entrances.add(n);
+  }
   const reserved = new Set(map.agents.map((a) => key(a.position)));
   const component = new Map<number, number>();
   for (const n of clear) {
@@ -59,6 +66,12 @@ function aisles(
       for (let y = r.y; y < r.y + r.height; y++)
         for (let x = r.x; x < r.x + r.width; x++) {
           const n = key({ x, y });
+          if (entrances.has(n))
+            return {
+              blocked: [{ x, y }],
+              protectedTile: true,
+              issue: 'Keep the doorway and landing clear.',
+            };
           if (lanes.has(n) || reserved.has(n))
             return {
               blocked: [{ x, y }],
@@ -81,21 +94,32 @@ function aisles(
         if (!borders.has(id)) borders.set(id, new Set());
         borders.get(id)!.add(p);
       }
+    // Trace one real bypass of the occupied cells for the builder overlay.
+    // Stop at the last reachable neighbour, using the same BFS as validation.
+    const path: Point[] = [];
     for (const exits of borders.values()) {
       if (exits.size < 2) continue;
-      const reached = new Set([exits.values().next().value!]);
-      for (const n of reached) {
-        exits.delete(n);
+      let last = exits.values().next().value!;
+      const reached = new Map<number, number>([[last, last]]);
+      for (const n of reached.keys()) {
+        if (exits.delete(n)) last = n;
         if (!exits.size) break;
-        for (const p of steps(n)) if (clear.has(p) && !taken.has(p)) reached.add(p);
+        for (const p of steps(n))
+          if (clear.has(p) && !taken.has(p) && !reached.has(p)) reached.set(p, n);
       }
       if (exits.size) return { blocked, issue: 'This placement would cut off a walking aisle.' };
+      for (;;) {
+        path.push({ x: last % width, y: Math.floor(last / width) });
+        const prev = reached.get(last)!;
+        if (prev === last) break;
+        last = prev;
+      }
     }
-    return { blocked: [], issue: null };
+    return { blocked: [], issue: null, path };
   };
 }
 
-export function placementGuide(
+export function placementCheck(
   map: ObservatoryMap,
   assets: Map<string, ObservatoryAssetDefinition>,
   tile: number
@@ -109,6 +133,24 @@ export function placementGuide(
       return lane.obstruction ? [] : [{ room, lane }];
     })
   );
+  return (objects: ObservatoryObject[], point: Point) => {
+    const doorway = doors.some(({ lane }) => doorLaneIssue(lane, objects, assets, tile));
+    const issue = doorway
+      ? 'Keep the doorway and landing clear.'
+      : assemblyPlacementIssue(map, objects);
+    const result = issue
+      ? { issue, blocked: [point], protectedTile: Boolean(doorway) }
+      : (check ??= aisles(map, assets, tile))(objects);
+    return { path: [] as Point[], protectedTile: false, ...result };
+  };
+}
+
+export function placementGuide(
+  map: ObservatoryMap,
+  assets: Map<string, ObservatoryAssetDefinition>,
+  tile: number,
+  check = placementCheck(map, assets, tile)
+) {
   return (request: ObservatoryPlacementRequest, origin: Point) => {
     const room = map.rooms.find((r) => pointInRoom(origin, r));
     const probe = (point: Point) => {
@@ -117,16 +159,9 @@ export function placementGuide(
         roomId: room?.id,
       }));
       if (!objects.length) return null;
-      const doorway = doors.some(({ lane }) => doorLaneIssue(lane, objects, assets, tile));
-      const issue = doorway
-        ? 'Keep the doorway and landing clear.'
-        : assemblyPlacementIssue(map, objects);
-      const result = issue
-        ? { issue, blocked: [point], protectedTile: Boolean(doorway) }
-        : (check ??= aisles(map, assets, tile))(objects);
+      const result = check(objects, point);
       const aligned = point !== origin;
       return {
-        protectedTile: false,
         ...result,
         point,
         objects,

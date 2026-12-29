@@ -1,5 +1,7 @@
 'use client';
 
+import { ArrangementOverlay, type Actions } from '../builder/ArrangementControls';
+import type { CanvasPreview } from '../builder/arrange';
 import { Minus, Plus, Scan, ScanSearch } from 'lucide-react';
 import type { DoorwayPlan } from '../engine/world/doorGuide';
 import { Button } from '@/components/library/shadcn/button';
@@ -40,8 +42,10 @@ export interface ObservatoryGameCanvasProps {
   doorwayPreview?: DoorwayPlan | null;
   walkabilityCells?: Array<{ x: number; y: number }>;
   inspectorTarget?: HTMLElement | null;
-  placementPreview?: { objects: ObservatoryObject[]; valid: boolean; hint?: string; aligned?: boolean; blocked?: { x: number; y: number }[] } | null;
-  previewPaletteDrop?: (point: ObservatoryCanvasGridClick) => { objects: ObservatoryObject[]; valid: boolean; hint?: string; aligned?: boolean; blocked?: { x: number; y: number }[]; issue: string | null } | null;
+  arrangementActions?: Actions;
+  placementPreview?: CanvasPreview | null;
+  previewPaletteDrop?: (point: ObservatoryCanvasGridClick) => (CanvasPreview & { issue: string | null }) | null;
+  onPreviewExit?: () => void;
   selectedSetupSize?: number;
   editWholeSetup?: boolean;
   onEditWholeSetupChange?: (value: boolean) => void;
@@ -308,6 +312,8 @@ export default function ObservatoryGameCanvas({
   doorwayPreview,
   walkabilityCells,
   inspectorTarget = null,
+  arrangementActions,
+  onPreviewExit,
   placementPreview: clickPreview = null,
   previewPaletteDrop,
   selectedSetupSize = 1,
@@ -402,7 +408,7 @@ export default function ObservatoryGameCanvas({
   const dropPreview = dropTile && previewPaletteDrop ? previewPaletteDrop(dropTile) : null;
   const dropHint = dropPreview?.hint ?? dropPreview?.issue;
   const placementPreview = dropPreview ?? clickPreview;
-  const showPreview = placementActive || Boolean(previewPaletteDrop);
+  const showPreview = placementActive || Boolean(previewPaletteDrop || arrangementActions || clickPreview);
   const dropPoint = (event: React.DragEvent<HTMLDivElement>) => {
     if (!onAssetDrop || !cameraView || !event.dataTransfer.types.includes(paletteDragType)) return;
     event.preventDefault();
@@ -435,6 +441,11 @@ export default function ObservatoryGameCanvas({
   const onGridClickRef = useRef(onGridClick);
   const onRoomResizeCommitRef = useRef(onRoomResizeCommit);
   const onSelectionDragRef = useRef(onSelectionDrag);
+  // Phaser keeps the scene between picks. Read the current group at pointer-down.
+  const footprints = useRef<Actions['boxes']>([]);
+  useEffect(() => {
+    footprints.current = arrangementActions?.boxes ?? [];
+  }, [arrangementActions]);
   const onGridHoverRef = useRef(onGridHover);
   useEffect(() => {
     onGridHoverRef.current = onGridHover;
@@ -665,6 +676,7 @@ export default function ObservatoryGameCanvas({
           layout: initialOptions.layout,
           onCameraStateChange: handleCameraStateChange,
           onGridClick: (point) => onGridClickRef.current?.(point),
+          selectedFootprints: () => footprints.current,
           onGridHover: (point) => onGridHoverRef.current?.(point),
           onRoomResizeCommit: (...args) => onRoomResizeCommitRef.current?.(...args),
           onSelectionDrag: (payload) => onSelectionDragRef.current?.(payload),
@@ -762,6 +774,7 @@ export default function ObservatoryGameCanvas({
       layout,
       onCameraStateChange: handleCameraStateChange,
       onGridClick: (point) => onGridClickRef.current?.(point),
+      selectedFootprints: () => footprints.current,
       onGridHover: (point) => onGridHoverRef.current?.(point),
       onRoomResizeCommit: (...args) => onRoomResizeCommitRef.current?.(...args),
       onSelectionDrag: (payload) => onSelectionDragRef.current?.(payload),
@@ -850,10 +863,18 @@ export default function ObservatoryGameCanvas({
       aria-label="Observatory Phaser canvas"
     >
       <div className={styles.viewportFrame}>
+        {cameraView && (arrangementActions || placementPreview) && (
+          <ArrangementOverlay
+            view={cameraView}
+            tile={tile}
+            plan={placementPreview}
+            actions={arrangementActions}
+          />
+        )}
         {cameraView && (batchObjects?.length || dropTile) ? (
           <div className={styles.placementLayer} aria-hidden>
             {[
-              ...(batchObjects ?? []),
+              ...(arrangementActions ? [] : batchObjects ?? []),
               ...(dropTile && !dropPreview ? [{ id: 'drop', position: dropTile, size: undefined }] : []),
             ].map(({id,position,size})=>(
               <div key={id} style={{
@@ -939,8 +960,8 @@ export default function ObservatoryGameCanvas({
                       height: bounds.height * cameraView.zoom,
                       transform: object.render?.quarterTurns ? `rotate(${object.render.quarterTurns * 90}deg)` : undefined,
                       overflow: 'hidden',
-                      outline: `2px solid ${placementPreview.valid ? '#16a34a' : '#dc2626'}`,
-                      background: placementPreview.valid ? '#22c55e22' : '#ef444433',
+                      outline: placementPreview.boxes?.length ? undefined : `2px solid ${placementPreview.valid ? '#16a34a' : '#dc2626'}`,
+                      background: placementPreview.boxes?.length ? undefined : placementPreview.valid ? '#22c55e22' : '#ef444433',
                       opacity: 0.75,
                     }}
                   >
@@ -972,6 +993,8 @@ export default function ObservatoryGameCanvas({
         ) : null}
         <div
           ref={containerRef}
+          onPointerLeave={onPreviewExit}
+          onPointerCancel={onPreviewExit}
           onDragOver={(event) => {
             const point = dropPoint(event);
             if (!point) return;
