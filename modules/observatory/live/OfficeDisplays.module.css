@@ -1,7 +1,8 @@
-.world {
+.world.world {
   position: relative;
   width: 100%;
   height: 100dvh;
+  container-type: size;
   overflow: hidden;
   isolation: isolate;
   background: var(--agency-shell-bg);

@@ -73,6 +73,7 @@ import {
 import { crossings } from '../engine/world/stairJourney';
 import { createIdleVisits } from './idleVisits';
 import styles from './live.module.css';
+import frames from './InspectorFrames.module.css';
 
 const assets = new Map(
   getObservatoryFullModuleAssetRegistry().assets.map((a) => [a.id, a])
@@ -474,6 +475,8 @@ function LoadedOffice({
       onCanvasTap: () => select(undefined),
       toggleDirector,
       inspectObject: () => {
+        // A tap outside a board dismisses it. A tap on the clear floor opens inventory.
+        if (!panel || panel === 'agent') select('agent');
         remember(preference, floor.id);
         choose({ floor: floor.id });
         revealSelection();
@@ -482,6 +485,8 @@ function LoadedOffice({
         const target = camera.current();
         const id = agentId && ids.get(agentId);
         if (id) select((current) => (current === 'browse' ? current : 'agent'));
+        else if (panel === 'agent')
+          select(target.kind === 'room' ? 'agent' : undefined);
         remember(preference, floor.id);
         choose({
           floor: floor.id,
@@ -521,6 +526,7 @@ function LoadedOffice({
     choose,
     toggleDirector,
     revealSelection,
+    panel,
   ]);
   useEffect(() => {
     if (requestedAgent) {
@@ -743,6 +749,19 @@ function LoadedOffice({
     else choose({ floor: id });
   };
 
+  const selectedRoom =
+    focus.kind === 'room' && choice.room === focus.id
+      ? floor.rooms.find((r) => r.id === focus.id)
+      : undefined;
+  const inspector = selectedObject
+    ? 'Furniture details'
+    : person
+      ? 'Agent details'
+      : item
+        ? 'Work details'
+        : selectedRoom
+          ? 'Room details'
+          : undefined;
   const breaks = [
     ...new Set(
       trips.flatMap((t) =>
@@ -753,11 +772,14 @@ function LoadedOffice({
     ),
   ].map(name);
   return (
-    <div className={styles.body}>
+    <div
+      className={styles.body}
+      data-inspecting={(!inGarden && panel === 'agent' && !!inspector) || undefined}
+    >
       <div
         key={floor.id}
         ref={restoreFocus}
-        className={styles.stage}
+        className={`${styles.stage} ${frames.stage}`}
         data-night={sky.period === 'night' || undefined}
         data-ambient={views.settings.ambient || undefined}
       >
@@ -811,7 +833,7 @@ function LoadedOffice({
             liveCamera={camera}
             layout={scene}
             initialZoom="fit"
-            viewportHeight="100dvh"
+            viewportHeight="var(--office-height, 100cqh)"
             allowPan={false}
             allowZoom={false}
             showDebugCoordinates={false}
@@ -837,6 +859,7 @@ function LoadedOffice({
           name={name}
           loading={loading}
           panel={panel}
+          inspector={inspector}
           select={select}
           tools={tools}
           garden={() => showGrounds(true)}
@@ -944,7 +967,7 @@ function LoadedOffice({
               </div>
             </>
           )}
-          <div ref={details} className={styles.details}>
+          <div ref={details} className={`${styles.details} ${frames.stack}`}>
             {selection.pending && <p role="status">Loading run…</p>}
             {selection.unavailable && <p role="status">Run unavailable</p>}
             {browse && (
@@ -972,6 +995,7 @@ function LoadedOffice({
               />
             )}
             <SelectionDetails
+              browse={browse}
               agentContext={agentContext}
               stale={loading}
               marker={taskState && camera.markers().get(taskState.agentId)}
@@ -981,11 +1005,7 @@ function LoadedOffice({
               floor={floor}
               assets={assets}
               object={selectedObject}
-              room={
-                focus.kind === 'room' && choice.room === focus.id
-                  ? floor.rooms.find((r) => r.id === focus.id)
-                  : undefined
-              }
+              room={selectedRoom}
               item={item}
               person={person}
               agent={seat?.agent}
@@ -1225,11 +1245,6 @@ function LoadedOffice({
             )}
           </div>
 
-          {!browse && (
-            <Button variant="outline" onClick={() => select('browse')}>
-              Browse
-            </Button>
-          )}
         </OfficeDisplays>
       )}
     </div>

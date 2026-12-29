@@ -3,6 +3,7 @@ import {
   useEffect,
   useMemo,
   useRef,
+  useId,
   useSyncExternalStore,
   type ReactNode,
   type CSSProperties,
@@ -45,6 +46,7 @@ import {
   type Display,
 } from './officeDisplays';
 import styles from './OfficeDisplays.module.css';
+import frames from './InspectorFrames.module.css';
 
 export type Dashboard = ReturnType<typeof useDashboard>;
 type Props = {
@@ -59,6 +61,7 @@ type Props = {
   name: (id: string) => string;
   inspect: (key: string, id?: string) => void;
   panel?: Display;
+  inspector?: string;
   select: (display?: Display) => void;
   garden: () => void;
   tools: ReactNode;
@@ -87,12 +90,14 @@ export function OfficeDisplays({
   name,
   inspect,
   panel,
+  inspector,
   select,
   garden,
   tools,
   children,
 }: Props) {
   const { workflows, runs, active, executions, schedules, reviews } = dashboard;
+  const displayId = useId();
   const phone = useContext(OfficePhoneSlot);
   const openMenu = useContext(OpenWorkspaceMenu);
   const view = useSyncExternalStore(camera.subscribe, camera.overview);
@@ -181,6 +186,8 @@ export function OfficeDisplays({
     handoffs: 'Handoffs',
   };
   const close = useRef<HTMLButtonElement>(null);
+  const surface = useRef<HTMLElement>(null);
+  const detail = panel === 'agent' ? inspector : undefined;
   const origin = useRef<HTMLElement | null>(null);
   const closePanel = () => {
     select(undefined);
@@ -189,7 +196,13 @@ export function OfficeDisplays({
   };
   useEffect(() => {
     if (!panel) return;
-    close.current?.focus({ preventScroll: true });
+    const dismissButton = () =>
+      close.current ??
+      surface.current?.querySelector<HTMLButtonElement>(
+        '[data-close-selection]'
+      );
+    if (detail) surface.current?.scrollTo({ top: 0 });
+    dismissButton()?.focus({ preventScroll: true });
     const dismiss = (e: KeyboardEvent) => {
       if (
         e.key === 'Escape' &&
@@ -197,15 +210,20 @@ export function OfficeDisplays({
         !document.querySelector('[role="dialog"]')
       ) {
         e.preventDefault();
+        if (detail) {
+          // Match the pass's close action even when focus is on the replay controls.
+          dismissButton()?.click();
+          return;
+        }
         select(undefined);
         origin.current?.focus({ preventScroll: true });
       }
     };
     document.addEventListener('keydown', dismiss);
     return () => document.removeEventListener('keydown', dismiss);
-  }, [panel, select]);
+  }, [panel, select, detail]);
   const focusWork = (w: Work) => {
-    select('browse');
+    select('agent');
     inspect(w.key, w.agentId);
   };
   const available =
@@ -236,7 +254,11 @@ export function OfficeDisplays({
         : current;
   return (
     <>
-      <div className={styles.layer} aria-label="Office stations" role="group">
+      <div
+        className={`${styles.layer} ${frames.layer}`}
+        aria-label="Office stations"
+        role="group"
+      >
         {reception && (
           <div
             ref={phone}
@@ -245,7 +267,25 @@ export function OfficeDisplays({
           />
         )}
         {available?.map(({ display, left, top }) => {
-          if (left < 0 || left > 100 || top < 0 || top > 100) return null;
+          if (left < 0 || left > 100 || top < 0 || top > 100) {
+            // Keep the same keyed button while the camera moves off the sign.
+            // Replacing it between focus and Enter drops keyboard activation.
+            if (display !== 'directory') return null;
+            return (
+              <button
+                key={display}
+                className={styles.recover}
+                type="button"
+                aria-expanded={panel === display}
+                onClick={(event) => {
+                  origin.current = event.currentTarget;
+                  select(display);
+                }}
+              >
+                {titles[display]}
+              </button>
+            );
+          }
           const style = { left: left + '%', top: top + '%' };
           if (display === 'runs')
             return (
@@ -277,6 +317,7 @@ export function OfficeDisplays({
               style={style}
               data-display={display}
               data-tone={tone}
+              aria-describedby={displayId + display}
               aria-label={titles[display]}
               aria-expanded={panel === display}
               title={titles[display]}
@@ -289,7 +330,7 @@ export function OfficeDisplays({
                 select(display);
               }}
             >
-              <span>
+              <span id={displayId + display}>
                 {labels[display]}
                 {stale &&
                   ['reviews', 'activity', 'running'].includes(display) && (
@@ -300,14 +341,7 @@ export function OfficeDisplays({
           );
         })}
       </div>
-      {!available?.some(
-        (a) =>
-          a.display === 'directory' &&
-          a.left > 0 &&
-          a.left < 100 &&
-          a.top > 0 &&
-          a.top < 100
-      ) && (
+      {!available?.some((a) => a.display === 'directory') && (
         <Button className={styles.recover} onClick={() => select('directory')}>
           Office directory
         </Button>
@@ -315,27 +349,31 @@ export function OfficeDisplays({
       {panel && (
         <section
           key={panel}
+          ref={surface}
           role="region"
-          aria-label={titles[panel]}
-          className={styles.pop}
+          aria-label={detail ?? titles[panel]}
+          className={`${styles.pop} ${frames.frame}`}
+          data-inspector={detail ? true : undefined}
           style={position}
           data-station={panel}
           data-large={large || undefined}
           data-side={anchor && anchor.top > 53 ? 'above' : 'below'}
         >
-          <div className={styles.cap}>
-            <strong>{titles[panel]}</strong>
-            <Button
-              ref={close}
-              variant="ghost"
-              size="icon"
-              aria-label="Close office panel"
-              onClick={closePanel}
-            >
-              <X />
-            </Button>
-          </div>
-          <div className={styles.scroll}>
+          {!detail && (
+            <div className={`${styles.cap} ${frames.cap}`}>
+              <strong>{titles[panel]}</strong>
+              <Button
+                ref={close}
+                variant="ghost"
+                size="icon"
+                aria-label="Close office panel"
+                onClick={closePanel}
+              >
+                <X />
+              </Button>
+            </div>
+          )}
+          <div className={`${styles.scroll} ${frames.body}`}>
             {stale && (
               <div className={styles.warning} role="status">
                 {issues.length
@@ -464,10 +502,14 @@ export function OfficeDisplays({
                 {tasks.map((w) => {
                   const href = workPath(w);
                   return (
-                    <div key={w.key} className={styles.task}>
+                    <div
+                      key={w.key}
+                      className={`${styles.task} ${frames.task}`}
+                    >
                       <Button variant="ghost" onClick={() => focusWork(w)}>
                         {w.title}
                         <small>
+                          {panel === 'running' && w.step && w.step + ' · '}
                           {panel === 'handoffs' && w.handoff
                             ? name(w.handoff.from) + ' → ' + name(w.handoff.to)
                             : w.agentId
@@ -590,8 +632,16 @@ export function OfficeDisplays({
             )}
             {(panel === 'browse' || panel === 'agent') && (
               <>
-                {tools}
+                {panel === 'browse' && tools}
                 {children}
+                {panel === 'agent' && (
+                  <div className={frames.shortcuts}>
+                    <Button variant="outline" onClick={() => select('browse')}>
+                      Browse
+                    </Button>
+                    {tools}
+                  </div>
+                )}
               </>
             )}
           </div>

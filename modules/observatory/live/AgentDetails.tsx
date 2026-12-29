@@ -22,6 +22,7 @@ type Props = {
   context?: AgentContext;
   onObject: (id: string) => void;
   children?: ReactNode;
+  inlineRecord?: boolean;
 };
 
 const time = new Intl.DateTimeFormat(undefined, {
@@ -41,29 +42,53 @@ const TaskOptions = memo(function TaskOptions({ tasks }: { tasks: Work[] }) {
   ));
 });
 
-function Movement({ visits }: { visits: RoomVisit[] }) {
+export function StaffRecord({
+  duties,
+  visits,
+  open,
+}: {
+  duties: string[];
+  visits?: RoomVisit[];
+  open?: boolean;
+}) {
   return (
-    <details className={styles.movement}>
-      <summary>Movement history ({visits.length})</summary>
-      <p>Room changes observed on screen during this visit.</p>
-      {visits.length > 0 && (
-        <ol>
-          {visits.map(({ at, level, room }, index) => (
-            <li key={at + level + room}>
-              <MapPin size={14} aria-hidden />
-              <span>
-                {room}
-                <small>
-                  {level}
-                  {index === 0 && ' · Last seen'}
-                </small>
-              </span>
-              <time dateTime={new Date(at).toISOString()}>{time.format(at)}</time>
-            </li>
-          ))}
-        </ol>
+    <div className={styles.record}>
+      {duties.length > 0 ? (
+        <>
+          <strong>Responsibilities</strong>
+          <ul>
+            {duties.map((line) => (
+              <li key={line}>{line}</li>
+            ))}
+          </ul>
+        </>
+      ) : (
+        open && <p>No responsibilities listed.</p>
       )}
-    </details>
+      {visits && (
+        <details className={styles.movement} open={open}>
+          <summary>Movement history ({visits.length})</summary>
+          <p>Room changes observed on screen during this visit.</p>
+          {visits.length > 0 && (
+            <ol>
+              {visits.map(({ at, level, room }, index) => (
+                <li key={at + level + room}>
+                  <MapPin size={14} aria-hidden />
+                  <span>
+                    {room}
+                    <small>
+                      {level}
+                      {index === 0 && ' · Last seen'}
+                    </small>
+                  </span>
+                  <time dateTime={new Date(at).toISOString()}>{time.format(at)}</time>
+                </li>
+              ))}
+            </ol>
+          )}
+        </details>
+      )}
+    </div>
   );
 }
 
@@ -77,6 +102,7 @@ export function AgentDetails({
   context,
   onObject,
   children,
+  inlineRecord = true,
 }: Props) {
   const review = item?.approval || item?.reviewId;
   const href = workPath(item);
@@ -89,43 +115,68 @@ export function AgentDetails({
       ? new Date(item.endedAt).toLocaleString()
       : undefined;
   const latest = item?.history?.[0];
+  const status = brief?.status ?? item?.status;
   return (
     <>
-      {person?.role && <p>{person.role}</p>}
-      {ended && <p>{ended}</p>}
-      {context && person && context.tasks.length > 1 && (
-        <label className={styles.tasks}>
-          Active work ({context.tasks.length})
-          <NativeSelect
-            value={item?.key ?? ''}
-            onChange={(event) => context.onTask(event.target.value)}
-          >
-            <TaskOptions tasks={context.tasks} />
-          </NativeSelect>
-        </label>
-      )}
-      {item && item.title.length > 100 ? (
-        <details key={item.key} className={styles.summary}>
-          <summary>{item.title.slice(0, 95).trimEnd()}…</summary>
-          <p>{item.title}</p>
-        </details>
-      ) : (
-        item && person && <strong>{item.title}</strong>
-      )}
+      <div className={styles.screen}>
+        {status && (
+          <strong role="status" className={styles.signal} data-status={status}>
+            {status}
+          </strong>
+        )}
+        {ended && <p>{ended}</p>}
+        {context && person && context.tasks.length > 1 && (
+          <label className={styles.tasks}>
+            Active work ({context.tasks.length})
+            <NativeSelect
+              value={item?.key ?? ''}
+              onChange={(event) => context.onTask(event.target.value)}
+            >
+              <TaskOptions tasks={context.tasks} />
+            </NativeSelect>
+          </label>
+        )}
+        {item && item.title.length > 100 ? (
+          <details key={item.key} className={styles.summary}>
+            <summary>{item.title.slice(0, 95).trimEnd()}…</summary>
+            <p>{item.title}</p>
+          </details>
+        ) : (
+          item && person && <strong>{item.title}</strong>
+        )}
+        {brief && (
+          <dl className={styles.brief} aria-label="Agent activity">
+            {item?.step && (
+              <div>
+                <dt>Step</dt>
+                <dd>{item.step}</dd>
+              </div>
+            )}
+            {brief.why && (
+              <div>
+                <dt>Why</dt>
+                <dd>{brief.why}</dd>
+              </div>
+            )}
+          </dl>
+        )}
+        {latest && person && (
+          <p>
+            {latest.label}
+            {latest.at && Number.isFinite(Date.parse(latest.at)) && (
+              <time dateTime={latest.at}> · {time.format(Date.parse(latest.at))}</time>
+            )}
+          </p>
+        )}
+        {!person && item?.agentId && <p>{item.agentId}</p>}
+        {item &&
+          !person &&
+          !item.agentId &&
+          !item.endedAt &&
+          !['completed', 'failed', 'cancelled'].includes(item.status) && <p>No agent assigned</p>}
+      </div>
       {brief && (
-        <dl className={styles.brief} aria-label="Agent activity">
-          {item?.step && (
-            <div>
-              <dt>Step</dt>
-              <dd>{item.step}</dd>
-            </div>
-          )}
-          {brief.why && (
-            <div>
-              <dt>Why</dt>
-              <dd>{brief.why}</dd>
-            </div>
-          )}
+        <dl className={styles.brief} aria-label="Agent location">
           {brief.place && (
             <div>
               <dt>Now in</dt>
@@ -150,34 +201,8 @@ export function AgentDetails({
               <dd>{brief.action}</dd>
             </div>
           )}
-          {brief.duties.length > 0 && (
-            <div className={styles.duties}>
-              <dt>Responsibilities</dt>
-              <dd>
-                <ul>
-                  {brief.duties.map((line) => (
-                    <li key={line}>{line}</li>
-                  ))}
-                </ul>
-              </dd>
-            </div>
-          )}
         </dl>
       )}
-      {latest && person && (
-        <p>
-          {latest.label}
-          {latest.at && Number.isFinite(Date.parse(latest.at)) && (
-            <time dateTime={latest.at}> · {time.format(Date.parse(latest.at))}</time>
-          )}
-        </p>
-      )}
-      {!person && item?.agentId && <p>{item.agentId}</p>}
-      {item &&
-        !person &&
-        !item.agentId &&
-        !item.endedAt &&
-        !['completed', 'failed', 'cancelled'].includes(item.status) && <p>No agent assigned</p>}
       <div className={styles.actions}>
         {href && (
           <Button asChild size="sm">
@@ -209,7 +234,9 @@ export function AgentDetails({
         )}
         {children}
       </div>
-      {context && person && <Movement key={person.id} visits={context.visits} />}
+      {inlineRecord && person && (
+        <StaffRecord key={person.id} duties={brief?.duties ?? []} visits={context?.visits} />
+      )}
     </>
   );
 }

@@ -30,7 +30,10 @@ type Props = FurnitureContext & {
 };
 
 function Preview({ object, room, parts, roomItems, assets, tileSize }: Props) {
-  const [view, setView] = useState('Item');
+  // Start with the complete desk. Selecting an individual prop still isolates it.
+  const [view, setView] = useState(
+    parts.length > 1 && !object.runtime?.targetObjectId ? 'Linked' : 'Item'
+  );
   const options = ['Item'];
   if (parts.length > 1) options.push('Linked');
   if (room && roomItems.length > 1) options.push('Room');
@@ -96,7 +99,7 @@ export function FurnitureDetails(props: Props) {
   const size = object.size;
   return (
     <>
-      {asset && <Preview {...props} />}
+      {asset && <Preview key={object.id} {...props} />}
       <p className={styles.position}>
         <span>
           Tile {object.position.x}, {object.position.y}
@@ -106,7 +109,7 @@ export function FurnitureDetails(props: Props) {
             {size.width} × {size.height} tiles
           </span>
         )}
-        {inactive && <span>Idle</span>}
+        {inactive && <strong>Idle</strong>}
       </p>
       {object.runtime?.description && <p>{object.runtime.description}</p>}
       {actions.length > 0 && (
@@ -117,7 +120,7 @@ export function FurnitureDetails(props: Props) {
       {live.map(({ agent, status, activity }) => (
         <div key={agent.id} className={styles.actions}>
           <p role="status">
-            {status}
+            <strong>{status}</strong>
             {activity ? ' · ' + activity : ''}
           </p>
           <Button type="button" size="sm" onClick={() => onAgent(agent.id)}>

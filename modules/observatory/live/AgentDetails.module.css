@@ -81,28 +81,111 @@
   color: var(--muted);
   font-weight: 500;
 }
-.brief dd,
-.brief ul {
+.brief dd {
   margin: 0;
   padding: 0;
 }
-.brief .duties {
-  grid-template-columns: minmax(0, 1fr);
-  gap: 3px;
-}
-.duties ul {
-  max-height: 7.5em;
-  overflow: auto;
+.record ul {
+  padding: 0;
+  margin: 6px 0 0;
+  font-size: 14px;
   list-style: none;
 }
-.duties li + li {
+.record ul li + li {
   margin-top: 4px;
 }
-.duties li:not(:only-child) {
+.record ul li:not(:only-child) {
   display: list-item;
   list-style: disc;
   margin-inline-start: 16px;
 }
-.duties li::marker {
+.record ul li::marker {
   color: var(--accent);
+}
+.record:empty {
+  display: none;
+}
+.record > strong,
+.movement summary {
+  color: var(--accent);
+  font:
+    700 12px/1.5 Consolas,
+    monospace;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+.record > ul + .movement {
+  margin-top: 12px;
+}
+.movement li {
+  border-bottom: 1px solid #b6b9b7;
+}
+.screen {
+  --muted: #c6e2f6;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 6px;
+  color: #f0f7ff;
+  background: var(
+    --tube,
+    repeating-linear-gradient(#112e48 0 1px, #183853 1px 4px)
+  );
+  border: 4px solid #192539;
+  padding: 11px;
+  box-shadow:
+    inset 2px 2px #091d32,
+    inset -2px -2px #395579,
+    0 2px white;
+  font-size: 16px;
+}
+.signal {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: #89f5db;
+  text-transform: uppercase;
+  font:
+    700 12px/1.35 Consolas,
+    monospace;
+  letter-spacing: 0.05em;
+}
+.signal::before {
+  content: '';
+  width: 8px;
+  height: 8px;
+  flex: none;
+  background: currentColor;
+  box-shadow: 0 0 7px #64e7c6a8;
+}
+.screen .brief {
+  padding: 0;
+  border: 0;
+}
+.screen .brief > div {
+  grid-template-columns: 44px minmax(0, 1fr);
+}
+.signal:is([data-status='failed'], [data-status='cancelled']) {
+  color: #ffafa5;
+}
+.signal:is([data-status='Updates delayed'], [data-status*='approval' i]) {
+  color: #ffdb89;
+}
+.actions > :is(button, a),
+.actions > div:has(> select) > button {
+  flex: 1 1 auto;
+  border-radius: 0;
+  border: 2px solid #222a42;
+  box-shadow:
+    0 2px #222a42,
+    inset 2px 2px #ffffff45;
+  font-weight: 650;
+  white-space: normal;
+  height: auto;
+}
+.actions > a {
+  background: #116a64;
+  color: white;
+}
+.actions {
+  gap: 10px 8px;
 }

@@ -1,0 +1,396 @@
+/* The wall fixtures own their anchors. Only the opened surfaces get these frames. */
+.frame[data-station] {
+  --rim: #22283f;
+  --metal: #56617b;
+  --paper-ink: #23304a;
+  border: 3px solid var(--rim);
+  box-shadow:
+    inset 3px 3px #ffffff63,
+    inset -3px -3px #14192d55,
+    0 5px var(--rim),
+    0 15px 28px #14193250;
+}
+.frame .cap {
+  padding: 6px 8px 5px 14px;
+  color: #fffaf1;
+  background: var(--metal);
+  box-shadow:
+    inset 3px 3px #ffffff60,
+    inset -3px 0 #0002;
+  text-transform: uppercase;
+  font-size: 14px;
+  letter-spacing: 0.045em;
+}
+.frame .cap button {
+  background: #faf6e7;
+  height: 34px;
+  width: 34px;
+  color: var(--rim);
+  border-radius: 0;
+  border: 2px solid var(--rim);
+  box-shadow: 0 2px #0004;
+}
+.frame .cap button:hover {
+  background: #ffe39d;
+}
+.frame:is(
+  [data-station='running'],
+  [data-station='handoffs'],
+  [data-station='directory'],
+  [data-station='next'],
+  [data-station='reviews']
+) {
+  background: var(--metal);
+  padding: 0 9px 10px;
+  color-scheme: light;
+  --muted: #545b75;
+  --line: #bec6cf;
+  --action-ink: var(--paper-ink);
+  color: var(--paper-ink);
+}
+.frame:is(
+    [data-station='running'],
+    [data-station='handoffs'],
+    [data-station='directory'],
+    [data-station='next'],
+    [data-station='reviews']
+  )
+  .cap {
+  background: transparent;
+  box-shadow: none;
+  padding-inline: 6px 0;
+}
+.frame:is(
+    [data-station='running'],
+    [data-station='handoffs'],
+    [data-station='directory'],
+    [data-station='next'],
+    [data-station='reviews']
+  )
+  :is(a, button):focus-visible {
+  outline: 3px solid #ef971f;
+  outline-offset: -3px;
+}
+.frame .task button,
+.frame .task small {
+  text-align: left;
+  overflow-wrap: anywhere;
+  max-width: 100%;
+}
+.frame .task a {
+  min-height: 40px;
+}
+.frame .task button:hover {
+  background: #677db122;
+  color: inherit;
+}
+.frame .body {
+  scrollbar-width: thin;
+}
+/* Override the shared large-panel position regardless of CSS chunk order. */
+.frame[data-large][data-inspector] {
+  --w: min(370px, 100% - 20px);
+  /* A single scroll container keeps replay and travel controls reachable
+     when a phone switches between an agent, a linked desk and a run. */
+  display: block;
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  border: 0;
+  box-shadow: none;
+  background: transparent;
+}
+.frame[data-inspector] .body {
+  padding: 0 3px 8px;
+  overflow: visible;
+}
+.frame[data-inspector] .stack {
+  padding-top: 0;
+}
+.frame[data-inspector] .stack > :not([data-selection]),
+.frame[data-inspector] .body > [role='status'],
+.shortcuts {
+  border: 2px solid var(--rim);
+  border-radius: 3px;
+  background: var(--panel);
+  padding: 10px 12px;
+  margin-block: 8px 2px;
+  box-shadow: 0 2px var(--rim);
+}
+.frame[data-inspector] .stack > section:not([data-selection]) {
+  --muted: #c6e2f6;
+  --accent: #89f5db;
+  --line: #456584;
+  color: white;
+  background: repeating-linear-gradient(#112e48 0 1px, #183853 1px 4px);
+  border: 5px solid var(--rim);
+}
+.shortcuts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  background: var(--metal);
+  padding: 5px;
+  color: #fff;
+}
+.shortcuts button {
+  flex: 1 1 auto;
+  border-radius: 1px;
+  min-height: 36px;
+  height: auto;
+  padding: 6px;
+  font-size: 13px;
+}
+/* Resize the scene and its matching wall targets together. Let Phaser keep
+   world picking, follow mode and the miniature map in the same coordinates. */
+@container (max-width: 1100px) {
+  [data-inspecting] :is(.stage, .layer) {
+    width: calc(100% - 382px);
+  }
+}
+@container (max-width: 760px) {
+  [data-inspecting] :is(.stage, .layer) {
+    width: 100%;
+    --office-height: 40cqh;
+    height: var(--office-height);
+  }
+  .frame[data-large][data-inspector] {
+    top: 39cqh;
+    bottom: auto;
+    max-height: 61cqh;
+    left: calc((100% - var(--w)) / 2);
+    right: auto;
+    scroll-padding-bottom: min(70px, 9cqh);
+    border-bottom: 3px solid var(--rim);
+    background: var(--agency-shell-bg);
+  }
+  .frame[data-inspector] .body {
+    padding: 0 2px min(70px, 9cqh);
+  }
+}
+@container (max-height: 530px) and (orientation: landscape) {
+  [data-inspecting] :is(.stage, .layer) {
+    width: calc(100% - min(350px, 53%));
+    height: 100%;
+    --office-height: 100cqh;
+  }
+  .frame[data-large][data-inspector] {
+    top: 6px;
+    left: auto;
+    right: 8px;
+    bottom: auto;
+    max-height: calc(100% - 14px);
+    --w: min(340px, 53%);
+  }
+  .frame[data-inspector] .body {
+    padding-bottom: 8px;
+  }
+}
+
+/* Recessed CRT and the vent, power and activity lamps along its lower lip. */
+.frame:is([data-station='running'], [data-station='handoffs']) {
+  --action-ink: #f2f8ff;
+  --muted: #b9d9ec;
+  --line: #416481;
+  color: var(--action-ink);
+}
+.frame:is([data-station='running'], [data-station='handoffs']) .body {
+  background: repeating-linear-gradient(#112e48 0 1px, #183853 1px 4px);
+  border: 5px solid #172236;
+  box-shadow:
+    inset 3px 3px #091d32,
+    inset -3px -3px #395579,
+    0 2px #9aa9bf;
+  padding: 6px 14px;
+}
+.frame:is([data-station='running'], [data-station='handoffs'])::after {
+  content: '';
+  flex: none;
+  height: 10px;
+  margin: 11px 6px 0;
+  background:
+    repeating-linear-gradient(90deg, #242c44 0 4px, transparent 4px 7px)
+      left/60px 10px no-repeat,
+    linear-gradient(#7df6cd, #7df6cd) right 2px center/10px 6px no-repeat,
+    linear-gradient(#81b5d4, #81b5d4) right 21px center/10px 6px no-repeat,
+    linear-gradient(
+        90deg,
+        var(--rim) 14px,
+        transparent 14px 19px,
+        var(--rim) 19px
+      )
+      right/33px 10px no-repeat;
+}
+.frame:is([data-station='running'], [data-station='handoffs']) .task a {
+  color: #90f5d6;
+}
+.frame:is([data-station='running'], [data-station='handoffs']) .task::before {
+  content: '';
+  width: 8px;
+  height: 8px;
+  flex: none;
+  background: #81f0c9;
+  box-shadow: 0 0 7px #6debcc88;
+}
+.frame .task button {
+  flex: 1;
+  font-size: 15px;
+  font-weight: 650;
+}
+/* Cork, inset wood frame, and separate pins for each request. */
+.frame[data-station='reviews'] {
+  --rim: #583126;
+  --action-ink: #573222;
+  --muted: #805139;
+  color: var(--action-ink);
+  border-radius: 2px;
+  padding: 10px 11px 13px;
+  background:
+    radial-gradient(#a66c3c 1px, transparent 1px) 0 0/9px 9px,
+    radial-gradient(#f7c583 1px, transparent 1px) 4px 5px/9px 9px,
+    #d49962;
+  box-shadow:
+    inset 0 0 0 3px #eeac67,
+    inset 0 0 0 7px #a45536,
+    inset 0 0 0 10px #763e28,
+    inset 0 0 0 12px #fac786,
+    0 4px var(--rim),
+    0 12px 24px #14193255;
+}
+.frame[data-station='reviews'] .cap {
+  color: var(--rim);
+  padding-inline: 10px;
+}
+.frame[data-station='reviews'] .cap strong {
+  background: #ffe5a6;
+  padding: 7px 10px;
+  box-shadow: 2px 3px #824429;
+}
+.frame[data-station='reviews'] .body {
+  padding: 8px 10px 10px;
+}
+.frame[data-station='reviews'] .body > div > :is(a, p, div) {
+  position: relative;
+  background: #fff8df;
+  border: 1px solid #b87445;
+  padding: 10px 12px;
+  margin-block: 2px 8px;
+  box-shadow: 2px 3px #64352066;
+}
+.frame[data-station='reviews'] .body .task {
+  padding-top: 17px;
+}
+.frame[data-station='reviews'] .task::before {
+  content: '';
+  position: absolute;
+  top: 5px;
+  left: calc(50% - 5px);
+  width: 10px;
+  height: 10px;
+  background: #de4740;
+  box-shadow:
+    inset 2px 2px #ff9985,
+    inset -2px -2px #982d28,
+    1px 2px #74352655;
+}
+.frame[data-station='reviews'] .task a {
+  padding: 4px 6px;
+  font-size: 13px;
+  background: #ffe7a2;
+  border-top: 5px solid #ebc86b;
+  box-shadow: 1px 2px #a96d3b66;
+}
+/* Whiteboard, marker ledge, two pens and a felt eraser. */
+.frame[data-station='next'] {
+  border-radius: 0;
+  background: #fffcf0;
+  box-shadow:
+    inset 0 0 0 4px #b3b6ca,
+    inset 0 0 0 7px #45445d,
+    0 5px #272a43,
+    0 15px 28px #14193250;
+  padding: 12px 17px 7px;
+}
+.frame[data-station='next'] .cap {
+  color: #215ca6;
+  text-transform: none;
+  font:
+    700 21px/1.3 system-ui,
+    sans-serif;
+  letter-spacing: -0.02em;
+}
+.frame[data-station='next'] .cap strong {
+  border-bottom: 3px solid #3474c7;
+  transform: rotate(-1deg);
+}
+.frame[data-station='next'] .body {
+  padding: 8px 2px 14px;
+}
+.frame[data-station='next'] .body time {
+  order: -1;
+  color: #2059a7;
+  font:
+    700 14px/1.4 Consolas,
+    monospace;
+}
+.frame[data-station='next']::after {
+  content: '';
+  flex: none;
+  height: 12px;
+  margin-inline: 12px;
+  border-bottom: 4px solid #393950;
+  background:
+    linear-gradient(90deg, #f9eed8 28px, #1365ab 28px) 2px bottom/40px 5px
+      no-repeat,
+    linear-gradient(90deg, #f9eed8 28px, #c14643 28px) 51px bottom/40px 5px
+      no-repeat,
+    linear-gradient(#99d0c7 0 50%, #547f84 50%) right 2px bottom/36px 7px
+      no-repeat,
+    linear-gradient(#35364d, #35364d) right bottom/40px 9px no-repeat,
+    linear-gradient(#35364d, #35364d) left bottom/44px 7px no-repeat,
+    linear-gradient(#35364d, #35364d) 49px bottom/44px 7px no-repeat;
+}
+/* Screwed-on directory plates share the palette of the navigation signs. */
+.frame[data-station='directory'] .body {
+  background: #222a42;
+  padding: 6px;
+  --action-ink: #fffbea;
+  --muted: #cfe4fa;
+}
+.frame[data-station='directory'] .body nav {
+  gap: 6px;
+  margin-top: 7px;
+}
+.frame[data-station='directory'] .body :is(a, button) {
+  color: #fffbea;
+  background: #46536e;
+  border-radius: 0;
+  border: 0;
+  box-shadow:
+    inset 0 3px #98a4bb,
+    inset 0 -3px #29324a;
+  padding-inline: 10px;
+}
+.frame[data-station='directory'] .body :is(a, button):hover {
+  background: #586d90;
+}
+.frame[data-station='directory'] nav > :is(a, button)::before,
+.frame[data-station='directory'] nav > :is(a, button)::after {
+  content: '';
+  width: 9px;
+  height: 9px;
+  flex: none;
+  border: 1px solid #22283f;
+  background: linear-gradient(
+    -45deg,
+    #9098af 40%,
+    #242b45 40% 60%,
+    #c6cdda 60%
+  );
+}
+.frame[data-station='directory'] nav > :is(a, button)::before {
+  margin-right: 5px;
+}
+.frame[data-station='directory'] nav > :is(a, button) > :is(small, svg) {
+  margin-left: auto;
+}

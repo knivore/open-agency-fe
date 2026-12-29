@@ -5,6 +5,47 @@ import { SelectionDetails } from './SelectionDetails';
 
 afterEach(cleanup);
 
+it('flips a staff pass without losing the live task and starts the next agent on the front', () => {
+  const person = { id: 'kai', name: 'Kai', role: 'Editor', objective: 'Review drafts' };
+  const item = { key: 'run:1', title: 'Proofread', status: 'running', approval: false };
+  const agentContext = {
+    tasks: [item],
+    following: true,
+    visits: [{ at: 1000, level: 'Level 1', room: 'Studio', floorId: 'one', roomId: 'studio' }],
+    onPause: vi.fn(),
+    onFollow: vi.fn(),
+    onTask: vi.fn(),
+  };
+  const props = { ...controls(), agent: floor.agents[0], person, item, agentContext };
+  const { rerender } = render(<SelectionDetails {...props} />);
+  const flip = () => screen.getByRole('button', { name: 'Show staff record for Kai' });
+  expect(screen.getByText('Staff ID')).toBeVisible();
+  expect(screen.getByText('Proofread')).toBeVisible();
+  fireEvent.click(flip());
+  expect(screen.getByText('Review drafts')).toBeVisible();
+  expect(screen.getByText('Studio')).toBeVisible();
+  expect(screen.queryByRole('button', { name: 'Pause follow' })).toBeNull();
+  rerender(<SelectionDetails {...props} item={{ ...item, title: 'Publish' }} />);
+  fireEvent.click(screen.getByRole('button', { name: 'Back to activity' }));
+  expect(flip()).toHaveFocus();
+  expect(screen.getByText('Publish')).toBeVisible();
+  fireEvent.click(flip());
+  rerender(<SelectionDetails {...props} person={{ id: 'megan', name: 'Megan' }} />);
+  expect(screen.getByRole('button', { name: 'Show staff record for Megan' })).toBeVisible();
+});
+
+it('opens the whole workstation first when inspecting the parent desk', () => {
+  const props = controls();
+  for (const id of ['desk', 'screen']) {
+    props.assets.set(id, { id, label: id, source: { kind: 'image', uri: '/' + id + '.png' } });
+  }
+  render(<SelectionDetails {...props} object={floor.objects[0]} />);
+  expect(screen.getByText('Office inventory')).toBeVisible();
+  expect(screen.getByRole('button', { name: 'Linked', pressed: true })).toBeVisible();
+  fireEvent.click(screen.getByRole('button', { name: 'Item' }));
+  expect(screen.getByRole('button', { name: 'Item', pressed: true })).toBeVisible();
+});
+
 const floor: ObservatoryMap = {
   id: 'one',
   name: 'Level 1 - Studio',
@@ -204,9 +245,11 @@ it('shows declared responsibilities and the reason for the selected task without
   expect(screen.getByText('Editor')).toBeVisible();
   expect(screen.getByText('Check citations')).toBeVisible();
   expect(screen.getByText('Scheduled run')).toBeVisible();
+  fireEvent.click(screen.getByRole('button', { name: 'Show staff record for Kai' }));
   expect(screen.getByText('Review drafts')).toBeVisible();
   expect(screen.getByText('Check references')).toBeVisible();
   expect(container.textContent).not.toContain('private');
+  fireEvent.click(screen.getByRole('button', { name: 'Back to activity' }));
   rerender(
     <SelectionDetails {...props} item={{ ...item, approval: true, status: 'Awaiting approval' }} />
   );
@@ -296,7 +339,9 @@ it('shows a furniture activity only after arrival and clears it for incoming wor
   };
   const { rerender } = render(<SelectionDetails {...props} />);
   expect(screen.getByText('Make coffee')).toBeVisible();
+  fireEvent.click(screen.getByRole('button', { name: 'Show staff record for Kai' }));
   expect(screen.getByText('Lead research')).toBeVisible();
+  fireEvent.click(screen.getByRole('button', { name: 'Back to activity' }));
   rerender(<SelectionDetails {...props} travelling />);
   expect(screen.getByText('On break')).toBeVisible();
   rerender(

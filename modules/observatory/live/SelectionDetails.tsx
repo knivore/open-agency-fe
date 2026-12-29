@@ -1,6 +1,7 @@
-import type { ReactNode } from 'react';
+import { useRef, useState, type ReactNode } from 'react';
 import {
   Armchair,
+  IdCard,
   Bot,
   BriefcaseBusiness,
   ChevronLeft,
@@ -11,7 +12,7 @@ import {
 import { Button } from '@/components/library/shadcn/button';
 import { NativeSelect } from '@/components/library/shadcn/select';
 import type { ObservatoryAssetDefinition } from '../engine/assets/assetRegistry';
-import { AgentDetails, type AgentContext } from './AgentDetails';
+import { AgentDetails, StaffRecord, type AgentContext } from './AgentDetails';
 import { FurnitureDetails, type FurnitureContext } from './FurnitureDetails';
 import type {
   ObservatoryAgent,
@@ -25,6 +26,7 @@ import styles from './SelectionDetails.module.css';
 
 type Props = FurnitureContext & {
   hidden?: boolean;
+  browse?: boolean;
   floor: ObservatoryMap;
   assets: Map<string, ObservatoryAssetDefinition>;
   object?: ObservatoryObject | null;
@@ -51,18 +53,19 @@ function Portrait({ asset }: { asset?: ObservatoryAssetDefinition }) {
   const height = asset?.source.frameHeight;
   if (!asset || !columns || !width || !height) return <Bot aria-hidden />;
   const frame = asset.frame ?? 0;
+  // The tall office sprite frames leave headroom for action animations.
+  // Frame the face and shoulders on the ID, without sampling the next pose.
+  const size = Math.min(height, width * 1.25);
+  const top = Math.max(0, (height - width) / 2);
   return (
-    <svg
-      aria-hidden
-      preserveAspectRatio="xMidYMid slice"
-      viewBox={[
-        (frame % columns) * width,
-        Math.floor(frame / columns) * height,
-        width,
-        height,
-      ].join(' ')}
-    >
-      <image href={asset.source.uri} />
+    <svg aria-hidden preserveAspectRatio="xMidYMid slice" viewBox={`0 0 ${size} ${size}`}>
+      <svg x={(size - width) / 2} width={width} height={size} overflow="hidden">
+        <image
+          href={asset.source.uri}
+          x={-(frame % columns) * width}
+          y={-Math.floor(frame / columns) * height - top}
+        />
+      </svg>
     </svg>
   );
 }
@@ -137,12 +140,26 @@ function Panel({
   title,
   subtitle,
   image,
+  label,
+  record,
+  browse,
   onClose,
   children,
-}: Pick<Props, 'onClose' | 'children'> & { title: string; subtitle: string; image: ReactNode }) {
+}: Pick<Props, 'onClose' | 'children' | 'browse'> & {
+  title: string;
+  subtitle?: string;
+  image: ReactNode;
+  label: string;
+  record?: ReactNode;
+}) {
+  const [back, flip] = useState(false);
+  const turn = useRef<HTMLButtonElement>(null);
   return (
     <section
       className={styles.panel}
+      data-pass={!!record || undefined}
+      data-selection=""
+      data-browse={browse || undefined}
       aria-label="Selection details"
       onKeyDown={(event) => {
         if (event.key === 'Escape' && !event.defaultPrevented) {
@@ -152,32 +169,70 @@ function Panel({
       }}
     >
       <div className={styles.heading}>
-        {image && (
+        {record && (
           <div className={styles.art} aria-hidden>
             {image}
           </div>
         )}
         <div aria-live="polite" aria-atomic="true">
-          <span className={styles.subtitle}>{subtitle}</span>
           <h3>{title}</h3>
+          {subtitle && <span className={styles.subtitle}>{subtitle}</span>}
+          {record && <span className={styles.barcode} aria-hidden />}
         </div>
-        <Button
-          type="button"
-          variant="ghost"
-          size="icon"
-          aria-label="Close selection"
-          onClick={onClose}
-        >
-          <X aria-hidden />
-        </Button>
+        {record && (
+          <Button
+            className={styles.turn}
+            ref={turn}
+            type="button"
+            variant="ghost"
+            aria-label={back ? 'Show activity for ' + title : 'Show staff record for ' + title}
+            title={back ? 'Show activity' : 'Responsibilities and movement history'}
+            onClick={() => flip(!back)}
+          >
+            {back ? <ChevronLeft /> : <ChevronRight />}
+          </Button>
+        )}
+        <div className={styles.cap}>
+          {record ? <IdCard aria-hidden /> : image || <Armchair aria-hidden />}
+          <strong>{label}</strong>
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon"
+            aria-label="Close selection"
+            data-close-selection=""
+            onClick={onClose}
+          >
+            <X aria-hidden />
+          </Button>
+        </div>
       </div>
-      {children}
+      {/* Keep pending seating edits and the selected activity intact while the pass is turned. */}
+      <div className={styles.content} hidden={back}>
+        {children}
+      </div>
+      {back && (
+        <>
+          {record}
+          <Button
+            type="button"
+            variant="outline"
+            onClick={() => {
+              flip(false);
+              turn.current?.focus();
+            }}
+          >
+            Back to activity
+          </Button>
+        </>
+      )}
     </section>
   );
 }
 
 export function SelectionDetails({
   hidden,
+  browse,
   floor,
   assets,
   object,
@@ -216,6 +271,7 @@ export function SelectionDetails({
     const choices = linked ? parts : roomItems;
     return (
       <Panel
+        label="Office inventory"
         title={itemLabel(object, assets)}
         subtitle={[level, container?.name].filter(Boolean).join(' · ')}
         image={asset ? null : <Armchair aria-hidden />}
@@ -270,6 +326,10 @@ export function SelectionDetails({
       });
     return (
       <Panel
+        key={person?.id ?? item?.key}
+        label={person ? 'Staff ID' : review ? 'Approval request' : 'Work monitor'}
+        browse={browse}
+        record={brief && <StaffRecord duties={brief.duties} visits={agentContext?.visits} open />}
         title={
           person
             ? person.name || person.id
@@ -279,7 +339,7 @@ export function SelectionDetails({
                 : 'Run'
               : (item?.title ?? 'Run')
         }
-        subtitle={brief?.status || item?.status || 'Run'}
+        subtitle={person?.role ?? undefined}
         image={
           person ? (
             <Portrait asset={agent && assets.get(agent.assetId)} />
@@ -298,6 +358,7 @@ export function SelectionDetails({
           brief={brief}
           onObject={onObject}
           context={agentContext}
+          inlineRecord={!!browse}
         >
           {children}
         </AgentDetails>
@@ -307,7 +368,13 @@ export function SelectionDetails({
   if (room) {
     const objects = floor.objects.filter((o) => o.roomId === room.id);
     return (
-      <Panel title={room.name} subtitle={level} image={<DoorOpen aria-hidden />} onClose={onClose}>
+      <Panel
+        label="Room directory"
+        title={room.name}
+        subtitle={level}
+        image={<DoorOpen aria-hidden />}
+        onClose={onClose}
+      >
         {room.runtime?.description && <p>{room.runtime.description}</p>}
         <ItemPicker assets={assets} items={objects} onObject={onObject} />
       </Panel>

@@ -94,12 +94,14 @@ for (const width of [1440, 390]) {
     const details = page.getByRole('region', { name: 'Selection details' });
     const button = (name: string) => page.getByRole('button', { name, exact: true });
     if (!active.items.length) {
-      await expect(button('Running work')).toContainText(/^0 running/);
+      // The wall has a shorter painted counter on phones. Check the complete
+      // accessible readout rather than concatenating both variants of the sign.
+      await expect(button('Running work')).toHaveAccessibleDescription(/^0 running\b/);
       const pending = monitor.pending_approvals.filter(
         (a: { status: string }) => a.status === 'pending'
       );
       if (pending.length) {
-        await expect(button('Needs attention')).toContainText(
+        await expect(button('Needs attention')).toHaveAccessibleDescription(
           new RegExp('^' + pending.length + ' approval')
         );
       }
@@ -115,6 +117,16 @@ for (const width of [1440, 390]) {
     );
     await expect(details.getByRole('heading').first()).toHaveText(agent.name);
     await expect(camera).toHaveAttribute('data-camera-mode', 'agent');
+    await button('Show staff record for ' + agent.name).click();
+    await expect(details.getByText(/Movement history/)).toBeVisible();
+    await button('Back to activity').click();
+    await expect(button('Pause follow')).toBeVisible();
+    await expect(page.locator('[data-inspector]')).toHaveCount(1);
+    if (width === 390) {
+      const sheet = page.locator('[data-inspector]');
+      await expect.poll(async () => (await sheet.boundingBox())!.y).toBeGreaterThan(200);
+      await expect.poll(async () => (await camera.boundingBox())!.height).toBeLessThan(450);
+    }
     const floor = await camera.getAttribute('data-floor');
     // This is an idle visitor in the client simulation. No execution is dispatched.
     if (width === 1440 && !active.items.length && (await button('Visit Level 2').isVisible())) {
@@ -195,6 +207,11 @@ for (const width of [1440, 390]) {
     await expect(replay).toContainText('1 of');
     await button('Next event').click();
     await expect(replay).toContainText('2 of');
+    if (width === 390) {
+      const sheet = page.locator('[data-inspector]');
+      await expect.poll(async () => (await sheet.boundingBox())!.y).toBeGreaterThan(200);
+      await expect(button('Exit replay')).toBeInViewport();
+    }
     await capture(page, 'replay-' + width);
     await button('Exit replay').click();
     await details.getByRole('link', { name: 'View run' }).click();
