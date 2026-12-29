@@ -2,19 +2,13 @@ import type {
   ObservatoryAssetDefinition,
   ObservatoryCharacterDirection,
 } from '../engine/assets/assetRegistry';
-import { buildingLabel } from './GardenArt';
+import { buildingLabel } from './Pavilion';
 import { interactive, switchId } from '../world-sim/objects';
 import type { useGroundObjects } from './useGroundObjects';
 import { NativeSelect } from '@/components/library/shadcn/select';
 import { useMemo, useState } from 'react';
-import { GroundView } from './GroundView';
-import {
-  activities,
-  isFacility,
-  resolveGrounds,
-  type Grounds,
-  type Point,
-} from '../world-sim/grounds';
+import { GroundView, type Outside } from './GroundView';
+import { resolveGrounds, type Grounds, type Point } from '../world-sim/grounds';
 import type { ObservatoryMap } from '../engine/world/layoutTypes';
 import { sites } from '../generation/campus';
 import { createCrossings, visitFrame } from '../world-sim/journey';
@@ -79,10 +73,13 @@ export function Campus({
   const cross = useMemo(() => createCrossings(grounds), [grounds]);
   const [selection, select] = useState('');
   const options = grounds.items.filter(interactive);
-  const chosen = options.find((i) => switchId(i) === selection) ?? options[0];
+  const chosen = options.find((i) => switchId(i) === selection);
+  const booked = new Set(
+    trips.flatMap((t) => (t.route.garden ? [switchId(t.route.garden.item)] : []))
+  );
   const closed = !!chosen && objects?.closed.has(switchId(chosen));
   const active = places.findIndex((s) => s.floors.some((f) => f.id === current));
-  const walkers = trips.flatMap((trip) => {
+  const walkers = trips.flatMap<Outside & { activity?: string }>((trip) => {
     if (trip.outsideSince === undefined) return [];
     const leg = (trip.phase === 'leaving' ? trip.route.outward : trip.route.inward)[trip.leg ?? 0];
     if (!leg?.depart.outdoor) return [];
@@ -99,7 +96,6 @@ export function Campus({
           ...identity,
           object: switchId(garden.item),
           face: heading(garden.path.at(-1)!, garden.item),
-          activity: isFacility(garden.item.kind) ? activities[garden.item.kind] : 'Rest',
           ...frame,
           walking: frame.atStop
             ? undefined
@@ -111,7 +107,7 @@ export function Campus({
     const point = cross(lot.id, to.id, ms);
     if (!point) return [];
     const previous = cross(lot.id, to.id, ms - 200) ?? point;
-    return [{ ...identity, point, walking: heading(previous, point), atStop: false, activity: '' }];
+    return [{ ...identity, point, walking: heading(previous, point), atStop: false }];
   });
   const follow = (i: number) => onEnter?.(places[i].floors[0].id);
   return (
@@ -137,6 +133,8 @@ export function Campus({
         }
         grounds={grounds}
         buildings={places}
+        target={chosen}
+        snow={sky?.weather === 'snow'}
         disabled={objects?.closed}
         onItem={full ? select : undefined}
         walkers={walkers}
@@ -147,7 +145,7 @@ export function Campus({
         onEnter={onEnter ? follow : undefined}
         onFollow={onFollow}
       >
-        {sky && <Weather sky={sky} outside />}
+        {sky && (full || places.length > 1) && <Weather sky={sky} outside />}
       </GroundView>
       {full &&
         walkers
@@ -157,36 +155,42 @@ export function Campus({
               {w.name} · {w.activity}
             </span>
           ))}
-      {full && objects && chosen && (
+      {full && objects && options.length > 0 && (
         <div className={styles.controls}>
           <NativeSelect
             aria-label="Outdoor object"
-            value={switchId(chosen)}
+            value={chosen ? selection : ''}
             onChange={(e) => select(e.target.value)}
           >
+            <option value="">Find a facility or lamp</option>
             {options.map((i) => (
               <option key={switchId(i)} value={switchId(i)}>
                 {i.kind[0].toUpperCase() + i.kind.slice(1)} · {i.x + 1}, {i.y + 1}
+                {booked.has(switchId(i))
+                  ? ' · Reserved'
+                  : i.kind !== 'lamp' && objects.closed.has(switchId(i))
+                    ? ' · Closed'
+                    : ''}
               </option>
             ))}
           </NativeSelect>
-          <Button
-            type="button"
-            size="sm"
-            variant="outline"
-            disabled={trips.some(
-              (t) => t.route.garden && switchId(t.route.garden.item) === switchId(chosen)
-            )}
-            onClick={() => objects.change(chosen)}
-          >
-            {chosen.kind === 'lamp'
-              ? closed
-                ? 'Auto light'
-                : 'Switch light'
-              : closed
-                ? 'Reopen'
-                : 'Close facility'}
-          </Button>
+          {chosen && (
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              disabled={booked.has(selection)}
+              onClick={() => objects.change(chosen)}
+            >
+              {chosen.kind === 'lamp'
+                ? closed
+                  ? 'Auto light'
+                  : 'Switch light'
+                : closed
+                  ? 'Reopen'
+                  : 'Close facility'}
+            </Button>
+          )}
         </div>
       )}
       <div className={styles.list}>

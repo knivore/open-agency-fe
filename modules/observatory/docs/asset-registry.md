@@ -42,16 +42,21 @@ Supported source kinds:
 
 ## Outdoor garden art
 
-The garden in the builder and Observatory uses 12 transparent PNGs in
-`public/observatory-assets/garden/`. These were generated from a text prompt for
-Open Agency without reference images. The same files can be reused in Agency.
-Keep future licensed additions in the private project, separate from this shared set.
+The builder and Observatory share 24 transparent PNGs in
+`public/observatory-assets/garden/`. The first 12 were generated from text for
+Open Agency. The second set used the first set as a visual reference. Keep
+licensed additions in the private project, separate from this shared set.
 
 `live/GardenArt.tsx` maps each prop to its source dimensions and display width.
 A tile is 10 drawing units. Each sprite sits just above the bottom of its tile.
-Tree and flower variants depend on tile coordinates, so reloading or reordering
-objects keeps the same planting. Paths and buildings use SVG to adapt to the
-layout. Walkers use the current app’s character sheets and action frames.
+Tile coordinates keep planting, seating, lighting and fountain variants stable
+when the item list changes order. A pergola is still a shelter, a coffee cart
+still serves lunch and a parasol table still hosts picnics. Snow changes the
+art without moving the objects. Walkers use the app’s character sheets.
+
+`live/Pavilion.tsx` draws four office exteriors in SVG. The roof, number of
+window rows and door offset adapt to the lot and floor count. The label shows
+the full floor count even when there are more than three levels.
 
 When changing a sprite, keep a transparent border and update its dimensions.
 Keep the saved object kind and coordinates stable. They control collision,

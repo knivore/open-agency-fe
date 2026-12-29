@@ -23,6 +23,10 @@ it('runs a group visit with staggered departures, a shared pause and a return to
   const first = visitFrame(a, t);
   const second = visitFrame(b, t - 3200);
   expect(first.atStop && second.atStop).toBe(true);
+  expect(visitFrame(a, outdoorMs - 1).activity).toBeUndefined();
+  expect(first.activity).toBe('Lunch');
+  expect(second.activity).toBe('Lunch');
+  expect(visitFrame(a, t + 10001).activity).toBeUndefined();
   expect(first.point).not.toEqual(second.point);
   expect(visitFrame(a, t + 10001).atStop).toBe(false);
   expect(visitFrame(a, t + 10000 + outdoorMs)).toMatchObject({

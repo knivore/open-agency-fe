@@ -598,6 +598,42 @@ test('furnishes a partial pantry, previews walking routes and undoes the whole a
   await expect(button(page, 'Undo')).toBeDisabled();
   expect(errors).toEqual([]);
 });
+// Wait on the actual SVG images. Asset requests can still be pending after a theme switch.
+async function waitForGardenArt(grid: Locator) {
+  await grid.locator('image').first().waitFor({ state: 'attached' });
+  await grid.locator('image').evaluateAll(async (nodes) => {
+    await Promise.all(
+      nodes.map((node) => {
+        if ('decode' in node && typeof node.decode === 'function') return node.decode();
+        const image = new Image();
+        image.src = node.getAttribute('href')!;
+        return image.decode();
+      })
+    );
+  });
+}
+
+test('finds the new courtyard from a single office and returns to the garden overview', async ({
+  page,
+}) => {
+  await open(page, '/observatory');
+  const scene = page.getByRole('region', { name: 'Campus grounds' });
+  await button(scene, 'Explore grounds').click();
+  const view = page.getByRole('region', { name: 'Outdoor view' });
+  const grid = view.getByLabel('Outdoor grid');
+  await expect(grid.locator('[data-facade]')).toHaveCount(1);
+  const overview = await grid.getAttribute('viewBox');
+  await waitForGardenArt(grid);
+  if (process.env.OFFICE_SCREENSHOTS)
+    await grid.screenshot({ path: process.env.OFFICE_SCREENSHOTS + '/office-garden.png' });
+  await view.getByLabel('Outdoor object').selectOption('shelter@17,3');
+  await expect(grid).not.toHaveAttribute('viewBox', overview!);
+  await expect(grid.locator('[data-selected] image')).toHaveAttribute('href', /\/pergola\.png$/);
+  await grid.press('0');
+  await expect(grid).toHaveAttribute('viewBox', overview!);
+  await expect(view.getByLabel('Outdoor object')).toHaveValue('');
+});
+
 test('edits garden tiles, follows an outdoor visit and restores the indoor camera', async ({
   page,
 }) => {
@@ -646,17 +682,9 @@ test('edits garden tiles, follows an outdoor visit and restores the indoor camer
   const canvas = view.getByLabel('Outdoor grid');
   await expect(page).toHaveURL(/\/observatory\/?$/);
   await expect(canvas.locator('image[href$="/garden/cafeteria.png"]')).toHaveCount(1);
-  // SVG image elements can be present even when the deployed PNG is missing.
-  await canvas.locator('image').evaluateAll(async (nodes) => {
-    const sources = new Set(nodes.map((node) => node.getAttribute('href')!));
-    await Promise.all(
-      Array.from(sources, async (url) => {
-        const image = new Image();
-        image.src = url;
-        await image.decode();
-      })
-    );
-  });
+  await expect(canvas.locator('image[href$="/garden/pergola.png"]')).toHaveCount(1);
+  await expect(canvas.locator('image[href$="/garden/shelter.png"]')).toHaveCount(2);
+  await waitForGardenArt(canvas);
   await view.scrollIntoViewIfNeeded();
   await capture(page, 'garden-overview');
   const before = await canvas.getAttribute('viewBox');
@@ -667,6 +695,11 @@ test('edits garden tiles, follows an outdoor visit and restores the indoor camer
   await canvas.press('ArrowRight');
   await expect(canvas).not.toHaveAttribute('viewBox', zoom!);
   const object = view.getByLabel('Outdoor object');
+  await object.selectOption('games@20,11');
+  await expect(canvas.locator('[data-selected] image')).toHaveAttribute('href', /\/games\.png$/);
+  await button(view, 'Fit grounds').click();
+  await expect(canvas).toHaveAttribute('viewBox', before!);
+  await expect(object).toHaveValue('');
   await object.selectOption('games@20,11');
   await button(view, 'Close facility').click();
   await expect(button(view, 'Reopen')).toBeVisible();
@@ -691,6 +724,7 @@ test('edits garden tiles, follows an outdoor visit and restores the indoor camer
   await expect(button(view, 'Close facility')).toBeDisabled();
   await expect(canvas.locator('[data-in-use]')).toHaveCount(1);
   await expect(canvas.locator('svg[viewBox] image')).toHaveCount(2);
+  await expect(page.getByText('Lunch', { exact: true })).toBeVisible();
   await capture(page, 'garden-walk');
   await page.setViewportSize({ width: 390, height: 844 });
   await view.scrollIntoViewIfNeeded();

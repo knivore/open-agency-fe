@@ -1,4 +1,6 @@
 import {
+  activities,
+  isFacility,
   entrance,
   location,
   pauseMs,
@@ -33,9 +35,11 @@ export function reserve(
 }
 export function visitFrame(stop: Stop, elapsed: number) {
   const returning = elapsed - outdoorMs - stop.stay;
+  const atStop = elapsed >= outdoorMs && returning <= 0;
   return {
     point: location(stop.path, returning > 0 ? 1 - returning / outdoorMs : elapsed / outdoorMs),
-    atStop: elapsed >= outdoorMs && returning <= 0,
+    atStop,
+    activity: atStop && isFacility(stop.item.kind) ? activities[stop.item.kind] : undefined,
     complete: returning >= outdoorMs,
   };
 }

@@ -13,6 +13,7 @@ import { useGroundObjects } from './useGroundObjects';
 import { FacilityVisit } from './FacilityVisit';
 import { groupTrip, gardenScheduler } from './gardenTrip';
 import { resolveGrounds } from '../world-sim/grounds';
+import { visitFrame } from '../world-sim/journey';
 import { Campus } from './Campus';
 import { sites } from '../generation/campus';
 import { skyAt } from './environment';
@@ -545,6 +546,11 @@ function LoadedOffice({
       : travelling?.phase === 'visiting'
         ? travelling.route.companion
         : undefined;
+  // Use the same arrival and departure times as the outdoor camera and activity list.
+  const gardenActivity =
+    travelling?.route.garden && travelling.outsideSince !== undefined
+      ? visitFrame(travelling.route.garden, clock.elapsed - travelling.outsideSince).activity
+      : undefined;
   const travelLabel = travelling?.route.garden
     ? travelling.phase === 'home'
       ? 'Returning to desk'
@@ -787,7 +793,7 @@ function LoadedOffice({
               objects={groundObjects}
               maps={maps}
               current={floor.id}
-              sky={grounds.lots.length > 1 ? sky : undefined}
+              sky={sky}
               trips={trips}
               elapsed={clock.elapsed}
               grounds={grounds}
@@ -825,6 +831,7 @@ function LoadedOffice({
                 : travelLabel) ??
               (visiting && visiting !== seat?.room ? 'Destination · ' + visiting : seat?.room)
             }
+            breakStatus={gardenActivity}
             travelling={!!travelling}
             onClose={closeSelection}
             onRoom={(id) => camera.go({ kind: 'room', id })}

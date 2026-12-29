@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest';
 import { generate } from './generate';
-import { key, groundIssue, entrance, trail } from './grounds';
+import { key, groundIssue, entrance, trail, stopAt, isFacility } from './grounds';
 const teams = Array.from({ length: 7 }, (_, i) => ({ id: 'floor' + i, desks: i === 6 ? 80 : 4 }));
 it('locates the busiest building near the central commons without reordering floors', () => {
   const g = generate(teams, 'court');
@@ -31,4 +31,17 @@ it('handles the full range offered by the builder', () => {
   expect(groundIssue(generate(input, 'grove'))).toBe('');
   expect(() => generate([], 'court')).toThrow(/building/);
   expect(() => generate([{ id: 'a', desks: -1 }], 'court')).toThrow(/desk/);
+});
+
+it('provides separate standing places for two visitors at each generated facility', () => {
+  for (const pattern of ['grove', 'court'] as const) {
+    const g = generate(teams.slice(0, 3), pattern);
+    for (const item of g.items.filter((i) => isFacility(i.kind))) {
+      const first = stopAt(g, entrance(g.lots[0]), item)!;
+      expect(first, item.kind).toBeDefined();
+      const second = stopAt(g, entrance(g.lots[1]), item, [first]);
+      expect(second, pattern + ' ' + item.kind + ' ' + key(item)).toBeDefined();
+      expect(second!.path.at(-1)).not.toEqual(first.path.at(-1));
+    }
+  }
 });

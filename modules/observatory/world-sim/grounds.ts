@@ -169,6 +169,40 @@ export function basicGrounds(ids: string[]): Grounds {
     { kind: 'fountain', x: 12, y: bottom },
     { kind: 'picnic', x: 18, y: bottom }
   );
+  // The last unpaired building has room for a small garden. Keep its paths
+  // clear for a future second building and leave the main facility IDs stable.
+  if (lots.length % 2) {
+    const row = bottom - 11;
+    const add = (kind: Kind, x: number, y: number) => items.push({ kind, x, y: row + y });
+    for (const [x, y] of [
+      [13, 2],
+      [16, 1],
+      [21, 2],
+      [22, 4],
+      [18, 1],
+    ])
+      add('tree', x, y);
+    for (const [x, y] of [
+      [14, 3],
+      [19, 2],
+      [20, 5],
+      [22, 5],
+    ])
+      add('flowers', x, y);
+    add('shelter', 17, 3);
+    add('bench', 20, 3);
+    add('lamp', 19, 5);
+    add('picnic', 21, 6);
+    for (let y = 3; y <= 6; y++) add('path', 16, y);
+    for (let x = 17; x <= 19; x++) add('path', x, 4);
+    add('path', 18, 3);
+  }
+  // Make the shared facilities a connected terrace instead of a line of isolated props.
+  for (let x = 2; x <= 21; x++) items.push({ kind: 'path', x, y: bottom - 1 });
+  for (const x of [6, 16])
+    for (const y of [bottom - 3, bottom - 2]) items.push({ kind: 'path', x, y });
+  for (const x of [1, 7, 15, 22]) items.push({ kind: 'tree', x, y: bottom + 1 });
+  for (const x of [2, 5, 8, 14, 17, 21]) items.push({ kind: 'flowers', x, y: bottom + 1 });
   return { lots, items };
 }
 export function resolveGrounds(ids: string[], saved?: Grounds) {

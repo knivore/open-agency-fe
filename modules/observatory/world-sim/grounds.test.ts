@@ -1,5 +1,14 @@
 import { expect, it } from 'vitest';
-import { moveLot, groundIssue, trail, entrance, stopAt, key, basicGrounds } from './grounds';
+import {
+  moveLot,
+  groundIssue,
+  trail,
+  entrance,
+  stopAt,
+  key,
+  basicGrounds,
+  resolveGrounds,
+} from './grounds';
 
 it('uses an alternate route around blocked paths and keeps different contacts for shared meals', () => {
   const g = basicGrounds(['a', 'b']);
@@ -62,4 +71,21 @@ it('repaves the footprint of a moved building without deleting furniture or chan
     old.items.filter((i) => i.kind !== 'path')
   );
   expect(groundIssue(moveLot(old, 0, { x: 6, y: 6 }))).not.toBe('');
+});
+
+it('gives a single building a usable garden across the lawn and preserves custom grounds', () => {
+  const grounds = basicGrounds(['main']);
+  expect(groundIssue(grounds)).toBe('');
+  const gate = entrance(grounds.lots[0]);
+  const corner = grounds.items.filter((p) => p.x > 12 && p.y < 7);
+  expect(corner.some((p) => p.kind === 'tree')).toBe(true);
+  const seating = corner.find((p) => p.kind === 'shelter');
+  expect(seating).toBeDefined();
+  const visitor = stopAt(grounds, gate, seating!)!;
+  expect(visitor).toBeDefined();
+  expect(stopAt(grounds, gate, seating!, [visitor])).toBeDefined();
+  const paved = new Set(grounds.items.filter((p) => p.kind === 'path').map(key));
+  expect(visitor.path.every((p) => paved.has(key(p)))).toBe(true);
+  const custom = { lots: grounds.lots, items: grounds.items.filter((p) => p.x <= 11) };
+  expect(resolveGrounds(['main'], custom)).toBe(custom);
 });

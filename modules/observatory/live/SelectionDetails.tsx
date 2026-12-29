@@ -32,6 +32,7 @@ type Props = FurnitureContext & {
   agent?: ObservatoryAgent;
   agentContext?: AgentContext;
   location?: string;
+  breakStatus?: string;
   travelling: boolean;
   onRoom: (id: string) => void;
   onAgent: (id: string) => void;
@@ -184,6 +185,7 @@ export function SelectionDetails({
   settledTile,
   tileSize,
   location,
+  breakStatus,
   travelling,
   onRoom,
   onObject,
@@ -254,7 +256,7 @@ export function SelectionDetails({
                 : 'Run'
               : (item?.title ?? 'Run')
         }
-        subtitle={item?.status || (travelling ? 'On the move' : 'Idle')}
+        subtitle={item?.status || breakStatus || (travelling ? 'On the move' : 'Idle')}
         image={
           person ? (
             <Portrait asset={agent && assets.get(agent.assetId)} />

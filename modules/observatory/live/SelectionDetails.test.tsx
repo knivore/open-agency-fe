@@ -69,6 +69,16 @@ it('lets a keyboard user inspect overlapping items, their assigned agent and the
   expect(props.onClose).toHaveBeenCalledOnce();
 });
 
+it('shows the current break activity until a work status takes priority', () => {
+  const props = { ...controls(), person: { name: 'Kai', id: 'kai' }, travelling: true };
+  const { rerender } = render(<SelectionDetails {...props} breakStatus="Lunch" />);
+  expect(screen.getByText('Lunch')).toBeTruthy();
+  const item = { key: 'run:id', title: 'Audit', approval: false, status: 'running' };
+  rerender(<SelectionDetails {...props} breakStatus="Lunch" item={item} />);
+  expect(screen.queryByText('Lunch')).toBeNull();
+  expect(screen.getByText('running')).toBeTruthy();
+});
+
 it('preserves review routing and hides home station actions during travel', () => {
   const props = { ...controls(), person: { name: 'Kai', id: 'kai' }, agent: floor.agents[0] };
   const item = {

@@ -63,9 +63,13 @@ Use **Generate grounds** for a **Central courtyard** or **Woodland walk**. Build
 
 In the full Observatory choose **Explore grounds**, including for a single building. Drag to pan and use the zoom controls or the plus and minus keys. Select a building to enter its first level. Stairs connect levels in a building and gates connect neighboring buildings. Each outdoor leg lasts five simulated seconds. Choose **Back inside** to leave the garden. The dashboard keeps the compact office camera.
 
+Use **Find a facility or lamp** to zoom to an object and highlight it, even on a distant part of the map. The list marks reserved and closed facilities. Drag to inspect the area. **Fit grounds** or the **0** key clears the highlight and returns to the overview. Tall campuses scroll vertically.
+
+New default grounds connect the shared facilities with a paved terrace. An unpaired building gets a courtyard with a pergola and seating. Saved landscaping stays in place.
+
 ## Shared garden breaks
 
-Select an idle agent, choose **Garden activity**, optionally choose a **Garden companion** and select **Visit garden**. The camera follows the selected visitor outside and back. Lunch, games, workouts and other stops need a reachable spot for everyone. Agents visit for about ten seconds together. Work and approvals take priority. Home seating stays reserved.
+Select an idle agent, choose **Garden activity**, optionally choose a **Garden companion** and select **Visit garden**. The camera follows the selected visitor outside and back. The selected agent’s status shows the activity on arrival and switches back when the agent leaves. Lunch, games, workouts and other stops need a reachable spot for everyone. Agents visit for about ten seconds together. Work and approvals take priority. Home seating stays reserved.
 
 In **My views → Garden routine**, choose **Manual visits only** (default), **Daily variety**, **Exercise and games** or **Shared activities**. Automatic outings require an online view, motion enabled and at least 30 seconds of idle time. They run between 07:00 and 21:00 local time with lunch between noon and 14:00. Rain or snow favors shelter. Shared activities require at least two available visitors. Garden activity is a local simulation. It creates no chat, work items or approval decisions.
 

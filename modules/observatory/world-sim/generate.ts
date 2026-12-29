@@ -58,7 +58,8 @@ export function generate(buildings: Building[], pattern: Pattern): Grounds {
     const count = buildings[i].desks;
     add('bench', x, y + 1);
     add('lamp', x - side, y + 1);
-    add('flowers', x + side, y + 1);
+    // Leave a second meeting spot beside the bench, away from the lamp and gate.
+    add('flowers', x + 2 * side, y + 1);
     add('tree', x + side * 4, y);
     add('tree', x + side * 4, y - 2);
     add('tree', x + side * 3, y + 3);

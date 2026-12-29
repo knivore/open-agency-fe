@@ -4,8 +4,9 @@ import type {
 } from '../engine/assets/assetRegistry';
 import { switchId, interactive as switchable } from '../world-sim/objects';
 import { useId, useMemo, useRef, useState, type PointerEvent, type ReactNode } from 'react';
-import { size, key, type Grounds, type Point } from '../world-sim/grounds';
-import { Amenity, Pavilion, Walker } from './GardenArt';
+import { size, key, type Grounds, type Item, type Point } from '../world-sim/grounds';
+import { Amenity, Walker } from './GardenArt';
+import { Pavilion, exterior } from './Pavilion';
 import styles from './Campus.module.css';
 import { Button } from '@/components/library/shadcn/button';
 import { Minus, Plus, Scan } from 'lucide-react';
@@ -24,7 +25,9 @@ type Props = {
   grounds: Grounds;
   disabled?: Set<string>;
   onItem?: (id: string) => void;
-  buildings: { name: string; floors: unknown[] }[];
+  buildings: { name: string; floors: { id?: string; name?: string }[] }[];
+  snow?: boolean;
+  target?: Item;
   night: boolean;
   walkers: Outside[];
   selected?: string;
@@ -42,6 +45,8 @@ export function GroundView({
   disabled,
   onItem,
   buildings,
+  snow = false,
+  target,
   night,
   walkers,
   selected,
@@ -66,21 +71,44 @@ export function GroundView({
         occupied.has(key({ x: x - 1, y })) ||
         occupied.has(key({ x: x + 1, y })) ||
         occupied.has(key({ x, y: y - 1 }));
-      return { item, compact };
+      // Each building supplies the style for its nearest garden, including after a lot moves.
+      let lot = 0;
+      let shortest = Infinity;
+      grounds.lots.forEach((site, index) => {
+        const distance = (site.x - x) ** 2 + (site.y - y) ** 2;
+        if (distance < shortest) {
+          lot = index;
+          shortest = distance;
+        }
+      });
+      return { item, compact, lot };
     });
-  }, [grounds.items, width]);
+  }, [grounds.items, grounds.lots, width]);
+  const facades = useMemo(() => buildings.map((b, i) => exterior(b.floors, i)), [buildings]);
+  const winter = snow;
   const [cursor, setCursor] = useState({ x: 0, y: 0 });
-  const [pose, setPose] = useState<{ zoom: number; x: number; y: number }>();
+  // A deliberate pan takes precedence until the user chooses a different destination.
+  type View = Point & { zoom: number };
+  const [manual, setManual] = useState<{ view: View; object?: string; agent?: string }>();
+  const objectId = target && switchId(target);
+  const viewport = Math.min(height, 18);
+  const setPose = (view?: View) =>
+    setManual(view ? { view, object: objectId, agent: selected } : undefined);
+  const reset = () => {
+    setManual({ view: { x: width / 2, y: viewport / 2, zoom: 1 }, agent: selected });
+    onItem?.('');
+  };
+  const pose = manual?.object === objectId && manual?.agent === selected ? manual?.view : undefined;
+  if (manual && !pose) setManual(undefined);
   const drag = useRef<{ start: Point; origin: Point; moved: boolean } | undefined>(undefined);
   const follow = walkers.find((w) => w.id === selected);
-  const zoom = pose?.zoom ?? (follow && interactive ? 1.7 : 1);
-  // Keep large campuses pannable without making the page taller for every building.
-  const viewport = Math.min(height, 18);
+  const focusPoint = target ?? follow?.point;
+  const zoom = pose?.zoom ?? (focusPoint && interactive ? 1.7 : 1);
   const w = width / zoom,
     h = viewport / zoom;
-  const left = limit((pose?.x ?? (follow ? follow.point.x + 0.5 : width / 2)) - w / 2, width - w);
+  const left = limit((pose?.x ?? (focusPoint ? focusPoint.x + 0.5 : width / 2)) - w / 2, width - w);
   const top = limit(
-    (pose?.y ?? (follow ? follow.point.y + 0.5 : viewport / 2)) - h / 2,
+    (pose?.y ?? (focusPoint ? focusPoint.y + 0.5 : viewport / 2)) - h / 2,
     height - h
   );
   const center = { x: left + w / 2, y: top + h / 2 };
@@ -102,6 +130,7 @@ export function GroundView({
     }
     const match = grounds.items.find((i) => key(i) === key(point) && switchable(i));
     if (match && onItem) {
+      setPose();
       onItem(switchId(match));
       return;
     }
@@ -130,7 +159,7 @@ export function GroundView({
               type="button"
               variant="ghost"
               aria-label="Fit grounds"
-              onClick={() => setPose({ ...center, zoom: 1 })}
+              onClick={reset}
             >
               <Scan />
             </Button>
@@ -185,8 +214,9 @@ export function GroundView({
               (t) => Math.abs(t.point.x - tile.x) < 0.8 && Math.abs(t.point.y - tile.y) < 1.2
             );
             if (walker && onFollow) {
+              setPose();
+              onItem?.('');
               onFollow(walker.id);
-              setPose(undefined);
             } else focus(tile);
           }}
           onKeyDown={(e) => {
@@ -205,24 +235,27 @@ export function GroundView({
             } else if (e.key === 'Enter' && onTile) focus(cursor);
             else if (e.key === '+' || e.key === '=') change(1.35);
             else if (e.key === '-') change(0.75);
-            else if (e.key === '0') setPose(undefined);
+            else if (e.key === '0') reset();
             else return;
             e.preventDefault();
           }}
         >
           <defs>
             <pattern id={id + 'grass'} width="48" height="40" patternUnits="userSpaceOnUse">
-              <rect width="48" height="40" fill="#9ecf85" />
+              <rect width="48" height="40" fill={winter ? '#e1f0f3' : '#9ecf85'} />
               <path
                 d="M3 8h1v1h1v-2h1v3H4V9H3ZM27 25h.9v1H29v-2h1v3h-2v-1h-1ZM39 5h1v1h2v1h-3ZM7 29h2v.8H7ZM19 15h1v1h-1ZM43 19h2v1h-2ZM36 36h1v1h-1Z"
-                fill="#7eb774"
+                fill={winter ? '#b8d7e9' : '#7eb774'}
               />
               <path
                 d="M6 8h1v1H6ZM17 26h1v1h-1ZM25 6h2v1h-2ZM41 5h1V4h1v2h-2ZM9 28h1v1H9ZM30 24h1v1h-1ZM42 18h1v1h-1Z"
-                fill="#c3df87"
+                fill={winter ? '#fcffff' : '#c3df87'}
               />
-              <path d="M14 34h3v1h-3ZM34 13h2v1h-2Z" fill="#77af66" />
-              <path d="M14 33h1v1h-1ZM16 32h1v1h-1ZM35 12h1v1h-1Z" fill="#fff2b5" />
+              <path d="M14 34h3v1h-3ZM34 13h2v1h-2Z" fill={winter ? '#d1e2ea' : '#77af66'} />
+              <path
+                d="M14 33h1v1h-1ZM16 32h1v1h-1ZM35 12h1v1h-1Z"
+                fill={winter ? 'white' : '#fff2b5'}
+              />
             </pattern>
             <pattern id={id + 'stones'} width="20" height="10" patternUnits="userSpaceOnUse">
               <rect width="20" height="10" fill="#dfbd91" />
@@ -272,6 +305,8 @@ export function GroundView({
                 >
                   <title>{buildings[i].name}</title>
                   <Pavilion
+                    facade={facades[i]}
+                    snow={snow}
                     levels={buildings[i].floors.length}
                     index={i}
                     lit={night}
@@ -283,7 +318,7 @@ export function GroundView({
           )}
           {props
             .filter(({ item }) => visible(item))
-            .map(({ item, compact }) => {
+            .map(({ item, compact, lot }) => {
               const object = switchId(item);
               const inUse = walkers.some((w) => w.atStop && w.object === object);
               const toggled = disabled?.has(object);
@@ -292,11 +327,20 @@ export function GroundView({
                 <g
                   key={key(item)}
                   transform={'translate(' + pos(item.x) + ' ' + pos(item.y) + ')'}
+                  data-selected={object === objectId || undefined}
                   data-in-use={inUse || undefined}
                   data-disabled={closed || undefined}
                 >
                   <title>{item.kind}</title>
+                  {object === objectId && (
+                    <g fill="none" strokeWidth=".75">
+                      <ellipse cy="2.7" rx="7.5" ry="3.4" stroke="#114b57" />
+                      <ellipse cy="2.7" rx="6.85" ry="2.85" stroke="#fff9af" />
+                    </g>
+                  )}
                   <Amenity
+                    snow={snow}
+                    facade={facades[lot]}
                     item={item}
                     compact={compact}
                     inUse={inUse}

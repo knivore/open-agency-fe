@@ -3,78 +3,9 @@ import type {
   ObservatoryAssetDefinition,
   ObservatoryCharacterDirection,
 } from '../engine/assets/assetRegistry';
+import type { Facade } from './Pavilion';
 import type { Item } from '../world-sim/grounds';
 const roofs = ['#436c92', '#a95447', '#33756e', '#765d96', '#926637'];
-export const buildingLabel = (index: number) =>
-  index < 26 ? String.fromCharCode(65 + index) : String(index + 1);
-export function Pavilion({
-  index,
-  levels,
-  lit,
-  door,
-}: {
-  door: number;
-  index: number;
-  levels: number;
-  lit: boolean;
-}) {
-  const base = 51,
-    top = base - Math.min(3, levels) * 14 - 10;
-  const roof = roofs[index % roofs.length];
-  return (
-    <>
-      <path fill="#406a535c" d={`M-32 ${top}h66l9 9v${base - top - 2}h-66l-9-7Z`} />
-      <rect x="-34" y={top + 1} width="68" height={base - top} fill="#43394b" />
-      <rect x="-32" y={top + 2} width="64" height={base - top - 3} fill="#f0d7af" />
-      <rect x="25" y={top + 2} width="7" height={base - top - 3} fill="#c69880" />
-      {Array.from({ length: Math.min(3, levels) }, (_, i) => (
-        <g key={i} transform={`translate(0 ${36 - i * 14})`}>
-          <rect x="-32" width="64" height="2" fill="#b88571" />
-          {[-26, -13, 0, 13, 26].map((x) =>
-            !i && Math.abs(x - door * 10) < 14 ? null : (
-              <g key={x} transform={`translate(${x} 4)`}>
-                <rect x="-5" width="10" height="9" fill="#334356" />
-                <rect x="-4" y="1" width="8" height="6" fill={lit ? '#ffce69' : '#6aa0b4'} />
-                <path d="M-4 1h6L-4 7Z" fill={lit ? '#fff2bb' : '#b8e0e7'} />
-                <path d="M0 1v6M-4 3h8" stroke="#345068" strokeWidth=".65" />
-                <rect x="-6" y="8" width="12" height="2" fill="#fff3d8" />
-              </g>
-            )
-          )}
-        </g>
-      ))}
-      <path d={`M-37 ${top + 10}v-6l6-10h62l6 10v6Z`} fill="#363e56" />
-      <path d={`M-35 ${top + 6}l6-10h58l6 10Z`} fill={roof} />
-      <path d={`M-30 ${top - 4}h60v2h-60ZM-35 ${top + 6}h70v2h-70Z`} fill="#fff5d7" opacity=".6" />
-      <g transform={`translate(0 ${top})`}>
-        <path d="M-32 0h64M-34 3h68" stroke="#242d5059" strokeWidth=".6" />
-        <path
-          d="M-30 3v3M-25 0v3M-20 3v3M20 0v3M25 3v3M30 0v3"
-          stroke="#ffffff40"
-          strokeWidth=".7"
-        />
-        <path d="M-34 10h68v1h-68Z" fill="#493c5159" />
-      </g>
-      <rect x="-15" y={top - 2} width="30" height="8" fill="#353e55" />
-      <text x="0" y={top + 4} fontWeight="bold" textAnchor="middle" fontSize="6" fill="#fff7e4">
-        {buildingLabel(index)} · {levels}F
-      </text>
-      <g transform={`translate(${door * 10} 0)`}>
-        <rect x="-8" y="38" width="16" height="12" fill={roof} />
-        <path d="M-7 51V38H7V51Z" fill="#313c4e" />
-        <path d="M-5 49V40H-1V49ZM1 49V40H5V49Z" fill="#89c4bb" />
-        <path d="M-4 41h2l-3 4v-2ZM2 41h3l-4 5v-3Z" fill="#d1f2e6" />
-        <path d="M-2 45v1M2 45v1" stroke="#f8dc87" strokeWidth=".7" />
-        <rect x="-10" y="35" width="20" height="5" fill={roof} />
-        {[-8, -2, 4].map((x) => (
-          <rect key={x} x={x} y="35" width="3" height="5" fill="#fff8dc" />
-        ))}
-        <path d="M-9 53h18v2h-18Zm-2 3h22v2h-22Z" fill="#9d8871" />
-      </g>
-    </>
-  );
-}
-
 type Prop = Exclude<Item['kind'], 'path'>;
 // Source pixels preserve aspect ratio. Preferred width is in map units (10 per tile).
 const sprites = {
@@ -90,14 +21,59 @@ const sprites = {
   cafeteria: [96, 94, 13.5],
   gym: [96, 69, 12],
   games: [96, 67, 13],
-} as const satisfies Record<Prop | 'fir' | 'shrub', readonly [number, number, number]>;
+  blossom: [96, 94, 18],
+  maple: [96, 90, 17],
+  cypress: [40, 96, 7.6],
+  spruce: [80, 96, 16],
+  'iron-bench': [96, 74, 11.5],
+  parasol: [90, 96, 13],
+  pergola: [96, 84, 14],
+  lanterns: [72, 96, 10],
+  'coffee-cart': [96, 94, 13.5],
+  lotus: [96, 76, 14],
+  hydrangea: [96, 76, 10],
+  sunflowers: [96, 66, 10],
+} as const satisfies Record<string, readonly [number, number, number]>;
+type Sprite = keyof typeof sprites;
+const trees = ['tree', 'fir', 'maple', 'blossom', 'cypress'] as const;
+const beds = ['flowers', 'sunflowers', 'hydrangea', 'shrub'] as const;
+
+// Select art from stable coordinates. The simulation still sees the original kind and tile.
+function variant(kind: Prop, x: number, y: number, snow: boolean, facade: Facade): Sprite {
+  const seed = x * 3 + y * 7 + Math.floor(x / 3);
+
+  switch (kind) {
+    case 'tree':
+      return snow ? 'spruce' : trees[seed % trees.length];
+    case 'flowers':
+      return beds[seed % beds.length];
+    case 'picnic':
+      return !snow && (x + y) % 3 !== 0 ? 'parasol' : 'picnic';
+    case 'bench':
+      return (x + y) % 2 ? 'iron-bench' : 'bench';
+    case 'lamp':
+      return (x + y) % 3 === 1 ? 'lanterns' : 'lamp';
+    case 'fountain':
+      return (x + y) % 2 ? 'lotus' : 'fountain';
+    case 'shelter':
+      return y % 3 === 0 || (x + y) % 4 === 1 ? 'pergola' : 'shelter';
+    case 'cafeteria':
+      return snow || facade === 'terrace' ? 'coffee-cart' : 'cafeteria';
+    default:
+      return kind;
+  }
+}
 
 export function Amenity({
+  snow,
+  facade,
   item,
   lit,
   compact,
   inUse,
 }: {
+  snow: boolean;
+  facade: Facade;
   item: Item;
   lit: boolean;
   compact: boolean;
@@ -105,12 +81,9 @@ export function Amenity({
 }) {
   const { kind, x, y } = item;
   if (kind === 'path') return null;
-  // Vary plantings deterministically without adding new kinds to saved layouts.
-  const alternate = (x + Math.floor(y / 2)) % 3 === 0;
-  const sprite =
-    alternate && kind === 'tree' ? 'fir' : alternate && kind === 'flowers' ? 'shrub' : kind;
+  const sprite = variant(kind, x, y, snow, facade);
   const [w, h, preferred] = sprites[sprite];
-  const width = Math.min(preferred, compact ? 10 : preferred, ((y * 10 + 9.5) * w) / h);
+  const width = Math.min(compact ? Math.min(10, preferred) : preferred, ((y * 10 + 9.5) * w) / h);
   const height = (width * h) / w;
   const top = 4.5 - height;
   return (
@@ -124,13 +97,15 @@ export function Amenity({
         height={height}
         style={{ imageRendering: 'pixelated' }}
       />
-      {kind === 'lamp' && lit && (
-        <g transform={`translate(0 ${top + height * 0.27})`}>
-          <circle r="6.6" fill="#ffde6c48" />
-          <circle r="3.7" fill="#ffde6c70" />
-          <circle r="1.6" fill="#fff7bc" />
-        </g>
-      )}
+      {kind === 'lamp' &&
+        lit &&
+        (sprite === 'lanterns' ? [-0.3, 0.3] : [0]).map((offset) => (
+          <g key={offset} transform={`translate(${width * offset} ${top + height * 0.27})`}>
+            <circle r="6.6" fill="#ffde6c48" />
+            <circle r="3.7" fill="#ffde6c70" />
+            <circle r="1.6" fill="#fff7bc" />
+          </g>
+        ))}
       {kind === 'fountain' && y > 0 && (
         <g transform={`translate(0 ${top + height * 0.11})`}>
           <path
