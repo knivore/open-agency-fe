@@ -91,6 +91,7 @@ export interface ManualLayoutEditorPanelProps {
   onCanvasWallEditRoomChange?: (room: { id: string; label: string } | null) => void;
   onCanvasWallEditToolChange?: (tool: 'door' | 'floor' | 'opening' | 'paint' | 'tile') => void;
   onCanvasSelectionClear?: () => void;
+  onLocate?: (mapId: string, objectId?: string, roomId?: string) => void;
   onPaletteDrag?: (assetId: string | null) => void;
   onPaletteSelectionChange?: (
     selection: {
@@ -116,6 +117,7 @@ export default function ManualLayoutEditorPanel({
   disabled = false,
   layout,
   onCanvasSelectionClear,
+  onLocate,
   onPaletteDrag,
   onPaletteSelectionChange,
   onResetBlank,
@@ -863,6 +865,7 @@ export default function ManualLayoutEditorPanel({
         </span>
       </div>
       <SetupLibrary
+        onLocate={onLocate}
         layout={layout}
         map={map}
         room={selectedRoom}

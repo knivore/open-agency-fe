@@ -1,0 +1,135 @@
+.studio,
+.stack {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+  grid-template-columns: minmax(0, 1fr);
+}
+.studio * {
+  min-width: 0;
+}
+.studio label {
+  display: grid;
+  gap: 4px;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.studio label :is(input, select) {
+  color: var(--ink);
+  font-weight: 450;
+  max-width: 100%;
+  width: 100%;
+}
+.studio h3 {
+  font-size: 15px;
+  font-weight: 700;
+  margin: 0;
+}
+.studio small,
+.studio p {
+  overflow-wrap: anywhere;
+}
+.studio button[aria-pressed='true'],
+.studio .action {
+  background: var(--accent);
+  color: white;
+  border-color: transparent;
+}
+.tabs,
+.line {
+  display: flex;
+  align-items: end;
+  flex-wrap: wrap;
+  gap: 7px;
+}
+.tabs {
+  border-bottom: 1px solid var(--line);
+  padding-bottom: 12px;
+}
+.tabs button {
+  flex: auto;
+}
+.line label {
+  flex: 1 1 120px;
+  max-width: 320px;
+}
+.line small {
+  flex: 1 1 160px;
+  align-self: center;
+}
+.split {
+  display: grid;
+  grid-template-columns: minmax(0, 1.4fr) minmax(255px, 1fr);
+  gap: 18px;
+  align-items: start;
+}
+.studio .plan svg:first-child:not(svg svg) {
+  height: clamp(205px, 34vh, 356px);
+  margin: 0;
+}
+.list {
+  max-height: 220px;
+  display: grid;
+  gap: 5px;
+  overflow: auto;
+  padding: 2px;
+}
+.studio .list button {
+  justify-content: flex-start;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+.metrics {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  background: var(--paper);
+  border-radius: 10px;
+  padding: 10px 14px;
+}
+.metrics span {
+  flex: auto;
+  white-space: nowrap;
+  font-size: 12px;
+}
+.metrics strong {
+  display: block;
+  font-size: 18px;
+  line-height: 1.25;
+}
+.pair {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+.pair figure {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.pair figcaption {
+  margin-bottom: 5px;
+  font-weight: 600;
+}
+.studio .notice {
+  padding: 10px 14px;
+  background: var(--paper);
+  border-left: 3px solid #df892f;
+  overflow-wrap: anywhere;
+  color: var(--ink);
+}
+@media (max-width: 720px) {
+  .split {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .studio .plan svg:first-child:not(svg svg) {
+    height: 230px;
+  }
+  .tabs button {
+    padding-inline: 7px;
+  }
+  .line label {
+    max-width: 100%;
+  }
+}

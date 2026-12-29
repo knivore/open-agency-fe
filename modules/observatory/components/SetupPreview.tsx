@@ -33,7 +33,11 @@ export function SetupPreview({
   floor,
   focusedRoom,
   entrances,
+  frames,
+  children,
 }: {
+  frames?: ReadonlyMap<string, number>;
+  children?: React.ReactNode;
   parts: ObservatoryObject[];
   assets: AssetIndex;
   tile?: number;
@@ -52,7 +56,14 @@ export function SetupPreview({
       const asset = assets.get(o.assetId);
       if (!asset) return [];
       const source = observatoryAssetSourceSize(asset);
-      const crop = o.render?.sourceCrop ?? { x: 0, y: 0, ...source };
+      const local = o.render?.sourceCrop ?? { x: 0, y: 0, ...source };
+      const frame = frames?.get(o.id) ?? 0;
+      const columns = asset.characterSheet?.columns ?? Number.MAX_SAFE_INTEGER;
+      const crop = {
+        ...local,
+        x: local.x + (frame % columns) * (asset.source.frameWidth ?? source.width),
+        y: local.y + Math.floor(frame / columns) * (asset.source.frameHeight ?? source.height),
+      };
       const box = observatoryObjectVisibleBounds(o, asset, tile);
       return [{ o, box, crop, asset, source }];
     })
@@ -129,7 +140,7 @@ export function SetupPreview({
               frame instead of shrinking every animation frame into it. */}
           <image
             href={asset.source.uri}
-            {...(asset.animation ? {} : source)}
+            {...(asset.animation || asset.characterSheet ? {} : source)}
             preserveAspectRatio="none"
           />
         </svg>
@@ -194,6 +205,7 @@ export function SetupPreview({
           strokeWidth={2}
         />
       ))}
+      {children}
       {layers
         .filter((l) => l.o.id === highlight)
         .map(({ o, box }) => (

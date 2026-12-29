@@ -2288,6 +2288,24 @@ export default function ObservatoryRuntimeSurface({
                   setDoorPlan(null);
                   setCanvasWallEditTool(tool);
                 }}
+                onLocate={(mapId, objectId, roomId) => {
+                  const floor = layout?.world.maps.find((m) => m.id === mapId);
+                  if (!floor) return;
+                  const object = floor.objects.find((o) => o.id === objectId);
+                  const room = floor.rooms.find((r) => r.id === roomId);
+                  setDoorPlan(null);
+                  setCanvasWallEditEnabled(false);
+                  setCanvasEditResult(null);
+                  setPendingPlacement(null);
+                  setPlacementPoint(null);
+                  setViewerMapId(mapId);
+                  setCanvasSelection(
+                    object
+                      ? { kind: 'object', id: object.id, label: registryAssetsById.get(object.assetId)?.label ?? object.assetId }
+                      : room ? { kind: 'room', id: room.id, label: room.name } : null
+                  );
+                  canvasColumn.current?.scrollIntoView?.({ block: 'nearest' });
+                }}
                 onCanvasSelectionClear={() => {
                   setCanvasSelection(null);
                   setCanvasEditResult(null);

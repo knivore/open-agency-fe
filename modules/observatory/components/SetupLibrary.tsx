@@ -2,6 +2,7 @@
 import { roomOutline } from '../engine/world/roomShape';
 import { useEffect, useMemo, useState } from 'react';
 import { useSession } from 'next-auth/react';
+import dynamic from 'next/dynamic';
 import {
   BookmarkPlus,
   Library,
@@ -47,6 +48,8 @@ import { BuildingRedesign } from './BuildingRedesign';
 import { SetupPreview } from './SetupPreview';
 import styles from './SetupLibrary.module.css';
 
+const Studio = dynamic(() => import('../studio/Studio'), { loading: () => <p>Checking floors…</p> });
+
 function summarize(labels: string[]) {
   const totals = new Map<string, number>();
   for (const label of labels) totals.set(label, (totals.get(label) ?? 0) + 1);
@@ -64,9 +67,11 @@ type Props = {
   disabled?: boolean;
   onPlace?: (request: ObservatoryPlacementRequest) => void;
   onEdit: (result: ObservatoryLayoutEditResult) => void;
+  onLocate?: (mapId: string, objectId?: string, roomId?: string) => void;
 };
 type Mode =
   | 'browse'
+  | 'studio'
   | 'save'
   | 'plan'
   | 'floor'
@@ -198,6 +203,7 @@ function LibraryContent({
   pieces,
   initial,
   onPlace,
+  onLocate,
   onEdit,
   close,
   done,
@@ -268,10 +274,19 @@ function LibraryContent({
     localStorage.setItem(storageKey, JSON.stringify(saved));
     setLibrary({ saved, error: '' });
   }
+  function saveEntry(entry: FurnitureSetup) {
+    if (library.saved.some((s) => s.label.toLowerCase() === entry.label.toLowerCase()))
+      throw Error('You already have a setup with this name.');
+    store([entry, ...library.saved]);
+    setGroup('Saved');
+    setQuery('');
+    setSelection(entry.id);
+    setMode('browse');
+    done();
+    setStatus('Saved in this browser.');
+  }
   function save() {
     try {
-      if (library.saved.some((s) => s.label.toLowerCase() === name.trim().toLowerCase()))
-        throw Error('You already have a setup with this name.');
       const entry = captureSetup(pieces, assets, {
         id: 'saved:' + crypto.randomUUID(),
         group: 'Saved',
@@ -279,13 +294,7 @@ function LibraryContent({
         purpose,
         tileSize: tile,
       });
-      store([entry, ...library.saved]);
-      setGroup('Saved');
-      setQuery('');
-      setSelection(entry.id);
-      setMode('browse');
-      done();
-      setStatus('Saved in this browser.');
+      saveEntry(entry);
     } catch (error) {
       setStatus(message(error));
     }
@@ -359,7 +368,7 @@ function LibraryContent({
         )}
         <div>
           <DialogTitle className={styles.title}>
-            {mode === 'save'
+            {mode === 'studio' ? 'Building studio' : mode === 'save'
               ? 'Save a setup'
               : mode === 'plan'
                 ? 'Furnish a room'
@@ -391,7 +400,9 @@ function LibraryContent({
           <X size={18} />
         </DialogClose>
       </header>
-      {mode === 'save' ? (
+      {mode === 'studio' ? (
+        <Studio {...{layout, map, room, assets, setups, current, pieces, storageKey, disabled, onEdit, onLocate, close, saveEntry}} />
+      ) : mode === 'save' ? (
         <section className={styles.form}>
           <SetupPreview parts={pieces} assets={assets} tile={tile} large />
           <b>
@@ -684,6 +695,9 @@ function LibraryContent({
                 <option key={g}>{g}</option>
               ))}
             </NativeSelect>
+            <button type="button" className={styles.primary} onClick={() => setMode('studio')}>
+              Building studio
+            </button>
             <button
               type="button"
               onClick={() => {
