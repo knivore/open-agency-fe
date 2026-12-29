@@ -57,11 +57,14 @@ export class LiveCamera {
     private key: string,
     private compact: boolean,
     defaultRoom: string | undefined,
-    rooms: string[]
+    rooms: string[],
+    private options: { rosterTracking?: boolean } = {}
   ) {
     const saved = readFocus(readPreference(key));
     this.focus =
-      saved && (saved.kind !== 'room' || rooms.includes(saved.id))
+      saved &&
+      !(options.rosterTracking && saved.kind === 'agent') &&
+      (saved.kind !== 'room' || rooms.includes(saved.id))
         ? saved
         : compact && defaultRoom
           ? { kind: 'room', id: defaultRoom }
@@ -81,7 +84,9 @@ export class LiveCamera {
     this.listeners.forEach((fn) => fn());
   }
   private save = () => {
-    if (this.focus.kind === 'agent' && this.focus.shot) return;
+    // A seat sprite can be reassigned. Workspace restores a stable person/run
+    // through the roster and keeps the most recent manual camera pose here.
+    if (this.focus.kind === 'agent' && (this.focus.shot || this.options.rosterTracking)) return;
     remember(this.key, JSON.stringify(this.focus));
   };
 

@@ -2,11 +2,17 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { RunsModuleProvider } from '@/components/runs/context';
+import { queryKeys } from '@/lib/react-query/queryKeys';
 import RunDetailWorkspace, { ArtifactCard } from '@/components/runs/components/RunDetailWorkspace';
 
-const { pushMock, evidence } = vi.hoisted(() => ({
+const { pushMock, evidence, preferences } = vi.hoisted(() => ({
+  preferences: { interfaceMode: 'advanced' },
   evidence: vi.fn(() => ''),
   pushMock: vi.fn(),
+}));
+
+vi.mock('@/lib/userPreferences', () => ({
+  useAgencyUserPreferences: () => ({ preferences }),
 }));
 
 vi.mock('next/navigation', () => ({
@@ -198,11 +204,19 @@ function renderWorkspace(api = createRunsModuleApi()) {
 
 describe('RunDetailWorkspace', () => {
   beforeEach(() => {
+    preferences.interfaceMode = 'advanced';
     vi.clearAllMocks();
   });
 
   afterEach(() => {
     vi.clearAllMocks();
+  });
+
+  it.each(['basic', 'intermediate'])('omits office shortcuts in %s mode', async (mode) => {
+    preferences.interfaceMode = mode;
+    renderWorkspace();
+    await screen.findByRole('heading', { name: 'Workflow One' });
+    expect(screen.queryByRole('link', { name: /in workspace/i })).not.toBeInTheDocument();
   });
 
   it('prefers native in the rerun selector when the workflow allows it', async () => {
@@ -211,6 +225,10 @@ describe('RunDetailWorkspace', () => {
     const select = await screen.findByLabelText('Runtime adapter for the next run');
     expect(await screen.findByRole('heading', { name: 'Workflow One' })).toBeInTheDocument();
     expect(screen.getByText('Run run-1')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'View replay in workspace' })).toHaveAttribute(
+      'href',
+      '/workspace?focus=run%3Arun-1'
+    );
     expect(select).toHaveValue('native');
     expect(screen.getByRole('button', { name: 'Run Again With native' })).toBeInTheDocument();
   });
@@ -279,9 +297,15 @@ describe('RunDetailWorkspace', () => {
       ],
     });
 
-    renderWorkspace(api);
+    const { queryClient } = renderWorkspace(api);
+    const reviews = [...queryKeys.backendMainAgentMonitor(), 'dev-user'];
+    queryClient.setQueryData(reviews, {});
 
     expect(await screen.findByRole('heading', { name: 'Persistent monitor' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Locate in workspace' })).toHaveAttribute(
+      'href',
+      '/workspace?focus=run%3Arun-1'
+    );
     expect(screen.getByText('Sleeping between monitor cycles')).toBeInTheDocument();
     expect(screen.getByText('1 failures · 2 repeated')).toBeInTheDocument();
     expect(screen.getByText('1,250 tokens · US$0.42')).toBeInTheDocument();
@@ -301,6 +325,7 @@ describe('RunDetailWorkspace', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Pause' }));
     await waitFor(() => expect(api.runs.pauseRun).toHaveBeenCalledWith('run-1'));
+    await waitFor(() => expect(queryClient.getQueryState(reviews)?.isInvalidated).toBe(true));
   });
 
   it('opens the existing approvals tab from a review link', async () => {

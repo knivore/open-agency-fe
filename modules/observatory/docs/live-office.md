@@ -5,6 +5,14 @@ In Advanced mode, open **Workspace** for the live office. The `/observatory` lin
 See the [furniture roadmap](furniture-roadmap.md) for setup editing, idle interactions,
 placement rules and verification steps.
 
+## Move between Runs and Workspace
+
+From a run, choose **Locate in workspace** to follow the current assignment. As work changes hands, the camera follows the next assigned agent. Selecting an agent directly keeps the camera on that person instead. **Pause follow** holds the camera in place while the inspector stays open. Returning to Workspace in the same tab restores the selection and floor for your account and current theme. A direct link can override them. Close the selection or pan to take control.
+
+For a finished run, **View replay in workspace** opens its recorded activity, including runs older than the recent list. Choose **Replay activity** when two or more milestones are available. Use **View run** for the complete record. Playback does not rerun work or make approval decisions.
+
+Bookmarks for `/observatory`, `/runs?view=office` and `/runs?view=observatory` open Workspace. They retain the focus and floor and leave list filters behind.
+
 ## Understand an agent’s activity
 
 Select an agent on the floor or in **Agents**. The inspector shows current work and why it needs attention, followed by the role and responsibilities available in the agent profile. **Now in** uses the observed position. **Heading to** shows the intended destination until the agent settles. A permanent workstation can be on another floor. **Updates delayed** means the live feed needs to refresh.

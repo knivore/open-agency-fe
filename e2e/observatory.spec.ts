@@ -161,11 +161,19 @@ test('splits and rejoins buildings in a draft, then opens the outdoor campus wit
   await expect(button(page, 'Level 1')).toHaveAttribute('aria-pressed', 'true');
   await page.getByRole('button', { name: /Office tester Level 1/ }).click();
   await button(page, 'Visit Level 2').click();
-  await expect(sites).toContainText('1 outside', { timeout: 35000 });
-  await sites.scrollIntoViewIfNeeded();
+  // Following a traveller replaces the directory with the outdoor camera
+  // until the same person reaches the destination building.
+  const outside = page.getByRole('region', { name: 'Outdoor view' });
+  await expect(outside).toContainText('1 outside', { timeout: 35000 });
+  await expect(
+    outside.getByLabel('Outdoor grid').locator('title').filter({ hasText: 'Office tester' })
+  ).toHaveCount(1);
   await capture(page, 'crossing');
   await expect(sites).toContainText('0 outside', { timeout: 12000 });
   await expect(button(page, 'Level 2')).toHaveAttribute('aria-pressed', 'true', { timeout: 9000 });
+  const details = page.getByRole('region', { name: 'Selection details' });
+  await expect(details.getByRole('heading').first()).toHaveText('Office tester');
+  await expect(button(details, 'Pause follow')).toBeVisible();
 });
 test('saves simulated weather and lighting without blocking the camera', async ({ page }) => {
   let data = { lighting: 'day', ambient: false, bookmarks: [] };

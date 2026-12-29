@@ -4,6 +4,7 @@ import type { ReactNode } from 'react';
 import { it, expect, vi, afterEach } from 'vitest';
 import type { AgentRun } from '@/types/runtime';
 import { useExecutionFeed } from './useExecutionFeed';
+import { queryKeys } from '@/lib/react-query/queryKeys';
 import { executionsApi } from '@/lib/api/backend/executions';
 
 vi.mock('@/lib/api/backend/executions', () => ({
@@ -15,6 +16,52 @@ afterEach(() => {
   vi.useRealTimers();
   vi.resetAllMocks();
   vi.restoreAllMocks();
+});
+
+it('refreshes the Runs list, selected execution and reviews together on a lifecycle change', async () => {
+  vi.useFakeTimers();
+  const client = new QueryClient();
+  const keys = [
+    queryKeys.backendActiveRunSessions(),
+    queryKeys.backendRunSession('a'),
+    queryKeys.backendRunApprovals('a'),
+    queryKeys.backendRunTimeline('a'),
+    queryKeys.backendRunEvents('a'),
+    queryKeys.backendMainAgentMonitor(),
+  ];
+  const other = queryKeys.backendRunSession('b');
+  for (const key of [...keys, other]) client.setQueryData(key, {});
+  vi.mocked(executionsApi.streamExecutionEvents).mockRejectedValue(new Error('offline'));
+  vi.mocked(executionsApi.listExecutionEvents).mockResolvedValue({
+    items: [{ id: 'e', execution_id: 'a', event_type: 'approval.requested', sequence: 1 }],
+  });
+  renderHook(() => useExecutionFeed([{ id: 'a', status: 'running' }]), {
+    wrapper: ({ children }: { children: ReactNode }) => (
+      <QueryClientProvider client={client}>{children}</QueryClientProvider>
+    ),
+  });
+  await act(() => vi.advanceTimersByTimeAsync(500));
+  for (const key of keys) expect(client.getQueryState(key)?.isInvalidated, key[0]).toBe(true);
+  expect(client.getQueryState(other)?.isInvalidated).toBe(false);
+});
+
+it('does not lose the final invalidation on a quick jump back to Runs', async () => {
+  vi.useFakeTimers();
+  const client = new QueryClient();
+  const key = queryKeys.backendRunSession('a');
+  client.setQueryData(key, {});
+  vi.mocked(executionsApi.streamExecutionEvents).mockRejectedValue(new Error('offline'));
+  vi.mocked(executionsApi.listExecutionEvents).mockResolvedValue({
+    items: [{ id: 'e', execution_id: 'a', event_type: 'execution.completed', sequence: 1 }],
+  });
+  const view = renderHook(() => useExecutionFeed([{ id: 'a', status: 'running' }]), {
+    wrapper: ({ children }: { children: ReactNode }) => (
+      <QueryClientProvider client={client}>{children}</QueryClientProvider>
+    ),
+  });
+  await act(() => vi.advanceTimersByTimeAsync(100));
+  view.unmount();
+  expect(client.getQueryState(key)?.isInvalidated).toBe(true);
 });
 
 it('bounds open streams, resumes after a disconnect, and releases readers when hidden or removed', async () => {

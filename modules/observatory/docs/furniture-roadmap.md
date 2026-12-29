@@ -293,4 +293,10 @@ The [agent index](../live/agentIndex.ts) resolves the mini-map marker and priori
 
 The optional mini-map layers show peak room occupancy, observed handoff time and sustained sharing of a tile. [Sampling](../live/usage.ts) keeps one previous frame. Per-floor totals contain no identities or conversation content. [Tests](../live/usage.test.ts) distinguish handoffs from idle groups and exclude interrupted or split meetings. Builder review still receives room totals only.
 
-Phases 37–45 are implemented. Further outdoor art is deferred until new assets are available.
+## Phase 46 — Workspace and Runs
+
+[Workspace](live-office.md) owns the interactive office. [Selection](../live/useOfficeChoice.ts) restores a stable person or execution and the last floor within the current tab. The [run inspector](../live/useRunFocus.ts) can load a run outside the recent list without changing the boards. Runs shares account-scoped workflows and execution history with Workspace and retains all execution and review actions.
+
+For a signed-in development environment with live data, set `OBSERVATORY_LIVE=1` and `E2E_FRONTEND_URL` to the frontend URL. Run `npm run test:e2e -- e2e/observatory-navigation.spec.ts --workers=1`. The check needs a seated agent and a finished run with at least two supported milestones. Controlled travel and approval transitions are covered separately in `e2e/observatory.spec.ts`.
+
+Further outdoor art is deferred until new assets are available.

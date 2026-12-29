@@ -4,6 +4,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useSession } from 'next-auth/react';
 import { normalizeRunStatus } from '@/lib/workflows/runFormatting';
 import { useRunsModule } from '@/components/runs/context';
+import { queryKeys as backendKeys } from '@/lib/react-query/queryKeys';
 
 const TERMINAL_STATUSES = new Set(['completed', 'failed', 'cancelled']);
 export const RUN_GOVERNANCE_EVENT_TYPES = [
@@ -31,6 +32,7 @@ export function useRunDetailData(runId: string) {
 
   const runQuery = useQuery({
     queryKey: queryKeys.runSession(runId),
+    staleTime: 0,
     queryFn: () => api.runSessions.getRunSession(runId),
     refetchInterval: (query) => {
       const status = query.state.data?.summary.status;
@@ -40,6 +42,7 @@ export function useRunDetailData(runId: string) {
 
   const timelineQuery = useQuery({
     queryKey: queryKeys.runTimeline(runId),
+    staleTime: 0,
     queryFn: () => api.logs.getRunTimeline(runId),
     refetchInterval: (query) => {
       const status = normalizeRunStatus(query.state.data?.execution?.status);
@@ -49,6 +52,7 @@ export function useRunDetailData(runId: string) {
 
   const eventsQuery = useQuery({
     queryKey: queryKeys.runEvents(runId),
+    staleTime: 0,
     queryFn: () => api.logs.listRunEvents(runId),
     refetchInterval: () => {
       const runStatus = runStatusValue(runQuery.data?.summary.status);
@@ -66,6 +70,7 @@ export function useRunDetailData(runId: string) {
 
   const nativeApprovalsQuery = useQuery({
     queryKey: queryKeys.runApprovals(runId),
+    staleTime: 0,
     queryFn: () => api.runSessions.listRunApprovals(runId),
     refetchInterval: () => {
       const runStatus = runStatusValue(runQuery.data?.summary.status);
@@ -147,8 +152,10 @@ export function useRunDetailData(runId: string) {
   const mutationOptions = {
     onSuccess: async () => {
       await refreshAll();
-      await queryClient.invalidateQueries({ queryKey: queryKeys.agentRuns() });
-      await queryClient.invalidateQueries({ queryKey: queryKeys.activeRunSessions() });
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: queryKeys.agentRuns() }),
+        queryClient.invalidateQueries({ queryKey: backendKeys.backendMainAgentMonitor() }),
+      ]);
       if (runQuery.data?.summary.workflowId) {
         await queryClient.invalidateQueries({
           queryKey: queryKeys.workflowRuns(runQuery.data.summary.workflowId),

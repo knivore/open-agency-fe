@@ -21,6 +21,16 @@ describe('live view choices', () => {
     expect(make(false).current()).toEqual({ kind: 'agent', id: 'robin' });
   });
 
+  it('can delegate tracking to the roster without restoring a reassigned sprite', () => {
+    localStorage.setItem('floor', JSON.stringify({ kind: 'agent', id: 'seat-1' }));
+    const viewer = () => new LiveCamera('floor', false, undefined, [], { rosterTracking: true });
+    expect(viewer().current()).toEqual({ kind: 'floor' });
+    const camera = viewer();
+    camera.go({ kind: 'free', pose: { x: 12, y: 6, zoom: 2 } });
+    camera.go({ kind: 'agent', id: 'seat-2' });
+    expect(viewer().current()).toEqual({ kind: 'free', pose: { x: 12, y: 6, zoom: 2 } });
+  });
+
   it('ignores a deleted room and allows live input when storage is unavailable', () => {
     localStorage.setItem('workspace', JSON.stringify({ kind: 'room', id: 'deleted' }));
     expect(make(true).current()).toEqual({ kind: 'room', id: 'lab' });

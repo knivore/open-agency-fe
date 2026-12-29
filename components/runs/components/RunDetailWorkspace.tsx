@@ -14,8 +14,9 @@ import {
   workflowExecutionEventsToGraphRuntimeEvents,
   workflowRunToGraphRuntimeEvents,
 } from '@/lib/workflows/workflowGraphAdapter';
-import { queryKeys } from '@/lib/react-query/queryKeys';
 import { useRunsModule } from '@/components/runs/context';
+import { workspaceHref } from '@/components/workspace/workspaceHref';
+import { useAgencyUserPreferences } from '@/lib/userPreferences';
 import {
   RUN_GOVERNANCE_EVENT_TYPES,
   useRunDetailData,
@@ -2545,6 +2546,7 @@ function runLogEvidenceCount(logs?: RunLogEntry) {
 
 export default function RunDetailWorkspace({ runId }: { runId: string }) {
   const { api } = useRunsModule();
+  const { preferences } = useAgencyUserPreferences();
   const searchParams = useSearchParams();
   const [selectedRerunAdapterId, setSelectedRerunAdapterId] = useState('');
   const [eventViewMode, setEventViewMode] = useState<EventViewMode>('story');
@@ -2668,7 +2670,6 @@ export default function RunDetailWorkspace({ runId }: { runId: string }) {
       })),
     executeWorkflow: api.runs.executeWorkflow,
     redirectTo: (nextRunId) => `/runs/${nextRunId}?workflowId=${rerunWorkflowId}&tab=runs`,
-    additionalInvalidationKeys: () => [queryKeys.backendActiveRunSessions()],
   });
   const { tasks: derivedTasks, agents: derivedAgents } = useRunPresence({
     run,
@@ -3093,10 +3094,10 @@ export default function RunDetailWorkspace({ runId }: { runId: string }) {
                 Review approvals ({pendingApprovalCount})
               </Button>
             ) : null}
-            {canCancel && (
+            {preferences.interfaceMode === 'advanced' && (
               <Button asChild variant="outline">
-                <Link href={'/workspace?focus=' + encodeURIComponent('run:' + run.id)}>
-                  Locate in workspace
+                <Link href={workspaceHref({ focus: 'run:' + run.id })}>
+                  {canCancel ? 'Locate in workspace' : 'View replay in workspace'}
                 </Link>
               </Button>
             )}

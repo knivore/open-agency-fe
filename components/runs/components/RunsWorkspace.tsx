@@ -2,6 +2,7 @@
 
 import { useMemo, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
+import { useSession } from 'next-auth/react';
 import { useQuery } from '@tanstack/react-query';
 import { workflowsApi } from '@/lib/api/backend/workflows';
 import { queryKeys } from '@/lib/react-query/queryKeys';
@@ -27,10 +28,12 @@ import {
 import { formatRunStatus } from '@/lib/runs/runPresentation';
 
 export default function RunsWorkspace() {
+  const { data: session } = useSession();
   const workflowsQuery = useQuery({
-    queryKey: queryKeys.backendWorkflowList(),
+    queryKey: [...queryKeys.backendWorkflowList(), session?.user.id],
     queryFn: () => workflowsApi.listWorkflows(),
-    staleTime: 60_000,
+    staleTime: 15000,
+    refetchInterval: 15000,
   });
   const allWorkflowDefinitions = useMemo(
     () => workflowsQuery.data?.items ?? [],

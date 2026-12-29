@@ -1,6 +1,7 @@
 'use client';
 
 import { useMemo, useState } from 'react';
+import { useSession } from 'next-auth/react';
 import { useQuery } from '@tanstack/react-query';
 import type { RunSessionSummary } from '@/types/runtime';
 import { useRunsModule } from '@/components/runs/context';
@@ -22,7 +23,8 @@ const STATUS_FILTERS = [
   'cancelled',
 ] as const;
 const EMPTY_RUNS: RunSessionSummary[] = [];
-const FAVORITES_STORAGE_KEY = 'runs-observatory-favorites-v1';
+// Read-only compatibility with workflow pins saved before the move to Workspace.
+const LEGACY_FAVORITES_KEY = 'runs-observatory-favorites-v1';
 const WAITING_STATUSES = new Set([
   'waiting_for_input',
   'waiting_for_approval',
@@ -37,7 +39,7 @@ function readFavoriteWorkflowIds() {
   }
 
   try {
-    const raw = window.localStorage.getItem(FAVORITES_STORAGE_KEY);
+    const raw = window.localStorage.getItem(LEGACY_FAVORITES_KEY);
     if (!raw) {
       return new Set<string>();
     }
@@ -60,8 +62,10 @@ export function useRunsWorkspace({
   const { api, queryKeys } = useRunsModule();
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState<RunsStatusFilter>('all');
+  const { data: session } = useSession();
   const runsQuery = useQuery({
-    queryKey: queryKeys.activeRunSessions(),
+    queryKey: [...queryKeys.activeRunSessions(), session?.user.id],
+    staleTime: 0,
     queryFn: () => api.runSessions.listRunSessions(),
     refetchInterval: (query) => {
       const runs = query.state.data ?? [];

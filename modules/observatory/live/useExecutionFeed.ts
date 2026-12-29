@@ -20,10 +20,30 @@ export function useExecutionFeed(runs: AgentRun[]) {
     const cursors = saved.current;
     for (const id of cursors.keys()) if (!runIds.includes(id)) cursors.delete(id);
     const failed = new Set<string>();
+    const changed = new Set<string>();
     let controller: AbortController;
     let refresh: ReturnType<typeof setTimeout> | undefined;
     let publish: ReturnType<typeof setTimeout> | undefined;
     const timers = new Map<string, ReturnType<typeof setTimeout>>();
+
+    function refreshRuns() {
+      refresh = undefined;
+      if (!changed.size) return;
+      void client.invalidateQueries({ queryKey: queryKeys.backendAgentRuns() });
+      void client.invalidateQueries({ queryKey: queryKeys.backendMainAgentMonitor() });
+      // Run evidence is cached separately from the shared execution list.
+      for (const id of changed) {
+        for (const queryKey of [
+          queryKeys.backendRunSession(id),
+          queryKeys.backendRunTimeline(id),
+          queryKeys.backendRunEvents(id),
+          queryKeys.backendRunApprovals(id),
+        ]) {
+          void client.invalidateQueries({ queryKey });
+        }
+      }
+      changed.clear();
+    }
 
     function stop() {
       controller?.abort();
@@ -31,7 +51,9 @@ export function useExecutionFeed(runs: AgentRun[]) {
       timers.clear();
       clearTimeout(refresh);
       clearTimeout(publish);
-      publish = refresh = undefined;
+      publish = undefined;
+      // Navigation can unmount Workspace during the coalescing window.
+      refreshRuns();
     }
 
     async function follow(id: string, stream: boolean, signal: AbortSignal) {
@@ -51,11 +73,8 @@ export function useExecutionFeed(runs: AgentRun[]) {
           next.approval !== previous?.approval ||
           event.event_type.startsWith('execution.')
         ) {
-          refresh ??= setTimeout(() => {
-            refresh = undefined;
-            void client.invalidateQueries({ queryKey: queryKeys.backendAgentRuns() });
-            void client.invalidateQueries({ queryKey: queryKeys.backendMainAgentMonitor() });
-          }, 300);
+          changed.add(id);
+          refresh ??= setTimeout(refreshRuns, 300);
         }
       }
       const cursor = () => cursors.get(id)?.sequence ?? 0;

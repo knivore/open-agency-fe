@@ -94,6 +94,7 @@ export const queryKeys = {
   backendRunTimeline: (runId: string) => ['backendRunTimeline', runId] as const,
   backendRunLogs: (runId: string) => ['backendRunLogs', runId] as const,
   backendRunConversation: (runId: string) => ['backendRunConversation', runId] as const,
-  backendActiveRunSessions: () => ['backendActiveRunSessions'] as const,
+  // Runs and Workspace both read the execution list as RunSessionSummary[].
+  backendActiveRunSessions: () => [...queryKeys.backendAgentRuns(), 'history'] as const,
   tools: () => ['tools'] as const,
 } as const;

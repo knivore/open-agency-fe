@@ -22,6 +22,8 @@ import {
   readPreference,
   remember,
 } from '../engine/rendering/liveCamera';
+import { useOfficeChoice, type Choice } from './useOfficeChoice';
+import { useRunFocus } from './useRunFocus';
 import { useGroundObjects } from './useGroundObjects';
 import { FacilityVisit } from './FacilityVisit';
 import { groupTrip, gardenScheduler } from './gardenTrip';
@@ -137,15 +139,6 @@ export default function OfficeFloor(props: Props) {
   );
 }
 
-type Choice = {
-  paused?: boolean;
-  room?: string;
-  floor?: string;
-  key?: string;
-  bookmark?: Bookmark;
-  landing?: { x: number; y: number; zoom: number };
-};
-
 // A deep link is only authoritative until the user takes over. Do not replay a stale
 // run when a page is refreshed or the viewer is mounted for another layout.
 function clearCameraLink() {
@@ -173,13 +166,7 @@ function LoadedOffice({
   offline: boolean;
   seating: ReturnType<typeof useSeating>;
 }) {
-  const [choice, setChoice] = useState<Choice>(() => {
-    const params = new URLSearchParams(window.location.search);
-    return {
-      key: params.get('focus') ?? undefined,
-      floor: params.get('floor') ?? readPreference(preference) ?? undefined,
-    };
-  });
+  const [choice, setChoice] = useOfficeChoice(preference);
   const clock = useOfficeClock(updateTravel);
   const views = useViews(accountId);
   const sky = skyAt(views.settings, clock.now);
@@ -208,7 +195,7 @@ function LoadedOffice({
       setChoice(next);
       if (next.key || next.room) revealSelection();
     },
-    [revealSelection]
+    [revealSelection, setChoice]
   );
   const stage = useRef<HTMLDivElement | null>(null);
   const keyboardCamera = useRef(false);
@@ -290,10 +277,14 @@ function LoadedOffice({
       ? { ...trip.route.seat, floorId: tripFloor(trip).id, room: undefined }
       : seats.get(id);
   };
-  const live = work.find((w) => w.key === choice.key);
-  const current = auto
-    ? undefined
-    : (live ?? recent.find((w) => w.key === choice.key));
+  const selection = useRunFocus(choice.key, accountId, {
+    work,
+    recent,
+    runs: dashboard.runs.data,
+    workflows: dashboard.workflows.data?.items,
+    events: dashboard.events,
+  });
+  const current = auto ? undefined : selection.item;
   const ranked = auto ? directorTargets(work, clock.now) : undefined;
   const targets = ranked
     ? [...ranked.keys()].filter((id) => seats.has(id))
@@ -359,7 +350,8 @@ function LoadedOffice({
       key,
       false,
       defaultRoom?.id,
-      JSON.parse(roomIds)
+      JSON.parse(roomIds),
+      { rosterTracking: true }
     );
     const pose = openingPose(
       { width, height },
@@ -434,7 +426,8 @@ function LoadedOffice({
     focus.kind === 'agent' && present.agents.some((a) => a.id === focus.id)
       ? ids.get(focus.id)
       : undefined;
-  const personId = current && !live ? undefined : (focusId ?? following);
+  // During a handoff or replay, never substitute the previously framed sprite.
+  const personId = choice.key ? focusId : (focusId ?? following);
   const person = people.find((p) => p.id === personId);
   const seat = seatFor(personId);
   const assignment = personId && assignments.get(personId);
@@ -475,7 +468,7 @@ function LoadedOffice({
       camera.go({ kind: 'floor' }, true, true);
     setChoice({ floor: floor.id });
     setDirector(auto ? undefined : { since: clock.elapsed });
-  }, [auto, clock.reduced, camera, floor.id, clock.elapsed]);
+  }, [auto, clock.reduced, camera, floor.id, clock.elapsed, setChoice]);
   useEffect(() => {
     return camera.connect({
       onCanvasTap: () => select(undefined),
@@ -547,12 +540,18 @@ function LoadedOffice({
     }
   }, [camera, requestedAgent, preference, floor.id, auto, framing, peer]);
   useEffect(() => {
-    if (focus.kind === 'agent' && !following && !loading && !requestedAgent) {
+    if (
+      focus.kind === 'agent' &&
+      !loading &&
+      !requestedAgent &&
+      (!following || choice.key)
+    ) {
       // An outdoor traveller is briefly absent from both indoor scenes.
       // Reframe without dismissing their selection or saving a new camera pose.
-      camera.go({ kind: 'floor' }, !!outside, !!outside);
+      const keep = !!outside || !!choice.key;
+      camera.go({ kind: 'floor' }, keep, keep);
     }
-  }, [camera, focus, following, loading, requestedAgent, outside]);
+  }, [camera, focus, following, loading, requestedAgent, outside, choice.key]);
 
   // Narrow layouts place the roster below the game. After a deliberate choice,
   // bring the new floor into view once. Live events must never scroll the page.
@@ -946,6 +945,8 @@ function LoadedOffice({
             </>
           )}
           <div ref={details} className={styles.details}>
+            {selection.pending && <p role="status">Loading run…</p>}
+            {selection.unavailable && <p role="status">Run unavailable</p>}
             {browse && (
               <Campus
                 assets={assets}

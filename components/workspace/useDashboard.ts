@@ -18,6 +18,7 @@ export function useReviews(enabled = true, live = false) {
     queryFn: () => mainAgentMonitorApi.getCommandCenter(),
     enabled,
     ...refresh,
+    refetchOnMount: live ? 'always' : true,
     refetchInterval: live ? 5000 : refresh.refetchInterval,
   });
 }
@@ -32,14 +33,16 @@ export function useWorkspaceActivity(live = true) {
     refetchInterval: live ? 15000 : 60000,
   });
   const runs = useQuery({
-    queryKey: [...queryKeys.backendAgentRuns(), 'history', account],
+    queryKey: [...queryKeys.backendActiveRunSessions(), account],
     queryFn: () => runsApi.listRuns(),
     ...refresh,
+    refetchOnMount: live ? 'always' : true,
   });
   const active = useQuery({
     queryKey: [...queryKeys.backendAgentRuns(), 'voice-active', account],
     queryFn: () => runsApi.listActiveRuns(),
     ...refresh,
+    refetchOnMount: live ? 'always' : true,
     refetchInterval: live ? 3000 : refresh.refetchInterval,
   });
   const reviews = useReviews(true, live);
