@@ -6,7 +6,7 @@ import ConfirmActionDialog from '@/components/app-shell/ConfirmActionDialog';
 import { shortPersonaVersionId } from '@/lib/workflows/personaVersioning';
 import WorkflowOperationError from '@/components/workflow/WorkflowOperationError';
 import WorkflowDetailStatus from '@/components/workflow/WorkflowDetailStatus';
-import WorkflowGraphCanvas from '@/components/workflow/WorkflowGraphCanvas';
+import WorkflowInvestigation from './graph/WorkflowInvestigation';
 import { useWorkflowResources } from './editor/useWorkflowResources';
 import { useWorkflowDraftState } from './editor/useWorkflowDraftState';
 import { useWorkflowSave } from './editor/useWorkflowSave';
@@ -314,7 +314,9 @@ export default function WorkflowDetailWorkspace(props: { workflowId: string }) {
         aria-label="Workflow graph"
         className="scroll-mt-24 rounded-2xl border border-(--agency-shell-border) bg-(--agency-surface-raised) p-2 shadow-(--agency-elevation-1) sm:p-3"
       >
-        <WorkflowGraphCanvas
+        <WorkflowInvestigation
+          runs={resources.runsQuery.data ?? []}
+          parameters={resources.searchParams}
           className="h-[28rem]! min-h-[26rem]! rounded-xl! sm:h-[30rem]! lg:h-[28rem]! lg:min-h-[26rem]!"
           workflow={resolvedWorkflowPreview}
           readOnly={!isEditing}

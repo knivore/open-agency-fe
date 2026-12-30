@@ -4990,11 +4990,15 @@ export function workflowActivityToGraphRuntimeEvents(params: {
   const seenIds = new Set<string>();
 
   return events.filter((event) => {
-    if (seenIds.has(event.id)) {
+    const identity = JSON.stringify([
+      event.metadata?.executionId ?? event.metadata?.runId,
+      event.id,
+    ]);
+    if (seenIds.has(identity)) {
       return false;
     }
 
-    seenIds.add(event.id);
+    seenIds.add(identity);
     return true;
   });
 }

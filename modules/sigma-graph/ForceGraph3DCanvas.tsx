@@ -31,6 +31,8 @@ import type {
 } from './types';
 
 export interface ForceGraph3DCanvasProps {
+  trace?: { id: string; reverse: boolean }[];
+  moving?: boolean;
   active?: boolean;
   autoRotate?: boolean;
   document: SigmaGraphDocument;
@@ -82,6 +84,8 @@ const ForceGraph3D = dynamic(() => import('react-force-graph-3d'), {
 }) as ComponentType<SigmaForceGraph3DProps>;
 
 export default function ForceGraph3DCanvas({
+  moving = true,
+  trace,
   active = true,
   autoRotate = true,
   document,
@@ -379,7 +383,8 @@ export default function ForceGraph3DCanvas({
       linkForce.strength((link: ForceLink) => (link.type.includes('FAILED') ? 0.82 : 0.68));
     }
     graphInstance.d3Force('agency-cluster-gravity', createForceGraph3DClusterGravityForce());
-    graphInstance.d3ReheatSimulation?.();
+    // three-forcegraph starts its own warmup after assigning the layout. Reheating
+    // here can tick an uninitialized layout and also restarts a paused view on return.
     const controls = graphInstance.controls() as {
       addEventListener?: (eventName: string, listener: () => void) => void;
       autoRotate?: boolean;
@@ -851,15 +856,19 @@ export default function ForceGraph3DCanvas({
         graphData={graphData}
         height={dimensions.height}
         linkColor={(link: ForceLink) =>
-          forceLinkVisualColor(link as ForceLink, {
-            connectedNodeIds,
-            hoveredLinkId,
-            hoveredNodeId,
-            palette,
-            selectedEdgeIds,
-            selectedNodeIds,
-            zoomDetail,
-          })
+          trace?.some((e) => e.id === link.id)
+            ? theme === 'light'
+              ? '#08674d'
+              : '#68e6d3'
+            : forceLinkVisualColor(link as ForceLink, {
+                connectedNodeIds,
+                hoveredLinkId,
+                hoveredNodeId,
+                palette,
+                selectedEdgeIds,
+                selectedNodeIds,
+                zoomDetail,
+              })
         }
         linkCurvature={(link: ForceLink) => Number((link as ForceLink).curvature || 0)}
         linkDirectionalParticleColor={(link: ForceLink) =>
@@ -874,20 +883,28 @@ export default function ForceGraph3DCanvas({
           })
         }
         linkDirectionalParticleSpeed={(link: ForceLink) =>
-          selectedEdgeIds.has((link as ForceLink).id)
-            ? 0.012
-            : hoveredLinkId === (link as ForceLink).id
-              ? 0.009
-              : 0.0036 * zoomDetail.particleScale
+          trace
+            ? trace.find((e) => e.id === link.id)?.reverse
+              ? -0.009
+              : 0.009
+            : selectedEdgeIds.has((link as ForceLink).id)
+              ? 0.012
+              : hoveredLinkId === (link as ForceLink).id
+                ? 0.009
+                : 0.0036 * zoomDetail.particleScale
         }
         linkDirectionalParticleWidth={(link: ForceLink) =>
-          selectedEdgeIds.has((link as ForceLink).id)
-            ? 3.2
-            : hoveredLinkId === (link as ForceLink).id
-              ? 2.4
-              : 1.2 * zoomDetail.particleScale
+          trace
+            ? 2.4
+            : selectedEdgeIds.has((link as ForceLink).id)
+              ? 3.2
+              : hoveredLinkId === (link as ForceLink).id
+                ? 2.4
+                : 1.2 * zoomDetail.particleScale
         }
         linkDirectionalParticles={(link: ForceLink) => {
+          if (!active || !moving) return 0;
+          if (trace) return trace.some((e) => e.id === link.id) ? 2 : 0;
           const typedLink = link as ForceLink;
           const sourceId = forceLinkEndpointId(typedLink.source);
           const targetId = forceLinkEndpointId(typedLink.target);
@@ -916,15 +933,17 @@ export default function ForceGraph3DCanvas({
         linkHoverPrecision={10}
         linkOpacity={zoomDetail.linkOpacity}
         linkWidth={(link: ForceLink) =>
-          forceLinkVisualWidth(link as ForceLink, {
-            connectedNodeIds,
-            hoveredLinkId,
-            hoveredNodeId,
-            palette,
-            selectedEdgeIds,
-            selectedNodeIds,
-            zoomDetail,
-          })
+          trace?.some((e) => e.id === link.id)
+            ? 2.4
+            : forceLinkVisualWidth(link as ForceLink, {
+                connectedNodeIds,
+                hoveredLinkId,
+                hoveredNodeId,
+                palette,
+                selectedEdgeIds,
+                selectedNodeIds,
+                zoomDetail,
+              })
         }
         nodeColor={(node: ForceNode) =>
           forceNodeVisualColor(node as ForceNode, {

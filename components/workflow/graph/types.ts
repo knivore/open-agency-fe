@@ -15,6 +15,8 @@ export interface WorkflowGraphCanvasProps extends WorkflowGraphAdapterOptions {
   showInspector?: boolean;
   onWorkflowChange?: (workflow: WorkflowDefinition) => void;
   onGraphChange?: (document: GraphDocument) => void;
+  simulation?: boolean;
+  replay?: import('@/modules/react-flow-graph/useReplayCursor').ReplayCursor;
   runtimeEvents?: GraphRuntimeEvent[];
   hideRuntimeRunFilter?: boolean;
   agentObservabilityMetrics?: ObservabilityAgentMetrics[];

@@ -46,6 +46,10 @@ export function executionEventsToSigmaGraph(
       size: importantEventType(event.event_type) ? 9 : 6,
       data: compactObject({
         id: event.id,
+        execution_id: execution.id,
+        workflow_id: execution.workflow_id,
+        parent_event_id: event.parent_event_id,
+        event_id: event.id,
         sequence: event.sequence,
         event_type: event.event_type,
         timestamp: event.timestamp,
@@ -311,7 +315,7 @@ export function recentExecutionsToSigmaGraph(executions: ExecutionRecord[]): Sig
   for (const execution of executions) {
     addExecutionNodes(nodes, edges, execution, {
       runClusterId: execution.workflow_id ? `workflow-orbit:${execution.workflow_id}` : 'Run',
-      workflowNodeId: execution.workflow_id,
+      workflowNodeId: execution.workflow_id ?? undefined,
     });
     if (execution.workflow_id) {
       const workflowExecutions = executionsByWorkflow.get(execution.workflow_id) || [];

@@ -114,6 +114,9 @@ export function toRunSessionSummary(record: ExecutionRecord): RunSessionSummary 
   return {
     id: record.id,
     workflowId: record.workflow_id ?? null,
+    ...(record.workflow_version_id !== undefined
+      ? { workflowVersionId: record.workflow_version_id }
+      : {}),
     runtimeAdapterId: record.runtime_adapter_id ?? null,
     runtimeRevisionId: record.runtime_revision_id ?? null,
     runtimeFingerprint: record.runtime_fingerprint ?? null,

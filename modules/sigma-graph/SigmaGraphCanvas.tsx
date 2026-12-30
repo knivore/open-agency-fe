@@ -10,6 +10,9 @@ import { agencyColors } from '../design/colors';
 
 export interface SigmaGraphCanvasProps {
   document: SigmaGraphDocument;
+  cameraMemory?: { current: { x: number; y: number; angle: number; ratio: number } | null };
+  trace?: { id: string; source: string; target: string }[];
+  moving?: boolean;
   animate?: boolean;
   appearance?: 'default' | 'constellation';
   theme?: 'dark' | 'light';
@@ -24,6 +27,9 @@ export interface SigmaGraphCanvasProps {
 
 export default function SigmaGraphCanvas({
   document,
+  cameraMemory,
+  trace,
+  moving = true,
   animate = false,
   appearance = 'default',
   theme = 'dark',
@@ -37,6 +43,12 @@ export default function SigmaGraphCanvas({
 }: SigmaGraphCanvasProps) {
   const shellRef = useRef<HTMLDivElement | null>(null);
   const backdropCanvasRef = useRef<HTMLCanvasElement | null>(null);
+  const overlay = useRef<HTMLCanvasElement>(null);
+  const traceRef = useRef({ trace, moving });
+  useEffect(() => {
+    traceRef.current = { trace, moving };
+    rendererRef.current?.refresh();
+  }, [trace, moving]);
   const rendererRef = useRef<{
     getCamera(): {
       animate(
@@ -199,6 +211,73 @@ export default function SigmaGraphCanvas({
           labels.length = 0;
         };
         renderer.on('afterRender', paintLabels);
+        // Project through Sigma after each camera/layout update. The existing
+        // renderer drives the animation, so no second frame loop runs offscreen.
+        renderer.on('afterRender', () => {
+          const canvas = overlay.current;
+          if (!canvas) return;
+          const ctx = canvas.getContext('2d');
+          if (!ctx) return;
+          const scale = window.devicePixelRatio || 1;
+          const width = canvas.clientWidth,
+            height = canvas.clientHeight;
+          if (
+            canvas.width !== Math.round(width * scale) ||
+            canvas.height !== Math.round(height * scale)
+          ) {
+            canvas.width = Math.round(width * scale);
+            canvas.height = Math.round(height * scale);
+          }
+          ctx.setTransform(scale, 0, 0, scale, 0, 0);
+          ctx.clearRect(0, 0, width, height);
+          const { trace: lines, moving: motion } = traceRef.current;
+          if (!lines?.length) return;
+          const ink = theme === 'light' ? '#08674d' : '#68e6d3';
+          ctx.lineCap = 'round';
+          ctx.strokeStyle = ctx.fillStyle = ink;
+          lines.forEach(({ source, target }, i) => {
+            const a = renderer.getNodeDisplayData(source),
+              b = renderer.getNodeDisplayData(target);
+            if (!a || !b || a.hidden || b.hidden) return;
+            const start = renderer.framedGraphToViewport(a),
+              end = renderer.framedGraphToViewport(b);
+            const dx = end.x - start.x,
+              dy = end.y - start.y,
+              distance = Math.hypot(dx, dy);
+            if (distance < 20) return;
+            const progress = motion ? (performance.now() / 1750 + i * 0.17) % 1 : 0.6;
+            const along = Math.max(0, distance - 24) * progress + 12;
+            ctx.save();
+            ctx.translate(start.x, start.y);
+            ctx.rotate(Math.atan2(dy, dx));
+            ctx.lineWidth = 1.6;
+            ctx.globalAlpha = 0.75;
+            ctx.beginPath();
+            ctx.moveTo(10, 0);
+            ctx.lineTo(distance - 10, 0);
+            ctx.stroke();
+            ctx.globalAlpha = 1;
+            for (let j = 1; j <= 8 && along - j * 3 > 10; j++) {
+              ctx.globalAlpha = (9 - j) * 0.084;
+              ctx.beginPath();
+              ctx.arc(along - j * 3, 0, 2, 0, Math.PI * 2);
+              ctx.fill();
+            }
+            ctx.globalAlpha = 1;
+            ctx.beginPath();
+            ctx.moveTo(along + 5, 0);
+            ctx.lineTo(along - 4, -4);
+            ctx.lineTo(along - 4, 4);
+            ctx.fill();
+            if (motion && progress > 0.84) {
+              ctx.globalAlpha = (1 - progress) * 5;
+              ctx.beginPath();
+              ctx.arc(distance, 0, 10 + 45 * (progress - 0.84), 0, Math.PI * 2);
+              ctx.stroke();
+            }
+            ctx.restore();
+          });
+        });
         paintLabels();
       }
       rendererRef.current = renderer;
@@ -272,7 +351,8 @@ export default function SigmaGraphCanvas({
         });
       }
 
-      if (appearance === 'constellation') {
+      if (cameraMemory?.current) camera.setState(cameraMemory.current);
+      else if (appearance === 'constellation') {
         const focusNodeIds = focusNodeIdsForCamera(
           selectionStateRef.current || buildSelectionState(normalizedDocument)
         );
@@ -408,13 +488,24 @@ export default function SigmaGraphCanvas({
         window.clearTimeout(hoverClearTimerRef.current);
         hoverClearTimerRef.current = null;
       }
+      if (cameraMemory && rendererRef.current)
+        cameraMemory.current = rendererRef.current.getCamera().getState();
       teardownCameraUpdated?.();
       rendererRef.current?.kill();
       rendererRef.current = null;
       graphRef.current = null;
       graph.clear();
     };
-  }, [animate, appearance, labelObstacles, normalizedDocument, onSelectionChange, settings, theme]);
+  }, [
+    animate,
+    appearance,
+    cameraMemory,
+    labelObstacles,
+    normalizedDocument,
+    onSelectionChange,
+    settings,
+    theme,
+  ]);
 
   useEffect(() => {
     if (appearance !== 'constellation' || !shellRef.current || !backdropCanvasRef.current) {
@@ -547,7 +638,7 @@ export default function SigmaGraphCanvas({
         });
       });
 
-      animationFrame = window.requestAnimationFrame(draw);
+      if (animate) animationFrame = window.requestAnimationFrame(draw);
     };
 
     animationFrame = window.requestAnimationFrame(draw);
@@ -559,7 +650,7 @@ export default function SigmaGraphCanvas({
         window.cancelAnimationFrame(animationFrame);
       }
     };
-  }, [appearance, backdropRegions, normalizedDocument.nodes.length, theme]);
+  }, [animate, appearance, backdropRegions, normalizedDocument.nodes.length, theme]);
 
   useEffect(() => {
     if (appearance !== 'constellation' || !rendererRef.current || !graphRef.current) {
@@ -621,6 +712,13 @@ export default function SigmaGraphCanvas({
         />
       ) : null}
       <div ref={containerRef} className="absolute inset-0" />
+      {trace && (
+        <canvas
+          aria-hidden="true"
+          ref={overlay}
+          className="pointer-events-none absolute inset-0 h-full w-full"
+        />
+      )}
     </div>
   );
 }

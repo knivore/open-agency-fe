@@ -670,6 +670,10 @@ interface GraphCanvasBaseProps {
   invalidContent?: ReactNode;
   readOnlyContent?: ReactNode;
   validationIssues?: GraphValidationIssue[];
+  trace?: { emphasis: string[]; moving: string[]; once: boolean; token: string; duration: number };
+  showRuntimePanel?: boolean;
+  runtimePanelEvents?: GraphRuntimeEvent[];
+  replay?: import('./useReplayCursor').ReplayCursor;
   runtimeEvents?: GraphRuntimeEvent[];
   runtimeEventLimit?: number;
   runtimePanelPosition?: GraphRuntimePanelPosition;
@@ -730,6 +734,7 @@ type CanvasNode = XyflowGraphNode & {
 };
 
 type CanvasEdgeData = NonNullable<XyflowGraphEdge['data']> & {
+  trace?: { active: boolean; moving: boolean; once: boolean; token: string; duration: number };
   edgeRouting?: 'bezier' | 'smooth-step';
   renderEdgeLabel?: GraphEdgeLabelRenderer;
   hovered?: boolean;
@@ -849,12 +854,15 @@ function DefaultGraphEdge({
   const runtimeLabel = runtimePayload ?? runtimeEvent?.type ?? null;
   const validationIssues = edgeData?.validationIssues ?? [];
   const focused = Boolean(selected) || Boolean(edgeData?.hovered);
-  const resolvedStyle = selected
-    ? {
-        ...style,
-        strokeWidth: Math.max(typeof style?.strokeWidth === 'number' ? style.strokeWidth : 1, 3),
-      }
-    : style;
+  const pathTrace = edgeData?.trace;
+  const resolvedStyle = pathTrace?.active
+    ? { ...style, stroke: 'hsl(var(--primary))', strokeWidth: 3, opacity: 1 }
+    : selected
+      ? {
+          ...style,
+          strokeWidth: Math.max(typeof style?.strokeWidth === 'number' ? style.strokeWidth : 1, 3),
+        }
+      : style;
   const renderedLabel =
     graphEdge && edgeData?.renderEdgeLabel
       ? edgeData.renderEdgeLabel({
@@ -875,15 +883,46 @@ function DefaultGraphEdge({
         style={resolvedStyle}
         interactionWidth={interactionWidth}
       />
-      {runtimeEdgeHasPacket(runtimeStatus) || graphEdgeHasPacket(graphEdge) ? (
+      {pathTrace?.active && (
+        <path
+          d={edgePath}
+          fill="none"
+          stroke="currentColor"
+          strokeWidth={1.5}
+          strokeDasharray="6 5"
+          pointerEvents="none"
+          opacity={0.65}
+        />
+      )}
+      {(
+        pathTrace
+          ? pathTrace.moving
+          : runtimeEdgeHasPacket(runtimeStatus) || graphEdgeHasPacket(graphEdge)
+      ) ? (
         <g
+          key={pathTrace?.token}
+          pointerEvents="none"
           className={
             runtimeEdgeHasPacket(runtimeStatus)
               ? runtimeEdgePacketClassName(runtimeStatus, runtimeEvent, graphEdge)
               : graphEdgePacketClassName(graphEdge)
           }
         >
-          <animateMotion dur="1.2s" repeatCount="indefinite" path={edgePath} />
+          <animateMotion
+            dur={(pathTrace?.duration ?? 1.2) + 's'}
+            repeatCount={pathTrace?.once ? 1 : 'indefinite'}
+            path={edgePath}
+            rotate="auto"
+          />
+          {pathTrace?.once && (
+            <animate
+              attributeName="opacity"
+              values="0;1;1;0"
+              keyTimes="0;0.05;0.85;1"
+              dur={pathTrace.duration + 's'}
+              fill="freeze"
+            />
+          )}
           {runtimeActivityKind === 'tool' ? (
             <path d="M0 -5 L5 0 L0 5 L-5 0 Z" />
           ) : runtimeActivityKind === 'memory' ? (
@@ -1141,6 +1180,10 @@ export default function GraphCanvas({
   invalidContent,
   readOnlyContent,
   validationIssues,
+  trace,
+  showRuntimePanel = true,
+  runtimePanelEvents,
+  replay,
   runtimeEvents,
   runtimeEventLimit = 6,
   runtimePanelPosition = 'top-right',
@@ -1197,9 +1240,12 @@ export default function GraphCanvas({
   const onEdgeOpenRef = useLatestRef(onEdgeOpen);
   const showInspectorRef = useLatestRef(showInspector);
   const lastFocusedNodeKeyRef = useRef<string | null>(null);
-  const [runtimeEventCursor, setRuntimeEventCursor] = useState<number | null>(null);
-  const [runtimePlaybackActive, setRuntimePlaybackActive] = useState(false);
-  const [runtimePlaybackSpeed, setRuntimePlaybackSpeed] = useState<number>(1);
+  const [localCursor, setRuntimeEventCursor] = useState<number | null>(null);
+  const [localPlayback, setRuntimePlaybackActive] = useState(false);
+  const [localSpeed, setRuntimePlaybackSpeed] = useState<number>(1);
+  const runtimeEventCursor = replay?.position ?? localCursor;
+  const runtimePlaybackActive = replay?.playing ?? localPlayback;
+  const runtimePlaybackSpeed = replay?.speed ?? localSpeed;
   const [selectedRuntimeEventId, setSelectedRuntimeEventId] = useState<GraphId | null>(null);
   const [hoveredEdgeId, setHoveredEdgeId] = useState<GraphId | null>(null);
   const [focusedRuntimeEdgeId, setFocusedRuntimeEdgeId] = useState<GraphId | null>(null);
@@ -1237,7 +1283,7 @@ export default function GraphCanvas({
     [activeDocument, activeRuntimeEvents]
   );
   useEffect(() => {
-    if (!runtimePlaybackIsActive) {
+    if (replay || !runtimePlaybackIsActive) {
       return;
     }
 
@@ -1254,7 +1300,7 @@ export default function GraphCanvas({
     );
 
     return () => window.clearInterval(intervalId);
-  }, [runtimeEventCount, runtimePlaybackIsActive, runtimePlaybackSpeed]);
+  }, [replay, runtimeEventCount, runtimePlaybackIsActive, runtimePlaybackSpeed]);
   const effectiveSelectedRuntimeEventId =
     runtimePlaybackIsActive && currentReplayEvent ? currentReplayEvent.id : selectedRuntimeEventId;
   const effectiveFocusedRuntimeEdgeId =
@@ -1492,6 +1538,13 @@ export default function GraphCanvas({
             ...edge.data,
             graphEdge,
             edgeRouting,
+            trace: trace
+              ? {
+                  ...trace,
+                  active: trace.emphasis.includes(edge.id),
+                  moving: trace.moving.includes(edge.id),
+                }
+              : undefined,
             renderEdgeLabel: edgeLabelRenderer,
             hovered: hoveredEdgeId === edge.id,
             runtimeEvent: visibleRuntimeEvent,
@@ -1514,6 +1567,7 @@ export default function GraphCanvas({
         };
       }),
     [
+      trace,
       edgeLabelRenderers,
       edgeRouting,
       currentReplayEvent,
@@ -1802,13 +1856,37 @@ export default function GraphCanvas({
     selectionRef,
   ]);
 
+  // A paused graph must stay pannable when the same event is refreshed.
+  const controlled = Boolean(replay);
+  const focusedEvent = useRef<string | null>(null);
   useEffect(() => {
-    if (!runtimePlaybackIsActive || !currentReplayEvent) {
+    if ((!controlled && !runtimePlaybackIsActive) || !currentReplayEvent || !reactFlowInstance) {
+      focusedEvent.current = null;
       return;
     }
-
+    const key = JSON.stringify([currentReplayEvent.metadata?.executionId, currentReplayEvent.id]);
+    if (controlled && focusedEvent.current === key) return;
+    focusedEvent.current = key;
+    const nodeId = currentReplayEvent.nodeId;
+    if (controlled && nodeId && activeDocumentRef.current.nodes.some((n) => n.id === nodeId)) {
+      const next = { nodeIds: [nodeId], edgeIds: [] };
+      if (!areGraphSelectionsEqual(selectionRef.current, next)) {
+        selectionRef.current = next;
+        setSelection(next);
+        onSelectionChangeRef.current?.(next);
+      }
+    }
     focusRuntimeEventTarget(currentReplayEvent);
-  }, [currentReplayEvent, focusRuntimeEventTarget, runtimePlaybackIsActive]);
+  }, [
+    controlled,
+    currentReplayEvent,
+    focusRuntimeEventTarget,
+    runtimePlaybackIsActive,
+    reactFlowInstance,
+    activeDocumentRef,
+    selectionRef,
+    onSelectionChangeRef,
+  ]);
 
   const selectRuntimeEventTarget = (event: GraphRuntimeEvent) => {
     setFocusedRuntimeEdgeId(event.edgeId ?? null);
@@ -1842,6 +1920,7 @@ export default function GraphCanvas({
   };
 
   const handleRuntimeEventClick = (event: GraphRuntimeEvent) => {
+    if (replay) replay.seek((runtimeEvents?.findIndex((item) => item.id === event.id) ?? -1) + 1);
     if (selectedRuntimeEventId === event.id) {
       closeRuntimeEventDetails();
       onRuntimeEventClick?.(event);
@@ -2124,15 +2203,20 @@ export default function GraphCanvas({
   const palette = renderPalette ?? DefaultPalette;
   const toolbar = renderToolbar ?? DefaultToolbar;
   const RuntimeEventRenderer = renderRuntimeEvent ?? DefaultRuntimeEvent;
-  const visibleRuntimeEvents = useMemo(
-    () => activeRuntimeEvents?.slice(-runtimeEventLimit).reverse() ?? [],
-    [activeRuntimeEvents, runtimeEventLimit]
-  );
+  const visibleRuntimeEvents = useMemo(() => {
+    // Filter the list without changing the time axis of a controlled recording.
+    const visible = runtimePanelEvents && new Set(runtimePanelEvents.map((e) => e.id));
+    const rows = visible
+      ? activeRuntimeEvents?.filter((e) => visible.has(e.id))
+      : activeRuntimeEvents;
+    return rows?.slice(-runtimeEventLimit).reverse() ?? [];
+  }, [activeRuntimeEvents, runtimeEventLimit, runtimePanelEvents]);
   const runtimeReplayLabel =
     runtimeEventCursor === null
       ? `Live · ${runtimeEventCount} event${runtimeEventCount === 1 ? '' : 's'}`
       : `Replay · ${activeRuntimeEventCount}/${runtimeEventCount}`;
   const playRuntimeReplay = () => {
+    if (replay) return replay.play();
     if (runtimeEventCount === 0) {
       return;
     }
@@ -2146,13 +2230,16 @@ export default function GraphCanvas({
     setRuntimePlaybackActive(true);
   };
   const pauseRuntimeReplay = () => {
+    if (replay) return replay.pause();
     setRuntimePlaybackActive(false);
   };
   const showLiveRuntimeEvents = () => {
+    if (replay) return replay.seek(runtimeEventCount);
     setRuntimePlaybackActive(false);
     setRuntimeEventCursor(null);
   };
   const scrubRuntimeReplay = (eventCount: number) => {
+    if (replay) return replay.seek(eventCount);
     setRuntimePlaybackActive(false);
     setRuntimeEventCursor(eventCount);
   };
@@ -2411,7 +2498,7 @@ export default function GraphCanvas({
               })}
             </div>
           ) : null}
-          {runtimeEventCount > 0 ? (
+          {showRuntimePanel && runtimeEventCount > 0 ? (
             <div
               className={`nowheel nopan absolute z-10 flex max-w-[calc(100%-1.5rem)] flex-col overflow-hidden rounded-md border border-neutral-200 bg-white p-2 shadow-lg dark:border-white/10 dark:bg-slate-950/94 dark:shadow-[0_18px_48px_rgba(2,8,23,0.7)] ${
                 runtimePanelShowsDetails ? 'w-2xl' : 'w-80'
@@ -2459,7 +2546,7 @@ export default function GraphCanvas({
                       disabled={runtimeEventCursor === null}
                       onClick={showLiveRuntimeEvents}
                     >
-                      Live
+                      {replay ? 'Last' : 'Live'}
                     </button>
                   </div>
                 </div>
@@ -2475,7 +2562,9 @@ export default function GraphCanvas({
                           : 'border-neutral-200 bg-white text-neutral-600 hover:border-sky-300 hover:text-sky-700 dark:border-white/10 dark:bg-slate-950/78 dark:text-slate-300 dark:hover:border-sky-300/40 dark:hover:text-sky-200'
                       }`}
                       aria-label={`Runtime replay speed ${speed}x`}
-                      onClick={() => setRuntimePlaybackSpeed(speed)}
+                      onClick={() =>
+                        replay ? replay.setSpeed(speed) : setRuntimePlaybackSpeed(speed)
+                      }
                     >
                       {speed}x
                     </button>

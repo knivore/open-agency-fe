@@ -205,6 +205,7 @@ function renderWorkspace(api = createRunsModuleApi()) {
 
 describe('RunDetailWorkspace', () => {
   beforeEach(() => {
+    evidence.mockReturnValue('');
     preferences.interfaceMode = 'advanced';
     workflowHint.mockReturnValue('workflow-1');
     vi.clearAllMocks();
@@ -351,7 +352,8 @@ describe('RunDetailWorkspace', () => {
   });
 
   it('opens the existing approvals tab from a review link', async () => {
-    evidence.mockReturnValueOnce('&evidence=approvals');
+    // A real route keeps its search parameters through query rerenders.
+    evidence.mockReturnValue('&evidence=approvals');
     renderWorkspace();
     expect(await screen.findByRole('tab', { name: /^Approvals/ })).toHaveAttribute(
       'aria-selected',
@@ -359,6 +361,16 @@ describe('RunDetailWorkspace', () => {
     );
   });
 
+  it('resolves a deep link before the latest twenty events and follows a changed URL',async()=>{
+   evidence.mockReturnValue('&evidence=timeline&event=past');
+   const api=createRunsModuleApi();
+   api.logs.getRunTimeline.mockResolvedValue({execution:{id:'run-1',status:'completed'},events:Array.from({length:22},(_,i)=>({id:i?'ev'+i:'past',execution_id:'run-1',sequence:i,event_type:'task.started'}))});
+   const {queryClient}=renderWorkspace(api);
+   expect(await screen.findByRole('slider',{name:'Seek recorded event'})).toHaveValue("1");
+   evidence.mockReturnValue('&evidence=timeline&event=unknown');
+   await queryClient.invalidateQueries({queryKey:queryKeys.backendRunTimeline('run-1')});
+   expect(await screen.findByText(/event is unavailable/i)).toBeInTheDocument();
+  });
   it('jumps from the evidence navigator to the selected evidence tab', async () => {
     renderWorkspace();
 

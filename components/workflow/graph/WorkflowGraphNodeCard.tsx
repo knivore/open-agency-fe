@@ -534,6 +534,13 @@ export function WorkflowGraphNodeCard({
             >
               {node.label}
             </p>
+            {isCompact &&
+              node.type === workflowGraphNodeTypes.task &&
+              readDataString(node, 'agentName') && (
+                <span className="truncate text-xs text-muted-foreground">
+                  {readDataString(node, 'agentName')}
+                </span>
+              )}
             <div className="flex max-w-full flex-wrap gap-1.5 overflow-hidden">
               {visibleHeaderBadges.map((badge) => (
                 <span key={badge.key} className="min-w-0 max-w-full">

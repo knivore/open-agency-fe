@@ -1,9 +1,7 @@
 import { useMemo } from 'react';
 import type { WorkflowDefinition } from '@/types/workflows';
-import {
-  workflowRunToGraphRuntimeEvents,
-  workflowExecutionEventsToGraphRuntimeEvents,
-} from '@/lib/workflows/workflowGraphAdapter';
+import { useSearchParams } from 'next/navigation';
+import { useRecording, ReplayStrip, graphEvents } from '@/components/workflow/graph/RecordedRun';
 import { TabsContent } from '@/components/library/shadcn/tabs';
 import {
   Card,
@@ -30,50 +28,17 @@ export function RunTimeline({
   timelineQuery: RunDetailData['timelineQuery'];
   workflowQuery: RunDetailData['workflowQuery'];
 }) {
-  const { workflowIdFromUrl, run, workflow, workflowLabel, derivedTasks, derivedAgents } = view;
-  const timelineEventsPayloadSignature = useMemo(
-    () => JSON.stringify(timelineQuery.data?.events ?? []),
-    [timelineQuery.data?.events]
+  const { run, workflow, workflowLabel, derivedTasks, derivedAgents } = view;
+  const focus = useSearchParams().get('event');
+  const recording = useRecording(
+    run.id,
+    timelineQuery.isError ? undefined : timelineQuery.data,
+    focus
   );
-  const timelineRunSignature = useMemo(
-    () =>
-      JSON.stringify({
-        id: run.id,
-        workflowId: run.workflowId ?? null,
-        runtimeAdapterId: run.runtimeAdapterId ?? null,
-        status: run.status,
-        createdAt: run.createdAt ?? null,
-        startedAt: run.startedAt ?? null,
-        completedAt: run.completedAt ?? null,
-        updatedAt: run.updatedAt ?? null,
-        currentNodeId: run.currentNodeId ?? null,
-        triggerType: run.triggerType ?? null,
-        workerId: run.workerId ?? null,
-        error: run.error ?? null,
-        outputPayload: run.outputPayload ?? null,
-        metadata: run.metadata ?? null,
-      }),
-    [
-      run.completedAt,
-      run.createdAt,
-      run.currentNodeId,
-      run.error,
-      run.id,
-      run.metadata,
-      run.outputPayload,
-      run.runtimeAdapterId,
-      run.startedAt,
-      run.status,
-      run.triggerType,
-      run.updatedAt,
-      run.workerId,
-      run.workflowId,
-    ]
-  );
+  const { definition, events, player } = recording;
   const timelineGraphWorkflow = useMemo<WorkflowDefinition>(() => {
-    if (workflow) {
-      return workflow;
-    }
+    if (definition) return definition;
+    if (!events.length && workflow) return workflow;
 
     const eventAgents = new Map<string, { id: string; name: string; role: string | null }>();
     const eventTasks = new Map<
@@ -81,9 +46,10 @@ export function RunTimeline({
       { id: string; name: string; description: string; agent_id: string | null }
     >();
 
-    for (const event of timelineQuery.data?.events ?? []) {
-      const agentId = eventStringValue(event, ['agent_id', 'agentId']);
+    for (const event of events) {
+      const agentId = event.agent_id ?? eventStringValue(event, ['agent_id', 'agentId']);
       const taskId =
+        event.task_id ??
         eventStringValue(event, ['task_id', 'taskId']) ??
         eventStringValue(event, ['current_node_id', 'currentNodeId']);
       const agentName = eventStringValue(event, ['agent_name', 'agentName', 'actor']);
@@ -106,7 +72,7 @@ export function RunTimeline({
       }
     }
 
-    for (const agent of derivedAgents) {
+    for (const agent of events.length ? [] : derivedAgents) {
       if (!eventAgents.has(agent.id)) {
         eventAgents.set(agent.id, {
           id: agent.id,
@@ -115,7 +81,7 @@ export function RunTimeline({
         });
       }
     }
-    for (const task of derivedTasks) {
+    for (const task of events.length ? [] : derivedTasks) {
       if (!eventTasks.has(task.id)) {
         eventTasks.set(task.id, {
           id: task.id,
@@ -128,7 +94,7 @@ export function RunTimeline({
     }
 
     return {
-      id: run.workflowId ?? workflowIdFromUrl ?? run.id,
+      id: run.workflowId ?? run.id,
       name: workflowLabel,
       description: null,
       agent_definitions: Array.from(eventAgents.values()),
@@ -143,22 +109,15 @@ export function RunTimeline({
     derivedTasks,
     run.id,
     run.workflowId,
-    timelineQuery.data?.events,
+    events,
+    definition,
     workflow,
-    workflowIdFromUrl,
     workflowLabel,
   ]);
-  const timelineGraphRuntimeEvents = useMemo(() => {
-    return [
-      ...workflowRunToGraphRuntimeEvents(run, timelineGraphWorkflow),
-      ...workflowExecutionEventsToGraphRuntimeEvents(
-        timelineQuery.data?.events,
-        timelineGraphWorkflow
-      ),
-    ];
-    // Use content signatures so equivalent query result objects do not churn React Flow props.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [timelineEventsPayloadSignature, timelineGraphWorkflow, timelineRunSignature]);
+  const timelineGraphRuntimeEvents = useMemo(
+    () => graphEvents(events, timelineGraphWorkflow),
+    [events, timelineGraphWorkflow]
+  );
 
   return (
     <TabsContent id="run-timeline" value="timeline">
@@ -185,13 +144,31 @@ export function RunTimeline({
                   Duration: {timelineQuery.data?.execution_duration_ms ?? 0} ms
                 </Badge>
               </div>
+              <p className="text-xs text-muted-foreground">
+                {recording.label}
+                {!definition && (events.length ? ' · Event-derived graph' : ' · Reference view')}
+              </p>
+              {recording.run ? (
+                <ReplayStrip {...recording} run={recording.run} focus={focus} showRun={false} />
+              ) : focus ? (
+                <p role="status">This event is unavailable for this execution.</p>
+              ) : null}
               <ActivityTimeline
                 empty="No timeline events recorded."
-                items={orderEventsLatestFirst(timelineQuery.data?.events ?? [])
+                items={orderEventsLatestFirst(events)
                   .slice(0, 20)
                   .map((event) => ({
                     id: event.id,
-                    title: governanceEventLabel(event.event_type).replace(/[._]/g, ' '),
+                    title: (
+                      <button
+                        type="button"
+                        className="text-left hover:underline aria-current:text-primary"
+                        aria-current={recording.event?.id === event.id ? 'step' : undefined}
+                        onClick={() => player.seek(events.indexOf(event) + 1)}
+                      >
+                        {governanceEventLabel(event.event_type).replace(/[._]/g, ' ')}
+                      </button>
+                    ),
                     timestamp: formatRunDateTime(event.timestamp) || 'No timestamp',
                     description: (
                       <span className="line-clamp-3">{summarizeTimelineEvent(event)}</span>
@@ -206,13 +183,12 @@ export function RunTimeline({
                   Showing the latest 20 events. Open Events to inspect the complete record.
                 </p>
               ) : null}
-              {workflowQuery.isError ? (
-                <ErrorAlert
-                  title="Failed to load workflow"
-                  message={workflowQuery.error.message}
-                  onRetry={() => workflowQuery.refetch()}
-                />
-              ) : (
+              {workflowQuery.isError && !definition ? (
+                <p className="text-xs text-muted-foreground">
+                  Catalog unavailable. Showing recorded evidence.
+                </p>
+              ) : null}
+              {
                 <div className="rounded-lg border border-neutral-200 bg-white p-3 dark:border-white/10 dark:bg-[rgba(10,17,30,0.78)]">
                   {workflowQuery.isLoading && !workflow ? (
                     <p className="mb-3 text-xs text-neutral-500 dark:text-neutral-400">
@@ -224,12 +200,13 @@ export function RunTimeline({
                     readOnly
                     includeTools
                     includeMemories
+                    replay={player}
                     runtimeEvents={timelineGraphRuntimeEvents}
                     hideRuntimeRunFilter
                     className="h-140 min-h-105"
                   />
                 </div>
-              )}
+              }
             </>
           )}
         </CardContent>

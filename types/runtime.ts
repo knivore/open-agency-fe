@@ -31,7 +31,8 @@ export interface RuntimeAdapterDefinition extends JsonObject {
 
 export interface ExecutionRecord extends JsonObject {
   id: string;
-  workflow_id?: string;
+  workflow_id?: string | null;
+  workflow_version_id?: string | null;
   runtime_adapter_id?: string;
   runtime_revision_id?: string | null;
   runtime_fingerprint?: string | null;
@@ -215,6 +216,7 @@ export interface ExecutionTimelineResponse extends JsonObject {
 export interface RunSessionSummary extends JsonObject {
   id: string;
   workflowId?: string | null;
+  workflowVersionId?: string | null;
   runtimeAdapterId?: string | null;
   runtimeRevisionId?: string | null;
   runtimeFingerprint?: string | null;

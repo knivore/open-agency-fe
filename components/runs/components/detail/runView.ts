@@ -185,10 +185,9 @@ export function useRunDetailView(
   const workflowTab = searchParams.get('tab') || 'runs';
   // The URL is a navigation hint. Wait for the saved run before loading rerun options.
   const rerunWorkflowId = runDetail?.summary.workflowId ?? '';
-  const workflowBackHref =
-    workflowIdFromUrl || run.workflowId
-      ? `/workflows/${workflowIdFromUrl || run.workflowId}?tab=${workflowTab}`
-      : null;
+  const workflowBackHref = rerunWorkflowId
+    ? `/workflows/${encodeURIComponent(rerunWorkflowId)}?tab=${encodeURIComponent(workflowTab)}`
+    : null;
   const linkedConversation = conversationContextQuery.data?.conversation ?? null;
   const linkedApprovals = useMemo(
     () => conversationContextQuery.data?.approvals ?? [],

@@ -102,9 +102,16 @@ export function useWorkflowGraphDocument(preferences: GraphPreferences) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [runtimeEventsSignature]
   );
-  const displayRuntimeEvents = preferences.isExecutionTimelineVisible
-    ? stableRuntimeEvents
-    : undefined;
+  const position = preferences.replay?.position;
+  const displayRuntimeEvents = useMemo(
+    () =>
+      position !== undefined
+        ? stableRuntimeEvents.slice(0, position)
+        : preferences.isExecutionTimelineVisible
+          ? stableRuntimeEvents
+          : undefined,
+    [position, preferences.isExecutionTimelineVisible, stableRuntimeEvents]
+  );
   const displayDocument = useMemo(() => {
     const endpointUseCount = new Map<string, number>();
     activeDocument.edges.forEach((edge) => {

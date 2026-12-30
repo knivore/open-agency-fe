@@ -20,6 +20,7 @@ export function useGraphPreferences({
   includeMemories = false,
   onWorkflowChange,
   onGraphChange,
+  replay,
   runtimeEvents,
   hideRuntimeRunFilter = false,
   agentObservabilityMetrics,
@@ -114,6 +115,7 @@ export function useGraphPreferences({
     window.localStorage.setItem(graphDensityStorageKey, graphDensity);
   }, [graphDensity, graphDensityStorageKey]);
   return {
+    replay,
     workflowCapabilityTags,
     workflow,
     includeAgents,

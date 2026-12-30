@@ -1,5 +1,10 @@
 'use client';
 
+import {lazy,Suspense} from 'react';
+import type {MapState} from './ActivityMap';
+import {inputEdges,identity} from '@/lib/agency-graph/activity';
+import {timelineHref,safeRecordId} from '@/lib/executionLinks';
+import {useGraphMotion, useGraphVisibility} from '@/lib/useGraphMotion';
 import { useOptionalAgencyTheme } from '@/app/providers';
 import { Input } from '@/components/library/shadcn/input';
 import { NativeSelect } from '@/components/library/shadcn/select';
@@ -19,7 +24,7 @@ import {
   RotateCw,
   X,
 } from 'lucide-react';
-import {useQuery} from '@tanstack/react-query';
+import {useQuery, useQueryClient} from '@tanstack/react-query';
 import {executionsApi} from '@/lib/api/backend/executions';
 import {workflowsApi} from '@/lib/api/backend/workflows';
 import {graphReadApi} from '@/lib/api/backend/graphRead';
@@ -60,6 +65,8 @@ import {
   TooltipProvider,
   TooltipTrigger,
 } from '@/components/library/shadcn/tooltip';
+
+const ActivityMap=lazy(()=>import('./ActivityMap').then(module=>({default:module.ActivityMap})));
 
 export interface AgencyGraphRootOption {
   id: string;
@@ -161,50 +168,107 @@ function graphKeyboardTargetIsEditable(target: EventTarget | null) {
     : false;
 }
 
-export default function AgencyGraphPanel({
-                                           graphStatus,
-                                           graphStatusError,
-                                           isGraphStatusLoading = false,
-                                           isRootOptionsLoading = false,
-                                           memoryId,
-                                           onRefreshRoots,
-                                           rootOptions = [],
-                                           user,
-                                         }: AgencyGraphPanelProps) {
+type GraphReturn = {
+  activity?: boolean;
+  mapState?: MapState;
+  trace?: { target: string; edge?: string; paused?: boolean };
+  camera?: { x: number; y: number; ratio: number; angle: number } | null;
+  rootType?: AgencyGraphRootType;
+  internalMemoryId?: string;
+  internalRunId?: string;
+  internalWorkflowId?: string;
+  manualRootIds?: Record<AgencyGraphManualRootType, string>;
+  selection?: SigmaGraphSelection;
+  runStatusFilter?: AgencyGraphRunStatusFilter;
+  selectedNodeStatus?: string;
+  selectedNodeSeverity?: string;
+  selectedRelationshipType?: string;
+  graphViewMode?: AgencyGraphViewMode;
+  graphRenderMode?: AgencyGraphRenderMode;
+  graphAutoRotate?: boolean;
+  graphRotationAngle?: number;
+  graphSearchQuery?: string;
+  rootSearchQuery?: string;
+};
+
+export default function AgencyGraphPanel(props: AgencyGraphPanelProps) {
+  return <AccountGraph key={props.user?.id} {...props} />;
+}
+
+function AccountGraph({
+  graphStatus,
+  graphStatusError,
+  isGraphStatusLoading = false,
+  isRootOptionsLoading = false,
+  memoryId,
+  onRefreshRoots,
+  rootOptions = [],
+  user,
+}: AgencyGraphPanelProps) {
+  // Store only a lookup key on the originating history entry. The actual view
+  // belongs to the account's short-lived query cache and contains no payloads.
+  const client = useQueryClient();
+  const [origin] = useState(() => {
+    const key = typeof window !== 'undefined' && window.history.state?.graphReturn;
+    if (!user?.id || typeof key !== 'string') return undefined;
+    return client.getQueryData<GraphReturn>(['graphReturn', user.id, key]);
+  });
   const labelObstacles = useRef<LabelBox[]>([]);
   const graphSurfaceRef = useRef<HTMLElement | null>(null);
   const graphSearchInputRef = useRef<HTMLInputElement | null>(null);
   const rootSearchInputRef = useRef<HTMLInputElement | null>(null);
   const hasAutoSelectedRunFallbackRef = useRef(false);
   const [isFullscreen, setIsFullscreen] = useState(false);
-  const [rootType, setRootType] = useState<AgencyGraphRootType>('all');
-  const [internalMemoryId, setInternalMemoryId] = useState('');
-  const [internalRunId, setInternalRunId] = useState('');
-  const [internalWorkflowId, setInternalWorkflowId] = useState('');
-  const [manualRootIds, setManualRootIds] = useState<Record<AgencyGraphManualRootType, string>>({
-    agent: '',
-    document: '',
-    entity: '',
-    error: '',
-  });
-  const [selection, setSelection] = useState<SigmaGraphSelection>({nodeIds: [], edgeIds: []});
-  const [runStatusFilter, setRunStatusFilter] = useState<AgencyGraphRunStatusFilter>('all');
-  const [selectedNodeStatus, setSelectedNodeStatus] = useState('all');
-  const [selectedNodeSeverity, setSelectedNodeSeverity] = useState('all');
-  const [selectedRelationshipType, setSelectedRelationshipType] = useState('all');
+  const motion = useGraphMotion();
+  const visible = useGraphVisibility();
+  const [activity, showActivity] = useState(origin?.activity ?? false);
+  const [mapState, setMapState] = useState<MapState>(origin?.mapState ?? {});
+  const [trace, setTrace] = useState<GraphReturn['trace']>(origin?.trace);
+  const camera = useRef<{ x: number; y: number; ratio: number; angle: number } | null>(
+    origin?.camera ?? null
+  );
+  const [rootType, setRootType] = useState<AgencyGraphRootType>(origin?.rootType ?? 'all');
+  const [internalMemoryId, setInternalMemoryId] = useState(origin?.internalMemoryId ?? '');
+  const [internalRunId, setInternalRunId] = useState(origin?.internalRunId ?? '');
+  const [internalWorkflowId, setInternalWorkflowId] = useState(origin?.internalWorkflowId ?? '');
+  const [manualRootIds, setManualRootIds] = useState<Record<AgencyGraphManualRootType, string>>(
+    origin?.manualRootIds ?? {
+      agent: '',
+      document: '',
+      entity: '',
+      error: '',
+    }
+  );
+  const [selection, setSelection] = useState<SigmaGraphSelection>(
+    origin?.selection ?? { nodeIds: [], edgeIds: [] }
+  );
+  const [runStatusFilter, setRunStatusFilter] = useState<AgencyGraphRunStatusFilter>(
+    origin?.runStatusFilter ?? 'all'
+  );
+  const [selectedNodeStatus, setSelectedNodeStatus] = useState(origin?.selectedNodeStatus ?? 'all');
+  const [selectedNodeSeverity, setSelectedNodeSeverity] = useState(
+    origin?.selectedNodeSeverity ?? 'all'
+  );
+  const [selectedRelationshipType, setSelectedRelationshipType] = useState(
+    origin?.selectedRelationshipType ?? 'all'
+  );
   const [graphColorMode] = useState<AgencyGraphColorMode>('category');
-  const [graphViewMode, setGraphViewMode] = useState<AgencyGraphViewMode>('global');
+  const [graphViewMode, setGraphViewMode] = useState<AgencyGraphViewMode>(
+    origin?.graphViewMode ?? 'global'
+  );
   const graphCanvasTheme = useOptionalAgencyTheme()?.theme ?? 'dark';
-  const [graphRenderMode, setGraphRenderMode] = useState<AgencyGraphRenderMode>('2d');
+  const [graphRenderMode, setGraphRenderMode] = useState<AgencyGraphRenderMode>(
+    origin?.graphRenderMode ?? '2d'
+  );
   // The WebGL wrapper destroys itself in a passive effect, so rapid remounts can leave stale
   // animation frames. Retain one paused 3D instance after its first activation.
-  const [hasMounted3DGraph, setHasMounted3DGraph] = useState(false);
-  const [graphAutoRotate, setGraphAutoRotate] = useState(true);
+  const [hasMounted3DGraph, setHasMounted3DGraph] = useState(origin?.graphRenderMode === '3d');
+  const [graphAutoRotate, setGraphAutoRotate] = useState(origin?.graphAutoRotate ?? true);
   const [graphResetViewToken, setGraphResetViewToken] = useState(0);
-  const [graphRotationAngle, setGraphRotationAngle] = useState(0);
+  const [graphRotationAngle, setGraphRotationAngle] = useState(origin?.graphRotationAngle ?? 0);
   const [autoFocusSelection] = useState(true);
-  const [graphSearchQuery, setGraphSearchQuery] = useState('');
-  const [rootSearchQuery, setRootSearchQuery] = useState('');
+  const [graphSearchQuery, setGraphSearchQuery] = useState(origin?.graphSearchQuery ?? '');
+  const [rootSearchQuery, setRootSearchQuery] = useState(origin?.rootSearchQuery ?? '');
   const [filtersOpen, setFiltersOpen] = useState(false);
   const rotateGraph = (deltaDegrees: number) => {
     setGraphRotationAngle((current) => current + (deltaDegrees * Math.PI) / 180);
@@ -687,7 +751,7 @@ export default function AgencyGraphPanel({
     activeAdvancedFilterCount > 0,
     graphSearchQuery.trim().length > 0,
   ].filter(Boolean).length;
-  const filteredDocument = useMemo(() => {
+  const {filteredDocument,activityDocument} = useMemo(() => {
     const filters: SigmaGraphFilter[] = [];
     if (hasGraphData && effectiveGraphViewMode === 'connected') {
       filters.push({
@@ -764,7 +828,11 @@ export default function AgencyGraphPanel({
         },
       });
     }
-    return applySigmaGraphFilters(visibleDisplayDocument, filters);
+    return {
+     filteredDocument:applySigmaGraphFilters(visibleDisplayDocument,filters),
+     // The map can count individual execution events which the normal view condenses.
+     activityDocument:activity?applySigmaGraphFilters(displayDocument,filters):undefined
+    };
   }, [
     activeNodeSeverity,
     activeNodeStatus,
@@ -775,7 +843,7 @@ export default function AgencyGraphPanel({
     hasGraphData,
     relationshipTypeNodeIds,
     selectedNeighborhoodNodeIds,
-    visibleDisplayDocument,
+    visibleDisplayDocument,activity,displayDocument,
   ]);
   const displayVisualDocument = useMemo(
     () => applyAgencyGraphVisualEncoding(filteredDocument, {colorMode: graphColorMode}),
@@ -816,6 +884,75 @@ export default function AgencyGraphPanel({
     }
     return lookup;
   }, [displayTimelineDocument]);
+  const inputs = useMemo(
+    () => (selectedNode ? inputEdges(filteredDocument.edges, selectedNode.id) : []),
+    [filteredDocument.edges, selectedNode]
+  );
+  const tracing = trace && selectedNode?.id === trace.target ? trace : undefined;
+  const paths = useMemo(
+    () => (tracing ? inputs.filter((p) => !tracing.edge || p.id === tracing.edge) : undefined),
+    [inputs, tracing]
+  );
+  if (trace && (!tracing || (trace.edge && !paths?.length))) setTrace(undefined);
+  const traceActions = selectedNode && (
+    <>
+      {inputs.length > 0 && (
+        <div className="flex flex-wrap gap-2 text-xs">
+          <Button
+            type="button"
+            size="sm"
+            variant="outline"
+            aria-pressed={!!tracing}
+            onClick={() => setTrace(tracing ? undefined : { target: selectedNode.id })}
+          >
+            Trace inputs
+          </Button>
+          {tracing && (
+            <>
+              {motion && (
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="ghost"
+                  onClick={() => setTrace({ ...tracing, paused: !tracing.paused })}
+                >
+                  {tracing.paused ? 'Resume trace' : 'Pause trace'}
+                </Button>
+              )}
+              <NativeSelect
+                className="w-full"
+                aria-label="Isolate agency input"
+                value={tracing.edge ?? ''}
+                onChange={(e) => setTrace({ ...tracing, edge: e.target.value })}
+              >
+                <option value="">All {inputs.length} inputs</option>
+                {inputs.map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {nodeLookup.get(p.source)?.label ?? p.source} → {selectedNode.label}
+                  </option>
+                ))}
+              </NativeSelect>
+              <span>Configured links · {paths?.length} incoming</span>
+            </>
+          )}
+        </div>
+      )}
+      {safeRecordId(identity(selectedNode).run) && (
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          onClick={() => {
+            const { run, event } = identity(selectedNode);
+            setMapState({ run, event, replay: true });
+            showActivity(true);
+          }}
+        >
+          Replay in graph
+        </Button>
+      )}
+    </>
+  );
   const selectedNodeRelationships = useMemo(
     () =>
       selectedNode ? relationshipsForNode(selectedNode, filteredDocument.edges, nodeLookup) : [],
@@ -972,6 +1109,13 @@ export default function AgencyGraphPanel({
           setFiltersOpen(false);
           return;
         }
+        if(activity){
+          if(mapState.replay)setMapState({...mapState,replay:false});
+          else if(mapState.run||mapState.group)setMapState({overhead:mapState.overhead});
+          else showActivity(false);
+          return;
+        }
+        if(trace){setTrace(undefined);return}
         if (hasSelection) {
           setSelection({nodeIds: [], edgeIds: []});
         }
@@ -994,7 +1138,7 @@ export default function AgencyGraphPanel({
 
     window.addEventListener('keydown', handleGraphShortcut);
     return () => window.removeEventListener('keydown', handleGraphShortcut);
-  }, [filtersOpen, focusGraphSearch, hasSelection]);
+  }, [filtersOpen, focusGraphSearch, hasSelection,activity,mapState,trace]);
   useEffect(() => {
     if (
       hasAutoSelectedRunFallbackRef.current ||
@@ -1059,6 +1203,34 @@ export default function AgencyGraphPanel({
   return (
     <section
       ref={graphSurfaceRef}
+      onClickCapture={(event) => {
+        if (!user?.id || !(event.target instanceof Element) || !event.target.closest('a[href]'))
+          return;
+        const key = crypto.randomUUID?.() ?? String(performance.now());
+        client.setQueryData<GraphReturn>(['graphReturn', user.id, key], {
+          activity,
+          mapState,
+          trace,
+          camera: camera.current,
+          rootType,
+          internalMemoryId,
+          internalRunId,
+          internalWorkflowId,
+          manualRootIds,
+          selection,
+          runStatusFilter,
+          selectedNodeStatus,
+          selectedNodeSeverity,
+          selectedRelationshipType,
+          graphViewMode,
+          graphRenderMode,
+          graphAutoRotate,
+          graphRotationAngle,
+          graphSearchQuery,
+          rootSearchQuery,
+        });
+        window.history.replaceState({ ...window.history.state, graphReturn: key }, '');
+      }}
       className={`relative flex flex-1 flex-col overflow-hidden rounded-xl border ${
         graphThemeChrome.frame
       } ${isFullscreen ? 'h-screen min-h-screen' : 'h-[68dvh] min-h-[28rem] sm:h-[calc(100vh-22rem)] sm:min-h-[32.5rem]'}`}
@@ -1577,11 +1749,11 @@ export default function AgencyGraphPanel({
               size="sm"
               aria-label="Switch agency graph to 2D"
               className={`h-8 rounded-full px-3 text-xs font-semibold ${
-                graphRenderMode === '2d'
+                !activity&&graphRenderMode === '2d'
                   ? 'bg-primary text-primary-foreground hover:bg-primary/90 hover:text-primary-foreground'
                   : graphThemeChrome.toolbarButton
               }`}
-              onClick={() => setGraphRenderMode('2d')}
+              onClick={() => {showActivity(false);setGraphRenderMode('2d')}}
             >
               2D
             </Button>
@@ -1591,19 +1763,21 @@ export default function AgencyGraphPanel({
               size="sm"
               aria-label="Switch agency graph to 3D"
               className={`h-8 rounded-full px-3 text-xs font-semibold ${
-                graphRenderMode === '3d'
+                !activity&&graphRenderMode === '3d'
                   ? 'bg-primary text-primary-foreground hover:bg-primary/90 hover:text-primary-foreground'
                   : graphThemeChrome.toolbarButton
               }`}
               onClick={() => {
+                showActivity(false);
                 setHasMounted3DGraph(true);
                 setGraphRenderMode('3d');
               }}
             >
               3D
             </Button>
+            <Button type="button" variant={activity?'default':'ghost'} size="sm" className="h-8 rounded-full px-3 text-xs" aria-pressed={activity} onClick={()=>showActivity(!activity)}>Activity map</Button>
           </div>
-          {graphRenderMode === '2d' ? (
+          {activity?null:graphRenderMode === '2d' ? (
             <>
               <Tooltip>
                 <TooltipTrigger asChild>
@@ -1716,9 +1890,41 @@ export default function AgencyGraphPanel({
         </div>
       </TooltipProvider>
 
-      {graphRenderMode === '2d' ? (
+      {activity && activityDocument && (
+        <Suspense fallback={<p className="m-auto">Loading activity…</p>}>
+          <ActivityMap
+            key={user?.id}
+            graph={activityDocument}
+            names={workflowLookup}
+            summaries={executionOptions}
+            state={mapState}
+            set={setMapState}
+            refreshing={
+              executionsQuery.isFetching ||
+              graphQuery.isFetching ||
+              runTimelineQuery.isFetching ||
+              runEventsQuery.isFetching
+            }
+            coverage={
+              graphBudgetSummary.isTruncated ||
+              eventFallbackTruncated ||
+              activityDocument.metadata?.run_truncated
+                ? 'Truncated'
+                : graphQuery.isError || realtimeGraph.realtimeStatus === 'error'
+                  ? 'Updates unavailable'
+                  : activityDocument.metadata?.complete === true
+                    ? 'Complete'
+                    : 'Sampled'
+            }
+          />
+        </Suspense>
+      )}
+      {!activity && graphRenderMode === '2d' ? (
         <SigmaGraphCanvas
-          animate
+          cameraMemory={camera}
+          trace={paths}
+          moving={motion && !tracing?.paused}
+          animate={motion}
           appearance="constellation"
           theme={graphCanvasTheme}
           rotationAngle={graphRotationAngle}
@@ -1732,18 +1938,20 @@ export default function AgencyGraphPanel({
       ) : null}
       {hasMounted3DGraph ? (
         <ForceGraph3DCanvas
-          active={graphRenderMode === '3d'}
-          autoRotate={graphAutoRotate}
+          active={visible && !activity && graphRenderMode === '3d'}
+          trace={paths}
+          moving={motion&&!tracing?.paused}
+          autoRotate={graphAutoRotate && motion}
           theme={graphCanvasTheme}
           document={displayTimelineDocument}
-          className={`min-h-0 flex-1 ${graphRenderMode === '3d' ? '' : 'hidden'}`}
+          className={`min-h-0 flex-1 ${!activity&&graphRenderMode === '3d' ? '' : 'hidden'}`}
           resetViewToken={graphResetViewToken}
           selection={selection}
           onSelectionChange={setSelection}
         />
       ) : null}
 
-      {hasGraphData && !hasSelection ? (
+      {!activity&&hasGraphData && !hasSelection ? (
         <div
           data-graph-overlay=""
           className={`absolute bottom-3 left-3 right-3 z-10 rounded-xl border px-3 py-2.5 backdrop-blur md:hidden ${graphThemeChrome.legend}`}
@@ -1759,7 +1967,7 @@ export default function AgencyGraphPanel({
         </div>
       ) : null}
 
-      {hasGraphData ? (
+      {!activity&&hasGraphData ? (
         <div
           data-graph-overlay=""
           className={`absolute bottom-4 left-4 z-10 hidden w-80 max-w-[calc(100%-2rem)] overflow-hidden rounded-2xl backdrop-blur md:block ${graphThemeChrome.legend}`}
@@ -1771,7 +1979,7 @@ export default function AgencyGraphPanel({
         </div>
       ) : null}
 
-      {hasGraphData && hasSelection ? (
+      {!activity&&hasGraphData && hasSelection ? (
         <div
           data-graph-overlay=""
           className={`absolute bottom-3 left-3 right-3 z-10 flex max-h-[55%] overflow-hidden rounded-2xl backdrop-blur md:bottom-4 md:left-auto md:right-4 md:max-h-[calc(100%-6rem)] md:w-80 md:max-w-[calc(100%-2rem)] ${graphThemeChrome.inspector}`}
@@ -1779,6 +1987,7 @@ export default function AgencyGraphPanel({
           <div
             className="absolute inset-x-0 top-0 h-px bg-linear-to-r from-sky-300/70 via-violet-300/45 to-amber-200/60"/>
           <AgencyGraphSelectionInspector
+            traceActions={traceActions}
             condensedEvents={selectedNodeCondensedEvents}
             edge={selectedEdge}
             node={selectedNode}
@@ -1795,6 +2004,7 @@ export default function AgencyGraphPanel({
 }
 
 interface AgencyGraphSelectionInspectorProps {
+  traceActions?:React.ReactNode;
   condensedEvents?: AgencyGraphCondensedEventGroup[];
   node?: SigmaGraphNode;
   edge?: SigmaGraphEdge;
@@ -1905,6 +2115,7 @@ function LegendSection({
 }
 
 function AgencyGraphSelectionInspector({
+                                         traceActions,
                                          condensedEvents = [],
                                          node,
                                          edge,
@@ -2106,6 +2317,7 @@ function AgencyGraphSelectionInspector({
               ) : null}
             </div>
           ) : null}
+          {traceActions}
           {relationships.length > 0 ? (
             <div className={`rounded-xl border p-3 text-xs shadow-sm ${chrome.card}`}>
               <p className={`font-medium ${chrome.cardTitle}`}>Related records</p>
@@ -2248,6 +2460,8 @@ function inspectorActionLinksForNode(node: SigmaGraphNode) {
       href: `/runs/${encodeURIComponent(sourceRecord.executionId)}?${params.toString()}`,
       label: 'Open run',
     });
+    const event=identity(node).event;
+    if(event&&safeRecordId(sourceRecord.executionId))actions.push({href:timelineHref(sourceRecord.executionId,event),label:'Open timeline event'});
   }
   if (sourceRecord.workflowId) {
     actions.push({

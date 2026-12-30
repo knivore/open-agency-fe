@@ -1,5 +1,7 @@
 'use client';
 
+import { useFlowTrace } from './graph/useFlowTrace';
+import { timelineHref } from '@/lib/executionLinks';
 import { useCallback, type MouseEvent } from 'react';
 import {
   GitBranch,
@@ -102,6 +104,14 @@ export default function WorkflowGraphCanvas(props: WorkflowGraphCanvasProps) {
     handleToolbarAction,
   } = editing;
   const { hasRuntimeTimeline, runtimeEventCount, runtimeSummary } = timeline;
+  const flow = useFlowTrace(
+    canvasDocument,
+    preferences.graphSelection.nodeIds[0],
+    handleGraphNodeJump,
+    props.replay,
+    props.runtimeEvents,
+    props.simulation
+  );
 
   const getRuntimeEventRunHref = useCallback(
     (event: GraphRuntimeEvent) => {
@@ -111,6 +121,7 @@ export default function WorkflowGraphCanvas(props: WorkflowGraphCanvasProps) {
         return null;
       }
 
+      if (event.metadata?.recorded) return timelineHref(runId, event.id);
       const params = new URLSearchParams();
       const workflowId = event.graphId ?? workflow.id;
 
@@ -190,7 +201,7 @@ export default function WorkflowGraphCanvas(props: WorkflowGraphCanvasProps) {
     readOnly,
     showControls: false,
     showMiniMap: isMiniMapVisible && canvasDocument.nodes.length > 0,
-    focusNodeId: graphFocusNodeId ?? defaultGraphFocusNodeId,
+    focusNodeId: graphFocusNodeId ?? (props.replay ? null : defaultGraphFocusNodeId),
     focusNodeRevision: graphFocusNodeRevision,
     showInspector,
     emptyContent: (
@@ -206,7 +217,11 @@ export default function WorkflowGraphCanvas(props: WorkflowGraphCanvasProps) {
     toolbarActions,
     builtInToolbarActions,
     validationIssues: visibleValidationIssues,
-    runtimeEvents: timeline.graphRuntimeEvents,
+    trace: flow.trace,
+    showRuntimePanel: !props.replay || isExecutionTimelineVisible,
+    replay: props.replay,
+    runtimePanelEvents: props.replay ? timeline.graphRuntimeEvents : undefined,
+    runtimeEvents: props.replay ? props.runtimeEvents : timeline.graphRuntimeEvents,
     runtimeEventLimit: 8,
     runtimePanelPosition: 'top-left' as const,
     renderInspector: WorkflowGraphInspector,
@@ -375,6 +390,7 @@ export default function WorkflowGraphCanvas(props: WorkflowGraphCanvasProps) {
             density={graphDensity}
             onDensityChange={handleGraphDensityChange}
           />
+          {flow.toggle}
           <WorkflowGraphRuntimeControlsBar controls={runtimeControls} />
           <button
             type="button"
@@ -425,6 +441,7 @@ export default function WorkflowGraphCanvas(props: WorkflowGraphCanvasProps) {
           </button>
         </div>
       </div>
+      {flow.panel}
       <GraphCanvas document={canvasDocument} {...canvasProps} />
     </div>
   );

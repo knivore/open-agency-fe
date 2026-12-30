@@ -4,6 +4,7 @@ import ForceGraph3DCanvas from './ForceGraph3DCanvas';
 import type { SigmaGraphDocument } from './types';
 
 const graphHarness = vi.hoisted(() => ({
+  reheat: vi.fn(),
   cameraPosition: vi.fn(),
   initialized: false,
   pauseAnimation: vi.fn(),
@@ -39,7 +40,7 @@ vi.mock('next/dynamic', async () => {
       }
       return undefined;
     },
-    d3ReheatSimulation: vi.fn(),
+    d3ReheatSimulation: graphHarness.reheat,
     lights: vi.fn(),
     pauseAnimation: () => {
       if (!graphHarness.initialized) {
@@ -106,6 +107,7 @@ describe('ForceGraph3DCanvas lifecycle', () => {
     graphHarness.pausedAfterCleanup = false;
     graphHarness.resumedBeforeInitialization = false;
     graphHarness.cameraPosition.mockClear();
+    graphHarness.reheat.mockClear();
     graphHarness.pauseAnimation.mockClear();
     graphHarness.resumeAnimation.mockClear();
     vi.stubGlobal('ResizeObserver', ResizeObserverMock);
@@ -147,6 +149,8 @@ describe('ForceGraph3DCanvas lifecycle', () => {
       expect(graphHarness.resumeAnimation).toHaveBeenCalledTimes(1);
     });
     expect(graphHarness.resumedBeforeInitialization).toBe(false);
+    // A ref and renderer can exist before the library creates a force layout.
+    expect(graphHarness.reheat).not.toHaveBeenCalled();
 
     rerender(
       <ForceGraph3DCanvas

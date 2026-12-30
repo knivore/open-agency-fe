@@ -68,9 +68,21 @@ export default function RunDetailWorkspace({ runId }: { runId: string }) {
   const searchParams = useSearchParams();
   const [selectedRerunAdapterId, setSelectedRerunAdapterId] = useState('');
   const [eventViewMode, setEventViewMode] = useState<EventViewMode>('story');
-  const [evidenceTab, setEvidenceTab] = useState<RunEvidenceTab>(
-    searchParams.get('evidence') === 'approvals' ? 'approvals' : 'events'
-  );
+  const destination = JSON.stringify([
+    runId,
+    searchParams.get('evidence'),
+    searchParams.get('event'),
+  ]);
+  const requested = searchParams.get('evidence');
+  const initial: RunEvidenceTab =
+    requested === 'timeline' || requested === 'approvals' ? requested : 'events';
+  const [tab, setTab] = useState<{ destination: string; value: RunEvidenceTab }>({
+    destination,
+    value: initial,
+  });
+  if (tab.destination !== destination) setTab({ destination, value: initial });
+  const evidenceTab = tab.destination === destination ? tab.value : initial;
+  const setEvidenceTab = (value: RunEvidenceTab) => setTab({ destination, value });
   const data = useRunDetailData(runId);
   const {
     runQuery,
@@ -122,9 +134,9 @@ export default function RunDetailWorkspace({ runId }: { runId: string }) {
   // which adapters are allowed, even if this run used one in the past.
   const canRerun = Boolean(
     rerunWorkflowId &&
-      workflow?.id === rerunWorkflowId &&
-      runtimeAdaptersQuery.isSuccess &&
-      effectiveSelectedRerunAdapterId
+    workflow?.id === rerunWorkflowId &&
+    runtimeAdaptersQuery.isSuccess &&
+    effectiveSelectedRerunAdapterId
   );
 
   useRunAssistantContext(view, eventViewMode, artifactsQuery.data?.items?.length);

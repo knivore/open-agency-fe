@@ -101,9 +101,13 @@ export function useGraphTimeline(graph: WorkflowGraphDocument, preferences: Grap
     );
     return events.length > 0 ? events : stableRuntimeEvents;
   }, [runtimeSummaryRunId, stableRuntimeEvents]);
+  const position = preferences.replay?.position;
   const runtimeSummary = useMemo(
-    () => workflowGraphRunSummary(runtimeSummaryEvents),
-    [runtimeSummaryEvents]
+    () =>
+      workflowGraphRunSummary(
+        position === undefined ? runtimeSummaryEvents : runtimeSummaryEvents.slice(0, position)
+      ),
+    [position, runtimeSummaryEvents]
   );
   const visibleRuntimeEvents = useMemo(() => {
     let events = stableRuntimeEvents;
