@@ -4,6 +4,12 @@ A **connection** stores the address and authentication used to reach a provider.
 
 For your first model, open [Setup](/setup). On a configured installation, use [Models](/models) to review or add a profile. Start with a text model before testing voice, vision or tools.
 
+## Discover available models
+
+Open **Available models** in [Models](/models) to search live lists from your connections. Use **Without presets** to find models you have not saved. The page checks each connection on opening and every five minutes while visible. Refresh one connection to check immediately after adding a model. A provider with no live list is marked **Unverified**.
+
+Choose **Use model** to create a preset or switch a preset on the same connection. Switching affects every agent and workflow that uses that preset. Review the selected model and confirm the change. Refreshing the catalog never switches a preset. A **Missing from live list** badge is a reason to check a preset, since some providers omit private aliases. Check tool and vision support before assigning work.
+
 ## Use local Ollama
 
 1. Start Ollama on the model host. Run `ollama list` and copy one installed model name, including its tag.

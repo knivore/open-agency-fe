@@ -49,7 +49,7 @@ export type ModelProviderModelsResponse = {
   target_id: string;
   provider_type: string;
   provider_family?: string;
-  source: 'live' | 'curated';
+  source: 'live' | 'curated' | 'unverified';
   models: ModelProviderModelOption[];
   error?: string;
 };
@@ -83,9 +83,16 @@ export const modelProvidersApi = {
       {}
     );
   },
+  listCodexCliModels() {
+    return agencyApiClient.get<Pick<ModelProviderModelsResponse, 'models' | 'source' | 'error'>>(
+      backendRoutes.modelProviders.codexCliModels(),
+      { cache: 'no-store' }
+    );
+  },
   listProviderModels(providerId: string) {
     return agencyApiClient.get<ModelProviderModelsResponse>(
-      backendRoutes.modelProviders.models(providerId)
+      backendRoutes.modelProviders.models(providerId),
+      { cache: 'no-store' }
     );
   },
   authorizeProvider(

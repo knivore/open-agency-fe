@@ -16,11 +16,13 @@ const {behaviorProfilesApi, modelProfilesApi, modelProvidersApi} = vi.hoisted(()
   modelProfilesApi: {
     createProfile: vi.fn(),
     updateProfile: vi.fn(),
+    getProfile: vi.fn(),
     deleteProfile: vi.fn(),
   },
   modelProvidersApi: {
     listProviders: vi.fn(),
     listProviderModels: vi.fn(),
+    listCodexCliModels: vi.fn(),
     createProvider: vi.fn(),
     updateProvider: vi.fn(),
     authorizeProvider: vi.fn(),
@@ -199,6 +201,79 @@ describe('BehaviorProfilesWorkspace', () => {
     expect(modelProfilesApi.updateProfile).not.toHaveBeenCalled();
   });
 
+  it('refreshes a connection and switches a saved preset only after an explicit choice', async () => {
+    renderWorkspace();
+    await screen.findByText('Primary Profile');
+    fireEvent.mouseDown(screen.getByRole('tab', {name: /Available models/}));
+    const refresh = await screen.findByRole('button', {name: 'Refresh models for OpenAI'});
+    await waitFor(() => expect(refresh).toBeEnabled());
+    modelProvidersApi.listProviderModels.mockResolvedValue({
+      source: 'live',
+      models: [{id: 'fresh', name: 'New worker'}, {id: 'fresh', name: 'New worker'}],
+    });
+    fireEvent.click(refresh);
+    const use = await screen.findByRole('button', {name: 'Use model fresh on OpenAI'});
+    expect(screen.queryByRole('button', {name: 'Use model gpt-4.1 on OpenAI'})).toBeNull();
+    expect(modelProfilesApi.updateProfile).not.toHaveBeenCalled();
+    fireEvent.click(use);
+    fireEvent.change(screen.getByLabelText('Where to use this model'), {target: {value:'profile-1'}});
+    expect(screen.getByRole('dialog')).toHaveTextContent('every agent and workflow');
+    expect(modelProfilesApi.updateProfile).not.toHaveBeenCalled();
+    modelProfilesApi.getProfile.mockResolvedValue({provider: 'provider-openai', model: 'gpt-4.1'});
+    fireEvent.click(screen.getByRole('button', {name: 'Switch model'}));
+    await waitFor(() => expect(modelProfilesApi.updateProfile).toHaveBeenCalledWith('profile-1', {model:'fresh'}));
+    expect(modelProfilesApi.createProfile).not.toHaveBeenCalled();
+  });
+
+  it('filters saved models and creates a preset for the selected live ID', async () => {
+    renderWorkspace();
+    await screen.findByText('Primary Profile');
+    fireEvent.mouseDown(screen.getByRole('tab', {name: /Available models/}));
+    await screen.findByRole('button', {name: 'Use model gpt-4.1 on OpenAI'});
+    fireEvent.click(screen.getByRole('button', {name: 'Without presets'}));
+    expect(screen.queryByRole('button', {name: 'Use model gpt-4.1 on OpenAI'})).toBeNull();
+    fireEvent.change(screen.getByRole('searchbox'), {target: {value: 'mini'}});
+    expect(screen.queryByRole('button', {name: 'Use model gpt-4o on OpenAI'})).toBeNull();
+    fireEvent.click(screen.getByRole('button', {name: 'Use model gpt-4.1-mini on OpenAI'}));
+    fireEvent.change(screen.getByLabelText('Preset name'), {target: {value:'Review model'}});
+    fireEvent.click(screen.getByRole('button', {name: 'Create preset'}));
+    await waitFor(() => expect(modelProfilesApi.createProfile).toHaveBeenCalledWith(
+      expect.objectContaining({name: 'Review model', provider: 'provider-openai', model: 'gpt-4.1-mini'})
+    ));
+    expect(modelProfilesApi.updateProfile).not.toHaveBeenCalled();
+  });
+
+  it('distinguishes matching names and limits switches to the selected connection', async () => {
+    modelProvidersApi.listProviders.mockResolvedValue({items: [
+      {id:'provider-openai', name:'Team', provider_type:'openai'},
+      {id:'other', name:'Team', provider_type:'openai'},
+    ]});
+    renderWorkspace();
+    await screen.findByText('Primary Profile');
+    fireEvent.mouseDown(screen.getByRole('tab', {name: /Available models/}));
+    const other = await screen.findByRole('button', {name: 'Use model gpt-4o on Team · other'});
+    expect(screen.getByRole('button', {name: 'Use model gpt-4o on Team · provider-openai'})).toBeEnabled();
+    fireEvent.click(other);
+    expect(screen.getByRole('dialog')).toHaveTextContent('Team · other');
+    expect(screen.getByLabelText('Where to use this model').querySelectorAll('option')).toHaveLength(1);
+    expect(modelProfilesApi.updateProfile).not.toHaveBeenCalled();
+  });
+
+  it('rejects a stale model choice when discovery falls back to suggested models', async () => {
+    renderWorkspace();
+    await screen.findByText('Primary Profile');
+    fireEvent.mouseDown(screen.getByRole('tab', {name: /Available models/}));
+    fireEvent.click(await screen.findByRole('button', {name: 'Use model gpt-4.1-mini on OpenAI'}));
+    modelProvidersApi.listProviderModels.mockResolvedValue({
+      source: 'curated', models: [{id:'gpt-4.1-mini'}],
+    });
+    fireEvent.click(screen.getByRole('button', {name: 'Create preset'}));
+    await screen.findByText(/no longer on the live list/);
+    expect(screen.getByRole('button', {name: 'Create preset'})).toBeDisabled();
+    expect(modelProfilesApi.createProfile).not.toHaveBeenCalled();
+    expect(modelProfilesApi.updateProfile).not.toHaveBeenCalled();
+  });
+
   it('retains an inline draft through section changes and filtering, then confirms discard', async () => {
     renderWorkspace();
     await screen.findByText('Primary Profile');
@@ -333,6 +408,23 @@ describe('BehaviorProfilesWorkspace', () => {
         fallback_models: [],
       });
     });
+  });
+
+  it('edits desk access and preserves other model parameters', async () => {
+    behaviorProfilesApi.listProfiles.mockResolvedValue([{
+      id: 'profile-1', name: 'Worker', provider: 'provider-openai', model: 'gpt-4.1',
+      parameters: { desk_access: 'chat', num_ctx: 4096 },
+    }]);
+    renderWorkspace();
+    await screen.findByText('Worker');
+    fireEvent.click(screen.getByRole('button', {name: 'Edit preset'}));
+    const field = screen.getByLabelText('Desk access');
+    expect(field).toHaveValue('chat');
+    fireEvent.change(field, {target: {value: 'activity'}});
+    fireEvent.click(screen.getByRole('button', {name: 'Save'}));
+    await waitFor(() => expect(modelProfilesApi.updateProfile).toHaveBeenCalledWith(
+      'profile-1', expect.objectContaining({parameters: {desk_access: 'activity', num_ctx: 4096}})
+    ));
   });
 
   it('blocks preset updates when max tokens is not a positive whole number', async () => {
@@ -584,7 +676,10 @@ describe('BehaviorProfilesWorkspace', () => {
     });
   });
 
-  it('uses a Codex model selected in the UI instead of the latest default after OAuth', async () => {
+  it('keeps the selected live Codex model after OAuth without defaulting to a retired ID', async () => {
+    modelProvidersApi.listCodexCliModels.mockResolvedValue({
+      source: 'live', models: [{id: 'account-first'}, {id: 'account-selected'}],
+    });
     modelProvidersApi.createProvider.mockResolvedValue({
       id: 'provider-codex',
       name: 'OpenAI Codex',
@@ -601,9 +696,11 @@ describe('BehaviorProfilesWorkspace', () => {
     fireEvent.change(screen.getByLabelText('Provider family'), {
       target: {value: 'openai_codex'},
     });
-    expect(screen.getByLabelText('Model')).toHaveValue('gpt-5.5');
+    await screen.findByRole('option', {name: 'account-selected'});
+    expect(screen.getByLabelText('Model')).toHaveValue('');
+    expect(screen.queryByRole('option', {name: /gpt-5\.5/i})).not.toBeInTheDocument();
 
-    fireEvent.change(screen.getByLabelText('Model'), {target: {value: 'gpt-5.4-mini'}});
+    fireEvent.change(screen.getByLabelText('Model'), {target: {value: 'account-selected'}});
     fireEvent.click(screen.getByRole('button', {name: 'Authorize & Add'}));
 
     await waitFor(() => {
@@ -622,7 +719,7 @@ describe('BehaviorProfilesWorkspace', () => {
       expect(modelProfilesApi.createProfile).toHaveBeenCalledWith(
         expect.objectContaining({
           provider: 'provider-codex',
-          model: 'gpt-5.4-mini',
+          model: 'account-selected',
           parameters: {oauth_profile_id: 'default'},
         })
       );

@@ -17,6 +17,8 @@ export const backendRoutes = {
     credentials: () => '/auth/me/credentials',
   },
   agents: {
+    tasks: (agentId: string) => `/agents/${encodePathSegment(agentId)}/tasks`,
+    chat: (agentId: string) => `/agents/${encodePathSegment(agentId)}/chat`,
     list: () => '/agents',
     create: () => '/agents',
     byId: (agentId: string) => `/agents/${encodePathSegment(agentId)}`,
@@ -128,6 +130,7 @@ export const backendRoutes = {
     test: (toolId: string) => `/tools/${encodePathSegment(toolId)}/test`,
   },
   modelProviders: {
+    codexCliModels: () => '/model-providers/codex/cli-models',
     list: () => '/model-providers',
     create: () => '/model-providers',
     byId: (providerId: string) => `/model-providers/${encodePathSegment(providerId)}`,
