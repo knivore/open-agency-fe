@@ -92,7 +92,7 @@ export function useConversationActivity(sessionState: ConversationState) {
   const pendingVoiceReview = voiceTurnMessages.find(
     (message) =>
       message.role === 'assistant' &&
-      message.message_type === 'approval_request' &&
+      ['approval_request', 'workflow_proposal', 'workflow_update_proposal'].includes(message.message_type) &&
       message.approval_request_id &&
       approvals[message.approval_request_id]?.status === 'pending'
   );
@@ -125,6 +125,9 @@ export function useConversationActivity(sessionState: ConversationState) {
     (pendingVoiceReview || pendingReviewIds?.length) && voiceReplyOriginId === latestUserTurn?.id
       ? voiceReplyOriginId
       : undefined;
+  const reviewId = voiceReviewOriginId && !pendingReviewIds?.length &&
+    approvalItems.filter(a => a.status === 'pending').length === 1
+    ? pendingVoiceReview?.approval_request_id ?? undefined : undefined;
   const voiceReply =
     voiceTurnMessages.find(
       (message) =>
@@ -139,6 +142,9 @@ export function useConversationActivity(sessionState: ConversationState) {
         message.plain_text?.trim()
     ) ??
     (pendingVoiceReview?.plain_text?.trim() ? pendingVoiceReview : undefined) ??
+    voiceTurnMessages.find((message) =>
+      message.message_type === 'approval_result' && message.content?.status === 'rejected'
+    ) ??
     voiceTurnMessages.find(
       (message) =>
         message.role === 'system' &&
@@ -205,16 +211,18 @@ export function useConversationActivity(sessionState: ConversationState) {
     cancelVoice,
     clearVoiceErrors,
     preparePlayback,
+    prepareContinuation,
     play,
     playOnClick,
     stopPlayback,
     stopClosedReview,
+    canRespondToReview,
     toggleMute,
   } = useConversationVoice(
     voiceSettings.microphoneId,
     voiceSettings.spoken,
     voiceTarget && conversation
-      ? { conversationId: conversation.id, messageId: voiceTarget }
+      ? { conversationId: conversation.id, messageId: voiceTarget, reviewId }
       : undefined
   );
   const muted = sessionMuted || (voiceFirst && !voiceSettings.spoken);
@@ -259,11 +267,14 @@ export function useConversationActivity(sessionState: ConversationState) {
     pendingMainAgentTurn,
     managedTurn,
     stopClosedReview,
+    canRespondToReview,
+    reviewId,
     pendingReviewIds,
     live,
     muted,
     activeVoiceOriginId,
     voiceReply,
+    prepareContinuation,
     play,
     workflowVoiceOrigin,
     playback,

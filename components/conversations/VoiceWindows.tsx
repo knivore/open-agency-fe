@@ -315,6 +315,7 @@ function PageFrame({
       )}
       <iframe
         ref={frame}
+        data-assistant-focused={active}
         src={path}
         title={route.name}
         allow="microphone 'none'; camera 'none'"

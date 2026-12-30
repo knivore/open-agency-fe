@@ -30,6 +30,28 @@ Protection mechanism:
 - `proxy.ts` checks the NextAuth session via `/api/auth/session`
 - unauthenticated users are redirected to `/login`
 
+## How the assistant reads a page
+
+The floating assistant samples the page when you send a message or finish speaking.
+In Voice, it uses the focused same-origin window. A retry keeps the original
+snapshot. Headings, selected tabs, status messages and button labels come from
+the current interface. An open dialog takes priority over the page behind it.
+
+When building a page, use semantic elements in `#main-content`. Mark sensitive
+regions with `data-assistant-private` and assistant overlays with
+`data-assistant-ui`. Keep sensitive values out of labels and page metadata.
+For canvases or other non-text views, call `useRegisterAssistantPageContext`
+with a small `summary` derived from the data being displayed. Include feed
+health and the current selection where useful. See
+[`officeContext`](../modules/observatory/live/officeContext.ts) for an example.
+Test how the summary changes when the data updates without a route change.
+
+Page content is descriptive. It cannot authorize a tool or approve an action.
+Live voice and the review card share `useApprovalDecision`. A spoken reply is
+eligible only after the matching request has finished playing. The server
+classifies the reply against the pending request and the client rechecks the
+active session before submitting a decision.
+
 ## Page windows in Voice
 
 The Assistant page opens directly in Voice. Use **Voice options → Open a page**

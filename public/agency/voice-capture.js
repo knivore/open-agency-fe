@@ -1,6 +1,11 @@
 /* global AudioWorkletProcessor, registerProcessor, sampleRate */
 
 const PAUSE_FRAMES = 18;
+// Frames are 40 ms. A longer question often includes a sentence break before its
+// final instruction. Short answers and interruptions still use the quick cutoff.
+const LONG_SPEECH_FRAMES = 28;
+const SENTENCE_PAUSE_FRAMES = 28;
+const PREPARE_AFTER_FRAMES = 4;
 const MAX_TURN_FRAMES = 1125;
 const PREVIEW_FRAMES = 75;
 
@@ -89,6 +94,7 @@ class AgencyVoiceCapture extends AudioWorkletProcessor {
       if (!loud) this.noise = this.noise * 0.98 + level * 0.02;
       if (this.loud >= 3) {
         this.frames = this.preRoll;
+        this.voicedFrames = this.loud;
         this.preRoll = [];
         this.quiet = 0;
         this.port.postMessage({type: 'speech-started', duringPlayback: this.duringPlayback});
@@ -102,12 +108,22 @@ class AgencyVoiceCapture extends AudioWorkletProcessor {
       return;
     }
     this.frames.push(frame);
-    if (this.quiet < PAUSE_FRAMES) {
+    // Silence and pre-roll are not evidence that the speaker is making a long request.
+    if (loud) this.voicedFrames++;
+    const longerRequest = !this.duringPlayback && this.voicedFrames >= LONG_SPEECH_FRAMES;
+    if (this.quiet < (longerRequest ? SENTENCE_PAUSE_FRAMES : PAUSE_FRAMES)) {
       if (this.frames.length < MAX_TURN_FRAMES) {
         // Preview the utterance in place. Keep early updates frequent and reduce
         // repeated decoding as the retained audio grows.
         const interval = this.frames.length <= PREVIEW_FRAMES * 4 ? PREVIEW_FRAMES : PREVIEW_FRAMES * 2;
-        if (this.frames.length % interval === 0) this.emitAudio('preview', this.frames);
+        if (longerRequest && this.quiet === PREPARE_AFTER_FRAMES &&
+            frame.every(sample => Math.abs(sample) * 32767 < 1)) {
+          // Predict only digital silence. The final upload always uses the untouched
+          // microphone frames, including a quiet ending or a resumed sentence.
+          this.emitAudio('preview', this.frames, SENTENCE_PAUSE_FRAMES - this.quiet);
+        } else if (!this.quiet && this.frames.length % interval === 0) {
+          this.emitAudio('preview', this.frames);
+        }
         return;
       }
       // A cutoff is not an end of speech. Ignore the remainder too, until a
@@ -125,13 +141,13 @@ class AgencyVoiceCapture extends AudioWorkletProcessor {
     this.emitAudio('utterance', frames);
   }
 
-  emitAudio(type, frames) {
-    const audio = new Int16Array(frames.length * frames[0].length);
+  emitAudio(type, frames, padding = 0) {
+    const audio = new Int16Array((frames.length + padding) * frames[0].length);
     let index = 0;
     for (const part of frames) {
       for (const sample of part) audio[index++] = Math.max(-1, Math.min(1, sample)) * 32767;
     }
-    this.port.postMessage({type, audio, sampleRate}, [audio.buffer]);
+    this.port.postMessage({type, audio, sampleRate, prepare: padding > 0}, [audio.buffer]);
   }
 }
 

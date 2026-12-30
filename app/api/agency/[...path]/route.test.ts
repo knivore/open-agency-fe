@@ -28,6 +28,18 @@ beforeEach(() => {
 });
 afterEach(() => vi.unstubAllGlobals());
 
+it('refuses anonymous voice requests before synchronization or forwarding', async () => {
+  vi.mocked(getAuthenticatedUser).mockResolvedValue(null);
+  for (const path of [['voice', 'preview'], ['chat', 'messages', 'audio'], ['chat', 'messages', 'reply', 'speech']]) {
+    const route = context('conversations', ...path);
+    const request = new Request('http://localhost/api/agency/conversations/' + path.join('/'));
+    const response = path.at(-1) === 'speech' ? await GET(request, route) : await POST(request, route);
+    expect(response.status).toBe(401);
+  }
+  expect(upstream).not.toHaveBeenCalled();
+  expect(syncCurrentBackendUser).not.toHaveBeenCalled();
+});
+
 it('passes the local session alone to the module API and respects backend permission denial', async () => {
   upstream.mockResolvedValueOnce(Response.json({ detail: 'denied' }, { status: 403 }));
   const response = await GET(

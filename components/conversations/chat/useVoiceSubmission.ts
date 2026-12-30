@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react';
-import type { ConversationPostMessageResponse, ConversationMessage } from '@/types/conversations';
+import type { ConversationPostMessageResponse, ConversationMessage, ReviewIntent } from '@/types/conversations';
 import type { JsonObject } from '@/types/api';
 import { workflowsApi } from '@/lib/api/backend/workflows';
 import { queryKeys } from '@/lib/react-query/queryKeys';
@@ -10,12 +10,21 @@ import type { ConversationThread } from './useConversationThread';
 import type { ConversationActivity } from './useConversationActivity';
 import type { ConversationNavigation } from './useConversationNavigation';
 import type { ConversationQueries } from './useConversationQueries';
-import { replaceOptimisticMessage, mergeMessage } from './turns';
+import { mergeResponseMessages } from './turns';
 import { attachFinalMessageToLatestTurn } from './activity';
 import { mergeApproval } from '../approvals/approvalDetails';
 import { assistantProviderLabel } from './context';
-import { type VoiceUpload, canRetryVoiceUpload, MAX_QUEUED_LIVE_RECORDINGS } from './voiceUploads';
+import {
+  type LiveRecording,
+  type QueuedRecording,
+  type VoiceUpload,
+  canRetryVoiceUpload,
+  MAX_QUEUED_LIVE_RECORDINGS,
+} from './voiceUploads';
 import { spokenDestination, consoleRoutes } from '../VoiceConsole';
+import { useApprovalDecision } from './useApprovalDecision';
+
+type VoiceInput = { file: File } | { live: QueuedRecording } | { retry: VoiceUpload };
 
 export function useVoiceSubmission(
   sessionState: ConversationState,
@@ -83,6 +92,7 @@ export function useVoiceSubmission(
   const { voiceTarget, stopPlayback, live, cancelVoice, toggleLive, playOnClick } = activity;
   const { ensureConversation } = navigation;
   const { conversationsQuery } = queries;
+  const handleApprovalDecision = useApprovalDecision(sessionState, activity);
 
   function applyPostedMessage(
     conversationId: string,
@@ -93,16 +103,9 @@ export function useVoiceSubmission(
     const {
       message,
       assistant_message: assistant,
-      execution_result_message: result,
       approval_request: approval,
     } = response;
-    setMessages((current) => {
-      const submitted = optimisticMessageId
-        ? replaceOptimisticMessage(current, optimisticMessageId, message)
-        : mergeMessage(current, message);
-      const withReply = assistant ? mergeMessage(submitted, assistant) : submitted;
-      return result ? mergeMessage(withReply, result) : withReply;
-    });
+    setMessages((current) => mergeResponseMessages(current, response, optimisticMessageId));
     if (assistant)
       setTurnActivities((current) => attachFinalMessageToLatestTurn(current, assistant));
     if (approval) setApprovals((current) => mergeApproval(current, approval));
@@ -121,14 +124,7 @@ export function useVoiceSubmission(
     }
   }
 
-  async function submitVoice(
-    file: File,
-    viaLive = false,
-    retry?: VoiceUpload,
-    pageContext?: JsonObject,
-    screenedTarget?: string | null,
-    previewId?: string
-  ) {
+  async function submitVoice(input: VoiceInput) {
     if (voiceUploadActiveRef.current) {
       setError(
         'The last utterance is still being transcribed. Please repeat this one in a moment.'
@@ -139,32 +135,41 @@ export function useVoiceSubmission(
     const token = ++voiceSubmissionTokenRef.current;
     const liveVoiceTurnIds = liveVoiceTurnIdsRef.current;
     const isCurrent = () => voiceSubmissionTokenRef.current === token;
-    // A review ends the reply stream, but the spoken request still owns that pending action.
-    // A screened request keeps its original target through the queue. A null
-    // target means the speaker was answering a completed turn with no active job.
-    const stopTarget =
-      screenedTarget !== undefined
-        ? (screenedTarget ?? undefined)
-        : viaLive
-          ? voiceTarget
-          : undefined;
-    let upload = retry;
+    let upload: VoiceUpload | undefined;
     setError(null);
     stopPlayback();
     setVoiceSubmitting(true);
     try {
-      if (!upload) {
+      if ('retry' in input) {
+        upload = input.retry;
+      } else {
+        const clip = 'live' in input ? input.live : undefined;
+        // Freeze context before conversation creation. A queued clip must never
+        // borrow a later page snapshot, even when its original view was unavailable.
+        const pageContext = clip ? clip.pageContext : pageSnapshot.current();
+        const stopTarget = clip?.screenedTarget === undefined
+          ? (clip ? voiceTarget : undefined)
+          : clip.screenedTarget ?? undefined;
         const target = await ensureConversation(isCurrent);
         if (!isCurrent()) return;
-        // Reuse the server's recognition of this exact clip across the queue and any upload retry.
+        // Reuse the server's recognition of this exact clip across the queue and any retry.
         const recordingId =
-          previewId ??
+          clip?.recordingId ??
           Array.from(crypto.getRandomValues(new Uint8Array(16)), (byte) =>
             byte.toString(16).padStart(2, '0')
           ).join('');
-        upload = { file, conversationId: target.id, recordingId, stopTarget, viaLive, pageContext };
+        upload = {
+          file: 'file' in input ? input.file : input.live.file,
+          conversationId: target.id,
+          recordingId,
+          stopTarget,
+          viaLive: Boolean(clip),
+          pageContext,
+          review: clip?.review,
+        };
       }
       const {
+        file,
         conversationId,
         recordingId,
         stopTarget: activeStopTarget,
@@ -197,11 +202,12 @@ export function useVoiceSubmission(
         conversationsApi.postAudioMessage(conversationId, file, {
           ...(liveUpload && voiceFirst && !companion ? { routeTranscript } : {}),
           ...(recordedPage ? { pageContext: recordedPage } : {}),
+          ...(recording.review ? { reviewId: recording.review.id } : {}),
           recordingId,
           stopTarget: activeStopTarget,
           ...(activeStopTarget && liveUpload ? { allowFollowup: true } : {}),
         });
-      let response: ConversationPostMessageResponse;
+      let response: ConversationPostMessageResponse | ReviewIntent;
       try {
         response = await send();
       } catch (error) {
@@ -211,6 +217,26 @@ export function useVoiceSubmission(
       if (!isCurrent() || activeConversationIdRef.current !== conversationId) return;
       setVoiceRetry(null);
       setVoiceFile(null);
+      if (!('message' in response)) {
+        // A review response is not a new user turn. Keep the original stream and Stop target.
+        const prompt = recording.review;
+        if (!prompt || prompt.id !== response.approval_request_id ||
+            activeConversationIdRef.current !== conversationId ||
+            liveVoiceTurnIdsRef.current !== liveVoiceTurnIds || !activity.canRespondToReview(prompt)) {
+          setLiveRecordingError('That voice review is no longer current. No decision was sent.');
+          return;
+        }
+        const intent = response.review_intent;
+        if (intent === 'approve' || intent === 'reject') {
+          // Let the live queue accept Stop while the approved operation runs.
+          void handleApprovalDecision(prompt.id, intent);
+        } else {
+          void activity.play(conversationId, prompt.messageId, {
+            reviewId: prompt.id, mode: intent === 'repeat' ? 'prompt' : intent,
+          }, prompt.originId);
+        }
+        return;
+      }
       if (upload.viaLive && liveVoiceTurnIdsRef.current === liveVoiceTurnIds) {
         liveVoiceTurnIds.add(`turn:${response.message.id}`);
         if (
@@ -239,6 +265,8 @@ export function useVoiceSubmission(
         conversationId,
         messageId: response.message.id,
         live: upload.viaLive,
+        opening: typeof response.message.metadata?.voice_opening === 'string'
+          ? response.message.metadata.voice_opening : undefined,
         acceptedAt: Date.now(),
       });
       if (response.stopped_turn_id) {
@@ -297,13 +325,13 @@ export function useVoiceSubmission(
     }
   }
 
-  function queueLiveRecording(file: File, screenedTarget?: string | null, recordingId?: string) {
+  function queueLiveRecording(recording: LiveRecording) {
     const queue = queuedLiveRecordingsRef.current;
     if (queue.length >= MAX_QUEUED_LIVE_RECORDINGS) {
       setLiveQueueFull(true);
       return;
     }
-    queue.push({ file, pageContext: pageSnapshot.current, screenedTarget, recordingId });
+    queue.push({ ...recording, pageContext: pageSnapshot.current() });
     setLiveFollowupCount(queue.length);
     setLiveQueueFull(false);
     setLiveRecordingError(null);
@@ -330,14 +358,7 @@ export function useVoiceSubmission(
       if (queuedLiveRecordingsRef.current[0] !== next || voiceUploadActiveRef.current) return;
       queue.shift();
       setLiveFollowupCount(queue.length);
-      void submitVoice(
-        next.file,
-        true,
-        undefined,
-        next.pageContext,
-        next.screenedTarget,
-        next.recordingId
-      );
+      void submitVoice({ live: next });
     });
   });
 
@@ -424,6 +445,7 @@ export function useVoiceSubmission(
   return {
     submitVoice,
     applyPostedMessage,
+    handleApprovalDecision,
     playSavedVoiceMessage,
     always,
     readyForVoice,

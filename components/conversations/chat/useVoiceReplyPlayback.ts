@@ -21,11 +21,13 @@ export function useVoiceReplyPlayback(
   } = sessionState;
   const {
     stopClosedReview,
+    reviewId,
     pendingReviewIds,
     live,
     muted,
     activeVoiceOriginId,
     voiceReply,
+    prepareContinuation,
     play,
     workflowVoiceOrigin,
     playback,
@@ -38,21 +40,65 @@ export function useVoiceReplyPlayback(
     runningVoiceTool,
   } = activity;
   useEffect(() => {
-    stopClosedReview(pendingReviewIds ?? []);
-  }, [pendingReviewIds, stopClosedReview]);
+    stopClosedReview(pendingReviewIds ?? [], reviewId);
+  }, [pendingReviewIds, reviewId, stopClosedReview]);
 
   useEffect(() => {
     if (live === 'speaking' || voiceSubmitting || liveFollowupCount > 0) return;
     const canPlay =
-      voiceOrigin && !muted && (!voiceOrigin.live || live === 'listening' || live === 'standby');
+      voiceOrigin &&
+      !muted &&
+      (!voiceOrigin.live || live === 'listening' || live === 'standby');
+    // Only the authenticated server can offer an opening. A draft model
+    // delta can still be revised, rejected or replaced by an approval.
+    const opening = voiceOrigin?.opening;
+    const openingKey = `opening:${activeVoiceOriginId}`;
+    const heardKey = `heard:${activeVoiceOriginId}`;
+    if (canPlay && voiceOrigin.live && activeVoiceOriginId && opening && !voiceReply &&
+        !pendingTurnInterrupted && !voiceApprovalTurn && playback === 'idle' &&
+        !spokenVoiceItemsRef.current.has(openingKey)) {
+      const spoken = spokenVoiceItemsRef.current;
+      spoken.add(openingKey);
+      spoken.add(`${activeVoiceOriginId}:initial:ack`);
+      void play(voiceOrigin.conversationId, activeVoiceOriginId, 'opening', activeVoiceOriginId,
+        () => spoken.add(heardKey));
+      return;
+    }
+    // Let this sentence finish. A failed or interrupted opening must never
+    // cause the listener to lose the first sentence of the complete answer.
+    const splitReply = opening && voiceReply?.message_type === 'assistant_text' &&
+      voiceReply.metadata?.voice_opening === opening && spokenVoiceItemsRef.current.has(openingKey);
+    const hasRemainder = splitReply && voiceReply.plain_text?.startsWith(opening + ' ');
+    if (splitReply && playback !== 'idle') {
+      if (hasRemainder && canPlay && activeVoiceOriginId && !spokenVoiceItemsRef.current.has(voiceReply.id))
+        prepareContinuation(voiceReply.conversation_id, voiceReply.id, activeVoiceOriginId);
+      return;
+    }
     // A saved reply is available on demand after reopening. Only a turn
     // recorded by this session can start automatic playback.
-    if (activeVoiceOriginId && voiceReply && !spokenVoiceItemsRef.current.has(voiceReply.id)) {
+    if (
+      activeVoiceOriginId &&
+      voiceReply &&
+      !spokenVoiceItemsRef.current.has(voiceReply.id)
+    ) {
       // A review, queue receipt, or result takes over immediately from a pending status prompt.
       spokenVoiceItemsRef.current.add(voiceReply.id);
+      const heardOpening = splitReply && spokenVoiceItemsRef.current.has(heardKey);
+      if (heardOpening && voiceReply.plain_text === opening) return;
       if (canPlay) {
         playingVoiceProgressRef.current = false;
-        void play(voiceReply.conversation_id, voiceReply.id, undefined, activeVoiceOriginId);
+        const review =
+          voiceOrigin.live &&
+          reviewId &&
+          voiceReply.approval_request_id === reviewId
+            ? { reviewId, mode: 'prompt' as const }
+            : undefined;
+        void play(
+          voiceReply.conversation_id,
+          voiceReply.id,
+          hasRemainder && heardOpening ? 'continuation' : review,
+          activeVoiceOriginId
+        );
         return;
       }
     }
@@ -65,13 +111,19 @@ export function useVoiceReplyPlayback(
       if (id) {
         spokenVoiceItemsRef.current.add(`review:${id}`);
         playingVoiceProgressRef.current = false;
-        void play(voiceOrigin.conversationId, workflowVoiceOrigin, { workflowApprovalId: id });
+        void play(voiceOrigin.conversationId, workflowVoiceOrigin, {
+          workflowApprovalId: id,
+        });
         return;
       }
     }
     // Completed runs from earlier live turns wait for a gap in playback.
     // A reopened chat exposes the outcome on demand from the saved message.
-    if ((live === 'listening' || live === 'standby') && playback === 'idle' && !muted) {
+    if (
+      (live === 'listening' || live === 'standby') &&
+      playback === 'idle' &&
+      !muted
+    ) {
       const outcome = [...spokenWorkflowOutcomes.values()].find(
         (message) =>
           liveVoiceTurnIdsRef.current.has(String(message.metadata?.turn_id)) &&
@@ -104,7 +156,11 @@ export function useVoiceReplyPlayback(
     // After returning from a suspended tab, one current update is enough.
     if (followUp) spokenVoiceItemsRef.current.add(`${phase}:ack`);
     const progress: ConversationVoiceProgress =
-      followUp || voiceApprovalTurn ? (runningVoiceTool ? 'tool' : 'waiting') : 'received';
+      followUp || voiceApprovalTurn
+        ? runningVoiceTool
+          ? 'tool'
+          : 'waiting'
+        : 'received';
     spokenVoiceItemsRef.current.add(key);
     playingVoiceProgressRef.current = true;
     void play(voiceOrigin.conversationId, voiceOrigin.messageId, progress);
@@ -114,6 +170,7 @@ export function useVoiceReplyPlayback(
     liveFollowupCount,
     muted,
     pendingTurnInterrupted,
+    prepareContinuation,
     play,
     playback,
     runningVoiceTool,
@@ -122,6 +179,7 @@ export function useVoiceReplyPlayback(
     workflowVoiceOrigin,
     pendingReviewIds,
     voiceApprovalTurn,
+    reviewId,
     voiceOrigin,
     voiceProgressAge,
     voiceProgressSince,

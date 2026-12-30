@@ -15,6 +15,7 @@ import type {
   ConversationPostMessageResponse,
   ConversationStreamEvent,
   ConversationSpeechMode,
+  ReviewIntent,
   MainAgent,
 } from '@/types/conversations';
 import type {CrudListResponse} from '@/types/api';
@@ -191,22 +192,24 @@ export const conversationsApi = {
   },
   async postAudioMessage(conversationId: string, audio: File, options: {
     recordingId: string; stopTarget?: string; allowFollowup?: boolean; pageContext?: JsonObject;
+    reviewId?: string;
     routeTranscript?: (text: string) => TranscriptDecision;
   }) {
     const body = new FormData();
     body.set('audio', audio);
     body.set('recording_id', options.recordingId);
     if (options.pageContext) body.set('page_context', JSON.stringify(options.pageContext));
+    if (options.reviewId) body.set('review_id', options.reviewId);
     if (options.stopTarget) body.set('stop_target', options.stopTarget);
     if (options.allowFollowup) body.set('allow_followup', 'true');
     if (options.routeTranscript) body.set('client_routing', 'true');
     const path = `${backendRoutes.conversations.messages(conversationId)}/audio`;
     const timeoutMs = CONVERSATION_LLM_REQUEST_TIMEOUT_MS;
-    const result = await agencyApiClient.post<ConversationPostMessageResponse | {routing_id: string; transcript: string}>(
+    const result = await agencyApiClient.post<ConversationPostMessageResponse | ReviewIntent | {routing_id: string; transcript: string}>(
       path, body, {timeoutMs}
     );
     // Stops, upload replays and older servers already return a committed message.
-    if ('message' in result) return result;
+    if ('message' in result || 'review_intent' in result) return result;
     const decision = options.routeTranscript?.(result.transcript) ?? false;
     const dispatch = typeof decision === 'boolean' ? {handled: decision} : {handled: true, window: decision};
     return agencyApiClient.post<ConversationPostMessageResponse>(
@@ -216,6 +219,11 @@ export const conversationsApi = {
   prepareLiveVoice(conversationId?: string) {
     return agencyApiClient.post<void>(backendRoutes.conversations.voicePrepare(), undefined,
       {query: {conversation_id: conversationId}});
+  },
+  prepareLiveSpeech(pcm: Blob) {
+    return agencyApiClient.post<void>(backendRoutes.conversations.voicePreview(), pcm, {
+      query: {prepare: true}, timeoutMs: 6_000,
+    });
   },
   previewLiveSpeech(pcm: Blob, signal: AbortSignal, conversationId?: string, overlapMessageId?: string, woke = false) {
     return agencyApiClient.post<{text?: string; decision?: 'ignore' | 'quiet' | 'stop' | 'request'; recording_id?: string} | null>(
@@ -228,7 +236,10 @@ export const conversationsApi = {
   },
   async getMessageSpeech(conversationId: string, messageId: string, signal: AbortSignal,
     mode?: ConversationSpeechMode, format: 'pcm' | 'file' = 'pcm') {
-    const purpose = typeof mode === 'object' ? {workflow_approval_id: mode.workflowApprovalId}
+    const purpose = typeof mode === 'object'
+      ? 'reviewId' in mode ? {pending_approval: true, voice_review: mode.mode}
+        : {workflow_approval_id: mode.workflowApprovalId}
+      : mode === 'continuation' ? {continuation: true}
       : mode === 'spell' ? {spell: true} : {progress: mode};
     const response = await agencyApiClient.get<Response>(
       `${backendRoutes.conversations.messages(conversationId)}/${encodePathSegment(messageId)}/speech`,

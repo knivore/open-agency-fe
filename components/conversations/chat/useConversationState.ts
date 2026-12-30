@@ -19,12 +19,13 @@ import type { GoalOperatorSummary } from '@/types/goals';
 import type { DocumentUploadMode } from '@/types/documents';
 import { useVoicePreferences } from '@/lib/voicePreferences';
 import { isRecord } from '@/lib/utils';
+import { capturePage } from '@/lib/assistant/visiblePage';
 import type { VoiceRoute } from '../VoiceConsole';
 import type { CompanionControls } from '../VoiceCompanion';
 import type { PendingAsyncTurn, ConversationTurnActivity } from './turns';
 import { useVoiceWindows } from '../VoiceWindows';
 import { type CompactFormState, defaultCompactForm } from './compactContext';
-import type { VoiceUpload } from './voiceUploads';
+import type { QueuedRecording, VoiceUpload } from './voiceUploads';
 
 const ACTIVE_CONVERSATION_STORAGE_KEY = 'agency.active_conversation_id';
 
@@ -157,6 +158,7 @@ export function useConversationState({
     conversationId: string;
     messageId: string;
     live: boolean;
+    opening?: string;
     acceptedAt: number;
   } | null>(null);
   const [voiceApprovalRun, setVoiceApprovalRun] = useState<
@@ -169,16 +171,14 @@ export function useConversationState({
   } | null>(null);
   const voiceSubmissionTokenRef = useRef(0);
   const voiceUploadActiveRef = useRef(false);
-  const queuedLiveRecordingsRef = useRef<
-    { file: File; pageContext?: JsonObject; screenedTarget?: string | null; recordingId?: string }[]
-  >([]);
+  const queuedLiveRecordingsRef = useRef<QueuedRecording[]>([]);
   // The recording callback lives as long as the microphone. Keep its route
   // current without tearing down the stream on navigation.
-  const pageSnapshot = useRef<JsonObject | undefined>(undefined);
+  const pageSnapshot = useRef<() => JsonObject | undefined>(() => undefined);
   useEffect(() => {
     const page = contextMetadata?.().page_context;
     if (voiceFirst && !companion && (voiceRoutes.length || focusedPage)) {
-      pageSnapshot.current = {
+      pageSnapshot.current = () => capturePage({
         pathname: focusedPage?.path ?? '/assistant',
         surface: 'voice',
         title: focusedPage?.name ?? 'Voice',
@@ -188,17 +188,12 @@ export function useConversationState({
           openWindows: desktop.windows.map((w) => w.route.name),
           availablePages: desktop.routes.map((r) => r.name),
         },
-      };
+      }, Boolean(focusedPage));
       return;
     }
-    if (!isRecord(page) || typeof page.pathname !== 'string') {
-      pageSnapshot.current = undefined;
-      return;
-    }
-    // Keep query strings, navigation history and unrelated page content out
-    // of the voice receipt. Only send the current workspace and selection.
-    const { pathname, surface, title, selection, entities } = page;
-    pageSnapshot.current = { pathname, surface, title, selection, entities };
+    // Read visible labels once per utterance, including changes that do not re-render React.
+    pageSnapshot.current = () =>
+      isRecord(page) && typeof page.pathname === 'string' ? capturePage(page as JsonObject) : undefined;
   }, [
     contextMetadata,
     voiceFirst,

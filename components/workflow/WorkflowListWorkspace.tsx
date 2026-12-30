@@ -1060,9 +1060,8 @@ export default function WorkflowListWorkspace() {
       description: 'Canonical workflow definitions.',
       summary: {
         workflowCount: workflows.length,
-        runtimeAdapterCount: runtimeAdapters.length,
-        modelProfileCount: behaviorProfiles.length,
-        toolCount: tools.length,
+        visibleWorkflowCount: visibleWorkflows.length,
+        filtersActive,
         isLoading:
           workflowsQuery.isLoading ||
           adaptersQuery.isLoading ||
@@ -1073,12 +1072,11 @@ export default function WorkflowListWorkspace() {
     }),
     [
       adaptersQuery.isLoading,
-      behaviorProfiles.length,
       profilesQuery.isLoading,
-      runtimeAdapters.length,
-      tools.length,
       toolsQuery.isLoading,
       workflows.length,
+      visibleWorkflows.length,
+      filtersActive,
       workflowsQuery.isLoading,
     ]
   );
@@ -1218,7 +1216,9 @@ export default function WorkflowListWorkspace() {
 
       {workflows.length > 0 && visibleWorkflows.length === 0 ? (
         <div className="agency-surface-subtle rounded-xl border px-5 py-10 text-center">
-          <p className="font-semibold text-(--agency-shell-text)">No matching workflows</p>
+          <p role="status" className="font-semibold text-(--agency-shell-text)">
+            No matching workflows
+          </p>
           <p className="mt-1 text-sm text-(--agency-shell-muted)">
             Try a different search or clear the current filters.
           </p>

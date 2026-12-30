@@ -286,7 +286,18 @@ export type ConversationActivityStatus =
   | 'cancelled';
 
 export type ConversationVoiceProgress = 'received' | 'waiting' | 'tool';
-export type ConversationSpeechMode = ConversationVoiceProgress | 'spell' | {workflowApprovalId: string};
+export type ReviewSpeech = { reviewId: string; mode: 'prompt' | 'details' | 'clarify' };
+export type ReviewIntent = {
+  review_intent: 'approve' | 'reject' | 'repeat' | 'details' | 'clarify';
+  approval_request_id: string;
+};
+export type ConversationSpeechMode =
+  | ConversationVoiceProgress
+  | 'opening'
+  | 'continuation'
+  | 'spell'
+  | { workflowApprovalId: string }
+  | ReviewSpeech;
 
 export type ConversationActivityVisibility = 'user' | 'debug' | 'internal';
 

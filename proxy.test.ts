@@ -3,6 +3,13 @@ import proxy, {config} from './proxy';
 import {NextRequest} from 'next/server';
 
 describe('proxy matcher', () => {
+  it('leaves the signed-in conversations handler to validate its own session exactly once', () => {
+    const matches = new RegExp('^' + config.matcher[0]);
+    expect(matches.test('/api/agency/conversations')).toBe(false);
+    expect(matches.test('/api/agency/conversations/id/messages/audio')).toBe(false);
+    expect(matches.test('/api/agency/conversations-more')).toBe(true);
+    expect(matches.test('/backend/conversations')).toBe(true);
+  });
   it('does not invoke auth proxy for first-run setup pages', () => {
     const [matcher] = config.matcher;
 

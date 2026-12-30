@@ -4,6 +4,7 @@ import {useCallback, useEffect, useRef, useState} from 'react';
 import {conversationsApi} from '@/lib/api/backend/conversations';
 import {isApiError} from '@/lib/api/errors';
 import type {ConversationSpeechMode} from '@/types/conversations';
+import type {LiveRecording, LiveReview} from './chat/voiceUploads';
 import {liveVoicePcm, liveVoiceRecording} from './liveVoiceRecording';
 import {streamPcmSpeech} from './streamPcmSpeech';
 import {localWake, type WakeTrainingUpdate} from './wake/localWake';
@@ -51,9 +52,10 @@ type CaptureEvent =
   | {type: 'standby'}
   | {type: 'speech-started'; duringPlayback?: boolean}
   | {type: 'utterance-too-long'}
-  | {type: 'preview' | 'utterance'; audio: Int16Array; sampleRate: number};
+  | {type: 'preview' | 'utterance'; audio: Int16Array; sampleRate: number; prepare?: boolean};
 
-type VoiceContext = {conversationId: string; messageId: string; originId?: string; workflowApprovalId?: string};
+type VoiceContext = {conversationId: string; messageId: string; originId?: string; workflowApprovalId?: string; reviewId?: string};
+const REVIEW_REPLY_MS = 20_000;
 
 export function useConversationVoice(microphoneId = '', spokenReplies = true, working?: VoiceContext) {
   const [live, setLive] = useState<'off' | 'opening' | 'standby' | 'listening' | 'speaking'>('off');
@@ -66,8 +68,13 @@ export function useConversationVoice(microphoneId = '', spokenReplies = true, wo
   const audioContext = useRef<AudioContext | null>(null);
   const sources = useRef(new Set<AudioBufferSourceNode>());
   const speechRequest = useRef<AbortController | null>(null);
+  const continuation = useRef<{
+    conversationId: string; messageId: string; originId: string;
+    request: AbortController; response: Promise<Response | undefined>;
+  } | null>(null);
   const output = useRef<VoiceContext | null>(null);
   const pending = useRef(working);
+  const spokenReview = useRef<LiveReview | undefined>(undefined);
   useEffect(() => { pending.current = working; }, [working]);
   const liveSession = useRef<{
     close: () => void;
@@ -77,6 +84,10 @@ export function useConversationVoice(microphoneId = '', spokenReplies = true, wo
     cancelTraining: () => void;
   } | null>(null);
   const [wakeTest, setWakeTest] = useState<'idle' | 'listening' | 'heard' | 'missed'>('idle');
+  // A transcript can arrive after the microphone has been disabled or the tab has changed.
+  const canRespondToReview = useCallback((review: LiveReview) =>
+    Boolean(liveSession.current) && audibleWake.current && !document.hidden && review.expiresAt > Date.now() &&
+    pending.current?.reviewId === review.id && pending.current.messageId === review.originId, []);
   const wakeTestTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [wakeTraining, setWakeTraining] = useState<WakeTrainingUpdate | 'timedOut' | null>(null);
   const wakeTrainingTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -123,7 +134,10 @@ export function useConversationVoice(microphoneId = '', spokenReplies = true, wo
   }, []);
 
   const releasePlayback = useCallback(() => {
+    spokenReview.current = undefined;
     output.current = null;
+    continuation.current?.request.abort();
+    continuation.current = null;
     speechRequest.current?.abort();
     speechRequest.current = null;
     clearSpeechSources();
@@ -154,9 +168,10 @@ export function useConversationVoice(microphoneId = '', spokenReplies = true, wo
   }, [releasePlayback]);
 
   // A closed review should silence only its own cue, never a newer answer or replay.
-  const stopClosedReview = useCallback((pendingIds: string[]) => {
-    const id = output.current?.workflowApprovalId;
-    if (id && !pendingIds.includes(id)) stopPlayback();
+  const stopClosedReview = useCallback((pendingIds: string[], reviewId?: string) => {
+    const current = output.current;
+    if ((current?.workflowApprovalId && !pendingIds.includes(current.workflowApprovalId)) ||
+        (current?.reviewId && current.reviewId !== reviewId)) stopPlayback();
   }, [stopPlayback]);
 
   const clearVoiceErrors = useCallback(() => {
@@ -173,7 +188,7 @@ export function useConversationVoice(microphoneId = '', spokenReplies = true, wo
   }, [clearVoiceErrors, endLiveSession, stopPlayback]);
 
   async function toggleLive(
-    onLiveRecording: (file: File, screenedTarget?: string | null, recordingId?: string) => void,
+    onLiveRecording: (recording: LiveRecording) => void,
     conversationId: string | undefined,
     options: {wakeName?: string; pronunciation?: string; learnedWake?: string; seconds: number; interrupt: boolean},
   ) {
@@ -201,9 +216,11 @@ export function useConversationVoice(microphoneId = '', spokenReplies = true, wo
     let capture: AudioWorkletNode | undefined;
     let previewRequest: AbortController | null = null;
     let overlap: VoiceContext | null | undefined;
+    let answering: LiveReview | undefined;
     let wakeTarget: VoiceContext | null | undefined;
     let screening: AbortController | null = null;
     let previewAvailable = true;
+    let preparing = false;
     const abortPreview = () => {
       previewRequest?.abort();
       previewRequest = null;
@@ -331,8 +348,19 @@ export function useConversationVoice(microphoneId = '', spokenReplies = true, wo
         // A stale worklet must never turn wake mode into open submission.
         if (standby) return;
         if (data.type === 'preview') {
-          if (overlap !== undefined) return;
-          if (!previewAvailable || previewRequest || data.sampleRate !== 16000) return;
+          if (overlap !== undefined || answering || !previewAvailable || data.sampleRate !== 16000) return;
+          if (data.prepare) {
+            // This best-effort request never returns words or a decision. Let the
+            // upload join an in-flight decode even after the visible preview clears.
+            if (preparing) return;
+            const audio = new Blob([liveVoicePcm(data.audio)], {type: 'application/octet-stream'});
+            preparing = true;
+            void conversationsApi.prepareLiveSpeech(audio).catch(() => {}).finally(() => {
+              preparing = false;
+            });
+            return;
+          }
+          if (previewRequest || preparing) return;
           const request = new AbortController();
           previewRequest = request;
           const audio = new Blob([liveVoicePcm(data.audio)], {type: 'application/octet-stream'});
@@ -354,8 +382,11 @@ export function useConversationVoice(microphoneId = '', spokenReplies = true, wo
           screening?.abort();
           // null marks speech from a playback that was manually dismissed
           // before the worklet confirmed it. Never submit that clip unfiltered.
-          overlap = wakeTarget ?? (data.duringPlayback || sources.current.size || speechRequest.current
-            ? output.current : pending.current);
+          const playing = data.duringPlayback || sources.current.size || speechRequest.current;
+          // Bind to speech start. An interruption, echo or queued recording cannot answer a later prompt.
+          const review = spokenReview.current;
+          answering = !playing && review && canRespondToReview(review) ? review : undefined;
+          overlap = wakeTarget ?? (playing ? output.current : pending.current);
           if (overlap !== undefined) return;
           setCaptureError(null);
           setLive('speaking');
@@ -370,11 +401,23 @@ export function useConversationVoice(microphoneId = '', spokenReplies = true, wo
           setCaptureError('That live request was too long. Pause, then try a shorter request, or end live voice and record it.');
           return;
         }
+        // Encode only clips that pass screening or belong to an active review.
+        const submitClip = (details: Omit<LiveRecording, 'file'> = {}) =>
+          onLiveRecording({file: liveVoiceRecording(data.audio, data.sampleRate), ...details});
         const target = overlap;
         overlap = undefined;
+        if (answering) {
+          const review = answering;
+          answering = undefined;
+          if (review === spokenReview.current && canRespondToReview(review)) {
+            spokenReview.current = undefined;
+            submitClip({screenedTarget: review.originId, review});
+          }
+          return;
+        }
         if (target === null) return;
         if (!target) {
-          onLiveRecording(liveVoiceRecording(data.audio, data.sampleRate));
+          submitClip();
           return;
         }
         if (data.sampleRate !== 16000 || (!options.interrupt && target === output.current)) return;
@@ -395,10 +438,11 @@ export function useConversationVoice(microphoneId = '', spokenReplies = true, wo
             if (result?.decision === 'quiet' || result?.decision === 'stop' || result?.decision === 'request') {
               stopPlayback();
               if (result.decision !== 'quiet') {
-                onLiveRecording(liveVoiceRecording(data.audio, data.sampleRate),
-                  sameWork || result.decision === 'stop' ? origin : null,
+                submitClip({
+                  screenedTarget: sameWork || result.decision === 'stop' ? origin : null,
                   // A verified Stop correction can also carry a single-use transcript.
-                  result.recording_id);
+                  recordingId: result.recording_id,
+                });
               }
             }
           }).catch(() => {
@@ -422,15 +466,45 @@ export function useConversationVoice(microphoneId = '', spokenReplies = true, wo
     }
   }
 
-  const play = useCallback(async (conversationId: string, messageId: string, mode?: ConversationSpeechMode, originId?: string) => {
-    const progress = mode && mode !== 'spell';
-    releasePlayback();
-    output.current = {conversationId, messageId, originId: progress ? messageId : originId,
-      workflowApprovalId: typeof mode === 'object' ? mode.workflowApprovalId : undefined};
-    if (!progress) setPlaybackError(null);
+  const prepareContinuation = useCallback((conversationId: string, messageId: string, originId: string) => {
+    // Only prefetch the checked remainder for the opening currently playing.
+    // The response body stays unread until the last buffer has played.
+    if (continuation.current || output.current?.conversationId !== conversationId ||
+        output.current.messageId !== originId) return;
     const request = new AbortController();
+    const response = conversationsApi.getMessageSpeech(conversationId, messageId, request.signal, 'continuation')
+      .catch(() => undefined);
+    continuation.current = {conversationId, messageId, originId, request, response};
+  }, []);
+
+  const play = useCallback(async (conversationId: string, messageId: string, mode?: ConversationSpeechMode,
+                                  originId?: string, onComplete?: () => void) => {
+    const reviewId = typeof mode === 'object' && 'reviewId' in mode ? mode.reviewId : undefined;
+    const progress = mode && mode !== 'spell' && mode !== 'continuation' && !reviewId;
+    const next = continuation.current;
+    const ready = mode === 'continuation' && next?.conversationId === conversationId &&
+      next.messageId === messageId && next.originId === originId ? next : null;
+    if (ready) continuation.current = null;
+    releasePlayback();
+    output.current = {conversationId, messageId, originId: progress ? messageId : originId, reviewId,
+      workflowApprovalId: typeof mode === 'object' && 'workflowApprovalId' in mode ? mode.workflowApprovalId : undefined};
+    if (!progress) setPlaybackError(null);
+    const request = ready?.request ?? new AbortController();
     speechRequest.current = request;
     setPlayback('loading');
+    let scheduled = false;
+    const finished = () => {
+      setPlayback('idle');
+      if (!scheduled || request.signal.aborted) return;
+      onComplete?.();
+      if (!reviewId || !originId || !liveSession.current) return;
+      const review = {id:reviewId, messageId, originId, expiresAt:Date.now() + REVIEW_REPLY_MS};
+      if (canRespondToReview(review)) {
+        spokenReview.current = review;
+        // A long operation can outlast the wake window. Reopen it for just this reply.
+        liveSession.current.wake(true);
+      }
+    };
     try {
       const context = audioContext.current;
       if (!context || context.state !== 'running') {
@@ -438,9 +512,11 @@ export function useConversationVoice(microphoneId = '', spokenReplies = true, wo
         if (!progress) setPlaybackError('Select Play reply to enable sound in this browser.');
         return;
       }
-      let response = mode
+      const prepared = ready && await ready.response;
+      if (request.signal.aborted) return;
+      let response = prepared ?? (mode
         ? await conversationsApi.getMessageSpeech(conversationId, messageId, request.signal, mode)
-        : await conversationsApi.getMessageSpeech(conversationId, messageId, request.signal);
+        : await conversationsApi.getMessageSpeech(conversationId, messageId, request.signal));
       const schedule = (buffer: AudioBuffer, start = 0) => {
         if (request.signal.aborted) return;
         const node = context.createBufferSource();
@@ -452,11 +528,10 @@ export function useConversationVoice(microphoneId = '', spokenReplies = true, wo
         node.connect(context.destination);
         node.onended = () => {
           node.disconnect();
-          if (sources.current.delete(node) && !sources.current.size && !speechRequest.current) {
-            setPlayback('idle');
-          }
+          if (sources.current.delete(node) && !sources.current.size && !speechRequest.current) finished();
         };
         node.start(start);
+        scheduled = true;
         if (!sources.current.size) setPlayback('playing');
         sources.current.add(node);
       };
@@ -484,10 +559,10 @@ export function useConversationVoice(microphoneId = '', spokenReplies = true, wo
     } finally {
       if (speechRequest.current === request) {
         speechRequest.current = null;
-        if (!sources.current.size) setPlayback('idle');
+        if (!sources.current.size) finished();
       }
     }
-  }, [clearSpeechSources, releasePlayback]);
+  }, [clearSpeechSources, releasePlayback, canRespondToReview]);
 
   async function playOnClick(conversationId: string, messageId: string, mode?: 'spell') {
     preparePlayback();
@@ -541,5 +616,5 @@ export function useConversationVoice(microphoneId = '', spokenReplies = true, wo
   return {live, meters, listenNow: () => liveSession.current?.wake(true), wakeTest, startWakeTest, cancelWakeTest,
     wakeTraining, startWakeTraining, cancelWakeTraining,
     transcriptPreview, toggleLive, playback, muted, captureError, playbackError, cancelVoice,
-    clearVoiceErrors, preparePlayback, play, playOnClick, stopPlayback, stopClosedReview, toggleMute};
+    clearVoiceErrors, preparePlayback, play, prepareContinuation, playOnClick, stopPlayback, stopClosedReview, canRespondToReview, toggleMute};
 }

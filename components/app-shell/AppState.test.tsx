@@ -1,8 +1,22 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import AppState, { AppInlineState } from '@/components/app-shell/AppState';
+import { visiblePage } from '@/lib/assistant/visiblePage';
 
 describe('AppState', () => {
+  it('exposes empty state titles without descriptions that can echo a private search', () => {
+    render(
+      <main id="main-content">
+        <AppState variant="empty" title="No results" description="Nothing matches a private draft." />
+        <AppInlineState variant="empty" title="No documents" description="Private query" />
+      </main>
+    );
+
+    const snapshot = visiblePage(document);
+    expect(snapshot?.status).toEqual(['No results', 'No documents']);
+    expect(JSON.stringify(snapshot)).not.toMatch(/private/i);
+  });
+
   it('announces loading states without presenting a retry action', () => {
     render(<AppState variant="loading" title="Loading runs" description="Reading the backend." />);
 

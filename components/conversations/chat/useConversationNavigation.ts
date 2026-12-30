@@ -64,7 +64,8 @@ export function useConversationNavigation(
     }
     setConversation(created);
     activeConversationIdRef.current = created.id;
-    void conversationsQuery.refetch();
+    // A live upload refreshes history after the message is accepted.
+    if (!sessionState.companion || sessionState.companion.expanded) void conversationsQuery.refetch();
     return created;
   }
 

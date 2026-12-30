@@ -3,6 +3,7 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import { usePathname, useSearchParams } from 'next/navigation';
 import { assistantProviderMetadata } from '@/lib/assistant/providerManifest';
+import { registerEmbeddedPage } from '@/lib/assistant/visiblePage';
 import {
   resolveAssistantRouteContext,
   type AssistantPageSurface,
@@ -158,6 +159,10 @@ export function AssistantPageContextProvider({ children }: { children: React.Rea
   const resetPageContext = useCallback(() => {
     setRegisteredContext(null);
   }, []);
+
+  useEffect(() => {
+    if (window.parent !== window) return registerEmbeddedPage(document, pageContext);
+  }, [pageContext]);
 
   const value = useMemo<AssistantPageContextValue>(
     () => ({

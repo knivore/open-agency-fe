@@ -71,19 +71,23 @@ export function useConversationQueries(
     queryKey: ['backendConversations'],
     queryFn: () => conversationsApi.listConversations(),
   });
+  // A closed voice companion has no visible history inspector. Keep its
+  // metadata requests off the audio path and fetch when the user opens it.
+  const showInspector = !companion || companion.expanded;
   const compactPacksQuery = useQuery({
     queryKey: ['conversationCompactPacks', conversation?.id],
     queryFn: () =>
       conversation
         ? conversationsApi.listCompactPacks(conversation.id, { limit: 20 })
         : Promise.resolve({ items: [] }),
-    enabled: Boolean(conversation?.id),
+    enabled: Boolean(conversation?.id) && showInspector,
   });
   const contextUsageQuery = useQuery({
     queryKey: ['conversationContextUsage', conversation?.id, activity.latestConversationMessageId],
     queryFn: () =>
       conversation ? conversationsApi.getContextUsage(conversation.id) : Promise.resolve(null),
-    enabled: Boolean(conversation?.id),
+    enabled: Boolean(conversation?.id) && (showInspector || (!isPopup && !sessionState.voiceSubmitting &&
+      !managedTurn && activity.playback === 'idle')),
   });
   const personasQuery = useQuery({
     queryKey: queryKeys.backendPersonas(),
@@ -93,10 +97,18 @@ export function useConversationQueries(
   });
 
   function currentContextMetadata(): JsonObject {
-    return contextMetadata?.() ?? {};
+    const metadata = contextMetadata?.() ?? {};
+    const page = metadata.page_context;
+    if (page && typeof page === 'object' && !Array.isArray(page)) {
+      const view = sessionState.pageSnapshot.current()?.view;
+      if (view) return { ...metadata, page_context: { ...page, view } };
+    } else if (sessionState.desktop.current) {
+      return { ...metadata, page_context: sessionState.pageSnapshot.current() };
+    }
+    return metadata;
   }
 
-  const currentContext = currentContextMetadata();
+  const currentContext = contextMetadata?.() ?? {};
   const currentAssistantPageTarget = assistantPageTarget(currentContext);
   const contextualPromptSuggestions = assistantContextPromptSuggestions(currentContext);
   const visiblePromptSuggestions = codingProject

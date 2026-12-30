@@ -354,7 +354,7 @@ export function ConversationComposer({
               disabled={voiceSubmitting}
               onClick={() => {
                 preparePlayback();
-                void submitVoice(voiceRetry.file, voiceRetry.viaLive, voiceRetry);
+                void submitVoice({ retry: voiceRetry });
               }}
             >
               Retry recording

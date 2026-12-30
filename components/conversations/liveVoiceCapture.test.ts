@@ -133,13 +133,62 @@ it('preserves speech onset, sends one turn after a pause, and continues listenin
   expect(types()).toEqual(['speech-started', 'utterance', 'speech-started', 'utterance']);
 });
 
+it('keeps a request and its instruction together through a natural sentence pause', () => {
+  const {frames, types} = createCapture();
+  frames(55, 0.2);
+  frames(24); // A 960ms pause before the second sentence in the spoken workspace check.
+  expect(types()).not.toContain('utterance');
+  frames(26, 0.2);
+  frames(28);
+  expect(types().filter(type => type === 'utterance')).toHaveLength(1);
+});
+
+it('prepares full quality recognition during silence and commits only after the whole pause', () => {
+  const {frames, messages, types} = createCapture();
+  frames(50, 0.2);
+  frames(6);
+  expect(types()).toEqual(['speech-started', 'preview']);
+  expect(messages[1]).toMatchObject({prepare: true});
+  frames(18);
+  expect(types()).not.toContain('utterance');
+  frames(12, 0.2);
+  frames(28);
+  const prepared = messages.filter(m => 'prepare' in m && m.prepare);
+  expect(prepared).toHaveLength(2);
+  const final = messages.at(-1)!;
+  expect(final.type).toBe('utterance');
+  expect(prepared[0].audio?.length).toBeLessThan(final.audio!.length);
+  expect(prepared[1].audio).toEqual(final.audio);
+  expect(final.audio![75 * FRAME]).toBeGreaterThan(0);
+});
+
+it('does not speculate on overlap or replace a quiet ending with synthetic silence', () => {
+  const {frames, messages, event} = createCapture();
+  event({type: 'playback', active: true, interrupt: true});
+  frames(32, 0.2);
+  frames(18);
+  expect(messages.map(m => m.type)).toEqual(['speech-started', 'utterance']);
+  event({type: 'playback', active: false, interrupt: true});
+  frames(40, 0.2);
+  frames(6);
+  frames(22, 0.002);
+  expect(messages.at(-1)?.audio?.at(-1)).toBeGreaterThan(0);
+});
+
+it('skips speculative CPU work for continuous room noise that cannot match a silent tail', () => {
+  const {frames, types} = createCapture();
+  frames(40, 0.2);
+  frames(28, 0.002);
+  expect(types()).toEqual(['speech-started', 'utterance']);
+});
+
 it('previews an ongoing utterance without consuming its final recording', () => {
   const {frames, messages, types} = createCapture();
   frames(165, 0.1);
   expect(types()).toEqual(['speech-started', 'preview', 'preview']);
   expect(messages[1].audio?.length).toBe(75 * FRAME);
   expect(messages[2].audio?.length).toBe(150 * FRAME);
-  frames(18);
+  frames(28);
   expect(types().at(-1)).toBe('utterance');
   expect(messages[3].audio?.slice(0, 150 * FRAME)).toEqual(messages[2].audio);
 });

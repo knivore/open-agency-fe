@@ -2,6 +2,7 @@ import type {
   ConversationActivityStatus,
   ConversationActivityEvent,
   ConversationMessage,
+  ConversationPostMessageResponse,
   ApprovalRequest,
 } from '@/types/conversations';
 import {
@@ -45,17 +46,25 @@ export function mergeMessage(current: ConversationMessage[], next: ConversationM
   return sortMessages([...current, next]);
 }
 
-export function replaceOptimisticMessage(
+export function mergeResponseMessages(
   current: ConversationMessage[],
-  optimisticMessageId: string,
-  persistedMessage: ConversationMessage
+  response: ConversationPostMessageResponse,
+  optimisticMessageId?: string
 ) {
-  // The stream may deliver the persisted row before the POST resolves, so remove the local
-  // placeholder and merge by the server id to keep exactly one copy in either arrival order.
-  return mergeMessage(
-    current.filter((message) => message.id !== optimisticMessageId),
-    persistedMessage
-  );
+  // A stream may deliver any of these rows before the POST resolves. Drop only
+  // the local placeholder and reconcile by server ID in either arrival order.
+  let merged = optimisticMessageId
+    ? current.filter((message) => message.id !== optimisticMessageId)
+    : current;
+  for (const row of [
+    response.message,
+    response.assistant_message,
+    response.execution_result_message,
+    response.tool_result_message,
+  ]) {
+    if (row) merged = mergeMessage(merged, row);
+  }
+  return merged;
 }
 
 export function hasAssistantTurnCompletionAfterCursor(

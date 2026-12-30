@@ -11,6 +11,8 @@ import {
   useSyncExternalStore,
 } from 'react';
 import { requestAssistantOpen } from '@/lib/assistant/events';
+import { useRegisterAssistantPageContext } from '@/components/assistant/AssistantPageContext';
+import { officeContext } from './officeContext';
 import { useAgentContext } from './useAgentContext';
 import { OfficeDisplays } from './OfficeStations';
 import type { Dashboard } from '@/components/workspace/useDashboard';
@@ -909,6 +911,21 @@ function LoadedOffice({
     const id = ids.get(agent.id);
     return id ? [{ id, name: agent.name, task: tasks.get(id), onBreak: onBreak.has(id) }] : [];
   });
+  useRegisterAssistantPageContext(
+    officeContext({
+      office,
+      feed,
+      floor: floor.name,
+      outdoors: inGarden,
+      roster: floorAgents,
+      boards: data.boards,
+      chatPerson,
+      person: panel === 'agent' ? person : undefined,
+      item,
+      room: selectedRoom?.name,
+      object: selectedObject?.assetId,
+    })
+  );
   const sceneContent = (
     <div
       className={styles.body}

@@ -5,7 +5,6 @@ import { queryKeys } from '@/lib/react-query/queryKeys';
 import { documentsApi } from '@/lib/api/backend/documents';
 import type { ConversationMessage } from '@/types/conversations';
 import { conversationsApi } from '@/lib/api/backend/conversations';
-import { hasApprovalAfterCursor } from '@/lib/conversationTurnState';
 import type { ConversationState } from './useConversationState';
 import type { ConversationActivity } from './useConversationActivity';
 import type { VoiceSubmission } from './useVoiceSubmission';
@@ -20,12 +19,6 @@ import {
 } from './mentions';
 import { conversationDocumentNote } from './conversationLabels';
 import { mergeMessage } from './turns';
-import {
-  workflowIdsFromApproval,
-  agentIdsFromApproval,
-  mergeApproval,
-} from '../approvals/approvalDetails';
-import { attachFinalMessageToLatestTurn } from './activity';
 
 export function useConversationActions(
   sessionState: ConversationState,
@@ -60,15 +53,8 @@ export function useConversationActions(
     setConversation,
     setSelectedDocument,
     setSelectedDocumentMode,
-    approvals,
-    voiceOrigin,
-    conversation,
-    messages,
-    setVoiceApprovalRun,
-    setTurnActivities,
-    setApprovals,
   } = sessionState;
-  const { pendingMainAgentTurn, preparePlayback, clearVoiceErrors, actorUserId } = activity;
+  const { pendingMainAgentTurn, preparePlayback, clearVoiceErrors } = activity;
   const { submitVoice, applyPostedMessage } = voice;
   const { clearSelectedDocument } = documents;
   const { ensureConversation } = navigation;
@@ -105,7 +91,7 @@ export function useConversationActions(
       if (!pendingMainAgentTurn) {
         setLiveRecordingError(null);
         preparePlayback();
-        void submitVoice(voiceFile);
+        void submitVoice({ file: voiceFile });
       }
       return;
     }
@@ -140,8 +126,8 @@ export function useConversationActions(
       void (async () => {
         let optimisticMessageId: string | null = null;
         try {
-          const targetConversation = await ensureConversation();
           const messageMetadata = currentContextMetadata();
+          const targetConversation = await ensureConversation();
           if (codingWorkspace) messageMetadata.coding_mode = codingWorkspace.mode;
           const personaMentions = personaMentionsFromText(trimmed, invokablePersonas);
           if (personaMentions.length > 0) {
@@ -244,115 +230,9 @@ export function useConversationActions(
     });
   }
 
-  async function handleApprovalDecision(approvalRequestId: string, action: 'approve' | 'reject') {
-    setError(null);
-    const approval = approvals[approvalRequestId];
-    if (
-      action === 'approve' &&
-      voiceOrigin &&
-      voiceOrigin.conversationId === conversation?.id &&
-      approval?.approval_type === 'tool_execute' &&
-      hasApprovalAfterCursor(messages, [approval], voiceOrigin.messageId)
-    ) {
-      setVoiceApprovalRun({
-        approvalId: approvalRequestId,
-        conversationId: voiceOrigin.conversationId,
-        originMessageId: voiceOrigin.messageId,
-        startedAt: Date.now(),
-      });
-    }
-    startTransition(() => {
-      void (async () => {
-        let continuationPending = false;
-        try {
-          const relatedWorkflowIds = workflowIdsFromApproval(approvals[approvalRequestId]);
-          const relatedAgentIds = agentIdsFromApproval(approvals[approvalRequestId]);
-          const response =
-            action === 'approve'
-              ? await conversationsApi.approveApprovalRequest(approvalRequestId, {
-                  user_id: actorUserId,
-                })
-              : await conversationsApi.rejectApprovalRequest(approvalRequestId, {
-                  user_id: actorUserId,
-                });
-          // The approval POST can finish while Ollama is still working from the saved tool result.
-          continuationPending = response.continuation_status === 'pending';
-
-          if (response.message) {
-            setMessages((current) => mergeMessage(current, response.message));
-          }
-          const assistantMessage = response.assistant_message;
-          if (assistantMessage) {
-            setMessages((current) => mergeMessage(current, assistantMessage));
-            setTurnActivities((current) =>
-              attachFinalMessageToLatestTurn(current, assistantMessage)
-            );
-          }
-          const executionResultMessage = response.execution_result_message;
-          if (executionResultMessage) {
-            setMessages((current) => mergeMessage(current, executionResultMessage));
-          }
-          const toolResultMessage = response.tool_result_message;
-          if (toolResultMessage) {
-            setMessages((current) => mergeMessage(current, toolResultMessage));
-          }
-          if (response.approval_request) {
-            setApprovals((current) => mergeApproval(current, response.approval_request));
-            workflowIdsFromApproval(response.approval_request).forEach((workflowId) => {
-              relatedWorkflowIds.add(workflowId);
-            });
-            agentIdsFromApproval(response.approval_request).forEach((agentId) => {
-              relatedAgentIds.add(agentId);
-            });
-          }
-          if (relatedWorkflowIds.size > 0) {
-            await Promise.all([
-              queryClient.invalidateQueries({ queryKey: queryKeys.backendWorkflowList() }),
-              ...Array.from(relatedWorkflowIds).flatMap((workflowId) => [
-                queryClient.invalidateQueries({ queryKey: queryKeys.backendWorkflow(workflowId) }),
-                queryClient.invalidateQueries({
-                  queryKey: queryKeys.backendWorkflowMonitoringEvents(workflowId),
-                }),
-                queryClient.invalidateQueries({
-                  queryKey: queryKeys.backendWorkflowRuntimeGovernance(workflowId),
-                }),
-                queryClient.invalidateQueries({
-                  queryKey: queryKeys.backendWorkflowSharedMemory(workflowId),
-                }),
-              ]),
-            ]);
-          }
-          if (relatedAgentIds.size > 0) {
-            await Promise.all([
-              queryClient.invalidateQueries({ queryKey: queryKeys.backendAgents() }),
-              queryClient.invalidateQueries({ queryKey: queryKeys.backendAgentDefinitions() }),
-              queryClient.invalidateQueries({ queryKey: queryKeys.backendAgentCatalog() }),
-              queryClient.invalidateQueries({ queryKey: queryKeys.backendMainAgent() }),
-              ...Array.from(relatedAgentIds).map((agentId) =>
-                queryClient.invalidateQueries({
-                  queryKey: queryKeys.backendAgentObservabilityMetrics(agentId),
-                })
-              ),
-            ]);
-          }
-        } catch (decisionError) {
-          console.error(`Failed to ${action} approval`, decisionError);
-          setError(
-            decisionError instanceof Error ? decisionError.message : `Failed to ${action} approval.`
-          );
-        } finally {
-          if (!continuationPending) {
-            setVoiceApprovalRun((current) =>
-              current?.approvalId === approvalRequestId ? null : current
-            );
-          }
-        }
-      })();
-    });
-  }
   return {
     selectPromptSuggestion,
-    handleApprovalDecision,
+    handleApprovalDecision: voice.handleApprovalDecision,
     handleSubmit,
     selectGoalMention,
     selectPersonaMention,

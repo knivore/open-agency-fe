@@ -113,7 +113,8 @@ export const config = {
     /*
      * Match all request paths except for the ones starting with:
      * - setup (first-run setup must never enter the auth proxy)
-     * - api (API routes, except /api/auth/check-session)
+     * - The conversations API validates auth() in its route handler on every
+     *   request. Avoid a second session round trip per audio, event and speech request.
      * - _next/static (static files)
      * - _next/image (image optimization files)
      * - favicon.ico, sitemap.xml, robots.txt (metadata files)
@@ -121,6 +122,6 @@ export const config = {
      * If the local-only /backend rewrite is enabled, it remains protected here,
      * except for the narrowly scoped first-run routes listed above.
      */
-    '/((?!setup(?:/|$)|api/auth/session|api/external/workflows|_next/static|_next/image|favicon.ico|sitemap.xml|.*\\.svg|.*\\.png|robots.txt).*)',
+    '/((?!setup(?:/|$)|api/auth/session|api/agency/conversations(?:/|$)|api/external/workflows|_next/static|_next/image|favicon.ico|sitemap.xml|.*\\.svg|.*\\.png|robots.txt).*)',
   ],
 };

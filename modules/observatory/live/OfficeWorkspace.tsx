@@ -12,7 +12,7 @@ import styles from './OfficeWorkspace.module.css';
 
 const feedLabels = { live: 'Live', connecting: 'Connecting', delayed: 'Updates delayed' };
 export type OfficeFeed = keyof typeof feedLabels;
-type FloorAgent = { id: string; name: string; task?: Work; onBreak: boolean };
+export type FloorAgent = { id: string; name: string; task?: Work; onBreak: boolean };
 
 type Props = {
   data: OfficeBoards;
@@ -29,7 +29,7 @@ type Props = {
   panel?: Display;
 };
 
-function agentStatus({ task, name, onBreak }: FloorAgent, feed: OfficeFeed) {
+export function agentStatus({ task, name, onBreak }: FloorAgent, feed: OfficeFeed) {
   if (!task) {
     // A stale feed cannot establish that an agent is idle. The header
     // already communicates the connection state for the whole floor.

@@ -116,7 +116,12 @@ export default function AppState({
             <StateIcon className={`size-4.5 ${presentation.iconClass}`} aria-hidden="true"/>
           </span>
           <div className="min-w-0">
-            <CardTitle className={compact ? 'text-base' : 'text-lg'}>{title}</CardTitle>
+            <CardTitle
+              data-assistant-status={variant === 'empty' ? '' : undefined}
+              className={compact ? 'text-base' : 'text-lg'}
+            >
+              {title}
+            </CardTitle>
             <p className="mt-1 text-sm leading-6 text-(--agency-shell-muted)">{description}</p>
           </div>
         </div>
@@ -166,7 +171,12 @@ export function AppInlineState({
         <StateIcon className={`size-4 ${presentation.iconClass}`} aria-hidden="true"/>
       </span>
       <div className="min-w-0 flex-1">
-        <p className="text-sm font-semibold text-(--agency-shell-text)">{title}</p>
+        <p
+          data-assistant-status={variant === 'empty' ? '' : undefined}
+          className="text-sm font-semibold text-(--agency-shell-text)"
+        >
+          {title}
+        </p>
         {description ? (
           <p className="mt-0.5 text-xs leading-5 text-(--agency-shell-muted)">{description}</p>
         ) : null}

@@ -1790,8 +1790,7 @@ export default function AgentsWorkspace() {
       },
       summary: {
         agentCount: agents.length,
-        modelProfileCount: profiles.length,
-        toolCount: tools.length,
+        visibleAgentCount: filteredAgents.length,
         mainAgentLookupAvailable: !mainAgentQuery.isError,
         selectedAgentName: selectedAgent?.name ?? null,
         selectedAgentIsMain: selectedAgent?.id === activeMainAgentId,
@@ -1808,10 +1807,9 @@ export default function AgentsWorkspace() {
       activeMainAgent?.name,
       activeMainAgentId,
       agents.length,
+      filteredAgents.length,
       mainAgentQuery.isError,
-      profiles.length,
       selectedAgent,
-      tools.length,
     ]
   );
   useRegisterAssistantPageContext(assistantPageContext);

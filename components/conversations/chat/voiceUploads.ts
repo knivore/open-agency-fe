@@ -5,7 +5,25 @@ import type { DocumentUploadMode } from '@/types/documents';
 
 export const CHAT_AUDIO_EXTENSIONS = /\.(wav|webm|ogg|opus|mp3|m4a|mp4|flac|aac)$/i;
 
+export type LiveReview = {
+  id: string;
+  messageId: string;
+  originId: string;
+  expiresAt: number;
+};
+
+export type LiveRecording = {
+  file: File;
+  // Undefined uses the current turn. Null means screening explicitly found no active job.
+  screenedTarget?: string | null;
+  recordingId?: string;
+  review?: LiveReview;
+};
+
+export type QueuedRecording = LiveRecording & { pageContext?: JsonObject };
+
 export type VoiceUpload = {
+  review?: LiveReview;
   clientDecision?: { text: string; result: TranscriptDecision };
   pageContext?: JsonObject;
   file: File;
