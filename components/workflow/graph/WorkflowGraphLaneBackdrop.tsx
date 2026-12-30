@@ -1,0 +1,88 @@
+import type { GraphDocument } from '@/modules/react-flow-graph/types';
+import { workflowGraphNodeTypes } from '@/lib/workflows/workflowGraphAdapter';
+import { cn } from '@/lib/utils';
+import type { WorkflowGraphDensity } from './graphPreferences';
+
+export function WorkflowGraphLaneBackdrop({
+  document,
+  density,
+}: {
+  document: GraphDocument;
+  density: WorkflowGraphDensity;
+}) {
+  const estimatedCardWidth = density === 'detailed' ? 448 : 320;
+  const estimatedCardHeight = density === 'detailed' ? 340 : 220;
+  const laneDefinitions = [
+    {
+      id: 'tools',
+      label: 'Tools',
+      hint: 'Capabilities available to agents',
+      nodeTypes: new Set<string>([workflowGraphNodeTypes.tool]),
+      className:
+        'border-violet-300/45 bg-violet-100/28 text-violet-800 dark:border-violet-300/18 dark:bg-violet-400/4 dark:text-violet-200',
+    },
+    {
+      id: 'agents',
+      label: 'Agents',
+      hint: 'Runtime owners and orchestrators',
+      nodeTypes: new Set<string>([workflowGraphNodeTypes.agent]),
+      className:
+        'border-cyan-300/45 bg-cyan-100/24 text-cyan-800 dark:border-cyan-300/18 dark:bg-cyan-400/4 dark:text-cyan-200',
+    },
+    {
+      id: 'execution',
+      label: 'Execution',
+      hint: 'Tasks, decisions, approvals, and outputs',
+      nodeTypes: new Set<string>([
+        workflowGraphNodeTypes.task,
+        workflowGraphNodeTypes.router,
+        workflowGraphNodeTypes.approval,
+        workflowGraphNodeTypes.artifact,
+      ]),
+      className:
+        'border-amber-300/45 bg-amber-100/22 text-amber-800 dark:border-amber-300/18 dark:bg-amber-400/4 dark:text-amber-200',
+    },
+    {
+      id: 'resources',
+      label: 'Resources',
+      hint: 'Memory and supporting workflow context',
+      nodeTypes: new Set<string>([workflowGraphNodeTypes.memory]),
+      className:
+        'border-teal-300/45 bg-teal-100/22 text-teal-800 dark:border-teal-300/18 dark:bg-teal-400/4 dark:text-teal-200',
+    },
+  ];
+
+  return (
+    <div className="pointer-events-none absolute inset-0 -z-10" aria-hidden="true">
+      {laneDefinitions.map((lane) => {
+        const nodes = document.nodes.filter(
+          (node) => lane.nodeTypes.has(node.type) && node.position
+        );
+        if (nodes.length === 0) return null;
+
+        const minX = Math.min(...nodes.map((node) => node.position?.x ?? 0)) - 48;
+        const maxX = Math.max(...nodes.map((node) => node.position?.x ?? 0));
+        const minY = Math.min(...nodes.map((node) => node.position?.y ?? 0)) - 54;
+        const maxY = Math.max(...nodes.map((node) => node.position?.y ?? 0));
+
+        return (
+          <div
+            key={lane.id}
+            className={cn('absolute rounded-[28px] border border-dashed', lane.className)}
+            style={{
+              left: minX,
+              top: minY,
+              width: Math.max(1120, maxX - minX + estimatedCardWidth + 96),
+              height: maxY - minY + estimatedCardHeight + 96,
+            }}
+          >
+            <div className="absolute left-5 top-4 flex items-baseline gap-2">
+              <span className="text-sm font-bold tracking-tight">{lane.label}</span>
+              <span className="text-[11px] font-medium opacity-65">{lane.hint}</span>
+            </div>
+          </div>
+        );
+      })}
+    </div>
+  );
+}

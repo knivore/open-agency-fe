@@ -4,9 +4,10 @@ import { useMemo, useState } from 'react';
 import { useSession } from 'next-auth/react';
 import { useQuery } from '@tanstack/react-query';
 import type { RunSessionSummary } from '@/types/runtime';
+import { deskTaskTitle } from '@/lib/runs/runPresentation';
 import { useRunsModule } from '@/components/runs/context';
+import { isTerminalRunStatus } from '@/lib/runs/runLifecycle';
 
-const TERMINAL_STATUSES = new Set(['completed', 'failed', 'cancelled']);
 const STATUS_FILTERS = [
   'all',
   'active',
@@ -69,7 +70,7 @@ export function useRunsWorkspace({
     queryFn: () => api.runSessions.listRunSessions(),
     refetchInterval: (query) => {
       const runs = query.state.data ?? [];
-      return runs.some((run) => !TERMINAL_STATUSES.has(run.status)) ? 10000 : 30000;
+      return runs.some((run) => !isTerminalRunStatus(run.status)) ? 10000 : 30000;
     },
     refetchOnWindowFocus: false,
   });
@@ -84,11 +85,11 @@ export function useRunsWorkspace({
           statusFilter === 'all'
             ? true
             : statusFilter === 'active'
-              ? !TERMINAL_STATUSES.has(run.status)
+              ? !isTerminalRunStatus(run.status)
               : statusFilter === 'waiting'
                 ? WAITING_STATUSES.has(run.status)
                 : run.status === statusFilter;
-        const workflowName = run.workflowId ? workflowNamesById?.get(run.workflowId) : null;
+        const workflowName = run.workflowId ? workflowNamesById?.get(run.workflowId) : deskTaskTitle(run);
         const matchesSearch =
           normalizedSearch.length === 0
             ? true
@@ -110,11 +111,11 @@ export function useRunsWorkspace({
   }, [favoriteWorkflowIds, runs, search, statusFilter, workflowNamesById]);
 
   const activeCount = useMemo(
-    () => runs.filter((run) => !TERMINAL_STATUSES.has(run.status)).length,
+    () => runs.filter((run) => !isTerminalRunStatus(run.status)).length,
     [runs]
   );
   const activeRuns = useMemo(
-    () => runs.filter((run) => !TERMINAL_STATUSES.has(run.status)).slice(0, 6),
+    () => runs.filter((run) => !isTerminalRunStatus(run.status)).slice(0, 6),
     [runs]
   );
   const waitingCount = useMemo(

@@ -5,8 +5,8 @@ import { useSession } from 'next-auth/react';
 import { normalizeRunStatus } from '@/lib/workflows/runFormatting';
 import { useRunsModule } from '@/components/runs/context';
 import { queryKeys as backendKeys } from '@/lib/react-query/queryKeys';
+import { isTerminalRunStatus } from '@/lib/runs/runLifecycle';
 
-const TERMINAL_STATUSES = new Set(['completed', 'failed', 'cancelled']);
 export const RUN_GOVERNANCE_EVENT_TYPES = [
   'token.usage.recorded',
   'model.fallback.used',
@@ -21,8 +21,8 @@ export const RUN_GOVERNANCE_EVENT_TYPES = [
   'supervisor.steering.applied',
 ];
 
-function runStatusValue(status: unknown): string | null {
-  return typeof status === 'string' ? status : null;
+function refreshInterval(status: unknown) {
+  return isTerminalRunStatus(status) ? false : 5000;
 }
 
 export function useRunDetailData(runId: string) {
@@ -36,7 +36,7 @@ export function useRunDetailData(runId: string) {
     queryFn: () => api.runSessions.getRunSession(runId),
     refetchInterval: (query) => {
       const status = query.state.data?.summary.status;
-      return status && TERMINAL_STATUSES.has(status) ? false : 5000;
+      return refreshInterval(status);
     },
   });
 
@@ -46,63 +46,47 @@ export function useRunDetailData(runId: string) {
     queryFn: () => api.logs.getRunTimeline(runId),
     refetchInterval: (query) => {
       const status = normalizeRunStatus(query.state.data?.execution?.status);
-      return TERMINAL_STATUSES.has(status) ? false : 5000;
+      return refreshInterval(status);
     },
   });
 
+  // All evidence queries follow the same execution. The timeline has its own status.
+  const evidenceInterval = () => refreshInterval(runQuery.data?.summary.status);
   const eventsQuery = useQuery({
     queryKey: queryKeys.runEvents(runId),
     staleTime: 0,
     queryFn: () => api.logs.listRunEvents(runId),
-    refetchInterval: () => {
-      const runStatus = runStatusValue(runQuery.data?.summary.status);
-      return runStatus && TERMINAL_STATUSES.has(runStatus) ? false : 5000;
-    },
+    refetchInterval: evidenceInterval,
   });
   const governanceEventsQuery = useQuery({
     queryKey: queryKeys.runGovernanceEvents(runId),
     queryFn: () => api.logs.listRunEvents(runId, 0, RUN_GOVERNANCE_EVENT_TYPES),
-    refetchInterval: () => {
-      const runStatus = runStatusValue(runQuery.data?.summary.status);
-      return runStatus && TERMINAL_STATUSES.has(runStatus) ? false : 5000;
-    },
+    refetchInterval: evidenceInterval,
   });
 
   const nativeApprovalsQuery = useQuery({
     queryKey: queryKeys.runApprovals(runId),
     staleTime: 0,
     queryFn: () => api.runSessions.listRunApprovals(runId),
-    refetchInterval: () => {
-      const runStatus = runStatusValue(runQuery.data?.summary.status);
-      return runStatus && TERMINAL_STATUSES.has(runStatus) ? false : 5000;
-    },
+    refetchInterval: evidenceInterval,
   });
 
   const waitsQuery = useQuery({
     queryKey: queryKeys.runWaits(runId),
     queryFn: () => api.runSessions.listRunWaits(runId),
-    refetchInterval: () => {
-      const runStatus = runStatusValue(runQuery.data?.summary.status);
-      return runStatus && TERMINAL_STATUSES.has(runStatus) ? false : 5000;
-    },
+    refetchInterval: evidenceInterval,
   });
 
   const usageQuery = useQuery({
     queryKey: queryKeys.runUsage(runId),
     queryFn: () => api.runSessions.getRunUsage(runId),
-    refetchInterval: () => {
-      const runStatus = runStatusValue(runQuery.data?.summary.status);
-      return runStatus && TERMINAL_STATUSES.has(runStatus) ? false : 5000;
-    },
+    refetchInterval: evidenceInterval,
   });
 
   const contextUsageQuery = useQuery({
     queryKey: queryKeys.runContextUsage(runId),
     queryFn: () => api.runSessions.getRunContextUsage(runId),
-    refetchInterval: () => {
-      const runStatus = runStatusValue(runQuery.data?.summary.status);
-      return runStatus && TERMINAL_STATUSES.has(runStatus) ? false : 5000;
-    },
+    refetchInterval: evidenceInterval,
   });
 
   const artifactsQuery = useQuery({
@@ -113,10 +97,7 @@ export function useRunDetailData(runId: string) {
   const logsQuery = useQuery({
     queryKey: queryKeys.runLogs(runId),
     queryFn: () => api.runSessions.getRunLogs(runId),
-    refetchInterval: () => {
-      const runStatus = runStatusValue(runQuery.data?.summary.status);
-      return runStatus && TERMINAL_STATUSES.has(runStatus) ? false : 5000;
-    },
+    refetchInterval: evidenceInterval,
   });
 
   const conversationContextQuery = useQuery({
@@ -124,12 +105,13 @@ export function useRunDetailData(runId: string) {
     queryFn: () => api.conversations.findExecutionContext(runId),
   });
 
+  const workflowId = runQuery.data?.summary.workflowId;
   const workflowQuery = useQuery({
-    queryKey: runQuery.data?.summary.workflowId
-      ? queryKeys.workflow(runQuery.data.summary.workflowId)
+    queryKey: workflowId
+      ? queryKeys.workflow(workflowId)
       : (['backendWorkflow', 'missing-run-workflow'] as const),
-    queryFn: () => api.workflows.getWorkflow(runQuery.data!.summary.workflowId!),
-    enabled: Boolean(runQuery.data?.summary.workflowId),
+    queryFn: () => api.workflows.getWorkflow(workflowId!),
+    enabled: Boolean(workflowId),
   });
 
   const refreshAll = async () => {
@@ -145,7 +127,8 @@ export function useRunDetailData(runId: string) {
       artifactsQuery.refetch(),
       logsQuery.refetch(),
       conversationContextQuery.refetch(),
-      workflowQuery.refetch(),
+      // Manual refetch bypasses enabled. Desk tasks have no saved workflow.
+      workflowId ? workflowQuery.refetch() : undefined,
     ]);
   };
 
@@ -156,9 +139,9 @@ export function useRunDetailData(runId: string) {
         queryClient.invalidateQueries({ queryKey: queryKeys.agentRuns() }),
         queryClient.invalidateQueries({ queryKey: backendKeys.backendMainAgentMonitor() }),
       ]);
-      if (runQuery.data?.summary.workflowId) {
+      if (workflowId) {
         await queryClient.invalidateQueries({
-          queryKey: queryKeys.workflowRuns(runQuery.data.summary.workflowId),
+          queryKey: queryKeys.workflowRuns(workflowId),
         });
       }
     },

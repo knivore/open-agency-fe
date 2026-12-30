@@ -1,3 +1,4 @@
+import { hashString } from '@/lib/hashString';
 import {
   normalizeSigmaGraphDocument,
   sigmaGraphDocumentSchemaVersion,
@@ -24,154 +25,11 @@ export function executionEventsToSigmaGraph(
 ): SigmaGraphDocument {
   const nodes = new Map<string, SigmaGraphNode>();
   const edges = new Map<string, SigmaGraphEdge>();
-  const runNodeId = runNodeIdFor(execution.id);
-
-  addNode(nodes, {
-    id: runNodeId,
-    type: 'Run',
-    label: `Run ${shortId(execution.id)}`,
-    clusterId: 'Run',
-    startedAt: execution.started_at || execution.created_at || undefined,
-    endedAt: execution.completed_at || execution.updated_at || undefined,
-    size: 14,
-    data: compactObject({
-      id: execution.id,
-      workflow_id: execution.workflow_id,
-      status: execution.status,
-      trigger_type: execution.trigger_type,
-      created_at: execution.created_at,
-      started_at: execution.started_at,
-      completed_at: execution.completed_at,
-      error: execution.error,
-    }),
-    metadata: {
-      ...fallbackSourceMetadata,
-      source_record_id: execution.id,
-    },
+  // Event views namespace workflow IDs and use a fixed run size, even for failed runs.
+  const runNodeId = addExecutionNodes(nodes, edges, execution, {
+    workflowNodeId: execution.workflow_id ? `workflow:${execution.workflow_id}` : undefined,
+    runSize: 14,
   });
-
-  if (execution.workflow_id) {
-    const workflowNodeId = `workflow:${execution.workflow_id}`;
-    addNode(nodes, {
-      id: workflowNodeId,
-      type: 'Workflow',
-      label: `Workflow ${shortId(execution.workflow_id)}`,
-      clusterId: 'Workflow',
-      data: compactObject({ id: execution.workflow_id }),
-      metadata: { ...fallbackSourceMetadata, source_record_id: execution.workflow_id },
-    });
-    addEdge(edges, {
-      id: `${workflowNodeId}:STARTED:${runNodeId}`,
-      source: workflowNodeId,
-      target: runNodeId,
-      type: 'STARTED',
-      label: 'STARTED',
-    });
-  }
-
-  const scheduleId = stringFromObject(execution.trigger_payload, 'schedule_id');
-  if (scheduleId) {
-    const scheduleNodeId = `schedule:${scheduleId}`;
-    addNode(nodes, {
-      id: scheduleNodeId,
-      type: 'Schedule',
-      label: `Schedule ${shortId(scheduleId)}`,
-      clusterId: 'Schedule',
-      data: compactObject({ id: scheduleId, trigger_type: execution.trigger_type }),
-      metadata: { ...fallbackSourceMetadata, source_record_id: scheduleId },
-    });
-    addEdge(edges, {
-      id: `${scheduleNodeId}:TRIGGERED:${runNodeId}`,
-      source: scheduleNodeId,
-      target: runNodeId,
-      type: 'TRIGGERED',
-      label: 'TRIGGERED',
-    });
-  }
-
-  if (execution.runtime_revision_id) {
-    const revisionNodeId = `runtime-revision:${execution.runtime_revision_id}`;
-    addNode(nodes, {
-      id: revisionNodeId,
-      type: 'RuntimeRevision',
-      label: `Runtime ${shortId(execution.runtime_revision_id)}`,
-      clusterId: 'RuntimeRevision',
-      data: compactObject({
-        id: execution.runtime_revision_id,
-        fingerprint: execution.runtime_fingerprint,
-        adapter_id: execution.runtime_adapter_id,
-      }),
-      metadata: {
-        ...fallbackSourceMetadata,
-        source_record_id: execution.runtime_revision_id,
-      },
-    });
-    addEdge(edges, {
-      id: `${runNodeId}:USED_RUNTIME:${revisionNodeId}`,
-      source: runNodeId,
-      target: revisionNodeId,
-      type: 'USED_RUNTIME',
-      label: 'USED_RUNTIME',
-    });
-  }
-
-  if (execution.container_id || execution.container_name) {
-    const containerSourceId =
-      execution.container_id || execution.container_name || `${execution.id}:container`;
-    const containerNodeId = `runtime-container:${containerSourceId}`;
-    addNode(nodes, {
-      id: containerNodeId,
-      type: 'RuntimeContainer',
-      label: execution.container_name || `Container ${shortId(containerSourceId)}`,
-      clusterId: 'RuntimeContainer',
-      startedAt: execution.container_started_at || undefined,
-      endedAt: execution.container_ended_at || undefined,
-      data: compactObject({
-        id: execution.container_id,
-        name: execution.container_name,
-        image: execution.container_image,
-        status: execution.container_status,
-        exit_code: execution.container_exit_code,
-      }),
-      metadata: { ...fallbackSourceMetadata, source_record_id: containerSourceId },
-    });
-    addEdge(edges, {
-      id: `${runNodeId}:CREATED_CONTAINER:${containerNodeId}`,
-      source: runNodeId,
-      target: containerNodeId,
-      type: 'CREATED_CONTAINER',
-      label: 'CREATED_CONTAINER',
-    });
-  }
-
-  if (execution.error) {
-    const errorNodeId = `error:${execution.id}`;
-    addNode(nodes, {
-      id: errorNodeId,
-      type: 'Error',
-      label: truncateLabel(execution.error, 80),
-      clusterId: 'Error',
-      startedAt: execution.completed_at || execution.updated_at || undefined,
-      data: compactObject({ error: execution.error, status: execution.status }),
-      metadata: { ...fallbackSourceMetadata, source_record_id: execution.id },
-    });
-    addEdge(edges, {
-      id: `${runNodeId}:FAILED_WITH:${errorNodeId}`,
-      source: runNodeId,
-      target: errorNodeId,
-      type: 'FAILED_WITH',
-      label: 'FAILED_WITH',
-    });
-  }
-
-  for (const agentId of stringsFromObject(execution.metadata, [
-    'agent_ids',
-    'agentIds',
-    'agents',
-    'participants',
-  ])) {
-    addAgentNode(nodes, edges, agentId, runNodeId);
-  }
 
   const sortedEvents = [...events].sort((left, right) => left.sequence - right.sequence);
   let previousEventNodeId: string | null = null;
@@ -419,7 +277,7 @@ export function workflowExecutionsToSigmaGraph(
   });
 
   executions.forEach((execution) => {
-    addExecutionSummaryNodes(nodes, edges, execution, {
+    addExecutionNodes(nodes, edges, execution, {
       addWorkflowNode: false,
       runClusterId: 'Run',
       workflowNodeId,
@@ -451,7 +309,7 @@ export function recentExecutionsToSigmaGraph(executions: ExecutionRecord[]): Sig
   const executionsByWorkflow = new Map<string, ExecutionRecord[]>();
 
   for (const execution of executions) {
-    addExecutionSummaryNodes(nodes, edges, execution, {
+    addExecutionNodes(nodes, edges, execution, {
       runClusterId: execution.workflow_id ? `workflow-orbit:${execution.workflow_id}` : 'Run',
       workflowNodeId: execution.workflow_id,
     });
@@ -484,68 +342,13 @@ export function recentExecutionsToSigmaGraph(executions: ExecutionRecord[]): Sig
   });
 }
 
-function addExecutionSummaryNodes(
+function addExecutionRelations(
   nodes: Map<string, SigmaGraphNode>,
   edges: Map<string, SigmaGraphEdge>,
   execution: ExecutionRecord,
-  options: {
-    addWorkflowNode?: boolean;
-    runClusterId?: string;
-    workflowNodeId?: string;
-  } = {}
+  runNodeId: string
 ) {
-  // Shared by All and Workflow fallback graphs so execution coverage stays consistent even
-  // when the graph projection is unavailable or too sparse for operational triage.
-  const runNodeId = runNodeIdFor(execution.id);
-  addNode(nodes, {
-    id: runNodeId,
-    type: 'Run',
-    label: `Run ${shortId(execution.id)}`,
-    clusterId: options.runClusterId || 'Run',
-    startedAt: execution.started_at || execution.created_at || undefined,
-    endedAt: execution.completed_at || execution.updated_at || undefined,
-    size: execution.status === 'failed' ? 15 : execution.status === 'running' ? 14 : 12,
-    data: compactObject({
-      id: execution.id,
-      workflow_id: execution.workflow_id,
-      status: execution.status,
-      trigger_type: execution.trigger_type,
-      created_at: execution.created_at,
-      started_at: execution.started_at,
-      completed_at: execution.completed_at,
-      error: execution.error,
-    }),
-    metadata: {
-      ...fallbackSourceMetadata,
-      source_record_id: execution.id,
-    },
-  });
-
-  const workflowNodeId = options.workflowNodeId || execution.workflow_id;
-  if (workflowNodeId) {
-    if (options.addWorkflowNode !== false) {
-      addNode(nodes, {
-        id: workflowNodeId,
-        type: 'Workflow',
-        label: `Workflow ${shortId(execution.workflow_id || workflowNodeId)}`,
-        clusterId: 'Workflow',
-        data: compactObject({ id: execution.workflow_id || workflowNodeId }),
-        metadata: {
-          ...fallbackSourceMetadata,
-          source_record_id: execution.workflow_id || workflowNodeId,
-        },
-      });
-    }
-    addEdge(edges, {
-      id: `${workflowNodeId}:STARTED:${runNodeId}`,
-      source: workflowNodeId,
-      target: runNodeId,
-      type: 'STARTED',
-      label: 'STARTED',
-    });
-  }
-
-  const scheduleId = stringFromObject(execution.trigger_payload, 'schedule_id');
+    const scheduleId = stringFromObject(execution.trigger_payload, 'schedule_id');
   if (scheduleId) {
     const scheduleNodeId = `schedule:${scheduleId}`;
     addNode(nodes, {
@@ -648,6 +451,70 @@ function addExecutionSummaryNodes(
   ])) {
     addAgentNode(nodes, edges, agentId, runNodeId);
   }
+}
+
+function addExecutionNodes(
+  nodes: Map<string, SigmaGraphNode>,
+  edges: Map<string, SigmaGraphEdge>,
+  execution: ExecutionRecord,
+  options: {
+    addWorkflowNode?: boolean;
+    runClusterId?: string;
+    runSize?: number;
+    workflowNodeId?: string;
+  } = {}
+) {
+  const runNodeId = runNodeIdFor(execution.id);
+  addNode(nodes, {
+    id: runNodeId,
+    type: 'Run',
+    label: `Run ${shortId(execution.id)}`,
+    clusterId: options.runClusterId || 'Run',
+    startedAt: execution.started_at || execution.created_at || undefined,
+    endedAt: execution.completed_at || execution.updated_at || undefined,
+    size: options.runSize ?? (execution.status === 'failed' ? 15 : execution.status === 'running' ? 14 : 12),
+    data: compactObject({
+      id: execution.id,
+      workflow_id: execution.workflow_id,
+      status: execution.status,
+      trigger_type: execution.trigger_type,
+      created_at: execution.created_at,
+      started_at: execution.started_at,
+      completed_at: execution.completed_at,
+      error: execution.error,
+    }),
+    metadata: {
+      ...fallbackSourceMetadata,
+      source_record_id: execution.id,
+    },
+  });
+
+  const workflowNodeId = options.workflowNodeId || execution.workflow_id;
+  if (workflowNodeId) {
+    if (options.addWorkflowNode !== false) {
+      addNode(nodes, {
+        id: workflowNodeId,
+        type: 'Workflow',
+        label: `Workflow ${shortId(execution.workflow_id || workflowNodeId)}`,
+        clusterId: 'Workflow',
+        data: compactObject({ id: execution.workflow_id || workflowNodeId }),
+        metadata: {
+          ...fallbackSourceMetadata,
+          source_record_id: execution.workflow_id || workflowNodeId,
+        },
+      });
+    }
+    addEdge(edges, {
+      id: `${workflowNodeId}:STARTED:${runNodeId}`,
+      source: workflowNodeId,
+      target: runNodeId,
+      type: 'STARTED',
+      label: 'STARTED',
+    });
+  }
+
+  addExecutionRelations(nodes, edges, execution, runNodeId);
+  return runNodeId;
 }
 
 function addWorkflowOperationalSummary(
@@ -1026,7 +893,7 @@ function summarizeIncidentClusters(executions: ExecutionRecord[]) {
     }
 
     const signature = incidentSignature(rawError || status);
-    const signatureHash = stableHash(signature);
+    const signatureHash = hashString(signature).toString(36);
     const runAt = executionRunTimestamp(execution);
     const bucket = incidentBuckets.get(signatureHash) || {
       exampleError: rawError || statusLabel(status),
@@ -1071,14 +938,6 @@ function incidentSignature(value: string) {
 
 function readableIncidentLabel(value: string) {
   return value.replace(/\s+/g, ' ').trim() || 'Repeated failure';
-}
-
-function stableHash(value: string) {
-  let hash = 0;
-  for (let index = 0; index < value.length; index += 1) {
-    hash = (hash * 31 + value.charCodeAt(index)) >>> 0;
-  }
-  return hash.toString(36);
 }
 
 function addNode(nodes: Map<string, SigmaGraphNode>, node: SigmaGraphNode) {

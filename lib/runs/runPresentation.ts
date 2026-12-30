@@ -8,6 +8,13 @@ const runDateTimeFormatter = new Intl.DateTimeFormat('en-SG', {
   minute: '2-digit',
 });
 
+export function deskTaskTitle(run: RunSessionSummary) {
+  const title = run.metadata?.office_run_title;
+  return run.triggerType === 'desk_task' && !run.workflowId && typeof title === 'string'
+    ? title
+    : undefined;
+}
+
 export function formatRunStatus(status: string) {
   return status.replace(/_/g, ' ');
 }

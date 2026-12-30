@@ -814,12 +814,12 @@ describe('RunDetailWorkspace', () => {
     );
   });
 
-  it('renders delegated and human-held native approval activity', async () => {
+  it.each(['workflow-1', null])('refreshes native approvals for workflow %s', async (workflowId) => {
     const api = createRunsModuleApi();
     api.runSessions.getRunSession.mockResolvedValue({
       summary: {
         id: 'run-1',
-        workflowId: 'workflow-1',
+        workflowId,
         runtimeAdapterId: 'native',
         status: 'waiting_for_approval',
         workerId: null,
@@ -841,7 +841,7 @@ describe('RunDetailWorkspace', () => {
         {
           id: 'approval-requested-1',
           execution_id: 'run-1',
-          workflow_id: 'workflow-1',
+          workflow_id: workflowId,
           event_type: 'approval.requested',
           sequence: 1,
           timestamp: '2026-05-07T00:01:00.000Z',
@@ -859,7 +859,7 @@ describe('RunDetailWorkspace', () => {
         {
           id: 'approval-granted-1',
           execution_id: 'run-1',
-          workflow_id: 'workflow-1',
+          workflow_id: workflowId,
           event_type: 'approval.granted',
           sequence: 2,
           timestamp: '2026-05-07T00:01:10.000Z',
@@ -880,7 +880,7 @@ describe('RunDetailWorkspace', () => {
         {
           id: 'approval-requested-2',
           execution_id: 'run-1',
-          workflow_id: 'workflow-1',
+          workflow_id: workflowId,
           event_type: 'approval.requested',
           sequence: 3,
           timestamp: '2026-05-07T00:02:00.000Z',
@@ -967,11 +967,19 @@ describe('RunDetailWorkspace', () => {
     expect(screen.getByText('click')).toBeInTheDocument();
     expect(screen.getByText('Human-held')).toBeInTheDocument();
 
+    api.workflows.getWorkflow.mockClear();
+    api.runSessions.getRunSession.mockClear();
     fireEvent.click(screen.getByRole('button', { name: 'Approve' }));
 
     await waitFor(() => {
       expect(api.runs.approveRun).toHaveBeenCalledWith('run-1', 'tool-click', undefined);
+      expect(api.runSessions.getRunSession).toHaveBeenCalledWith('run-1');
     });
+    if (workflowId) {
+      expect(api.workflows.getWorkflow).toHaveBeenCalledWith(workflowId);
+    } else {
+      expect(api.workflows.getWorkflow).not.toHaveBeenCalled();
+    }
   });
 
   it('does not offer approval actions for an event-only approval that is no longer active', async () => {

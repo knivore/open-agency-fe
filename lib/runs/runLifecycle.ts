@@ -113,3 +113,7 @@ export function describeWaitKind(kind: string) {
 export function isPausableRunStatus(status: string) {
   return status === 'running' || status === 'sleeping';
 }
+
+export function isTerminalRunStatus(status: unknown) {
+  return status === 'completed' || status === 'failed' || status === 'cancelled';
+}

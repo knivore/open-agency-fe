@@ -55,6 +55,16 @@ describe('RunSessionsTable', () => {
     vi.clearAllMocks();
   });
 
+  it('shows the assigned agent and task with a direct link for a desk run', () => {
+    const run = {
+      ...createRuns(1)[0], workflowId: null, triggerType: 'desk_task',
+      metadata: { office_run_title: 'Ivy · Verify changes' },
+    };
+    render(<RunsModuleProvider><RunSessionsTable runs={[run]} /></RunsModuleProvider>);
+    expect(screen.getByText('Ivy · Verify changes')).toBeVisible();
+    expect(screen.getByRole('link', {name: /View run details for Ivy/})).toHaveAttribute('href', '/runs/run-1');
+  });
+
   it('shows up to 10 runs on each page', () => {
     renderTable(11);
 

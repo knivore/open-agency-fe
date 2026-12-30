@@ -596,6 +596,9 @@ vi.mock('@/components/workflow/WorkflowGraphCanvas', () => ({
             >
               Select Graph Edge
             </button>
+            <button type="button" onClick={() => onSelectEdge?.(null)}>
+              Clear graph edge
+            </button>
             <button
               type="button"
               onClick={() =>
@@ -2677,6 +2680,19 @@ describe('WorkflowDetailWorkspace', () => {
       expect(screen.getByText('Graph runtime events: 8')).toBeInTheDocument();
     });
     expect(logsApi.listRunEvents).toHaveBeenCalledWith('run-activity-1');
+  });
+
+  it('keeps a newly selected node open when the graph clears its previous edge', async () => {
+    currentSearch = 'mode=edit&tab=graph';
+    renderWorkspace();
+    await screen.findByText('Graph Canvas: Workflow One');
+
+    fireEvent.click(screen.getByRole('button', {name: 'Select Graph Edge'}));
+    expect(screen.getByRole('dialog', {name: 'Selected Edge'})).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', {name: 'Select Graph Agent'}));
+    expect(screen.getByRole('dialog', {name: 'Selected Agent'})).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', {name: 'Clear graph edge'}));
+    expect(screen.getByRole('dialog', {name: 'Selected Agent'})).toBeInTheDocument();
   });
 
   it('opens graph agents in the side drawer and edits profile without tool access controls', async () => {

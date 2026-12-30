@@ -15,10 +15,10 @@ import { NativeSelect } from '@/components/library/shadcn/select';
 import PageHeader from '@/components/app-shell/PageHeader';
 import { useRegisterAssistantPageContext } from '@/components/assistant/AssistantPageContext';
 import {
-  RunsEmptyCard,
-  RunsErrorAlert,
-  RunsLoadingCard,
-} from '@/components/runs/components/RunsState';
+  EmptyCard,
+  ErrorAlert,
+  LoadingCard,
+} from '@/components/agent-app/StatePanels';
 import RunSessionsTable from '@/components/runs/components/RunSessionsTable';
 import RunsSavedViews from '@/components/runs/components/RunsSavedViews';
 import {
@@ -169,7 +169,7 @@ export default function RunsWorkspace() {
   if (runsQuery.isLoading) {
     return (
       <div className="space-y-6">
-        <RunsLoadingCard title="Runs" description="Loading workflow runs…" />
+        <LoadingCard title="Runs" description="Loading workflow runs…" />
       </div>
     );
   }
@@ -177,7 +177,7 @@ export default function RunsWorkspace() {
   if (runsQuery.isError) {
     return (
       <div className="space-y-6">
-        <RunsErrorAlert
+        <ErrorAlert
           title="Failed to load runs"
           message={runsQuery.error.message}
           onRetry={() => runsQuery.refetch()}
@@ -208,7 +208,7 @@ export default function RunsWorkspace() {
           }
         />
 
-        <RunsEmptyCard
+        <EmptyCard
           title="No runs found"
           description="The canonical executions route returned no runs."
           actionLabel="Refresh"
@@ -360,7 +360,7 @@ export default function RunsWorkspace() {
         </WorkspaceToolbar>
 
         {filteredRuns.length === 0 ? (
-          <RunsEmptyCard
+          <EmptyCard
             title="No matching runs"
             description="Adjust the search, workflow, status, or date filters to see more execution records."
             actionLabel="Clear filters"

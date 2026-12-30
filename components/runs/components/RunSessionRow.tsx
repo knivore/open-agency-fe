@@ -9,6 +9,7 @@ import { Button } from '@/components/library/shadcn/button';
 import RunStatusBadge from '@/components/runs/components/RunStatusBadge';
 import {
   describeRunEvidence,
+  deskTaskTitle,
   formatRunDuration,
   formatRunListDateTime,
 } from '@/lib/runs/runPresentation';
@@ -42,7 +43,7 @@ export default function RunSessionRow({
 }) {
   const router = useRouter();
   const detailHref = buildRunDetailHref(execution);
-  const workflowLabel = workflowName || (execution.workflowId ? 'Unnamed workflow' : 'Ad hoc run');
+  const workflowLabel = workflowName || deskTaskTitle(execution) || (execution.workflowId ? 'Unnamed workflow' : 'Ad hoc run');
   const evidence = describeRunEvidence(execution);
   const hasFailureEvidence = execution.status === 'failed' && Boolean(execution.error?.trim());
 
