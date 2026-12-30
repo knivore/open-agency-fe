@@ -56,6 +56,7 @@ export function Plan({
   roomId,
   paths,
   heat,
+  heatUnit = 'visits',
   children,
 }: {
   map: Floor;
@@ -65,6 +66,7 @@ export function Plan({
   roomId?: string;
   paths?: Stop['out'][];
   heat?: Map<string, number>;
+  heatUnit?: string;
   children?: React.ReactNode;
 }) {
   const peak = Math.max(1, ...(heat?.values() ?? []));
@@ -94,7 +96,9 @@ export function Plan({
                 fill="#df641a"
                 opacity={0.16 + (0.68 * count) / peak}
               >
-                <title>{count} visits</title>
+                <title>
+                  {count} {heatUnit}
+                </title>
               </rect>
             );
           })}

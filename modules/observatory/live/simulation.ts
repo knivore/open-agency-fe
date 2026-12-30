@@ -1,3 +1,6 @@
+import { contactSpace } from '../engine/rendering/contactSpace';
+import { chooseBreak } from './chooseBreak';
+import { priorities } from '../world-sim/activityChoice';
 import type { Habits } from './officeHabits';
 import { indexAgents } from './agentIndex';
 import type { ObservatoryAssetDefinition } from '../engine/assets/assetRegistry';
@@ -111,11 +114,7 @@ export function createFloorSimulation(
     });
     return slot && same(slot.point, a.position) ? slot : undefined;
   });
-  const foot = (slot: Slot) =>
-    slot.cushionPx ?? {
-      x: (slot.point.x + 0.5) * tileSize + slot.offsetPx.x,
-      y: (slot.point.y + 0.5) * tileSize + slot.offsetPx.y,
-    };
+  const { foot, overlaps } = contactSpace(tileSize);
   const homeFeet = homes.map((p, i) =>
     homeSlots[i] ? foot(homeSlots[i]!) : { x: (p.x + 0.5) * tileSize, y: (p.y + 0.5) * tileSize }
   );
@@ -216,15 +215,7 @@ export function createFloorSimulation(
       }
     >();
     function free(slot: Slot) {
-      const a = foot(slot);
-      return !taken.some((other) => {
-        const b = foot(other);
-        return (
-          same(slot.point, other.point) ||
-          (slot.propId && slot.propId === other.propId) ||
-          (Math.abs(a.x - b.x) < tileSize * 0.9 && Math.abs(a.y - b.y) < tileSize * 0.6)
-        );
-      });
+      return !taken.some((other) => overlaps(slot, other));
     }
     function options(i: number, roles: Set<string>, limit: number) {
       return stations
@@ -434,7 +425,7 @@ export function createFloorSimulation(
           if ((i - j) * stagger <= duration) taken.push(slot);
         }
         const habit = habits?.get(id);
-        const interests = turn % 3 !== 2 ? habit?.interests : undefined;
+        const interests = habit && priorities(habit, turn);
         const candidates = idleOptions(i, turn, breakRange, interests);
         // Only pair guests whose breaks overlap long enough for a conversation.
         // A familiar face can be a seat or two away in the departure order.
@@ -493,24 +484,8 @@ export function createFloorSimulation(
             continue;
           }
         }
-        const start =
-          (turn + Array.from(id).reduce((sum, c) => sum + c.charCodeAt(0), 0)) %
-          Math.max(1, candidates.length);
-        const choices = [...candidates.slice(start), ...candidates.slice(0, start)];
-        if (habit) {
-          // Keep occasional exploratory rounds and always respect free contacts,
-          // existing reservations and the normal path length limit.
-          const score = ({ slot }: Station) => {
-            if (turn % 3 === 1 && habit.seat && habit.seat === slot.seatId) return 1;
-            const rank = interests?.indexOf(slot.furniture?.id ?? '') ?? -1;
-            return rank < 0 ? 0 : 1 / (rank + 2);
-          };
-          choices.sort((a, b) => score(b) - score(a));
-        }
-        // In the smaller meeting rooms the only other fixture within reach
-        // can already be taken. Use a spare table seat before an empty tile.
         const place =
-          choices.find((s) => steps(i, s) <= breakRange) ??
+          chooseBreak(candidates, id, turn, habit, taken, homes[i], breakRange, (s) => steps(i, s)) ??
           options(i, reviewRoles, 23).find(
             (s) => role(s.object) === 'planning-surface' && s.slot.seatId && steps(i, s) <= 23
           );

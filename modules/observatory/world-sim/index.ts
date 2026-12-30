@@ -5,3 +5,6 @@ export * from './objects';
 export * from './pressure';
 export * from './routines';
 export * from './day';
+export * from './activityChoice';
+export * from './utilization';
+export { shiftClock, shiftDuration } from './shift';

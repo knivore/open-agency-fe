@@ -1,3 +1,4 @@
+import { suggestFurniture } from '../world-sim/utilization';
 import { useRouter } from 'next/navigation';
 import { share, snapshot, clearBrief } from './observationBrief';
 import { minimumMs } from '../world-sim/pressure';
@@ -7,7 +8,7 @@ import type { ObservatoryLayoutDocument, ObservatoryMap } from '../engine/world/
 import type { LiveCamera } from '../engine/rendering/liveCamera';
 import { Button } from '@/components/library/shadcn/button';
 import { NativeSelect } from '@/components/library/shadcn/select';
-import { createUsage, emptyUsage, settledHandoffs } from './usage';
+import { createUsage, emptyUsage, settledHandoffs, settledFurniture } from './usage';
 import styles from './FloorActivity.module.css';
 
 type Layer = 'off' | 'rooms' | 'traffic';
@@ -74,7 +75,8 @@ export function useFloorSample(
         floor,
         camera.markers(),
         performance.now(),
-        settledHandoffs(latest.current, camera.settledTile)
+        settledHandoffs(latest.current, camera.settledTile),
+        settledFurniture(latest.current, camera.settledTile)
       );
       setFrame({ key: store.key, id: floor.id, data: store.snapshot(floor.id) });
     };
@@ -186,6 +188,11 @@ export function ActivityReport({
   const popular = floor.rooms
     .filter((r) => usage.rooms.has(r.id))
     .sort((a, b) => usage.rooms.get(b.id)! - usage.rooms.get(a.id)!);
+  const furniture = Array.from(usage.furniture.values()).sort(
+    (a, b) => b.visits - a.visits || b.occupied - a.occupied
+  );
+  const tips =
+    rooms && usage.elapsed >= minimumMs ? suggestFurniture(furniture, usage.elapsed) : [];
   const busy = highest(usage.tiles);
   const peak = highest(usage.peak);
   const crowd = highest(usage.crowding);
@@ -242,6 +249,30 @@ export function ActivityReport({
             <strong>Most time in handoffs</strong> ·{' '}
             {handoff ? roomName(handoff[0]) + ' · ' + seconds(handoff[1]) : 'None observed'}
           </p>
+          <details>
+            <summary>Furniture use · {furniture.length} visited</summary>
+            {furniture.length === 0 && <p>Waiting for confirmed arrivals.</p>}
+            <div className={styles.furniture}>
+              {furniture.map((item) => (
+                <p key={item.id}>
+                  {item.room} · {item.label} · {item.visits}{' '}
+                  {item.visits === 1 ? 'visit' : 'visits'} · {seconds(item.occupied)} total
+                </p>
+              ))}
+            </div>
+            {tips.slice(0, 2).map(({ item, reason, advice }) => (
+              <p key={item.id}>
+                <strong>
+                  {item.room} · {item.label}
+                </strong>{' '}
+                · {reason}. {advice}
+              </p>
+            ))}
+            <small>
+              Time counts each settled visitor. Suggestions use repeated visits after 30 seconds.
+              Furniture totals stay here.
+            </small>
+          </details>
         </>
       ) : (
         <p>

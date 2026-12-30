@@ -1,5 +1,5 @@
 import { it, expect } from 'vitest';
-import { createUsage, settledHandoffs } from './usage';
+import { createUsage, settledHandoffs, settledFurniture } from './usage';
 import type { ObservatoryMap } from '../engine/world/layoutTypes';
 
 const floor: Pick<ObservatoryMap, 'id' | 'size' | 'rooms'> = {
@@ -106,4 +106,51 @@ it('counts a work handoff only across consecutive frames in the same room with b
   expect(JSON.stringify([...data.handoffs, ...data.peak, ...data.crowding])).not.toMatch(
     /private|second/
   );
+});
+it('counts only sustained furniture arrivals, separates returns and drops private data', () => {
+  const store = createUsage(),
+    agentId = 'private-agent-id',
+    point = { x: 1, y: 1 };
+  const state = {
+    agentId,
+    targetPoint: point,
+    speechKey: 'private-visit',
+    visit: {
+      purpose: 'break' as const,
+      reducedMotion: false,
+      interaction: {
+        objectId: 'table',
+        propId: 'cup',
+        point,
+        direction: 'up' as const,
+        action: 'idle' as const,
+        offsetPx: { x: 0, y: 0 },
+      },
+    },
+  };
+  expect(settledFurniture([state], () => ({ x: 1, y: 0 })).size).toBe(0);
+  expect(
+    settledFurniture([{ ...state, visit: { ...state.visit, reducedMotion: true } }], () => point)
+      .size
+  ).toBe(0);
+  const arrived = settledFurniture([state], () => point);
+  const sample = (tick: number, on = true) =>
+    store.sample(floor, at(1), tick, undefined, on ? arrived : undefined);
+  sample(0);
+  sample(300, false);
+  sample(600);
+  expect(store.snapshot('one').furniture.size).toBe(0);
+  sample(900);
+  const first = store.snapshot('one');
+  sample(1200);
+  sample(1500, false);
+  sample(1800);
+  sample(2100);
+  sample(5000);
+  store.pause();
+  sample(5300);
+  expect(first.furniture.get('cup')).toMatchObject({ visits: 1, occupied: 300 });
+  const data = store.snapshot('one').furniture;
+  expect(data.get('cup')).toMatchObject({ visits: 2, occupied: 900 });
+  expect(JSON.stringify([...data])).not.toMatch(/private|table/);
 });

@@ -77,6 +77,8 @@
   padding: 2px;
 }
 .studio .list button {
+  white-space: normal;
+  height: auto;
   justify-content: flex-start;
   text-align: left;
   overflow-wrap: anywhere;
@@ -132,4 +134,12 @@
   .line label {
     max-width: 100%;
   }
+}
+.studio summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+.metrics[data-rooms] span {
+  white-space: normal;
+  overflow-wrap: anywhere;
 }

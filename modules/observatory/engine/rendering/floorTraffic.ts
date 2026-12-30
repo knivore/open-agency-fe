@@ -1,6 +1,7 @@
+import { contactSpace } from './contactSpace';
 import { getOfficeAssets } from '../assets/moduleFullAssetRegistry';
 import type { ObservatoryMap } from '../world/layoutTypes';
-import { gridToWorldCenter, type ObservatoryGridPoint as Point } from '../world/grid';
+import { type ObservatoryGridPoint as Point } from '../world/grid';
 import { stairTiles } from '../world/stairs';
 import {
   isObservatoryRoomTransitionPoint,
@@ -40,18 +41,7 @@ export function createFloorTraffic(map: ObservatoryMap, tile: number, office: Fl
   let queue = new Map<string, number>();
   let occupied = new Map<string, Slot>();
   let stalls = new Map<string, { from: Point; count: number }>();
-  const foot = (s: Slot) => {
-    if (s.cushionPx) return s.cushionPx;
-    const center = gridToWorldCenter(s.point, { tileSize: tile });
-    return { x: center.x + s.offsetPx.x, y: center.y + s.offsetPx.y };
-  };
-  function conflicts(a: Slot, b: Slot) {
-    if (same(a.point, b.point) || (a.propId && a.propId === b.propId)) return true;
-    if (a.seatId && a.seatId === b.seatId && !(a.cushionPx && b.cushionPx)) return true;
-    const first = foot(a),
-      second = foot(b);
-    return Math.abs(first.x - second.x) < tile * 0.9 && Math.abs(first.y - second.y) < tile * 0.6;
-  }
+  const { overlaps: conflicts } = contactSpace(tile);
 
   function reserve(states: State[]) {
     const groups = new Map<string, State[]>();

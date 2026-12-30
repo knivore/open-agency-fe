@@ -1,29 +1,49 @@
+import { emptyUse, type FurnitureUse } from '../world-sim/utilization';
 import type { ObservatoryAgentVisualState } from '../engine/rendering/agentVisualState';
 import type { ObservatoryMap } from '../engine/world/layoutTypes';
 import { pointInRoom } from '../engine/world/roomShape';
 
 type Floor = Pick<ObservatoryMap, 'id' | 'rooms' | 'size'>;
 type Dots = ReadonlyMap<string, { x: number; y: number }>;
-// Work meetings and private breaks both have speech keys. Only an actual
-// handoff at its assigned target may contribute to collaboration time.
-export function settledHandoffs(
-  states: readonly ObservatoryAgentVisualState[],
-  settled?: (id: string) => { x: number; y: number } | undefined
-) {
+type Settled = (id: string) => { x: number; y: number } | undefined;
+function arrived(state: ObservatoryAgentVisualState, settled?: Settled) {
+  const target = state.targetPoint;
+  if (!target || state.visit?.reducedMotion) return false;
+  const tile = settled?.(state.agentId);
+  return tile?.x === target.x && tile.y === target.y;
+}
+// Only work handoffs contribute to collaboration time, even when a private
+// conversation has a group key at a shared table.
+export function settledHandoffs(states: readonly ObservatoryAgentVisualState[], settled?: Settled) {
   const groups = new Map<string, string>();
-  if (settled)
-    for (const state of states) {
-      if (state.visit?.purpose !== 'handoff' || !state.speechGroupKey || !state.targetPoint)
-        continue;
-      const tile = settled(state.agentId);
-      if (tile && tile.x === state.targetPoint.x && tile.y === state.targetPoint.y)
-        groups.set(state.agentId, state.speechGroupKey);
-    }
+  for (const state of states)
+    if (state.visit?.purpose === 'handoff' && state.speechGroupKey && arrived(state, settled))
+      groups.set(state.agentId, state.speechGroupKey);
   return groups;
+}
+export function settledFurniture(
+  states: readonly ObservatoryAgentVisualState[],
+  settled?: Settled
+) {
+  const contacts = new Map<string, Pick<FurnitureUse, 'id' | 'label' | 'action' | 'work'>>();
+  for (const state of states) {
+    const slot = state.visit?.interaction;
+    const id = slot?.propId ?? slot?.objectId;
+    if (!id || !slot || state.visit?.purpose === 'stairs' || !arrived(state, settled)) continue;
+    const work = state.visit?.purpose === 'desk';
+    contacts.set(state.agentId, {
+      id,
+      work,
+      label: slot.furniture?.label ?? (work ? 'Workstation' : 'Meeting spot'),
+      action: slot.furniture?.id ?? '',
+    });
+  }
+  return contacts;
 }
 
 export const emptyUsage = () => ({
   elapsed: 0,
+  furniture: new Map<string, FurnitureUse>(),
   peak: new Map<string, number>(),
   crowding: new Map<number, number>(),
   handoffs: new Map<string, number>(),
@@ -41,15 +61,25 @@ export function createUsage() {
         floor: string;
         at: number;
         tiles: Map<string, number>;
+        contacts?: ReturnType<typeof settledFurniture>;
+        using: Set<string>;
         groups?: ReadonlyMap<string, string>;
       }
     | undefined;
-  function sample(floor: Floor, dots: Dots, now: number, groups?: ReadonlyMap<string, string>) {
+  function sample(
+    floor: Floor,
+    dots: Dots,
+    now: number,
+    groups?: ReadonlyMap<string, string>,
+    contacts?: ReturnType<typeof settledFurniture>
+  ) {
     const usage = floors.get(floor.id) ?? emptyUsage();
     floors.set(floor.id, usage);
     const { width, height } = floor.size;
     const frame = new Map<string, number>();
     const counts = new Map<string, number>();
+    const using = new Set<string>();
+    const simultaneous = new Map<string, number>();
     const shared = new Map<number, number>();
     const meetings = new Map<string, string>();
     const elapsed = previous?.floor === floor.id ? now - previous.at : 0;
@@ -76,6 +106,23 @@ export function createUsage() {
       // Require the same people to remain for two samples. Count a shared
       // tile or meeting once per interval regardless of participant count.
       if (!distance) {
+        const contact = contacts?.get(id);
+        if (contact && previous?.contacts?.get(id)?.id === contact.id) {
+          const item = usage.furniture.get(contact.id) ?? {
+            ...emptyUse(),
+            ...contact,
+            room: room.name,
+            capacity: 1,
+          };
+          if (!previous.using.has(id)) item.visits++;
+          item.occupied += duration;
+          using.add(id);
+          // Count simultaneous guests as distinct capacity on shared tables.
+          const count = (simultaneous.get(item.id) ?? 0) + 1;
+          simultaneous.set(item.id, count);
+          item.capacity = Math.max(item.capacity, count);
+          usage.furniture.set(item.id, item);
+        }
         const occupants = (shared.get(key) ?? 0) + 1;
         shared.set(key, occupants);
         if (occupants === 2) usage.crowding.set(key, (usage.crowding.get(key) ?? 0) + duration);
@@ -90,7 +137,7 @@ export function createUsage() {
       }
       if (distance) usage.tiles.set(key, (usage.tiles.get(key) ?? 0) + 1);
     }
-    previous = { floor: floor.id, at: now, tiles: frame, groups };
+    previous = { floor: floor.id, at: now, tiles: frame, groups, contacts, using };
     return usage;
   }
   return {
@@ -104,6 +151,7 @@ export function createUsage() {
       return data
         ? {
             elapsed: data.elapsed,
+            furniture: new Map(Array.from(data.furniture, ([id, item]) => [id, { ...item }])),
             peak: new Map(data.peak),
             crowding: new Map(data.crowding),
             handoffs: new Map(data.handoffs),

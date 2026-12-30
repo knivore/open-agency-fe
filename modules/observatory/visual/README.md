@@ -68,6 +68,10 @@ Run `node modules/observatory/visual/run.mjs --workday` and open
 `tmp/observatory-workday/index.html`. Use `--workday --preview` to inspect
 new sheets before copying reviewed images to `visual/workday-references/`.
 Scores and timing stay in the local report. Only the pixels are compared.
+Expand the 09:00–17:00 summary to see a separate 30-visitor study of
+each floor, its movement heatmap, busiest destinations and suggestions.
+The JSON includes per-station totals under `captures[].metrics.shift`.
+Use Building studio for the combined multi-level study.
 
 - The synthetic event stream exercises work recall, handoff (shared or remote),
   an approval and completion. The existing stair scheduler also has to recall

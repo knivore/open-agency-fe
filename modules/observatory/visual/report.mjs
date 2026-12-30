@@ -7,9 +7,7 @@ const escape = (s) =>
     .replaceAll('"', '&quot;');
 const list = (messages) =>
   messages.length
-    ? '<ul>' +
-      messages.map((m) => '<li>' + escape(m) + '</li>').join('') +
-      '</ul>'
+    ? '<ul>' + messages.map((m) => '<li>' + escape(m) + '</li>').join('') + '</ul>'
     : '';
 
 function picture(file, label) {
@@ -17,9 +15,7 @@ function picture(file, label) {
 }
 function frame(caption, capture) {
   return (
-    (capture.baseline
-      ? picture(capture.baseline, 'Reviewed · ' + caption)
-      : '') +
+    (capture.baseline ? picture(capture.baseline, 'Reviewed · ' + caption) : '') +
     picture(capture.file, caption) +
     (capture.diff ? picture(capture.diff, 'Changed pixels · ' + caption) : '')
   );
@@ -29,8 +25,58 @@ function roomTable(rooms) {
  <tbody>${rooms.map((r) => `<tr><th>${escape(r.name)}</th><td>${r.open}</td><td>${r.filled}</td><td>${r.central ?? 0}</td></tr>`).join('')}</tbody></table>`;
 }
 
+function shiftPanel(s) {
+  if (!s) return '';
+  const peak = s.movement[0]?.[1] || 1;
+  const heat = s.movement
+    .map(([tile, count]) => {
+      const [x, y] = tile.split(',').map(Number);
+      return (
+        '<rect x="' +
+        x +
+        '" y="' +
+        y +
+        '" width="1" height="1" opacity="' +
+        (0.15 + 0.85 * Math.sqrt(count / peak)) +
+        '"><title>' +
+        count +
+        ' entries</title></rect>'
+      );
+    })
+    .join('');
+  const rooms = s.rooms
+    .filter((r) => r.visits)
+    .slice(0, 5)
+    .map((r) => escape(r.name) + ' · ' + r.visits)
+    .join(' &nbsp; ');
+  return (
+    '<details><summary>09:00–17:00 · ' +
+    s.returned +
+    '/' +
+    s.people +
+    ' returned · ' +
+    s.visits +
+    ' visits · ' +
+    s.entries +
+    ' tile entries</summary>' +
+    '<p>Visits by destination · ' +
+    rooms +
+    '</p><svg role="img" aria-label="Movement by tile" style="max-height:280px;width:100%;background:#fff8eb;fill:#c34c0b" viewBox="0 0 ' +
+    Number(s.width) +
+    ' ' +
+    Number(s.height) +
+    '">' +
+    heat +
+    '</svg>' +
+    '<p>Movement · Peak ' +
+    peak +
+    ' entries. Simulated trips on this floor only.</p>' +
+    list(s.advice) +
+    '</details>'
+  );
+}
 function workdayTable(m) {
-  return `<p>${escape(m.mode)} · ${m.steps} steps · ${m.waitPulses} waiting pulses · ${m.detours} detours · ${m.elapsedMs.toFixed(1)} ms replay</p>
+  return `${shiftPanel(m.shift)}<p>${escape(m.mode)} · ${m.steps} steps · ${m.waitPulses} waiting pulses · ${m.detours} detours · ${m.elapsedMs.toFixed(1)} ms replay</p>
  <p>${m.peak.walking} moving at recall · ${m.peak.returned} returned in ${m.peak.ticks} ticks (60 ms each)</p>
  <div class="roster"><table><thead><tr><th>Roster</th><th>Standing</th><th>Visitors</th><th>Peak simultaneous</th><th>Recall targets</th><th>Median pulse</th><th>Slowest pulse</th><th>Total</th></tr></thead>
  <tbody>${m.pressure.map((r) => `<tr><th>${r.placed}/${r.requested}</th><td>${r.overflow}</td><td>${r.movers}</td><td>${r.peak}</td><td>${r.home}/${r.placed}</td><td>${r.medianMs.toFixed(2)} ms</td><td>${r.maxMs.toFixed(2)} ms</td><td>${r.totalMs.toFixed(1)} ms</td></tr>`).join('')}</tbody></table></div>`;
@@ -66,9 +112,7 @@ function sequence(c, index) {
     })
     .join('');
   const resized =
-    c.baseline && !c.diff
-      ? `<a href="${escape(c.baseline)}">Reviewed sheet before resize</a>`
-      : '';
+    c.baseline && !c.diff ? `<a href="${escape(c.baseline)}">Reviewed sheet before resize</a>` : '';
   return `<section id="${escape(c.name)}"><details ${!index || c.baseline ? 'open' : ''}><summary>${summary}</summary>${resized}${c.metrics ? workdayTable(c.metrics) : ''}${body}</details></section>`;
 }
 

@@ -1,3 +1,4 @@
+import { createOfficeHabits } from '../live/officeHabits';
 import type { ExecutionEventRecord, AgentRun } from '@/types/runtime';
 import { advance, applyProgress, officeActivity, type Progress } from '../live/activity';
 import { getOfficeAssets } from '../engine/assets/moduleFullAssetRegistry';
@@ -92,12 +93,21 @@ export function pressure(map: ObservatoryMap, tile: number) {
     const roster = staff(map, tile, requested);
     const { floor, simulate } = roster;
     const placed = floor.agents.length;
+    const habits = createOfficeHabits()(
+      floor.id,
+      0,
+      Array.from(roster.ids.values(), (id) => ({ id, name: id })),
+      roster.ids,
+      [],
+      undefined,
+      new Date(2026, 0, 5, 12, 15).getTime()
+    );
     const movers = new Set<string>();
     const times: number[] = [];
     let peak = 0;
     for (const t of [0, 7000, 14000, 21000, 27000, 36000, 52000, 72000, 96000, 132000, 162000]) {
       const now = performance.now();
-      const states = floorStates(floor, simulate, [], clock(t), []);
+      const states = floorStates(floor, simulate, [], clock(t), [], habits);
       times.push(performance.now() - now);
       const active = states.filter((s) => s.visit?.purpose === 'break');
       for (const s of active) movers.add(s.agentId);

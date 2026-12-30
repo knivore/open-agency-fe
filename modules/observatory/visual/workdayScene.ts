@@ -1,3 +1,8 @@
+import { getObservatoryFullModuleAssetRegistry } from '../engine/assets/moduleFullAssetRegistry';
+import { inspectBuilding } from '../studio/inspect';
+import { dayRoutes } from '../studio/routes';
+import { floorReport, tileCounts } from '../studio/shiftReport';
+import { simulateDay } from '../world-sim/day';
 import { crowd } from './crowd';
 import { aisle } from './aisle';
 import type { ObservatoryAgentVisualState as State } from '../engine/rendering/agentVisualState';
@@ -13,6 +18,46 @@ export { officeVersion } from './stage';
 export const names = Object.keys(floors);
 export function inspect() {
   return { reports: [], catalogue: [], recall: recallBetween(office, tileFor(office[0])) };
+}
+
+// Isolate each variant to exercise its own contacts even if a mixed layout
+// also exists as an upper floor in another building.
+function study(map: (typeof floors)[string], tileSize: number) {
+  const assets = new Map(getObservatoryFullModuleAssetRegistry().assets.map((a) => [a.id, a]));
+  const report = inspectBuilding(
+    {
+      schemaVersion: 1,
+      world: { id: 'study', name: 'Workday', maps: [map], grid: { size: map.size, tileSize } },
+    },
+    assets
+  );
+  const routes = dayRoutes(report);
+  const people = 30;
+  const day = simulateDay(routes, { schedule: 'shift', people, samples: 0 });
+  const { rooms, furniture, advice, tips, entries } = floorReport(report, day, 0, people, routes);
+  return {
+    ...map.size,
+    people,
+    returned: day.returned,
+    visits: day.visits,
+    entries,
+    movement: tileCounts(day.movement, 0),
+    rooms: rooms.map(({ name, visits }) => ({ name, visits })),
+    furniture: furniture.map(({ label, room, visits, blocked, diverted }) => ({
+      label,
+      room,
+      visits,
+      blocked,
+      diverted,
+    })),
+    advice: [
+      ...advice,
+      ...tips.map(
+        ({ item, reason, advice }) =>
+          item.room + ' · ' + item.label + ' · ' + reason + '. ' + advice
+      ),
+    ],
+  };
 }
 
 export async function capture(name: string) {
@@ -148,7 +193,7 @@ export async function capture(name: string) {
   return {
     ...film.finish(),
     hidden: [],
-    metrics,
+    metrics: { ...metrics, shift: study(map, tile) },
     stages,
     rows: [
       {

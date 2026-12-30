@@ -527,11 +527,21 @@ test('locates a project room from live workflow runs and releases it when they f
   active = false;
   await expect(projects).toHaveCount(0, { timeout: 20000 });
 });
+// Keep the observed roster stable through the full sampling interval even
+// when a development server has no live workflow or approval feed.
+async function openForObservation(page: Page) {
+  await dashboardData(page);
+  await page.route('**/api/main-agent/monitor', (route) =>
+    route.fulfill({ json: { active_profile: null, pending_approvals: [] } })
+  );
+  await open(page, '/observatory');
+}
+
 test('reviews room totals in the builder and discards them without publishing', async ({
   page,
 }) => {
   test.setTimeout(140000);
-  await open(page, '/observatory');
+  await openForObservation(page);
   await page.getByLabel('Map layer', { exact: true }).selectOption('rooms');
   const report = page.getByRole('region', { name: 'Local floor activity' });
   await page.route('**/api/observatory/seating?*', (route) =>
@@ -564,7 +574,7 @@ test('reviews room totals in the builder and discards them without publishing', 
 test('measures visible room use and clears local traffic without changing camera controls', async ({
   page,
 }) => {
-  await open(page, '/observatory');
+  await openForObservation(page);
   const map = page.getByRole('group', { name: 'Floor mini-map' });
   const layer = page.getByLabel('Map layer', { exact: true });
   await expect(button(map, 'Follow Office tester')).toBeVisible({ timeout: 20000 });
@@ -579,6 +589,8 @@ test('measures visible room use and clears local traffic without changing camera
   await report.scrollIntoViewIfNeeded();
   await expect(report).toContainText(/Peak occupancy.*1 agent/);
   await expect(report).toContainText('Most time in handoffs · None observed');
+  await report.getByText(/Furniture use · [1-9]\d* visited/).click({ timeout: 20000 });
+  await expect(report).toContainText(/\d+ visits? · [\d.]+s total/);
   await capture(page, 'room-activity');
   await layer.selectOption('traffic');
   await expect(report).toContainText('tile entries');
@@ -595,6 +607,7 @@ test('measures visible room use and clears local traffic without changing camera
   await expect(report).toContainText(/[1-9]\d* person-sec/);
   await button(report, 'Clear activity').click();
   await expect(report).toContainText('0 person-sec');
+  await expect(report).toContainText('Furniture use · 0 visited');
   await layer.selectOption('off');
   await expect(report).toHaveCount(0);
   await page.reload();

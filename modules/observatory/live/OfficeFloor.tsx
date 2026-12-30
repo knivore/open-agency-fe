@@ -435,7 +435,7 @@ function LoadedOffice({
     if (active) {
       const { turn } = breakSchedule(floor.agents.length, clock.elapsed);
       const nextHabits = observeVisits(
-        floor.id, turn, people, ids, visits, camera.settledTile
+        floor.id, turn, people, ids, visits, camera.settledTile, clock.now
       );
       if (nextHabits !== habits) setRound({ floor: floor.id, habits: nextHabits });
     }

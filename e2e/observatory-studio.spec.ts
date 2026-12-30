@@ -100,6 +100,18 @@ test('playtests and repairs a local building, saves a design and restores histor
   await button('Workday').click();
   await button('Run simulation').click();
   await expect(dialog.getByText('30 / 30', { exact: true })).toBeVisible();
+  await expect(dialog.getByLabel('Schedule', { exact: true })).toHaveValue('shift');
+  const heat = dialog.getByLabel('Heatmap', { exact: true });
+  await expect(heat).toHaveValue('movement');
+  const review = dialog.getByRole('region', { name: 'Building recommendations' });
+  await expect(review).toContainText(/\d+ tile entries/);
+  await heat.selectOption('queues');
+  await expect(dialog).toContainText('Tiles delaying entry');
+  await heat.selectOption('traffic');
+  await expect(dialog).toContainText('Occupied ticks per tile');
+  await heat.selectOption('movement');
+  await review.getByText('Furniture use by destination').click();
+  await expect(review).toContainText('redirected');
   await button('Next sample').click();
   await capture('day');
   const download = page.waitForEvent('download');
@@ -110,6 +122,12 @@ test('playtests and repairs a local building, saves a design and restores histor
     .poll(() => dialog.evaluate((el) => el.scrollWidth - el.clientWidth))
     .toBeLessThanOrEqual(2);
   await capture('phone');
+  await dialog.getByLabel('Schedule', { exact: true }).selectOption('custom');
+  await expect(dialog.getByText('Run again to use the new settings.')).toBeVisible();
+  await dialog.getByLabel('Rounds', { exact: true }).fill('1');
+  await button('Run simulation').click();
+  await expect(dialog.getByText('30 / 30', { exact: true })).toBeVisible();
+  await expect(dialog).toContainText('Tick 0 of');
   await page.setViewportSize({ width: 1440, height: 960 });
   await button('Playtest').click();
   await trim.click();

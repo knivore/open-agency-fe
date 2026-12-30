@@ -6,6 +6,9 @@ const path = (index: number, route: Point[]) => route.map((p) => index + '/' + k
 const join = (a: string[], b: string[]) =>
   a.at(-1) === b[0] ? [...a, ...b.slice(1)] : [...a, ...b];
 
+export function routeId(index: number, id: string) {
+  return index + '/' + id;
+}
 export function dayRoutes(report: Report) {
   let out: string[] = [],
     back: string[] = [];
@@ -24,7 +27,9 @@ export function dayRoutes(report: Report) {
     for (const stop of floor.stops) {
       if (!stop.back.length || stop.object.runtime?.role === 'workstation-seat') continue;
       routes.push({
-        id: i + '/' + stop.id,
+        id: routeId(i, stop.id),
+        resource: routeId(i, stop.slot?.propId ?? stop.object.id),
+        action: stop.slot?.furniture?.id,
         activity: stop.label,
         work: stop.work,
         out: join(out, path(i, stop.out)),
@@ -38,14 +43,25 @@ export function dayRoutes(report: Report) {
 // The portable file contains geometry, never the source layout or custom
 // activity text. A game can bind each anonymous route to its own animations.
 export function exportDay(routes: DayRoute[], options: DayOptions) {
+  const ids = new Map<string, string>();
+  function anonymous(resource?: string) {
+    if (resource === undefined) return;
+    if (!ids.has(resource)) ids.set(resource, String(ids.size));
+    return ids.get(resource);
+  }
   return {
     schema: 'observatory.day.v1',
-    options,
-    routes: routes.map(({ out, back, work }, index) => ({
+    options:
+      options.schedule === 'shift'
+        ? { schedule: options.schedule, people: options.people, samples: options.samples }
+        : options,
+    routes: routes.map(({ out, back, work, resource, action }, index) => ({
       id: String(index),
       out,
       back,
       work,
+      resource: anonymous(resource),
+      action,
       activity: work ? 'Work' : 'Break',
     })),
   };

@@ -63,3 +63,12 @@
   border-radius: 3px;
   background: linear-gradient(90deg, hsl(50 89% 77%), hsl(8 89% 48%));
 }
+.report summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+.furniture {
+  max-height: 9rem;
+  overflow: auto;
+  overflow-wrap: anywhere;
+}
