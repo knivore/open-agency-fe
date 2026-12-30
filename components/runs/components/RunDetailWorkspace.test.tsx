@@ -5,7 +5,8 @@ import { RunsModuleProvider } from '@/components/runs/context';
 import { queryKeys } from '@/lib/react-query/queryKeys';
 import RunDetailWorkspace, { ArtifactCard } from '@/components/runs/components/RunDetailWorkspace';
 
-const { pushMock, evidence, preferences } = vi.hoisted(() => ({
+const { pushMock, evidence, preferences, workflowHint } = vi.hoisted(() => ({
+  workflowHint: vi.fn(() => 'workflow-1'),
   preferences: { interfaceMode: 'advanced' },
   evidence: vi.fn(() => ''),
   pushMock: vi.fn(),
@@ -19,7 +20,7 @@ vi.mock('next/navigation', () => ({
   useRouter: () => ({
     push: pushMock,
   }),
-  useSearchParams: () => new URLSearchParams('workflowId=workflow-1&tab=runs' + evidence()),
+  useSearchParams: () => new URLSearchParams('workflowId=' + workflowHint() + '&tab=runs' + evidence()),
 }));
 
 vi.mock('next-auth/react', () => ({
@@ -205,6 +206,7 @@ function renderWorkspace(api = createRunsModuleApi()) {
 describe('RunDetailWorkspace', () => {
   beforeEach(() => {
     preferences.interfaceMode = 'advanced';
+    workflowHint.mockReturnValue('workflow-1');
     vi.clearAllMocks();
   });
 
@@ -217,6 +219,26 @@ describe('RunDetailWorkspace', () => {
     renderWorkspace();
     await screen.findByRole('heading', { name: 'Workflow One' });
     expect(screen.queryByRole('link', { name: /in workspace/i })).not.toBeInTheDocument();
+  });
+
+  it('ignores a conflicting workflow link when loading rerun options', async () => {
+    workflowHint.mockReturnValue('unrelated-workflow');
+    const { api } = renderWorkspace();
+
+    await screen.findByRole('heading', { name: 'Workflow One' });
+    expect(api.workflows.getWorkflow.mock.calls).toEqual([['workflow-1']]);
+  });
+
+  it('keeps rerun disabled if the saved workflow cannot be loaded', async () => {
+    const api = createRunsModuleApi();
+    api.workflows.getWorkflow.mockRejectedValue(new Error('Workflow unavailable'));
+    const { queryClient } = renderWorkspace(api);
+    await waitFor(() => {
+      expect(queryClient.getQueryState(queryKeys.backendWorkflow('workflow-1'))?.status).toBe('error');
+      expect(queryClient.getQueryState(queryKeys.backendRuntimeAdapters())?.status).toBe('success');
+    });
+    expect(screen.getByLabelText('Runtime adapter for the next run')).toBeDisabled();
+    expect(screen.getByRole('button', { name: /Run Again/ })).toBeDisabled();
   });
 
   it('prefers native in the rerun selector when the workflow allows it', async () => {
@@ -464,6 +486,7 @@ describe('RunDetailWorkspace', () => {
     const { api } = renderWorkspace();
 
     const select = await screen.findByLabelText('Runtime adapter for the next run');
+    await waitFor(() => expect(select).toBeEnabled());
     fireEvent.change(select, { target: { value: 'crewai' } });
     fireEvent.click(screen.getByRole('button', { name: 'Run Again With crewai' }));
     expect(screen.getByRole('alertdialog')).toBeInTheDocument();

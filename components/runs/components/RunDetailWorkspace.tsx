@@ -77,7 +77,6 @@ export default function RunDetailWorkspace({ runId }: { runId: string }) {
     timelineQuery,
     waitsQuery,
     artifactsQuery,
-    workflowQuery,
     refreshAll,
     pauseMutation,
     resumeMutation,
@@ -109,24 +108,24 @@ export default function RunDetailWorkspace({ runId }: { runId: string }) {
     workflowId: rerunWorkflowId,
     workflow,
     listRuntimeAdapters: api.runtimeAdapters.listRuntimeAdapters,
-    getWorkflow: async (workflowId) =>
-      workflowQuery.data ??
-      (await workflowQuery.refetch().then((result) => {
-        if (!result.data) {
-          throw new Error(`Workflow ${workflowId} could not be loaded.`);
-        }
-        return result.data;
-      })),
+    getWorkflow: api.workflows.getWorkflow,
     executeWorkflow: api.runs.executeWorkflow,
     redirectTo: (nextRunId) => `/runs/${nextRunId}?workflowId=${rerunWorkflowId}&tab=runs`,
   });
-  const effectivePreferredRerunAdapterId = preferredRuntimeAdapterId || run.runtimeAdapterId || '';
   const selectedRerunAdapterStillAvailable = runnableRuntimeAdapters.some(
     (adapter) => adapter.id === selectedRerunAdapterId
   );
   const effectiveSelectedRerunAdapterId = selectedRerunAdapterStillAvailable
     ? selectedRerunAdapterId
-    : effectivePreferredRerunAdapterId;
+    : preferredRuntimeAdapterId;
+  // The adapter list can arrive first. Only the saved workflow can establish
+  // which adapters are allowed, even if this run used one in the past.
+  const canRerun = Boolean(
+    rerunWorkflowId &&
+      workflow?.id === rerunWorkflowId &&
+      runtimeAdaptersQuery.isSuccess &&
+      effectiveSelectedRerunAdapterId
+  );
 
   useRunAssistantContext(view, eventViewMode, artifactsQuery.data?.items?.length);
   if (runQuery.isLoading) {
@@ -221,7 +220,8 @@ export default function RunDetailWorkspace({ runId }: { runId: string }) {
   };
 
   const handleRerun = async () => {
-    const rerunPromise = launchWorkflow(effectiveSelectedRerunAdapterId || null);
+    if (!canRerun) return;
+    const rerunPromise = launchWorkflow(effectiveSelectedRerunAdapterId);
     await notifyRunAction(
       rerunPromise,
       'Starting workflow again...',
@@ -389,7 +389,7 @@ export default function RunDetailWorkspace({ runId }: { runId: string }) {
           preferredAdapterId={preferredRuntimeAdapterId}
           currentAdapterId={run.runtimeAdapterId}
           isPending={rerunMutation.isPending}
-          isDisabled={!run.workflowId || runtimeAdaptersQuery.isLoading}
+          isDisabled={!canRerun}
           onAdapterChange={setSelectedRerunAdapterId}
           action={
             <ConfirmActionDialog
@@ -403,12 +403,7 @@ export default function RunDetailWorkspace({ runId }: { runId: string }) {
                 <Button
                   type="button"
                   variant="outline"
-                  disabled={
-                    !run.workflowId ||
-                    runtimeAdaptersQuery.isLoading ||
-                    rerunMutation.isPending ||
-                    !effectiveSelectedRerunAdapterId
-                  }
+                  disabled={!canRerun || rerunMutation.isPending}
                 >
                   <Play data-icon="inline-start" />
                   {rerunMutation.isPending

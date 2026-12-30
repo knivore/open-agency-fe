@@ -183,7 +183,8 @@ export function useRunDetailView(
     container: {},
   };
   const workflowTab = searchParams.get('tab') || 'runs';
-  const rerunWorkflowId = run.workflowId ?? workflowIdFromUrl ?? '';
+  // The URL is a navigation hint. Wait for the saved run before loading rerun options.
+  const rerunWorkflowId = runDetail?.summary.workflowId ?? '';
   const workflowBackHref =
     workflowIdFromUrl || run.workflowId
       ? `/workflows/${workflowIdFromUrl || run.workflowId}?tab=${workflowTab}`
