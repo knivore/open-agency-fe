@@ -13,6 +13,7 @@ import {
   Space,
   X,
 } from 'lucide-react';
+import { cameraProjection } from '../engine/rendering/cameraProjection';
 import type { ObservatoryCameraState } from '../engine/scenes/OfficeScene';
 import type { ObservatoryGridRect as Rect } from '../engine/world/grid';
 import { measure, type ArrangeAction, type CanvasPreview, type Plan } from './arrange';
@@ -202,9 +203,7 @@ export function ArrangementOverlay({
   plan?: CanvasPreview | null;
   actions?: Actions;
 }) {
-  const left = (n: number) => (n * tile - (view.viewX ?? view.scrollX)) * view.zoom;
-  const top = (n: number) => (n * tile - (view.viewY ?? view.scrollY)) * view.zoom;
-  const unit = tile * view.zoom;
+  const { left, top, unit } = cameraProjection(view, tile);
   const boxes = plan?.boxes ?? actions?.boxes ?? [];
   const gaps = plan?.gaps ?? measure(boxes);
   const main = boxes[0];

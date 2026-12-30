@@ -1,3 +1,19 @@
+import {
+  paletteMetadata,
+  paletteOrder,
+  type ObservatoryFurnitureThemeId,
+  type ObservatoryFurnitureRoleId,
+  type ObservatoryFurnitureSortId,
+} from './paletteMetadata';
+import { getOfficeAssets } from './moduleFullAssetRegistry';
+export {
+  type ObservatoryFurnitureThemeId,
+  observatoryFurnitureThemeOptions,
+  type ObservatoryFurnitureRoleId,
+  observatoryFurnitureRoleOptions,
+  type ObservatoryFurnitureSortId,
+  observatoryFurnitureSortOptions,
+} from './paletteMetadata';
 import { furnitureActions, type FurnitureAction } from './furnitureInteractions';
 import furnitureManifest from '@/modules/observatory/assets/furnitures/furniture-manifest.generated.json';
 import furnitureReviewMap from '@/modules/observatory/assets/furnitures/furniture-review-map.json';
@@ -89,84 +105,12 @@ export type ObservatoryFurniturePaletteGroupId =
   | 'desks'
   | 'other';
 
-export type ObservatoryFurnitureThemeId =
-  | 'all'
-  | 'office'
-  | 'classroom'
-  | 'museum'
-  | 'retail'
-  | 'hospital'
-  | 'home'
-  | 'kitchen'
-  | 'conference'
-  | 'basement'
-  | 'utility'
-  | 'specialty';
-
-export type ObservatoryFurnitureRoleId =
-  | 'all'
-  | 'tables'
-  | 'seating'
-  | 'storage'
-  | 'displays'
-  | 'screens'
-  | 'decor'
-  | 'utility'
-  | 'partitions'
-  | 'workstations';
-
-export type ObservatoryFurnitureSortId = 'recommended' | 'alpha' | 'footprint' | 'pack';
-
 export interface ObservatoryFurniturePaletteGroup {
   assets: ObservatoryFurniturePaletteAsset[];
   description: string;
   id: ObservatoryFurniturePaletteGroupId;
   label: string;
 }
-
-export const observatoryFurnitureThemeOptions: Array<{
-  id: ObservatoryFurnitureThemeId;
-  label: string;
-}> = [
-  { id: 'all', label: 'All Themes' },
-  { id: 'office', label: 'Office' },
-  { id: 'classroom', label: 'Classroom' },
-  { id: 'museum', label: 'Museum' },
-  { id: 'retail', label: 'Retail' },
-  { id: 'hospital', label: 'Hospital' },
-  { id: 'home', label: 'Home' },
-  { id: 'kitchen', label: 'Kitchen & Pantry' },
-  { id: 'conference', label: 'Conference' },
-  { id: 'basement', label: 'Basement & Utility' },
-  { id: 'utility', label: 'General Utility' },
-  { id: 'specialty', label: 'Specialty Packs' },
-];
-
-export const observatoryFurnitureRoleOptions: Array<{
-  id: ObservatoryFurnitureRoleId;
-  label: string;
-}> = [
-  { id: 'all', label: 'All Roles' },
-  { id: 'tables', label: 'Tables' },
-  { id: 'seating', label: 'Seating' },
-  { id: 'storage', label: 'Storage' },
-  { id: 'displays', label: 'Displays' },
-  { id: 'screens', label: 'Screens' },
-  { id: 'decor', label: 'Decor' },
-  { id: 'utility', label: 'Utility' },
-  { id: 'partitions', label: 'Partitions' },
-  { id: 'workstations', label: 'Workstations' },
-];
-
-export const observatoryFurnitureSortOptions: Array<{
-  id: ObservatoryFurnitureSortId;
-  label: string;
-}> = [
-  { id: 'recommended', label: 'Recommended' },
-  { id: 'alpha', label: 'A-Z' },
-  { id: 'footprint', label: 'Smallest Footprint' },
-  { id: 'pack', label: 'Pack' },
-];
 
 const typedFurnitureManifest = furnitureManifest as ObservatoryFurnitureManifest;
 const typedFurnitureReviewMap = furnitureReviewMap as ObservatoryFurnitureReviewMap;
@@ -270,7 +214,7 @@ export function getObservatoryFurniturePaletteAssets({
         asset.label,
         asset.packName,
         asset.role,
-        ...asset.interactions.map(action => action.label),
+        ...asset.interactions.map((action) => action.label),
         asset.sourcePath,
         ...asset.tags,
       ]
@@ -279,33 +223,14 @@ export function getObservatoryFurniturePaletteAssets({
 
       return haystack.includes(query);
     })
-    .sort((a, b) => {
-      if (sort === 'alpha') {
-        return a.label.localeCompare(b.label, undefined, { numeric: true });
-      }
-
-      if (sort === 'footprint') {
-        const footprintDiff =
-          a.footprint.width * a.footprint.height - b.footprint.width * b.footprint.height;
-        return footprintDiff || a.label.localeCompare(b.label, undefined, { numeric: true });
-      }
-
-      if (sort === 'pack') {
-        const packDiff = a.packName.localeCompare(b.packName, undefined, { numeric: true });
-        return packDiff || a.label.localeCompare(b.label, undefined, { numeric: true });
-      }
-
-      const priorityDiff = builderPriority(b) - builderPriority(a);
-      if (priorityDiff !== 0) {
-        return priorityDiff;
-      }
-
-      if (a.groupId !== b.groupId) {
-        return groupSortIndex(a.groupId) - groupSortIndex(b.groupId);
-      }
-
-      return a.label.localeCompare(b.label, undefined, { numeric: true });
-    });
+    .sort(
+      paletteOrder<ObservatoryFurniturePaletteAsset>(
+        sort,
+        builderPriority,
+        groupSortIndex,
+        (asset) => asset.packName
+      )
+    );
 }
 
 export function getObservatoryFurniturePaletteGroups(options?: {
@@ -335,6 +260,15 @@ function toPaletteAsset(
   asset: ObservatoryFurnitureManifestAsset
 ): ObservatoryFurniturePaletteAsset {
   const sourcePath = asset.source.path;
+  const { roleId, themeId } = paletteMetadata(
+    getOfficeAssets().get(asset.id) ?? {
+      id: asset.id,
+      category: 'furniture',
+      label: asset.label,
+      tags: asset.tags,
+      source: { kind: 'image', uri: sourcePath },
+    }
+  );
 
   return {
     assetId: asset.id,
@@ -351,89 +285,13 @@ function toPaletteAsset(
     label: asset.label,
     packName: asset.packName,
     role: asset.semanticRole,
-    roleId: roleForFurnitureAsset(asset),
+    roleId,
     sourceCrop: asset.sourceCrop,
     sourcePath,
     tags: asset.tags,
-    themeId: themeForFurnitureAsset(asset),
+    themeId,
     width: asset.width,
   };
-}
-
-function themeForFurnitureAsset(
-  asset: ObservatoryFurnitureManifestAsset
-): ObservatoryFurnitureThemeId {
-  const text =
-    `${asset.packName} ${asset.category} ${asset.semanticRole} ${asset.label} ${asset.tags.join(' ')}`.toLowerCase();
-
-  if (
-    /(modern office|office|workspace|agency|meeting|approval|research|finance|audit|ops center)/.test(
-      text
-    )
-  ) {
-    return 'office';
-  }
-  if (/(classroom|library|school|bookcase|student|teacher)/.test(text)) {
-    return 'classroom';
-  }
-  if (/(museum|gallery|exhibit|display case|artifact)/.test(text)) {
-    return 'museum';
-  }
-  if (/(store|shop|retail|grocery|clothing|ice cream)/.test(text)) {
-    return 'retail';
-  }
-  if (/(hospital|clinic|medical|ward)/.test(text)) {
-    return 'hospital';
-  }
-  if (/(bedroom|living room|bathroom|home|condominium|kitchen)/.test(text)) {
-    return 'home';
-  }
-  if (/(kitchen|pantry|fridge|coffee|canteen)/.test(text)) {
-    return 'kitchen';
-  }
-  if (/(conference|hall|stage|studio|television|film)/.test(text)) {
-    return 'conference';
-  }
-  if (/(basement|jail|shooting range|maintenance)/.test(text)) {
-    return 'basement';
-  }
-  if (/(server|rack|terminal|utility|storage|tool|workbench)/.test(text)) {
-    return 'utility';
-  }
-  return 'specialty';
-}
-
-function roleForFurnitureAsset(
-  asset: ObservatoryFurnitureManifestAsset
-): ObservatoryFurnitureRoleId {
-  const text =
-    `${asset.category} ${asset.semanticRole} ${asset.label} ${asset.tags.join(' ')}`.toLowerCase();
-
-  if (/(workstation|computer|printer|laptop|keyboard|mouse|office-machine|console)/.test(text)) {
-    return 'workstations';
-  }
-  if (/(desk|table|counter|workbench)/.test(text)) {
-    return 'tables';
-  }
-  if (/(chair|seating|seat|sofa|bench|stool)/.test(text)) {
-    return 'seating';
-  }
-  if (/(cabinet|storage|shelf|rack|bookcase|locker)/.test(text)) {
-    return 'storage';
-  }
-  if (/(display|showcase|museum|pedestal|stand)/.test(text)) {
-    return 'displays';
-  }
-  if (/(monitor|screen|display-board|tv|terminal|keypad)/.test(text)) {
-    return 'screens';
-  }
-  if (/(partition|divider|panel|wall)/.test(text)) {
-    return 'partitions';
-  }
-  if (/(fridge|water|coffee|sink|kitchen|machine|cart|server|utility|tool)/.test(text)) {
-    return 'utility';
-  }
-  return 'decor';
 }
 
 function groupForFurnitureAsset(

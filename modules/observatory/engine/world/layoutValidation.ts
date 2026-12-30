@@ -456,6 +456,9 @@ function validateObjects(
       pushIssue(issues, `${objectPath}.blocksMovement`, 'must be a boolean when present');
     }
 
+    if (object.collisionOverride !== undefined && typeof object.collisionOverride !== 'boolean') {
+      pushIssue(issues, `${objectPath}.collisionOverride`, 'must be a boolean when present');
+    }
     validateObjectRenderOptions(object.render, `${objectPath}.render`, issues);
   });
 }

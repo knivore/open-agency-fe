@@ -659,7 +659,7 @@ export function objectCollisionGridRect(
 ) {
   // Cropped assemblies reserve their visible footprint in `size`; the pack's
   // collision offsets still refer to the original padded source canvas.
-  const collision = object.render?.sourceCrop
+  const collision = object.collisionOverride || object.render?.sourceCrop
     ? undefined
     : assetsById?.get(object.assetId)?.collision;
   const size = collision ?? object.size;

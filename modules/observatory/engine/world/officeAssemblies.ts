@@ -1,15 +1,11 @@
-import { rectInRoom, pointInRoom } from './roomShape';
+import { pointInRoom } from './roomShape';
 import { instantiateCombination, type CombinationId } from './furnitureCombinations';
 import { deskEquipment } from './officeDisplays';
 import { assetActions } from '../assets/furnitureInteractions';
-import { getObservatoryFullModuleAssetRegistry } from '../assets/moduleFullAssetRegistry';
-import {
-  isObservatoryGridWalkable,
-  isObservatorySeat,
-  observatorySeatContact,
-} from '../rendering/agentBehaviorTargets';
-import { isCollisionSafeRect } from '../../generation/proceduralLayoutRules';
-import { cloneObservatoryLayout, type ObservatoryLayoutEditResult } from './layoutEditing';
+import { getOfficeAssets } from '../assets/moduleFullAssetRegistry';
+import { assemblyPlacementIssue, placementCheck } from './placementRules';
+export { assemblyPlacementIssue } from './placementRules';
+import { draftFloor, type ObservatoryLayoutEditResult } from './layoutEditing';
 import type { ObservatoryLayoutDocument, ObservatoryMap, ObservatoryObject } from './layoutTypes';
 import type { ObservatoryGridPoint } from './grid';
 import {
@@ -33,15 +29,6 @@ function isCombination(preset: OfficePresetId): preset is CombinationId {
 export type OfficePresetStyle = 'beige' | 'white';
 export type OfficeSeatSide = 'above' | 'below';
 const prefix = 'furniture:1-modern-office-singles-48x48:';
-// Hover previews and duplicate searches can test many placements per frame.
-// The asset pack is static for the lifetime of this module.
-let officeAssets: Map<string, ObservatoryAssetDefinition> | undefined;
-function getOfficeAssets() {
-  return (officeAssets ??= new Map(
-    getObservatoryFullModuleAssetRegistry().assets.map((asset) => [asset.id, asset])
-  ));
-}
-
 // These exports split along a horizontal seam. The cap overlaps the unfinished
 // top of the front, leaving the apron and both feet in the same floor cell.
 const cappedTables = [
@@ -342,55 +329,6 @@ export function observatoryObjectGroup(
   return map.objects.filter((object) => ids.has(object.id));
 }
 
-export function assemblyPlacementIssue(
-  map: ObservatoryMap,
-  objects: ObservatoryObject[],
-  ignoredIds: string[] = []
-): string | null {
-  const occupied = map.objects.filter((object) => !ignoredIds.includes(object.id));
-  for (const object of objects) {
-    const size = object.size ?? { width: 1, height: 1 };
-    const { x, y } = object.position;
-    if (x < 0 || y < 0 || x + size.width > map.size.width || y + size.height > map.size.height)
-      return 'The whole setup must fit inside this floor.';
-    const room = map.rooms.find((candidate) => candidate.id === object.roomId);
-    if (room && !rectInRoom({ x, y, ...size }, room))
-      return `The whole setup must fit inside ${room.name}.`;
-    if (object.blocksMovement !== false) {
-      // Batch duplication probes many offsets. Reject an occupied tile directly
-      // instead of searching the entire floor for a replacement for every part.
-      if (!isCollisionSafeRect({ x, y, ...size }, { ...map, objects: occupied }))
-        return 'Furniture overlaps a wall, doorway, or another blocking object.';
-    }
-    occupied.push(object);
-  }
-  // A chair remains passable, so the blocking-rectangle check alone can miss
-  // a new desk covering someone else's chair or a new seat inside a wall.
-  const seats = occupied.filter(isObservatorySeat);
-  if (
-    seats.length &&
-    map.rooms.length &&
-    objects.some((o) => o.blocksMovement || isObservatorySeat(o))
-  ) {
-    const inserted = new Set(objects);
-    const assets = getOfficeAssets();
-    const proposed = { ...map, objects: occupied };
-    const contacts = new Set<string>();
-    for (const seat of seats) {
-      const point = observatorySeatContact(seat, assets).point;
-      const key = `${point.x},${point.y}`;
-      if (inserted.has(seat) && contacts.has(key)) return 'Two chairs cannot share a seat tile.';
-      contacts.add(key);
-      if (
-        (inserted.has(seat) || isObservatoryGridWalkable(map, point, assets)) &&
-        !isObservatoryGridWalkable(proposed, point, assets)
-      )
-        return 'Leave the chair tile clear of walls and furniture.';
-    }
-  }
-  return null;
-}
-
 function result(
   layout: ObservatoryLayoutDocument,
   message: string,
@@ -453,14 +391,13 @@ export function placeOfficeAssembly(
   objects: ObservatoryObject[],
   roomId?: string
 ): ObservatoryLayoutEditResult {
-  const next = cloneObservatoryLayout(layout);
-  const map = next.world.maps.find((candidate) => candidate.id === mapId);
+  const { layout: next, map } = draftFloor(layout, mapId);
   if (!map) return result(layout, 'Floor not found.', false);
   const placed = copyWithIds(
     map,
     objects.map((object) => ({ ...object, roomId: roomId ?? object.roomId }))
   );
-  const issue = assemblyPlacementIssue(map, placed);
+  const issue = assemblyPlacementIssue(map, placed, [], layout.world.grid.tileSize);
   if (issue) return result(layout, issue, false);
   map.objects.push(...placed);
   return result(next, `Placed ${placed.length} parts together.`, true, placed[0]?.id);
@@ -476,8 +413,7 @@ export function rotateOfficeArtwork(
   mapId: string,
   ids: string[]
 ): ObservatoryLayoutEditResult {
-  const next = cloneObservatoryLayout(layout);
-  const map = next.world.maps.find((candidate) => candidate.id === mapId);
+  const { layout: next, map } = draftFloor(layout, mapId);
   const targets = map?.objects.filter((object) => ids.includes(object.id));
   if (!targets?.length) return result(layout, 'Select an item to rotate.', false);
   for (const object of targets) {
@@ -500,8 +436,7 @@ export function moveOfficeAssembly(
   wholeSetup = true,
   additionalIds: string[] = []
 ): ObservatoryLayoutEditResult {
-  const next = cloneObservatoryLayout(layout);
-  const map = next.world.maps.find((candidate) => candidate.id === mapId);
+  const { layout: next, map } = draftFloor(layout, mapId);
   const selected = map?.objects.find((object) => object.id === objectId);
   if (!map || !selected) return result(layout, 'Object not found on this floor.', false);
   const selection = [objectId, ...additionalIds];
@@ -524,9 +459,7 @@ export function moveOfficeAssembly(
         ) ?? parts[0];
       if (!root) continue;
       const position = replacements.get(root.id)!.position;
-      const room = map.rooms.find((candidate) =>
-        pointInRoom(position, candidate)
-      );
+      const room = map.rooms.find((candidate) => pointInRoom(position, candidate));
       parts.forEach((object) => {
         replacements.get(object.id)!.roomId = room?.id;
       });
@@ -534,7 +467,8 @@ export function moveOfficeAssembly(
   const issue = assemblyPlacementIssue(
     map,
     moved,
-    group.map((object) => object.id)
+    group.map((object) => object.id),
+    layout.world.grid.tileSize
   );
   if (issue) return result(layout, issue, false);
   map.objects = map.objects.map((object) => replacements.get(object.id) ?? object);
@@ -559,7 +493,7 @@ export function duplicateOfficeAssembly(
   const group = selectedOfficeObjects(map, [objectId, ...additionalIds], wholeSetup);
   if (!group.length) return result(layout, 'Select an item to duplicate.', false);
   // A copied desk keeps its own equipment, never the original's active work.
-  const copies = group.map(object => {
+  const copies = group.map((object) => {
     if (!object.runtime) return object;
     const runtime = { ...object.runtime };
     delete runtime.workflowId;
@@ -569,6 +503,8 @@ export function duplicateOfficeAssembly(
     delete runtime.recentEvents;
     return { ...object, runtime };
   });
+  const check = placementCheck(map, getOfficeAssets(), layout.world.grid.tileSize);
+  const accepts = canCopy ?? ((parts) => !check(parts, parts[0].position).issue);
   const offsets: ObservatoryGridPoint[] = [];
   for (let y = -map.size.height; y < map.size.height; y++)
     for (let x = -map.size.width; x < map.size.width; x++) if (x || y) offsets.push({ x, y });
@@ -578,8 +514,7 @@ export function duplicateOfficeAssembly(
       ...object,
       position: { x: object.position.x + delta.x, y: object.position.y + delta.y },
     }));
-    if (canCopy ? canCopy(placed) : !assemblyPlacementIssue(map, placed))
-      return placeOfficeAssembly(layout, mapId, placed);
+    if (accepts(placed)) return placeOfficeAssembly(layout, mapId, placed);
   }
   return result(
     layout,
@@ -595,8 +530,7 @@ export function deleteOfficeAssembly(
   wholeSetup = true,
   additionalIds: string[] = []
 ): ObservatoryLayoutEditResult {
-  const next = cloneObservatoryLayout(layout);
-  const map = next.world.maps.find((candidate) => candidate.id === mapId);
+  const { layout: next, map } = draftFloor(layout, mapId);
   if (!map) return result(layout, 'Floor not found.', false);
   const ids = new Set(
     selectedOfficeObjects(map, [objectId, ...additionalIds], wholeSetup).map((object) => object.id)

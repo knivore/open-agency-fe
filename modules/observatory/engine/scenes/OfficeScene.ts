@@ -1,3 +1,4 @@
+import { clamp } from '../world/grid';
 import type { OfficeWalkthroughProgress } from '../rendering/officeWalkthrough';
 import { drawFlight } from '../rendering/stairArtwork';
 import type Phaser from 'phaser';
@@ -19,7 +20,7 @@ import {
   setupObservatorySceneInteractions,
 } from '@/modules/observatory/engine/rendering/sceneInteractionControls';
 import type {
-  ObservatoryCanvasGridClick,
+  ObservatorySceneHandlers,
   ObservatoryCanvasOverlayState,
   ObservatoryCanvasSelection,
 } from '@/modules/observatory/engine/selection';
@@ -27,7 +28,6 @@ import { getObservatoryMapFootprint } from '@/modules/observatory/engine/world/l
 import sampleLayout from '@/modules/observatory/engine/world/sampleLayout.json';
 import { validateObservatoryLayout } from '@/modules/observatory/engine/world/layoutValidation';
 import type { ObservatoryLayoutDocument } from '@/modules/observatory/engine/world/layoutTypes';
-import type { ObservatoryGridRect } from '@/modules/observatory/engine/world/grid';
 
 type PhaserRuntime = typeof Phaser;
 
@@ -39,7 +39,7 @@ export interface ObservatoryCameraState {
   viewY?: number;
 }
 
-export interface ObservatoryOfficeSceneOptions {
+export interface ObservatoryOfficeSceneOptions extends ObservatorySceneHandlers {
   liveCamera?: import('../rendering/liveCamera').LiveCamera;
   activeWallEditRoomId?: string | null;
   activeWallEditTool?: 'door' | 'floor' | 'opening' | 'paint' | 'tile';
@@ -51,17 +51,7 @@ export interface ObservatoryOfficeSceneOptions {
   initialCameraState?: ObservatoryCameraState | null;
   initialZoom?: number | 'fit' | null;
   onCameraStateChange?: (state: ObservatoryCameraState) => void;
-  selectedFootprints?: () => ObservatoryGridRect[];
-  onGridHover?: (point: ObservatoryCanvasGridClick) => void;
-  onGridClick?: (point: ObservatoryCanvasGridClick) => void;
-  onRoomResizeCommit?: (roomId: string, bounds: ObservatoryGridRect) => void;
   onSceneReady?: () => void;
-  onSelectionDrag?: (payload: {
-    from: ObservatoryCanvasGridClick;
-    id: string;
-    kind: 'object' | 'room';
-    to: ObservatoryCanvasGridClick;
-  }) => void;
   onSelectionChange?: (selection: ObservatoryCanvasSelection) => void;
   selectedAgentId?: string | null;
   selectedObjectId?: string | null;
@@ -196,9 +186,11 @@ export function createOfficeScene(
       const footprintCenterY = (footprint.y + footprint.height / 2) * world.grid.tileSize;
       let cameraUserAdjusted = false;
       const camera = this.cameras.main;
-      const fitZoom = () => Math.min(1.9, camera.width / footprintWidthPx, camera.height / footprintHeightPx);
+      const fitZoom = () =>
+        Math.min(1.9, camera.width / footprintWidthPx, camera.height / footprintHeightPx);
       const clampedFitZoom = Math.max(0.5, fitZoom());
-      const minCameraZoom = options.initialZoom === 'fit' ? Math.min(fitZoom(), 0.6) : Math.min(clampedFitZoom, 0.6);
+      const minCameraZoom =
+        options.initialZoom === 'fit' ? Math.min(fitZoom(), 0.6) : Math.min(clampedFitZoom, 0.6);
       const maxCameraZoom = Math.max(2.2, clampedFitZoom * 4);
       const defaultCameraZoom =
         typeof options.initialZoom === 'number' && Number.isFinite(options.initialZoom)
@@ -460,8 +452,4 @@ export function createOfficeScene(
         .setDepth(50);
     }
   };
-}
-
-function clamp(value: number, min: number, max: number) {
-  return Math.min(max, Math.max(min, value));
 }

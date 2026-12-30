@@ -8,19 +8,18 @@ import { createOfficeScene } from '@/modules/observatory/engine/scenes/OfficeSce
 import type { ObservatoryOfficeMapViewFilter } from '@/modules/observatory/engine/rendering/officeMapRenderer';
 import { createPreloadScene } from '@/modules/observatory/engine/scenes/PreloadScene';
 import type {
-  ObservatoryCanvasGridClick,
+  ObservatorySceneHandlers,
   ObservatoryCanvasOverlayState,
   ObservatoryCanvasSelection,
 } from '@/modules/observatory/engine/selection';
 import sampleLayout from '@/modules/observatory/engine/world/sampleLayout.json';
 import type { ObservatoryLayoutDocument } from '@/modules/observatory/engine/world/layoutTypes';
-import type { ObservatoryGridRect } from '@/modules/observatory/engine/world/grid';
 
 type PhaserRuntime = typeof Phaser;
 type PhaserImport = PhaserRuntime & { default?: PhaserRuntime };
 let observatoryGameInstanceCounter = 0;
 
-export interface ObservatoryGameOptions {
+export interface ObservatoryGameOptions extends ObservatorySceneHandlers {
   liveCamera?: import('./rendering/liveCamera').LiveCamera;
   activeWallEditRoomId?: string | null;
   activeWallEditTool?: 'door' | 'floor' | 'opening' | 'paint' | 'tile';
@@ -33,16 +32,6 @@ export interface ObservatoryGameOptions {
   initialZoom?: number | 'fit' | null;
   layout?: ObservatoryLayoutDocument;
   onCameraStateChange?: (state: ObservatoryCameraState) => void;
-  selectedFootprints?: () => ObservatoryGridRect[];
-  onGridHover?: (point: ObservatoryCanvasGridClick) => void;
-  onGridClick?: (point: ObservatoryCanvasGridClick) => void;
-  onRoomResizeCommit?: (roomId: string, bounds: ObservatoryGridRect) => void;
-  onSelectionDrag?: (payload: {
-    from: ObservatoryCanvasGridClick;
-    id: string;
-    kind: 'object' | 'room';
-    to: ObservatoryCanvasGridClick;
-  }) => void;
   onSelectionChange?: (selection: ObservatoryCanvasSelection) => void;
   parent: HTMLElement;
   selectedAgentId?: string | null;

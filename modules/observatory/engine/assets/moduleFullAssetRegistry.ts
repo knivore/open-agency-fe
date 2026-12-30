@@ -42,3 +42,11 @@ export const observatoryFullModuleAssetRegistry: ObservatoryAssetRegistry = {
 export function getObservatoryFullModuleAssetRegistry(): ObservatoryValidatedAssetRegistry {
   return validateObservatoryAssetRegistry(observatoryFullModuleAssetRegistry);
 }
+
+// The registry is static. All editors and previews must resolve the same sprite and seat data.
+let index: Map<string, ObservatoryAssetDefinition> | undefined;
+export function getOfficeAssets() {
+  return (index ??= new Map(
+    getObservatoryFullModuleAssetRegistry().assets.map((asset) => [asset.id, asset])
+  ));
+}

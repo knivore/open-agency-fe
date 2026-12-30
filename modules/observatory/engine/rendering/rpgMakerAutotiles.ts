@@ -499,50 +499,7 @@ export class RpgMakerA4WallAutotileRenderer {
     matrix: ObservatoryWallMapMatrix,
     options: RpgMakerA4WallLayeredMapRenderOptions = {}
   ) {
-    faceLayer.clear();
-    ceilingLayer.clear();
-
-    const rows = resolveA4WallMiniTileRows();
-    const { ceilingCaps, ceilingCapsByPoint, faceAnchors } = collectA4WallLayeredMatrixAnchors(
-      matrix,
-      options
-    );
-    const matrixSize = resolveWallMatrixSize(matrix);
-
-    for (const anchor of faceAnchors) {
-      for (let faceIndex = 0; faceIndex < anchor.height; faceIndex += 1) {
-        const faceBitmask = getWallBitmask(matrix, anchor.x, anchor.y, undefined, options);
-        this.stampQuadrants(
-          faceLayer,
-          resolveA4WallFaceStackQuadrantsForBitmask(faceBitmask, faceIndex, rows),
-          anchor.x * this.tileSize,
-          (anchor.y + faceIndex) * this.tileSize,
-          anchor.blockIndex,
-          this.tileSize
-        );
-      }
-    }
-
-    for (const cap of ceilingCaps) {
-      const bitmask = getA4WallLayeredCeilingBitmask(
-        cap,
-        ceilingCapsByPoint,
-        matrixSize,
-        options.connectOutOfBounds
-      );
-      this.stampQuadrants(
-        ceilingLayer,
-        resolveA4WallCeilingQuadrantsForBitmask(
-          bitmask,
-          rows,
-          resolveA4WallCeilingModeForBlockIndex(cap.blockIndex)
-        ),
-        cap.x * this.tileSize,
-        cap.y * this.tileSize,
-        cap.blockIndex,
-        this.tileSize
-      );
-    }
+    this.stampLayers(faceLayer, ceilingLayer, matrix, options, this.stampQuadrants.bind(this));
 
     (faceLayer as { render?: () => void }).render?.();
     (ceilingLayer as { render?: () => void }).render?.();
@@ -561,6 +518,29 @@ export class RpgMakerA4WallAutotileRenderer {
     }
 
     this.ensureMiniTileFrames();
+    this.stampLayers(
+      faceLayer,
+      ceilingLayer,
+      matrix,
+      options,
+      this.stampQuadrantsToBlitter.bind(this)
+    );
+  }
+
+  // Both Phaser backends must choose identical face and ceiling quadrants.
+  private stampLayers<T extends Phaser.GameObjects.Blitter | Phaser.GameObjects.RenderTexture>(
+    faceLayer: T,
+    ceilingLayer: T,
+    matrix: ObservatoryWallMapMatrix,
+    options: RpgMakerA4WallLayeredMapRenderOptions,
+    stamp: (
+      target: T,
+      quadrants: ObservatoryAutotileQuadrant[],
+      x: number,
+      y: number,
+      blockIndex: number
+    ) => void
+  ) {
     faceLayer.clear();
     ceilingLayer.clear();
 
@@ -572,9 +552,9 @@ export class RpgMakerA4WallAutotileRenderer {
     const matrixSize = resolveWallMatrixSize(matrix);
 
     for (const anchor of faceAnchors) {
+      const faceBitmask = getWallBitmask(matrix, anchor.x, anchor.y, undefined, options);
       for (let faceIndex = 0; faceIndex < anchor.height; faceIndex += 1) {
-        const faceBitmask = getWallBitmask(matrix, anchor.x, anchor.y, undefined, options);
-        this.stampQuadrantsToBlitter(
+        stamp(
           faceLayer,
           resolveA4WallFaceStackQuadrantsForBitmask(faceBitmask, faceIndex, rows),
           anchor.x * this.tileSize,
@@ -591,7 +571,7 @@ export class RpgMakerA4WallAutotileRenderer {
         matrixSize,
         options.connectOutOfBounds
       );
-      this.stampQuadrantsToBlitter(
+      stamp(
         ceilingLayer,
         resolveA4WallCeilingQuadrantsForBitmask(
           bitmask,

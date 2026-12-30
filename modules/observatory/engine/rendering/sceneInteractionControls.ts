@@ -1,8 +1,12 @@
+import { clamp } from '../world/grid';
 import { pointInRoom } from '../world/roomShape';
 import type Phaser from 'phaser';
 import { clampObservatoryCameraScroll, observatoryCameraViewOrigin } from './cameraGeometry';
 
-import type { ObservatoryCanvasGridClick } from '@/modules/observatory/engine/selection';
+import type {
+  ObservatorySceneHandlers,
+  ObservatoryCanvasGridClick,
+} from '@/modules/observatory/engine/selection';
 import type { ObservatoryGridRect } from '@/modules/observatory/engine/world/grid';
 import {
   type ObservatoryGridConfig,
@@ -12,7 +16,7 @@ import {
 import type { ObservatoryMap } from '@/modules/observatory/engine/world/layoutTypes';
 import type { ObservatoryRenderedOfficeMap } from '@/modules/observatory/engine/rendering/officeMapRenderer';
 
-export interface ObservatorySceneInteractionOptions {
+export interface ObservatorySceneInteractionOptions extends ObservatorySceneHandlers {
   placementActive?: boolean;
   allowPan?: boolean;
   allowZoom?: boolean;
@@ -24,16 +28,6 @@ export interface ObservatorySceneInteractionOptions {
     zoom: number;
     viewX: number;
     viewY: number;
-  }) => void;
-  selectedFootprints?: () => ObservatoryGridRect[];
-  onGridHover?: (point: ObservatoryCanvasGridClick) => void;
-  onGridClick?: (point: ObservatoryCanvasGridClick) => void;
-  onRoomResizeCommit?: (roomId: string, bounds: ObservatoryGridRect) => void;
-  onSelectionDrag?: (payload: {
-    from: ObservatoryCanvasGridClick;
-    id: string;
-    kind: 'object' | 'room';
-    to: ObservatoryCanvasGridClick;
   }) => void;
   renderedMap: ObservatoryRenderedOfficeMap;
   wallEditActive?: boolean;
@@ -75,8 +69,12 @@ export function setupObservatorySceneInteractions(
   let dragStartGridPoint: ObservatoryCanvasGridClick | null = null;
   function sample(point: ObservatoryCanvasGridClick) {
     const from = dragStartGridPoint;
-    if (!from || (!placementActive && dragTarget?.kind !== 'object') ||
-        (from.x === point.x && from.y === point.y)) return point;
+    if (
+      !from ||
+      (!placementActive && dragTarget?.kind !== 'object') ||
+      (from.x === point.x && from.y === point.y)
+    )
+      return point;
     return { ...point, drag: { from, ...(dragTarget ? { objectId: dragTarget.id } : {}) } };
   }
   let dragTarget: { id: string; kind: 'object' | 'room' } | null = null;
@@ -442,7 +440,7 @@ export function setupObservatorySceneInteractions(
     if (
       selectedObject &&
       ((art && pointInGridRect({ x: pointer.worldX, y: pointer.worldY }, art)) ||
-        selectedFootprints?.().some(rect => pointInGridRect(gridPoint, rect)) ||
+        selectedFootprints?.().some((rect) => pointInGridRect(gridPoint, rect)) ||
         pointInGridRect(gridPoint, {
           ...selectedObject.position,
           ...(selectedObject.size ?? { width: 1, height: 1 }),
@@ -521,8 +519,4 @@ function clampCamera(
   const scroll = clampObservatoryCameraScroll(camera, bounds);
   camera.scrollX = scroll.x;
   camera.scrollY = scroll.y;
-}
-
-function clamp(value: number, min: number, max: number) {
-  return Math.min(max, Math.max(min, value));
 }

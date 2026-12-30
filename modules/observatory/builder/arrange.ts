@@ -9,12 +9,10 @@ import type {
   ObservatoryObject as Part,
 } from '../engine/world/layoutTypes';
 import type { AssetIndex } from '../engine/world/setupCapture';
-import {
-  cloneObservatoryLayout,
-  type ObservatoryLayoutEditResult,
-} from '../engine/world/layoutEditing';
+import { draftFloor, type ObservatoryLayoutEditResult } from '../engine/world/layoutEditing';
 import { observatoryObjectGroup, placeOfficeAssembly } from '../engine/world/officeAssemblies';
-import { placementCheck, placementGuide } from '../engine/world/placementGuide';
+import { placementCheck } from '../engine/world/placementRules';
+import { placementGuide } from '../engine/world/placementGuide';
 import {
   placementParts,
   type ObservatoryPlacementRequest as Request,
@@ -334,8 +332,7 @@ export function commitArrangement(
   });
   if (!plan.valid) return fail(plan.issue ?? 'Choose another position.');
   if (!plan.move) return placeOfficeAssembly(layout, mapId, plan.objects);
-  const next = cloneObservatoryLayout(layout);
-  const map = next.world.maps.find((m) => m.id === mapId);
+  const { layout: next, map } = draftFloor(layout, mapId);
   if (!map) return fail('Select a floor.');
   const edits = new Map(plan.objects.map((o) => [o.id, o]));
   if (

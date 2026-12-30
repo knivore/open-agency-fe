@@ -71,3 +71,23 @@ export function pointInGridRect(point: ObservatoryGridPoint, rect: ObservatoryGr
     point.y < rect.y + rect.height
   );
 }
+
+export function normalizeSize(size: ObservatoryGridSize | undefined): ObservatoryGridSize {
+  return {
+    height: Math.max(1, Math.floor(size?.height ?? 1)),
+    width: Math.max(1, Math.floor(size?.width ?? 1)),
+  };
+}
+
+export function rectsOverlap(first: ObservatoryGridRect, second: ObservatoryGridRect): boolean {
+  return (
+    first.x < second.x + second.width &&
+    first.x + first.width > second.x &&
+    first.y < second.y + second.height &&
+    first.y + first.height > second.y
+  );
+}
+
+export function clamp(value: number, min: number, max: number) {
+  return Math.min(max, Math.max(min, value));
+}

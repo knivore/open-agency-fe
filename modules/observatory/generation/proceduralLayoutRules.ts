@@ -1,3 +1,4 @@
+import { normalizeSize, rectsOverlap } from '../engine/world/grid';
 import type {
   ObservatoryGridPoint,
   ObservatoryGridRect,
@@ -208,13 +209,6 @@ function objectBounds(object: ObservatoryObject): ObservatoryGridRect {
   };
 }
 
-function normalizeSize(size: ObservatoryGridSize | undefined): ObservatoryGridSize {
-  return {
-    height: Math.max(1, Math.floor(size?.height ?? 1)),
-    width: Math.max(1, Math.floor(size?.width ?? 1)),
-  };
-}
-
 function expandRect(rect: ObservatoryGridRect, amount: number): ObservatoryGridRect {
   return {
     height: rect.height + amount * 2,
@@ -222,15 +216,6 @@ function expandRect(rect: ObservatoryGridRect, amount: number): ObservatoryGridR
     x: rect.x - amount,
     y: rect.y - amount,
   };
-}
-
-function rectsOverlap(first: ObservatoryGridRect, second: ObservatoryGridRect) {
-  return (
-    first.x < second.x + second.width &&
-    first.x + first.width > second.x &&
-    first.y < second.y + second.height &&
-    first.y + first.height > second.y
-  );
 }
 
 function createBlockedCellSet(objects: ObservatoryObject[]) {

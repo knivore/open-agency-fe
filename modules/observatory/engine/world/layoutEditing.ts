@@ -1,3 +1,5 @@
+import { normalizeSize, rectsOverlap } from './grid';
+import { assemblyPlacementIssue } from './placementRules';
 import type {
   ObservatoryGridPoint,
   ObservatoryGridRect,
@@ -62,6 +64,7 @@ export interface ObservatoryCreateRoomInput {
 }
 
 export interface ObservatoryUpdateObjectInput {
+  collisionOverride?: boolean;
   blocksMovement?: boolean;
   position?: ObservatoryGridPoint;
   render?: ObservatoryObjectRenderOptions;
@@ -112,8 +115,7 @@ export function placeObservatoryObject(
   mapId: string,
   input: ObservatoryPlaceObjectInput
 ): ObservatoryLayoutEditResult {
-  const nextLayout = cloneObservatoryLayout(layout);
-  const map = findMap(nextLayout, mapId);
+  const { layout: nextLayout, map } = draftFloor(layout, mapId);
 
   if (!map) {
     return fail(nextLayout, `Map not found: ${mapId}`, 'world.maps');
@@ -185,6 +187,8 @@ export function placeObservatoryObject(
     runtime: input.runtime,
   };
 
+  const issue = assemblyPlacementIssue(map, [object], [], layout.world.grid.tileSize);
+  if (issue) return fail(layout, issue, 'object.position');
   map.objects.push(object);
   return finalize(nextLayout, `Placed ${object.id}.`, { selectedObjectId: object.id });
 }
@@ -203,10 +207,10 @@ export function updateObservatoryObject(
   mapId: string,
   objectId: string,
   input: ObservatoryUpdateObjectInput,
-  actionLabel = 'Updated'
+  actionLabel = 'Updated',
+  navigation?: ObservatoryMap
 ): ObservatoryLayoutEditResult {
-  const nextLayout = cloneObservatoryLayout(layout);
-  const map = findMap(nextLayout, mapId);
+  const { layout: nextLayout, map } = draftFloor(layout, mapId);
 
   if (!map) {
     return fail(nextLayout, `Map not found: ${mapId}`, 'world.maps');
@@ -275,11 +279,24 @@ export function updateObservatoryObject(
   }
 
   const roomId = explicitRoomId ?? findRoomContainingRect(map, finalBounds)?.id;
+  const wasBlocking = object.blocksMovement !== false;
+  if (input.collisionOverride !== undefined) object.collisionOverride = input.collisionOverride;
   object.position = { ...finalPosition };
   object.blocksMovement = blocksMovement;
   object.roomId = roomId;
   object.render = input.render !== undefined ? normalizeObjectRender(input.render) : object.render;
   object.size = input.size !== undefined || object.size !== undefined ? size : undefined;
+  // Builder stairs exist on the navigation snapshot only. Compare the replacement
+  // with the rest of the floor so it cannot collide with its old footprint.
+  if (blocksMovement || !wasBlocking || input.position || input.size) {
+    const issue = assemblyPlacementIssue(
+      navigation ?? map,
+      [object],
+      [object.id],
+      layout.world.grid.tileSize
+    );
+    if (issue) return fail(layout, issue, 'object.position');
+  }
   return finalize(
     nextLayout,
     `${actionLabel} ${object.id} at ${finalPosition.x}, ${finalPosition.y}.`,
@@ -292,8 +309,7 @@ export function deleteObservatoryObject(
   mapId: string,
   objectId: string
 ): ObservatoryLayoutEditResult {
-  const nextLayout = cloneObservatoryLayout(layout);
-  const map = findMap(nextLayout, mapId);
+  const { layout: nextLayout, map } = draftFloor(layout, mapId);
 
   if (!map) {
     return fail(nextLayout, `Map not found: ${mapId}`, 'world.maps');
@@ -314,8 +330,7 @@ export function duplicateObservatoryObject(
   mapId: string,
   objectId: string
 ): ObservatoryLayoutEditResult {
-  const nextLayout = cloneObservatoryLayout(layout);
-  const map = findMap(nextLayout, mapId);
+  const { layout: nextLayout, map } = draftFloor(layout, mapId);
 
   if (!map) {
     return fail(nextLayout, `Map not found: ${mapId}`, 'world.maps');
@@ -381,8 +396,9 @@ export function duplicateObservatoryObject(
     );
   }
 
-  map.objects.push({
+  const copy = {
     assetId: sourceObject.assetId,
+    collisionOverride: sourceObject.collisionOverride,
     blocksMovement,
     id: duplicateId,
     position: { ...finalPosition },
@@ -390,7 +406,10 @@ export function duplicateObservatoryObject(
     roomId: sourceObject.roomId,
     runtime: sourceObject.runtime ? { ...sourceObject.runtime } : undefined,
     size,
-  });
+  };
+  const issue = assemblyPlacementIssue(map, [copy], [], layout.world.grid.tileSize);
+  if (issue) return fail(layout, issue, 'object.position');
+  map.objects.push(copy);
 
   return finalize(nextLayout, `Duplicated ${objectId} as ${duplicateId}.`, {
     selectedObjectId: duplicateId,
@@ -402,8 +421,7 @@ export function deleteObservatoryRoom(
   mapId: string,
   roomId: string
 ): ObservatoryLayoutEditResult {
-  const nextLayout = cloneObservatoryLayout(layout);
-  const map = findMap(nextLayout, mapId);
+  const { layout: nextLayout, map } = draftFloor(layout, mapId);
 
   if (!map) {
     return fail(nextLayout, `Map not found: ${mapId}`, 'world.maps');
@@ -426,8 +444,7 @@ export function resizeObservatoryRoom(
   roomId: string,
   bounds: ObservatoryGridRect
 ): ObservatoryLayoutEditResult {
-  const nextLayout = cloneObservatoryLayout(layout);
-  const map = findMap(nextLayout, mapId);
+  const { layout: nextLayout, map } = draftFloor(layout, mapId);
 
   if (!map) {
     return fail(nextLayout, `Map not found: ${mapId}`, 'world.maps');
@@ -456,8 +473,7 @@ export function moveObservatoryRoom(
   roomId: string,
   origin: ObservatoryGridPoint
 ): ObservatoryLayoutEditResult {
-  const nextLayout = cloneObservatoryLayout(layout);
-  const map = findMap(nextLayout, mapId);
+  const { layout: nextLayout, map } = draftFloor(layout, mapId);
 
   if (!map) {
     return fail(nextLayout, `Map not found: ${mapId}`, 'world.maps');
@@ -512,8 +528,7 @@ export function moveObservatoryRoom(
   room.wallAssetOverrides?.forEach(({ point }) => translate(point));
   room.floorAssetOverrides?.forEach(({ point }) => translate(point));
   for (const agent of map.agents)
-    if (agent.roomId === room.id && pointInRoom(agent.position, room))
-      translate(agent.position);
+    if (agent.roomId === room.id && pointInRoom(agent.position, room)) translate(agent.position);
   room.bounds = nextBounds;
   movedObjects.forEach((movedObject) => {
     const target = map.objects.find((object) => object.id === movedObject.id);
@@ -533,8 +548,7 @@ export function setObservatoryRoomFloorAsset(
   roomId: string,
   floorAssetId: string
 ): ObservatoryLayoutEditResult {
-  const nextLayout = cloneObservatoryLayout(layout);
-  const map = findMap(nextLayout, mapId);
+  const { layout: nextLayout, map } = draftFloor(layout, mapId);
 
   if (!map) {
     return fail(nextLayout, `Map not found: ${mapId}`, 'world.maps');
@@ -558,8 +572,7 @@ export function setObservatoryRoomFloorCellAsset(
   point: ObservatoryGridPoint,
   floorAssetId: string
 ): ObservatoryLayoutEditResult {
-  const nextLayout = cloneObservatoryLayout(layout);
-  const map = findMap(nextLayout, mapId);
+  const { layout: nextLayout, map } = draftFloor(layout, mapId);
 
   if (!map) {
     return fail(nextLayout, `Map not found: ${mapId}`, 'world.maps');
@@ -570,7 +583,7 @@ export function setObservatoryRoomFloorCellAsset(
     return fail(nextLayout, `Room not found: ${roomId}`, 'room.id');
   }
 
-  if (!pointInRoom(point,room)) {
+  if (!pointInRoom(point, room)) {
     return fail(
       nextLayout,
       'Floor edits must target a cell inside the selected room.',
@@ -592,8 +605,7 @@ export function setObservatoryRoomWallAsset(
   roomId: string,
   wallAssetId: string
 ): ObservatoryLayoutEditResult {
-  const nextLayout = cloneObservatoryLayout(layout);
-  const map = findMap(nextLayout, mapId);
+  const { layout: nextLayout, map } = draftFloor(layout, mapId);
 
   if (!map) {
     return fail(nextLayout, `Map not found: ${mapId}`, 'world.maps');
@@ -615,8 +627,7 @@ export function setObservatoryRoomWallCellAsset(
   point: ObservatoryWallEditPoint,
   wallAssetId: string
 ): ObservatoryLayoutEditResult {
-  const nextLayout = cloneObservatoryLayout(layout);
-  const map = findMap(nextLayout, mapId);
+  const { layout: nextLayout, map } = draftFloor(layout, mapId);
 
   if (!map) {
     return fail(nextLayout, `Map not found: ${mapId}`, 'world.maps');
@@ -664,7 +675,7 @@ export function applyDoorwayPlan(
   if (!proposed || !layout.world.maps.includes(map) || map.id !== proposed.id) {
     return fail(layout, 'Select the doorway again to refresh the preview.', 'world.maps');
   }
-  const maps = layout.world.maps.map((current) => current === map ? proposed : current);
+  const maps = layout.world.maps.map((current) => (current === map ? proposed : current));
   return finalize({ ...layout, world: { ...layout.world, maps } }, 'Connected rooms.', {
     selectedRoomId: roomId,
   });
@@ -677,8 +688,7 @@ export function toggleObservatoryRoomWallCellKind(
   point: ObservatoryWallEditPoint,
   kind: Exclude<ObservatoryRoomWallCellKind, 'wall'>
 ): ObservatoryLayoutEditResult {
-  const nextLayout = cloneObservatoryLayout(layout);
-  const map = findMap(nextLayout, mapId);
+  const { layout: nextLayout, map } = draftFloor(layout, mapId);
 
   if (!map) {
     return fail(nextLayout, `Map not found: ${mapId}`, 'world.maps');
@@ -709,8 +719,7 @@ export function toggleObservatoryRoomWallTile(
   roomId: string,
   point: ObservatoryWallEditPoint
 ): ObservatoryLayoutEditResult {
-  const nextLayout = cloneObservatoryLayout(layout);
-  const map = findMap(nextLayout, mapId);
+  const { layout: nextLayout, map } = draftFloor(layout, mapId);
 
   if (!map) {
     return fail(nextLayout, `Map not found: ${mapId}`, 'world.maps');
@@ -744,8 +753,7 @@ export function setObservatoryMapDefaultFloorAsset(
   mapId: string,
   floorAssetId: string
 ): ObservatoryLayoutEditResult {
-  const nextLayout = cloneObservatoryLayout(layout);
-  const map = findMap(nextLayout, mapId);
+  const { layout: nextLayout, map } = draftFloor(layout, mapId);
 
   if (!map) {
     return fail(nextLayout, `Map not found: ${mapId}`, 'world.maps');
@@ -760,8 +768,7 @@ export function createObservatoryRoom(
   mapId: string,
   input: ObservatoryCreateRoomInput
 ): ObservatoryLayoutEditResult {
-  const nextLayout = cloneObservatoryLayout(layout);
-  const map = findMap(nextLayout, mapId);
+  const { layout: nextLayout, map } = draftFloor(layout, mapId);
 
   if (!map) {
     return fail(nextLayout, `Map not found: ${mapId}`, 'world.maps');
@@ -797,8 +804,7 @@ export function placeObservatoryRoomTemplate(
   templateId: ObservatoryRoomTemplateId,
   origin?: ObservatoryGridPoint
 ): ObservatoryLayoutEditResult {
-  const nextLayout = cloneObservatoryLayout(layout);
-  const map = findMap(nextLayout, mapId);
+  const { layout: nextLayout, map } = draftFloor(layout, mapId);
   const template = getObservatoryRoomTemplate(templateId);
 
   if (!map) {
@@ -874,8 +880,7 @@ export function createObservatoryCorridor(
   layout: ObservatoryLayoutDocument,
   mapId: string
 ): ObservatoryLayoutEditResult {
-  const nextLayout = cloneObservatoryLayout(layout);
-  const map = findMap(nextLayout, mapId);
+  const { layout: nextLayout, map } = draftFloor(layout, mapId);
 
   if (!map) {
     return fail(nextLayout, `Map not found: ${mapId}`, 'world.maps');
@@ -901,8 +906,7 @@ export function applyObservatoryProceduralLayoutRules(
   layout: ObservatoryLayoutDocument,
   mapId: string
 ): ObservatoryLayoutEditResult {
-  const nextLayout = cloneObservatoryLayout(layout);
-  const map = findMap(nextLayout, mapId);
+  const { layout: nextLayout, map } = draftFloor(layout, mapId);
 
   if (!map) {
     return fail(nextLayout, `Map not found: ${mapId}`, 'world.maps');
@@ -977,15 +981,15 @@ function fail(
   };
 }
 
-function findMap(layout: ObservatoryLayoutDocument, mapId: string) {
-  return layout.world.maps.find((map) => map.id === mapId);
-}
-
-function normalizeSize(size: ObservatoryGridSize | undefined): ObservatoryGridSize {
-  return {
-    height: Math.max(1, Math.floor(size?.height ?? 1)),
-    width: Math.max(1, Math.floor(size?.width ?? 1)),
-  };
+// Edits may mutate nested room walls, object metadata and agent targets. Copy
+// only the edited floor and retain untouched floors as immutable undo snapshots.
+export function draftFloor(source: ObservatoryLayoutDocument, mapId: string) {
+  const maps = source.world.maps.slice();
+  const index = maps.findIndex((map) => map.id === mapId);
+  if (index < 0) return { layout: source, map: undefined };
+  const map = structuredClone(maps[index]);
+  maps[index] = map;
+  return { layout: { ...source, world: { ...source.world, maps } }, map };
 }
 
 function normalizePoint(point: ObservatoryGridPoint): ObservatoryGridPoint {
@@ -1120,15 +1124,6 @@ function findPlacementInRoom(
   }
 
   return undefined;
-}
-
-function rectsOverlap(first: ObservatoryGridRect, second: ObservatoryGridRect): boolean {
-  return (
-    first.x < second.x + second.width &&
-    first.x + first.width > second.x &&
-    first.y < second.y + second.height &&
-    first.y + first.height > second.y
-  );
 }
 
 const roomWallSideOrder: ObservatoryRoomWallSide[] = ['north', 'east', 'south', 'west'];

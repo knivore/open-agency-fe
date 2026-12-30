@@ -97,6 +97,55 @@ describe('Observatory builder background activity', () => {
     ).toBe(true);
   });
 
+  it('Set blocking preserves the same aisle as the placement preview', async () => {
+    const layout = structuredClone(publishedLayout) as unknown as ObservatoryLayoutDocument;
+    const map = layout.world.maps[0];
+    layout.world.maps = [map];
+    map.size = { width: 9, height: 12 };
+    layout.world.grid.size = map.size;
+    map.rooms = [
+      {
+        id: 'studio',
+        name: 'Studio',
+        kind: 'workspace',
+        bounds: { x: 0, y: 0, ...map.size },
+        floorAssetId: map.defaultFloorAssetId,
+      },
+    ];
+    map.agents = [];
+    map.stairs = [];
+    // Only the central plant on this row allows passage.
+    map.objects = [1, 2, 3, 4, 5, 6, 7].map((x) => ({
+      id: 'plant' + x,
+      roomId: 'studio',
+      assetId: 'furniture:1-modern-office-singles-48x48:modern-office-small-office-plant',
+      position: { x, y: 5 },
+      size: { width: 1, height: 1 },
+      blocksMovement: x !== 4,
+    }));
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: true, json: async () => ({ layout }) }));
+    await act(async () => {
+      render(<ObservatoryRuntimeSurface mode="builder" />);
+    });
+
+    const canvas = () => renderCanvas.mock.calls.at(-1)![0] as ObservatoryGameCanvasProps;
+    const floor = () => canvas().layout!.world.maps[0];
+    const plant = () => floor().objects.find((o) => o.id === 'plant4')!;
+    expect(plant().blocksMovement).toBe(false);
+    act(() => canvas().onSelectionChange!({ kind: 'object', label: 'Plant', id: 'plant4' }));
+    act(() => canvas().onSelectedObjectToggleBlocksMovement!());
+    expect(plant().blocksMovement).toBe(false);
+    expect((screen.getByRole('button', { name: 'Undo' }) as HTMLButtonElement).disabled).toBe(true);
+    act(() => canvas().onSelectionChange!({ kind: 'object', label: 'Plant', id: 'plant3' }));
+    act(() => canvas().onSelectedObjectCollisionSizeApply!({ width: 2, height: 1 }));
+    expect(floor().objects.find((o) => o.id === 'plant3')?.size?.width).toBe(1);
+    act(() => canvas().onSelectedObjectToggleBlocksMovement!());
+    expect(floor().objects.find((o) => o.id === 'plant3')?.blocksMovement).toBe(false);
+    act(() => canvas().onSelectionChange!({ kind: 'object', label: 'Plant', id: 'plant4' }));
+    act(() => canvas().onSelectedObjectToggleBlocksMovement!());
+    expect(plant().blocksMovement).toBe(true);
+  });
+
   it('keeps a two-tap row in preview until the endpoint, then undoes every copy together', async () => {
     const layout = structuredClone(publishedLayout);
     layout.world.maps[0].objects = [];
@@ -127,16 +176,10 @@ describe('Observatory builder background activity', () => {
     await act(async () => {
       render(<ObservatoryRuntimeSurface mode="builder" />);
     });
-    const canvas = () =>
-      renderCanvas.mock.calls.at(-1)![0] as ObservatoryGameCanvasProps;
-    const click = (name: string) =>
-      fireEvent.click(screen.getByRole('button', { name }));
-    expect(
-      screen.getByRole('navigation', { name: 'Builder tools' })
-    ).toBeTruthy();
-    expect(
-      screen.queryByRole('group', { name: 'Quick-access furniture' })
-    ).toBeNull();
+    const canvas = () => renderCanvas.mock.calls.at(-1)![0] as ObservatoryGameCanvasProps;
+    const click = (name: string) => fireEvent.click(screen.getByRole('button', { name }));
+    expect(screen.getByRole('navigation', { name: 'Builder tools' })).toBeTruthy();
+    expect(screen.queryByRole('group', { name: 'Quick-access furniture' })).toBeNull();
     const before = canvas().layout!.world.maps[0].objects;
     click('Quick tray');
     const tray = screen.getByRole('group', { name: 'Quick-access furniture' });

@@ -1,7 +1,12 @@
 import { expect, it } from 'vitest';
 import { getObservatoryFullModuleAssetRegistry } from '../engine/assets/moduleFullAssetRegistry';
 import { furnitureGroups, type FurnitureSetup } from '../engine/world/furnitureCombinations';
-import { duplicateOfficeAssembly, observatoryObjectGroup } from '../engine/world/officeAssemblies';
+import {
+  moveOfficeAssembly,
+  placeOfficeAssembly,
+  duplicateOfficeAssembly,
+  observatoryObjectGroup,
+} from '../engine/world/officeAssemblies';
 import type {
   ObservatoryLayoutDocument,
   ObservatoryMap,
@@ -182,4 +187,28 @@ it.each(recipes)('repeats $group / $label with independent seat and equipment li
         expect(parts.some((p) => p.id === o.runtime?.targetObjectId)).toBe(true);
   }
   expect(map.objects).toHaveLength(0);
+});
+
+it('direct moves and drops also protect the final walking tile', () => {
+  const row = [1, 2, 3, 5, 6, 7].map((x) => part('desk' + x, x, 5));
+  const map = floor(row);
+  map.size.width = map.rooms[0].bounds.width = 9;
+  const before = doc(map);
+  expect(placeOfficeAssembly(before, map.id, [part('plant', 4, 5)]).changed).toBe(false);
+  map.objects.push(part('plant', 4, 8));
+  expect(moveOfficeAssembly(before, map.id, 'plant', p(4)).changed).toBe(false);
+  expect(moveOfficeAssembly(before, map.id, 'plant', p(4, 9)).changed).toBe(true);
+  expect(map.objects.at(-1)?.position).toEqual(p(4, 8));
+});
+
+it('keeps untouched floors shared across edits without mutating the undo snapshot', () => {
+  const map = floor([part('plant', 4, 5)]),
+    layout = doc(map);
+  const other = { ...floor(), id: 'other' };
+  layout.world.maps.push(other);
+  const moved = moveOfficeAssembly(layout, map.id, 'plant', p(5, 5));
+  expect(moved.changed).toBe(true);
+  expect(moved.layout.world.maps[1]).toBe(other);
+  expect(map.objects[0].position).toEqual(p(4, 5));
+  expect(moved.layout.world.maps[0].objects[0].position).toEqual(p(5, 5));
 });

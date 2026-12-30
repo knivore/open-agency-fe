@@ -84,6 +84,8 @@ export interface ObservatoryObject {
   position: ObservatoryGridPoint;
   size?: ObservatoryGridSize;
   blocksMovement?: boolean;
+  /** The editor explicitly sized this footprint independently of the pack collision box. */
+  collisionOverride?: boolean;
   render?: ObservatoryObjectRenderOptions;
   runtime?: ObservatoryRuntimeLayoutMetadata;
 }

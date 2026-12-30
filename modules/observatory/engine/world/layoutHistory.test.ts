@@ -18,3 +18,17 @@ it('coalesces a drag, restores it, and clears redo after a new edit', () => {
   expect(state.future).toEqual([]);
   expect(reduceLayoutHistory(state, { type: 'replace', layout: layout(5) }).past).toEqual([]);
 });
+
+it('recognizes a reloaded snapshot but records changes to just one floor', () => {
+  const present = {
+    ...layout(1),
+    world: { maps: [{ id: 'ground' }, { id: 'upper' }] },
+  } as ObservatoryLayoutDocument;
+  const state = { past: [], present, future: [] };
+  expect(reduceLayoutHistory(state, { type: 'commit', layout: structuredClone(present) })).toBe(
+    state
+  );
+  const next = structuredClone(present);
+  next.world.maps[1].name = 'Design studio';
+  expect(reduceLayoutHistory(state, { type: 'commit', layout: next }).past).toEqual([present]);
+});

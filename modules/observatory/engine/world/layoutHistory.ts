@@ -10,6 +10,22 @@ export type LayoutHistoryAction =
   | { type: 'commit' | 'replace'; layout: ObservatoryLayoutDocument | null; gesture?: number }
   | { type: 'undo' }
   | { type: 'redo' };
+// An edit creates a new reference only for its own floor. Skip serialization
+// of all the unchanged floors, while still recognizing independently loaded drafts.
+function sameLayout(before: LayoutHistory['present'], after: LayoutHistory['present']) {
+  if (before === after) return true;
+  if (!before || !after || before.schemaVersion !== after.schemaVersion) return false;
+  const unchanged = (a: unknown, b: unknown) => a === b || JSON.stringify(a) === JSON.stringify(b);
+  if (!before.world || !after.world) return unchanged(before, after);
+  return (
+    before.world.maps.length === after.world.maps.length &&
+    before.world.maps.every((map, i) => unchanged(map, after.world.maps[i])) &&
+    unchanged(
+      { ...before, world: { ...before.world, maps: [] } },
+      { ...after, world: { ...after.world, maps: [] } }
+    )
+  );
+}
 export function reduceLayoutHistory(
   state: LayoutHistory,
   action: LayoutHistoryAction
@@ -31,7 +47,7 @@ export function reduceLayoutHistory(
     };
   }
   if (action.type === 'replace') return { past: [], present: action.layout, future: [] };
-  if (JSON.stringify(state.present) === JSON.stringify(action.layout)) return state;
+  if (sameLayout(state.present, action.layout)) return state;
   // Pointer gestures can produce many tile or slider updates. Preserve one
   // pre-gesture snapshot so Undo reverses the complete user action.
   const coalesced = action.gesture !== undefined && action.gesture === state.gesture;

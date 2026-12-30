@@ -1,3 +1,4 @@
+import { clamp } from '../engine/world/grid';
 import type { ObservatoryGridRect } from '@/modules/observatory/engine/world/grid';
 import type {
   ObservatoryMap,
@@ -33,7 +34,11 @@ export function generateObservatoryCorridorBounds(
   preferredY?: number
 ): ObservatoryGridRect {
   const width = Math.max(1, map.size.width - 2);
-  const y = clamp(preferredY ?? findFirstOpenCorridorY(map), 0, Math.max(0, map.size.height - 1));
+  const y = clamp(
+    Math.floor(preferredY ?? findFirstOpenCorridorY(map)),
+    0,
+    Math.max(0, map.size.height - 1)
+  );
 
   return {
     height: 1,
@@ -54,8 +59,4 @@ function findFirstOpenCorridorY(map: ObservatoryMap) {
   }
 
   return Math.floor(map.size.height / 2);
-}
-
-function clamp(value: number, min: number, max: number) {
-  return Math.min(max, Math.max(min, Math.floor(value)));
 }

@@ -30,7 +30,7 @@ import {
   type ObservatoryPaletteThemeId,
   observatoryPaletteThemeOptions,
 } from '@/modules/observatory/engine/assets/assetsPalette';
-import { getObservatoryFullModuleAssetRegistry } from '@/modules/observatory/engine/assets/moduleFullAssetRegistry';
+import { getOfficeAssets } from '@/modules/observatory/engine/assets/moduleFullAssetRegistry';
 import {
   applyObservatoryProceduralLayoutRules,
   cloneObservatoryLayout,
@@ -246,10 +246,7 @@ export default function ManualLayoutEditorPanel({
   const assetTargetRoomId = effectiveSelectedRoomId || map.rooms[0]?.id || '';
 
   const selectedRoom = map?.rooms.find((room) => room.id === effectiveSelectedRoomId);
-  const registryAssetsById = useMemo(
-    () => new Map(getObservatoryFullModuleAssetRegistry().assets.map((asset) => [asset.id, asset])),
-    []
-  );
+  const registryAssetsById = getOfficeAssets();
   const paletteGroups = useMemo(
     () =>
       getObservatoryPaletteGroups({
@@ -913,13 +910,23 @@ export default function ManualLayoutEditorPanel({
         </div>
       ) : null}
       <Tabs
-        value={tool === 'publish' ? 'layout' : tool === 'furnish' ? furnishTab :
-          browsingRooms ? 'assets' : ''}
+        value={
+          tool === 'publish'
+            ? 'layout'
+            : tool === 'furnish'
+              ? furnishTab
+              : browsingRooms
+                ? 'assets'
+                : ''
+        }
         onValueChange={setFurnishTab}
         className={builder.tabs}
       >
         {tool === 'furnish' && (
-          <TabsList aria-label="Furniture library" className={tray ? 'grid grid-cols-3' : 'grid grid-cols-2'}>
+          <TabsList
+            aria-label="Furniture library"
+            className={tray ? 'grid grid-cols-3' : 'grid grid-cols-2'}
+          >
             {tray && <TabsTrigger value="library">Setups</TabsTrigger>}
             <TabsTrigger value="assets">Assets</TabsTrigger>
             <TabsTrigger value="setups">Presets</TabsTrigger>
@@ -927,8 +934,13 @@ export default function ManualLayoutEditorPanel({
         )}
         {tray && (
           <TabsContent value="library">
-            <SetupShelf tray={tray} assets={registryAssetsById} onPlace={onPlacementRequest}
-              disabled={disabled} activeId={activeSetupId} />
+            <SetupShelf
+              tray={tray}
+              assets={registryAssetsById}
+              onPlace={onPlacementRequest}
+              disabled={disabled}
+              activeId={activeSetupId}
+            />
           </TabsContent>
         )}
         <TabsContent value="setups">
@@ -1059,228 +1071,243 @@ export default function ManualLayoutEditorPanel({
               placeholder="Search desks, lights, floors…"
               value={assetSearch}
             />
-            {tool === 'furnish' && <>
-            <div className={styles.filterRow}>
-              <label className={styles.field}>
-                <span>Theme</span>
-                <NativeSelect
-                  className={styles.select}
-                  disabled={disabled}
-                  onChange={(event) =>
-                    setAssetTheme(event.target.value as ObservatoryPaletteThemeId)
-                  }
-                  value={assetTheme}
-                >
-                  {observatoryPaletteThemeOptions.map((option) => (
-                    <option key={option.id} value={option.id}>
-                      {option.label}
-                    </option>
-                  ))}
-                </NativeSelect>
-              </label>
-              <label className={styles.field}>
-                <span>Role</span>
-                <NativeSelect
-                  className={styles.select}
-                  disabled={disabled}
-                  onChange={(event) => setAssetRole(event.target.value as ObservatoryPaletteRoleId)}
-                  value={assetRole}
-                >
-                  {observatoryPaletteRoleOptions.map((option) => (
-                    <option key={option.id} value={option.id}>
-                      {option.label}
-                    </option>
-                  ))}
-                </NativeSelect>
-              </label>
-              <label className={styles.field}>
-                <span>Sort</span>
-                <NativeSelect
-                  className={styles.select}
-                  disabled={disabled}
-                  onChange={(event) => setAssetSort(event.target.value as ObservatoryPaletteSortId)}
-                  value={assetSort}
-                >
-                  {observatoryPaletteSortOptions.map((option) => (
-                    <option key={option.id} value={option.id}>
-                      {option.label}
-                    </option>
-                  ))}
-                </NativeSelect>
-              </label>
-            </div>
-            <label className={styles.checkboxField}>
-              <Input
-                checked={includeUnreviewedAssets}
-                disabled={disabled}
-                onChange={(event) => setIncludeUnreviewedAssets(event.target.checked)}
-                type="checkbox"
-              />
-              Include unreviewed assets
-            </label>
-            </>}
-          </div>
-          {(tool === 'furnish' || !!assetSearch) && <>
-          <div className={styles.results}>
-            <span role="status">
-              {paletteAssets.length ? paletteAssets.length + ' matches' : 'No matching assets'}
-            </span>
-            <button
-              type="button"
-              disabled={disabled}
-              onClick={() => {
-                setAssetSearch('');
-                setAssetTheme('office');
-                setAssetRole('all');
-                setAssetSort('recommended');
-                setIncludeUnreviewedAssets(false);
-              }}
-            >
-              Reset filters
-            </button>
-          </div>
-          {selectedPaletteAsset ? (
-            <div className={styles.selectedAssetCard} ref={assetActions}>
-              <AssetPreview
-                asset={selectedPaletteAsset}
-                src={registryAssetsById.get(selectedPaletteAsset.assetId)?.source.uri}
-              />
-              <div>
-                <strong>{selectedPaletteAsset.label}</strong>
-                {selectionHidden && (
-                  <div className={styles.results}>
-                    Outside current filters
-                    <button type="button" onClick={() => setPickedAsset(null)}>
-                      Clear selection
-                    </button>
-                  </div>
-                )}
-                <span>
-                  {selectedPaletteAsset.roleLabel} · {selectedPaletteAsset.footprint.width} ×{' '}
-                  {selectedPaletteAsset.footprint.height} tiles
-                </span>
-                {!!selectedPaletteAsset.interactions?.length && (
-                  <span>
-                    {selectedPaletteAsset.interactions.map((action) => action.label).join(' · ')}
-                  </span>
-                )}
-              </div>
-              <div className={styles.selectedAssetActions}>
-                {onPlacementRequest && !surfaceAsset && (
-                  <button
-                    type="button"
-                    className={styles.button}
+            {tool === 'furnish' && (
+              <>
+                <div className={styles.filterRow}>
+                  <label className={styles.field}>
+                    <span>Theme</span>
+                    <NativeSelect
+                      className={styles.select}
+                      disabled={disabled}
+                      onChange={(event) =>
+                        setAssetTheme(event.target.value as ObservatoryPaletteThemeId)
+                      }
+                      value={assetTheme}
+                    >
+                      {observatoryPaletteThemeOptions.map((option) => (
+                        <option key={option.id} value={option.id}>
+                          {option.label}
+                        </option>
+                      ))}
+                    </NativeSelect>
+                  </label>
+                  <label className={styles.field}>
+                    <span>Role</span>
+                    <NativeSelect
+                      className={styles.select}
+                      disabled={disabled}
+                      onChange={(event) =>
+                        setAssetRole(event.target.value as ObservatoryPaletteRoleId)
+                      }
+                      value={assetRole}
+                    >
+                      {observatoryPaletteRoleOptions.map((option) => (
+                        <option key={option.id} value={option.id}>
+                          {option.label}
+                        </option>
+                      ))}
+                    </NativeSelect>
+                  </label>
+                  <label className={styles.field}>
+                    <span>Sort</span>
+                    <NativeSelect
+                      className={styles.select}
+                      disabled={disabled}
+                      onChange={(event) =>
+                        setAssetSort(event.target.value as ObservatoryPaletteSortId)
+                      }
+                      value={assetSort}
+                    >
+                      {observatoryPaletteSortOptions.map((option) => (
+                        <option key={option.id} value={option.id}>
+                          {option.label}
+                        </option>
+                      ))}
+                    </NativeSelect>
+                  </label>
+                </div>
+                <label className={styles.checkboxField}>
+                  <Input
+                    checked={includeUnreviewedAssets}
                     disabled={disabled}
-                    onClick={() =>
-                      onPlacementRequest({
-                        kind: 'asset',
-                        assetId: selectedPaletteAsset.assetId,
-                        label: selectedPaletteAsset.label,
-                      })
-                    }
-                  >
-                    Place on canvas
-                  </button>
-                )}
-                <label className={styles.field}>
-                  <span>Add to</span>
-                  <NativeSelect
-                    className={styles.select}
-                    disabled={disabled || map.rooms.length === 0}
-                    onChange={(event) => {
-                      // Selecting a destination must not silently add furniture.
-                      setSelectedRoomId(event.target.value);
-                      onCanvasSelectionClear?.();
-                    }}
-                    value={assetTargetRoomId}
-                  >
-                    <option value="">Select room…</option>
-                    {map.rooms.map((room) => (
-                      <option key={room.id} value={room.id}>
-                        {room.name} ({room.bounds.width}x{room.bounds.height})
-                      </option>
-                    ))}
-                  </NativeSelect>
+                    onChange={(event) => setIncludeUnreviewedAssets(event.target.checked)}
+                    type="checkbox"
+                  />
+                  Include unreviewed assets
                 </label>
+              </>
+            )}
+          </div>
+          {(tool === 'furnish' || !!assetSearch) && (
+            <>
+              <div className={styles.results}>
+                <span role="status">
+                  {paletteAssets.length ? paletteAssets.length + ' matches' : 'No matching assets'}
+                </span>
                 <button
                   type="button"
-                  className={`${styles.button} ${styles.buttonSecondary}`}
-                  disabled={disabled || !assetTargetRoomId}
+                  disabled={disabled}
                   onClick={() => {
-                    if (!surfaceAsset) return placeObjectInRoom(assetTargetRoomId);
-                    const applySurface =
-                      selectedPaletteAsset.category === 'floor'
-                        ? setObservatoryRoomFloorAsset
-                        : setObservatoryRoomWallAsset;
-                    applyEdit(
-                      applySurface(layout, map.id, assetTargetRoomId, selectedPaletteAsset.assetId)
-                    );
+                    setAssetSearch('');
+                    setAssetTheme('office');
+                    setAssetRole('all');
+                    setAssetSort('recommended');
+                    setIncludeUnreviewedAssets(false);
                   }}
                 >
-                  {surfaceAsset
-                    ? 'Apply ' + selectedPaletteAsset.category + ' to room'
-                    : 'Auto-place in room'}
+                  Reset filters
                 </button>
               </div>
-            </div>
-          ) : null}
-          <div className={styles.assetGroupStack}>
-            {paletteGroups.map((group) => (
-              <details
-                className={styles.assetGroup}
-                key={group.id}
-                open={
-                  Boolean(assetSearch.trim()) ||
-                  group.id === 'furniture' ||
-                  group.id === 'animations'
-                }
-              >
-                <summary className={styles.assetGroupSummary}>
-                  {group.label} <span>{group.assets.length}</span>
-                </summary>
-                <p className={styles.meta}>{group.description}</p>
-                {group.id === 'floors' || group.id === 'walls'
-                  ? renderSurfacePaletteGroup({
-                      disabled,
-                      expanded: Boolean(expandedAssetGroups[group.id]),
-                      group,
-                      onExpandChange: (expanded) =>
-                        setExpandedAssetGroups((current) => ({
-                          ...current,
-                          [group.id]: expanded,
-                        })),
-                      onSelectAsset: chooseAsset,
-                      registryAssetsById,
-                      selectedAssetId: selectedPaletteAsset?.assetId,
-                    })
-                  : renderPaletteAssetGrid({
-                      onPaletteDrag,
-                      disabled,
-                      expanded: Boolean(expandedAssetGroups[group.id]),
-                      groupId: group.id,
-                      assets: group.assets,
-                      onExpandChange: (expanded) =>
-                        setExpandedAssetGroups((current) => ({
-                          ...current,
-                          [group.id]: expanded,
-                        })),
-                      onSelectAsset: chooseAsset,
-                      registryAssetsById,
-                      selectedAssetId: selectedPaletteAsset?.assetId,
-                    })}
-              </details>
-            ))}
-          </div>
-          {onOpenAssetPack && (
-            <button
-              type="button"
-              className={styles.buttonSecondary + ' ' + styles.button}
-              onClick={onOpenAssetPack}
-            >
-              Inspect asset pack
-            </button>
+              {selectedPaletteAsset ? (
+                <div className={styles.selectedAssetCard} ref={assetActions}>
+                  <AssetPreview
+                    asset={selectedPaletteAsset}
+                    src={registryAssetsById.get(selectedPaletteAsset.assetId)?.source.uri}
+                  />
+                  <div>
+                    <strong>{selectedPaletteAsset.label}</strong>
+                    {selectionHidden && (
+                      <div className={styles.results}>
+                        Outside current filters
+                        <button type="button" onClick={() => setPickedAsset(null)}>
+                          Clear selection
+                        </button>
+                      </div>
+                    )}
+                    <span>
+                      {selectedPaletteAsset.roleLabel} · {selectedPaletteAsset.footprint.width} ×{' '}
+                      {selectedPaletteAsset.footprint.height} tiles
+                    </span>
+                    {!!selectedPaletteAsset.interactions?.length && (
+                      <span>
+                        {selectedPaletteAsset.interactions
+                          .map((action) => action.label)
+                          .join(' · ')}
+                      </span>
+                    )}
+                  </div>
+                  <div className={styles.selectedAssetActions}>
+                    {onPlacementRequest && !surfaceAsset && (
+                      <button
+                        type="button"
+                        className={styles.button}
+                        disabled={disabled}
+                        onClick={() =>
+                          onPlacementRequest({
+                            kind: 'asset',
+                            assetId: selectedPaletteAsset.assetId,
+                            label: selectedPaletteAsset.label,
+                          })
+                        }
+                      >
+                        Place on canvas
+                      </button>
+                    )}
+                    <label className={styles.field}>
+                      <span>Add to</span>
+                      <NativeSelect
+                        className={styles.select}
+                        disabled={disabled || map.rooms.length === 0}
+                        onChange={(event) => {
+                          // Selecting a destination must not silently add furniture.
+                          setSelectedRoomId(event.target.value);
+                          onCanvasSelectionClear?.();
+                        }}
+                        value={assetTargetRoomId}
+                      >
+                        <option value="">Select room…</option>
+                        {map.rooms.map((room) => (
+                          <option key={room.id} value={room.id}>
+                            {room.name} ({room.bounds.width}x{room.bounds.height})
+                          </option>
+                        ))}
+                      </NativeSelect>
+                    </label>
+                    <button
+                      type="button"
+                      className={`${styles.button} ${styles.buttonSecondary}`}
+                      disabled={disabled || !assetTargetRoomId}
+                      onClick={() => {
+                        if (!surfaceAsset) return placeObjectInRoom(assetTargetRoomId);
+                        const applySurface =
+                          selectedPaletteAsset.category === 'floor'
+                            ? setObservatoryRoomFloorAsset
+                            : setObservatoryRoomWallAsset;
+                        applyEdit(
+                          applySurface(
+                            layout,
+                            map.id,
+                            assetTargetRoomId,
+                            selectedPaletteAsset.assetId
+                          )
+                        );
+                      }}
+                    >
+                      {surfaceAsset
+                        ? 'Apply ' + selectedPaletteAsset.category + ' to room'
+                        : 'Auto-place in room'}
+                    </button>
+                  </div>
+                </div>
+              ) : null}
+              <div className={styles.assetGroupStack}>
+                {paletteGroups.map((group) => (
+                  <details
+                    className={styles.assetGroup}
+                    key={group.id}
+                    open={
+                      Boolean(assetSearch.trim()) ||
+                      group.id === 'furniture' ||
+                      group.id === 'animations'
+                    }
+                  >
+                    <summary className={styles.assetGroupSummary}>
+                      {group.label} <span>{group.assets.length}</span>
+                    </summary>
+                    <p className={styles.meta}>{group.description}</p>
+                    {group.id === 'floors' || group.id === 'walls'
+                      ? renderSurfacePaletteGroup({
+                          disabled,
+                          expanded: Boolean(expandedAssetGroups[group.id]),
+                          group,
+                          onExpandChange: (expanded) =>
+                            setExpandedAssetGroups((current) => ({
+                              ...current,
+                              [group.id]: expanded,
+                            })),
+                          onSelectAsset: chooseAsset,
+                          registryAssetsById,
+                          selectedAssetId: selectedPaletteAsset?.assetId,
+                        })
+                      : renderPaletteAssetGrid({
+                          onPaletteDrag,
+                          disabled,
+                          expanded: Boolean(expandedAssetGroups[group.id]),
+                          groupId: group.id,
+                          assets: group.assets,
+                          onExpandChange: (expanded) =>
+                            setExpandedAssetGroups((current) => ({
+                              ...current,
+                              [group.id]: expanded,
+                            })),
+                          onSelectAsset: chooseAsset,
+                          registryAssetsById,
+                          selectedAssetId: selectedPaletteAsset?.assetId,
+                        })}
+                  </details>
+                ))}
+              </div>
+              {onOpenAssetPack && (
+                <button
+                  type="button"
+                  className={styles.buttonSecondary + ' ' + styles.button}
+                  onClick={onOpenAssetPack}
+                >
+                  Inspect asset pack
+                </button>
+              )}
+            </>
           )}
-          </>}
         </TabsContent>
         <TabsContent value="layout">
           <div className={styles.managementSectionStack}>
@@ -1626,10 +1653,7 @@ function renderSurfacePaletteGroup({
   group: ObservatoryPaletteGroup;
   onExpandChange: (expanded: boolean) => void;
   onSelectAsset: (assetId: string) => void;
-  registryAssetsById: Map<
-    string,
-    ReturnType<typeof getObservatoryFullModuleAssetRegistry>['assets'][number]
-  >;
+  registryAssetsById: ReturnType<typeof getOfficeAssets>;
   selectedAssetId?: string;
 }) {
   const sections = surfaceSectionsForGroup(group);
@@ -1677,10 +1701,7 @@ function renderPaletteAssetGrid({
   onPaletteDrag?: (assetId: string | null) => void;
   onExpandChange: (expanded: boolean) => void;
   onSelectAsset: (assetId: string) => void;
-  registryAssetsById: Map<
-    string,
-    ReturnType<typeof getObservatoryFullModuleAssetRegistry>['assets'][number]
-  >;
+  registryAssetsById: ReturnType<typeof getOfficeAssets>;
   selectedAssetId?: string;
 }) {
   const visibleCount = expanded

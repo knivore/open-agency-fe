@@ -248,3 +248,28 @@ describe('observatory pixel SSE adapter', () => {
     expect(statuses).toContain('reconnecting');
   });
 });
+
+it.each(['sse', 'websocket'])('ignores late callbacks after %s disconnects', (kind) => {
+  const state = createInitialObservatoryRuntimeVisualState();
+  let writes = 0;
+  const common = {
+    getState: () => state,
+    setState: () => {
+      writes++;
+    },
+    url: 'http://localhost:4321/test',
+  };
+  const adapter =
+    kind === 'sse'
+      ? createObservatorySseAdapter({ ...common, EventSourceCtor: FakeEventSource })
+      : createObservatoryWebSocketAdapter({ ...common, WebSocketCtor: FakeWebSocket });
+  adapter.connect();
+  const channel = (kind === 'sse' ? FakeEventSource.instances : FakeWebSocket.instances).at(-1)!;
+  const lateMessage = channel.onmessage;
+  const lateOpen = channel.onopen;
+  adapter.disconnect();
+  lateOpen?.();
+  lateMessage?.({ data: JSON.stringify(rawEvent()) });
+  expect(writes).toBe(0);
+  expect(adapter.getStatus().status).toBe('closed');
+});
