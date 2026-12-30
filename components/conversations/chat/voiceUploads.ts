@@ -1,0 +1,33 @@
+import type { TranscriptDecision } from '@/lib/api/backend/conversations';
+import type { JsonObject } from '@/types/api';
+import { isApiError } from '@/lib/api/errors';
+import type { DocumentUploadMode } from '@/types/documents';
+
+export const CHAT_AUDIO_EXTENSIONS = /\.(wav|webm|ogg|opus|mp3|m4a|mp4|flac|aac)$/i;
+
+export type VoiceUpload = {
+  clientDecision?: { text: string; result: TranscriptDecision };
+  pageContext?: JsonObject;
+  file: File;
+  conversationId: string;
+  recordingId: string;
+  stopTarget?: string;
+  viaLive: boolean;
+};
+
+export function canRetryVoiceUpload(error: unknown) {
+  return (
+    isApiError(error) &&
+    (error.code === 'NETWORK_ERROR' ||
+      error.code === 'REQUEST_ABORTED' ||
+      [410, 502, 504].includes(error.status))
+  );
+}
+
+export const conversationUploadModes: Array<{ value: DocumentUploadMode; label: string }> = [
+  { value: 'context', label: 'Use in this chat' },
+  { value: 'vector', label: 'Save for retrieval' },
+  { value: 'both', label: 'Use now and save' },
+];
+
+export const MAX_QUEUED_LIVE_RECORDINGS = 3;

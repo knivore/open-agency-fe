@@ -2377,16 +2377,21 @@ describe('ConversationWorkspace', () => {
       finishPlayback: () => act(() => sources.at(-1)?.onended?.())};
   }
 
-  it('starts and stops voice from the Advanced corner without opening chat', async () => {
-    const {tracks} = mockLiveVoiceInput();
+  function renderAdvancedCorner(manual = false) {
     function Corner() {
-      const [manualOnly, setManualOnly] = React.useState(true);
+      const [manualOnly, setManualOnly] = React.useState(manual);
+      const [expanded, setExpanded] = React.useState(false);
       return <ConversationWorkspace voiceFirst interfaceMode="advanced" companion={{
-        expanded:false, setExpanded:vi.fn(), dismiss:vi.fn(), workspace:true, pinned:true, officePhone:null,
+        expanded, setExpanded, dismiss:vi.fn(), workspace:true, pinned:true, officePhone:null,
         manualOnly, enableVoice:()=>setManualOnly(false),
       }} />;
     }
-    render(<QueryClientProvider client={new QueryClient()}><Corner /></QueryClientProvider>);
+    return render(<QueryClientProvider client={new QueryClient()}><Corner /></QueryClientProvider>);
+  }
+
+  it('starts voice from the Advanced corner and keeps Turn voice off inside chat', async () => {
+    const {tracks} = mockLiveVoiceInput();
+    renderAdvancedCorner(true);
     const mic = await screen.findByRole('button',{name:'Start voice'});
     await waitFor(()=>expect(mic).toBeEnabled());
     expect(screen.getByRole('button',{name:'Expand Main conversation'})).toBeVisible();
@@ -2395,7 +2400,12 @@ describe('ConversationWorkspace', () => {
     fireEvent.click(mic);
     await waitFor(()=>expect(navigator.mediaDevices.getUserMedia).toHaveBeenCalledOnce());
     expect(screen.queryByRole('region',{name:'Assistant chat'})).toBeNull();
-    fireEvent.click(await screen.findByRole('button',{name:'Turn voice off'}));
+    const launcher = screen.getByRole('button',{name:'Expand Main conversation'});
+    await waitFor(() => expect(launcher).toHaveTextContent('Listening'));
+    expect(screen.queryByRole('button',{name:'Turn voice off'})).toBeNull();
+    fireEvent.click(launcher);
+    const chat = within(screen.getByRole('region',{name:'Assistant chat'}));
+    fireEvent.click(chat.getByRole('button',{name:'Turn voice off'}));
     await waitFor(()=>expect(tracks[0].stop).toHaveBeenCalled());
     expect(await screen.findByRole('button',{name:'Start voice'})).toBeVisible();
   });
@@ -2403,12 +2413,10 @@ describe('ConversationWorkspace', () => {
   it('restores Advanced standby without opening chat and remembers Turn voice off', async () => {
     const {configure, preview, speak, wake, tracks} = mockLiveVoiceInput();
     localStorage.setItem('agency:voice:v1:dev-user', '{"enabled":true}');
-    const props = {voiceFirst:true, interfaceMode:'advanced', companion:{
-      expanded:false, setExpanded:vi.fn(), dismiss:vi.fn(), workspace:true, pinned:true, manualOnly:false,
-    }} as const;
-    const view = renderConversationWorkspace(props);
+    const view = renderAdvancedCorner();
     const launcher = await screen.findByRole('button', {name:'Expand Main conversation'});
     await waitFor(() => expect(launcher).toHaveTextContent('Hey Main'));
+    expect(screen.queryByRole('button', {name:'Turn voice off'})).toBeNull();
     expect(configure).toHaveBeenCalledWith({type:'configure', name:'Main'});
     expect(navigator.mediaDevices.getUserMedia).toHaveBeenCalledOnce();
     expect(screen.queryByRole('region', {name:'Assistant chat'})).toBeNull();
@@ -2418,10 +2426,12 @@ describe('ConversationWorkspace', () => {
     expect(conversationsApi.postAudioMessage).not.toHaveBeenCalled();
     wake();
     await waitFor(() => expect(launcher).toHaveTextContent('Listening'));
+    expect(screen.queryByRole('button', {name:'Turn voice off'})).toBeNull();
+    fireEvent.click(launcher);
     fireEvent.click(screen.getByRole('button', {name:'Turn voice off'}));
     await waitFor(() => expect(tracks[0].stop).toHaveBeenCalledOnce());
     view.unmount();
-    renderConversationWorkspace(props);
+    renderAdvancedCorner();
     await waitFor(() => expect(screen.getByRole('button', {name:'Start voice'})).toBeEnabled());
     expect(navigator.mediaDevices.getUserMedia).toHaveBeenCalledOnce();
   });

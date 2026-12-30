@@ -2,6 +2,7 @@ import type { HTMLAttributes, ReactNode } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { DocumentCatalogPanel } from './links/DocumentCatalogPanel';
 import MemoryWorkspace from '@/components/memory-app/MemoryWorkspace';
 import type { MemoryCatalogResponse, MemoryRecord } from '@/types/memory';
 import type { WorkflowDefinition } from '@/types/workflows';
@@ -624,9 +625,31 @@ describe('MemoryWorkspace', () => {
       expect(memoriesApi.createMemory).toHaveBeenCalledWith(
         expect.objectContaining({
           memory: expect.objectContaining({
+            scope: 'user',
             memory_type: 'decision',
             summary: 'Use catalog-backed memory links',
           }),
+        })
+      );
+    });
+  });
+
+  it('requires the selected custom scope to have a binding and sends the workspace ID', async () => {
+    renderWorkspace();
+    fireEvent.click(await screen.findByRole('button', { name: 'Advanced custom' }));
+    fireEvent.change(screen.getByLabelText('Content'), { target: { value: 'Test note' } });
+    const scope = screen.getByLabelText('Scope');
+    const save = screen.getByRole('button', { name: 'Save custom memory' });
+    for (const value of ['workflow', 'conversation', 'workspace']) {
+      fireEvent.change(scope, { target: { value } });
+      expect(save).toBeDisabled();
+    }
+    fireEvent.change(screen.getByLabelText('Workspace ID'), { target: { value: ' team-1 ' } });
+    fireEvent.click(save);
+    await waitFor(() => {
+      expect(memoriesApi.createMemory).toHaveBeenCalledWith(
+        expect.objectContaining({
+          memory: expect.objectContaining({ scope: 'workspace', workspace_id: 'team-1' }),
         })
       );
     });
@@ -661,6 +684,36 @@ describe('MemoryWorkspace', () => {
     expect(await screen.findByText('Uploaded document groups')).toBeInTheDocument();
     expect(await screen.findByText('policy.md')).toBeInTheDocument();
     expect(screen.getAllByText('Embedded').length).toBeGreaterThan(0);
+  });
+
+  it('clears the previous agent or task when linking a document to another workflow', async () => {
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    workflowsApi.addWorkflowMemoryLink.mockResolvedValue({ items: [] });
+    render(
+      <QueryClientProvider client={client}>
+        <DocumentCatalogPanel
+          workflows={[workflow, { id: 'workflow-2', name: 'Another workflow' }]}
+          onOpenMemory={vi.fn()}
+        />
+      </QueryClientProvider>
+    );
+
+    const picker = screen.getByLabelText('Link target workflow');
+    const target = screen.getByLabelText('Link target');
+    expect(target).toBeDisabled();
+    fireEvent.change(picker, { target: { value: workflow.id } });
+    fireEvent.change(target, { target: { value: 'agent:agent-1' } });
+    fireEvent.change(picker, { target: { value: 'workflow-2' } });
+    expect(target).toHaveValue('workflow:');
+    fireEvent.click(await screen.findByRole('button', { name: 'Link' }));
+    await waitFor(() => {
+      expect(workflowsApi.addWorkflowMemoryLink).toHaveBeenCalledWith('workflow-2', {
+        targetType: 'workflow',
+        targetId: null,
+        refType: 'memory_collection',
+        refId: 'document-1',
+      });
+    });
   });
 
   it('supports compact pack actions and admin backfill controls', async () => {
