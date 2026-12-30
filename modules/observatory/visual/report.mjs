@@ -29,6 +29,42 @@ function roomTable(rooms) {
  <tbody>${rooms.map((r) => `<tr><th>${escape(r.name)}</th><td>${r.open}</td><td>${r.filled}</td><td>${r.central ?? 0}</td></tr>`).join('')}</tbody></table>`;
 }
 
+// Reuse the lossless sheet at full resolution. Each row crops exactly one
+// stop, keeping corresponding poses aligned across the comparison.
+function sequence(c, index) {
+  const { rows, stages } = c;
+  const summary =
+    escape(c.name) +
+    ' · ' +
+    rows.length +
+    ' sequences · ' +
+    rows.length * stages.length +
+    ' frames';
+  const row = (file, label, i) => {
+    const offset = (100 * i) / rows.length;
+    return `<figure><figcaption><a href="${escape(file)}">${label}</a></figcaption><div class="strip"><img loading="lazy" src="${escape(file)}" alt="${escape(rows[i].label)} · ${label}" style="transform:translateY(-${offset}%)"></div></figure>`;
+  };
+  const body = rows
+    .map((item, i) => {
+      const captions = stages
+        .map(
+          (stage, k) =>
+            `<span>${escape(item.home && k === stages.length - 1 ? 'Home' : stage)}</span>`
+        )
+        .join('');
+      return `<article><h3>${i + 1} · ${escape(item.label)}</h3><div class="stages">${captions}</div>
+  ${c.baseline && c.diff ? row(c.baseline, 'Reviewed', i) : ''}
+  ${row(c.file, 'Current', i)}
+  ${c.diff ? row(c.diff, 'Changed pixels', i) : ''}</article>`;
+    })
+    .join('');
+  const resized =
+    c.baseline && !c.diff
+      ? `<a href="${escape(c.baseline)}">Reviewed sheet before resize</a>`
+      : '';
+  return `<section id="${escape(c.name)}"><details ${!index || c.baseline ? 'open' : ''}><summary>${summary}</summary>${resized}${body}</details></section>`;
+}
+
 export function reviewPage({
   reports,
   captures,
@@ -37,6 +73,7 @@ export function reviewPage({
   errors,
   warnings,
   preview,
+  motion,
 }) {
   const byName = new Map(captures.map((c) => [c.name, c]));
   const problems = errors.concat(failures);
@@ -56,18 +93,32 @@ export function reviewPage({
     sections.push(`<section id="${escape(c.name)}"><h2>${escape(c.name)}</h2><div>${frame('Catalogue', c)}</div>
    <details><summary>Items in reading order</summary><ol>${c.regions.map((r) => '<li>' + escape(r.name) + '</li>').join('')}</ol></details></section>`);
   }
+  const title = motion
+    ? 'Observatory motion review'
+    : 'Observatory visual review';
+  if (motion) sections.push(...captures.map(sequence));
+  const stats = motion
+    ? captures.length +
+      ' sheets · ' +
+      captures.reduce((sum, c) => sum + c.rows.length * c.stages.length, 0) +
+      ' frames'
+    : reports.length + ' floors · ' + catalogue.length + ' catalogue entries';
   return `<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
- <title>Observatory visual review</title>
+ <title>${title}</title>
  <style>
  body{font:16px/1.55 system-ui,sans-serif;background:#f4f6f7;color:#192c3b;max-width:1350px;margin:auto;padding:2vw}
  a{color:#075c81}nav{display:flex;flex-wrap:wrap;gap:.35em 1em}h1,h2,figure{margin:0}section{background:white;margin:1.2em 0;padding:1.4em;border:1px solid #ced9df;border-radius:8px}
  div{display:grid;gap:1em;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr))}figcaption,summary{font-weight:600}
  img{width:100%;height:auto}table{width:100%;font-size:.9em;border-collapse:collapse}td,th{padding:.4em;text-align:right;border-bottom:1px solid #dbe3e9}th:first-child{text-align:left}
  ol{columns:18em;overflow-wrap:anywhere}ul{color:#893410}section:target{outline:2px solid #075c81}
- </style><body><h1>Observatory visual review</h1>
- <p><strong>${summary}</strong> · ${reports.length} floors · ${catalogue.length} catalogue entries · <a href="review.json">JSON</a></p>
+ .strip{display:block;aspect-ratio:6;overflow:hidden;background:#eaf4f8}.strip img{display:block;image-rendering:pixelated}
+ article{overflow:auto;content-visibility:auto;contain-intrinsic-size:auto 300px}article figure,.stages{min-width:630px}
+ .stages{display:grid;grid-template-columns:repeat(6,1fr);gap:0;text-align:center;font-weight:600;color:#415369}
+ article figcaption{font-size:.85em}summary{cursor:pointer}h3{font-size:1em}
+ </style><body><h1>${title}</h1>
+ <p><strong>${summary}</strong> · ${stats} · <a href="review.json">JSON</a></p>
  ${list(problems)}${list(warnings)}
- <p>Open any image to inspect it at full resolution. Pink pixels mark differences.</p>
+ <p>Open the image or its caption to inspect the full sheet. Pink pixels mark differences.</p>
  <nav>${captures
    .filter((c) => !c.name.endsWith('-occupied'))
    .map((c) => `<a href="#${escape(c.name)}">${escape(c.name)}</a>`)

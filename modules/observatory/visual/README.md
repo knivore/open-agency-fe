@@ -34,6 +34,34 @@ linked from the latest report belong to that run.
 - These are static checks of the bundled layouts. They do not simulate live work,
   validate every animation frame, or exhaustively permute every possible building.
 
+## Motion review
+
+```sh
+node modules/observatory/visual/run.mjs --motion
+```
+
+Open `tmp/observatory-motion/index.html`. Expand a sheet and read each row
+left to right. If pixels change, the reviewed, current and difference rows
+line up. A resized sheet links to the complete earlier image. The JSON includes
+contact IDs, animation names, chair travel, frame regions and validation errors.
+
+- Each floor gets a continuous walkthrough that visits every room, individual
+  seats, available examples of furniture actions and any appliance controls.
+  The last stop returns to the starting contact and holds the pose.
+- A second run sends two walkers through a shared opening in both directions.
+  Checks cover progress, clearance, collisions and return. Each adjacent pair
+  of office levels exchanges visitors and brings both home. Single-floor
+  presets are temporarily paired with the normal stair allocator.
+- Phaser advances in fixed 60 ms ticks with synthetic residents. Movement,
+  interaction, floor transitions and rendering use the local production code.
+  The reports sample specific poses and do not connect to the live backend.
+  Use the static review as well for whole-floor and catalogue coverage.
+- For a preview use `--motion --preview`. Review the sequences and copy only
+  approved WebP sheets into this product's `motion-references/` as described
+  below. Keep one shared sheet per preset. A versioned motion sheet takes
+  priority if the renderer for an older office changes a preset too.
+  Re-run without `--preview` to check repeatability.
+
 ## Reviewing a deliberate change
 
 1. Run the comparison first. Inspect both poses, the affected room or fixture,

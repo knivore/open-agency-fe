@@ -72,3 +72,34 @@ test('review links occupied, reference and diff images, escaping room data', () 
   ])
     assert.ok(html.includes(file));
 });
+test('motion review pairs the same stop with the reference and changed frames', () => {
+  const c = {
+    name: 'office-1',
+    file: 'now.webp',
+    baseline: 'before.webp',
+    diff: 'delta.png',
+    rows: [{ label: '<Desk>' }, { label: 'Coffee' }],
+    stages: ['Approach', 'Contact', 'Settle', 'Action', 'Hold', 'Release'],
+  };
+  const html = reviewPage({
+    reports: [],
+    captures: [c],
+    catalogue: [],
+    failures: ['changed'],
+    warnings: [],
+    errors: [],
+    motion: true,
+  });
+  for (const label of [
+    '&lt;Desk&gt;',
+    'Coffee',
+    'Contact',
+    'Release',
+    'before.webp',
+    'now.webp',
+    'delta.png',
+    '12 frames',
+  ])
+    assert.ok(html.includes(label), label);
+  assert.doesNotMatch(html, /<Desk>/);
+});

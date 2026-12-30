@@ -9,11 +9,15 @@ import { compare } from './compare.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const root = resolve(here, '../../..');
-const output = join(root, 'tmp/observatory-visual');
-const refs = join(here, 'references');
+const motion = process.argv.includes('--motion');
+const output = join(
+  root,
+  motion ? 'tmp/observatory-motion' : 'tmp/observatory-visual'
+);
+const refs = join(here, motion ? 'motion-references' : 'references');
 const args = process.argv.slice(2);
-if (args.some((a) => a !== '--preview'))
-  throw Error('Use --preview for review without comparison.');
+if (args.some((a) => a !== '--preview' && a !== '--motion'))
+  throw Error('Use --motion for journeys and --preview to skip comparisons.');
 const preview = args.includes('--preview');
 await mkdir(output, { recursive: true });
 
@@ -22,7 +26,7 @@ await mkdir(output, { recursive: true });
 const images = new Map();
 const bundle = await build({
   absWorkingDir: root,
-  entryPoints: [join(here, 'scene.ts')],
+  entryPoints: [join(here, motion ? 'motion.ts' : 'scene.ts')],
   bundle: true,
   write: false,
   globalName: 'review',
@@ -102,32 +106,53 @@ try {
     if (item.stairs) failures.push(...item.stairs);
   }
   const captures = [];
+  const references = new Set(
+    await readdir(refs).catch((error) => {
+      if (error.code !== 'ENOENT') throw error;
+      return [];
+    })
+  );
   const seen = new Set();
   for (const name of names) {
     if (!/^[a-z0-9-]+$/.test(name)) throw Error('Invalid case ' + name);
-    const { png, regions, hidden } = await page.evaluate(
-      (n) =>
-        Promise.race([
-          window.review.capture(n),
-          new Promise((_, reject) =>
-            setTimeout(() => reject(Error('Capture timed out: ' + n)), 30000)
-          ),
-        ]),
-      name
-    );
+    let sample;
+    try {
+      sample = await page.evaluate(
+        (n) =>
+          Promise.race([
+            window.review.capture(n),
+            new Promise((_, reject) =>
+              setTimeout(() => reject(Error('Capture timed out: ' + n)), 90000)
+            ),
+          ]),
+        name
+      );
+    } catch (error) {
+      if (!motion) throw error;
+      failures.push(name + ' ' + error.message);
+      console.error(name, error.message);
+      continue;
+    }
+    const { png, regions, hidden, rows, stages } = sample;
     for (const issue of hidden) failures.push(name + ' ' + issue);
     const bytes = Buffer.from(png.split(',')[1], 'base64');
+    // Most presets share one sheet. Keep a version-specific override only
+    // when a renderer change also affected a standalone preset (e.g. print).
+    const versioned = name + '-v' + officeVersion + '.webp';
+    const shared = name + '.webp';
     const file =
-      name +
-      (name.startsWith('office-') || name.startsWith('setups-')
-        ? '-v' + officeVersion
-        : '') +
-      '.webp';
+      name.startsWith('office-') ||
+      name.startsWith('setups-') ||
+      (motion && references.has(versioned))
+        ? versioned
+        : shared;
+    if (motion && file !== shared && !name.startsWith('office-'))
+      seen.add(shared);
     seen.add(file);
     await sharp(bytes)
       .webp({ lossless: true, effort: 2 })
       .toFile(join(output, file));
-    const capture = { name, file, regions, hidden };
+    const capture = { name, file, regions, hidden, rows, stages };
     captures.push(capture);
     if (preview) {
       console.log('Rendered', name);
@@ -160,10 +185,7 @@ try {
     }
   }
   if (!preview)
-    for (const file of await readdir(refs).catch((e) => {
-      if (e.code !== 'ENOENT') throw e;
-      return [];
-    })) {
+    for (const file of references) {
       if (!file.endsWith('.webp') || seen.has(file)) continue;
       if (
         /-v\d+\.webp$/.test(file) &&
@@ -172,7 +194,15 @@ try {
         continue;
       failures.push('Removed floor or sheet: ' + file);
     }
-  const result = { ...report, captures, failures, errors, warnings, preview };
+  const result = {
+    ...report,
+    captures,
+    failures,
+    errors,
+    warnings,
+    preview,
+    motion,
+  };
   await writeFile(join(output, 'review.json'), JSON.stringify(result, null, 2));
   await writeFile(join(output, 'index.html'), reviewPage(result));
   if (errors.length || failures.length)
