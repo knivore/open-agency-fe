@@ -1,47 +1,16 @@
-import { expect, test, type Page } from '@playwright/test';
+import {
+  signInTo,
+  userId as devAuthUserId,
+  email as devAuthEmail,
+  backendUrl as backendBaseUrl,
+  devAuthHeaders,
+} from './support/session';
+import { expect, test } from '@playwright/test';
 
 const frontendBaseUrl = process.env.E2E_FRONTEND_URL ?? 'http://localhost:3000';
-const backendBaseUrl = process.env.E2E_BACKEND_URL ?? 'http://127.0.0.1:8000';
-const devAuthUserId =
-  process.env.E2E_DEV_AUTH_USER_ID ?? process.env.DEV_AUTH_USER_ID ?? 'dev-user';
-const devAuthEmail =
-  process.env.E2E_DEV_AUTH_EMAIL ?? process.env.DEV_AUTH_EMAIL ?? 'dev@example.com';
-const devAuthPassword =
-  process.env.E2E_DEV_AUTH_PASSWORD ?? process.env.DEV_AUTH_PASSWORD ?? 'change-me';
-
-function devAuthHeaders() {
-  return {
-    'x-agency-user-id': devAuthUserId,
-    'x-agency-user-email': devAuthEmail,
-    'x-agency-user-name': process.env.E2E_DEV_AUTH_NAME ?? process.env.DEV_AUTH_NAME ?? 'Dev User',
-    'x-agency-auth-provider': 'dev-auth',
-    'x-agency-provider-subject': devAuthUserId,
-    'x-agency-provider-account-id': devAuthEmail,
-  };
-}
 
 async function apiStep<T>(label: string, action: () => Promise<T>) {
   return test.step(label, action);
-}
-
-async function login(page: Page) {
-  await page.goto(`${frontendBaseUrl}/login?callbackUrl=${encodeURIComponent('/persona')}`);
-
-  if (await page.getByRole('heading', { name: 'Sign in' }).isVisible()) {
-    await page.getByLabel('Email').fill(devAuthEmail);
-    await page.getByLabel('Password').fill(devAuthPassword);
-    await page.getByRole('button', { name: 'Sign in' }).click();
-    await expect
-      .poll(async () => {
-        const session = await page.request.get(`${frontendBaseUrl}/api/auth/session`);
-        const payload = await session.json().catch(() => null);
-        return Boolean(payload?.user?.email);
-      })
-      .toBe(true);
-  }
-
-  await page.goto(`${frontendBaseUrl}/persona`);
-  await expect(page.getByRole('heading', { name: 'Persona Factory' })).toBeVisible();
 }
 
 test.describe('persona factory', () => {
@@ -97,12 +66,13 @@ test.describe('persona factory', () => {
       );
       expect(memoryResponse.ok(), await memoryResponse.text()).toBe(true);
 
-      await login(page);
-      await expect(page.getByRole('heading', { name: 'Start a persona' })).toBeVisible();
-      await expect(page.getByRole('heading', { name: 'Personas' })).toBeVisible();
+      await signInTo(page, '/persona');
+      await expect(page.getByRole('heading', { name: 'Personas', exact: true })).toBeVisible();
 
       await page.getByRole('button', { name: 'New Persona' }).click();
-      await page.getByLabel('Name').fill(personaName);
+      await page.getByLabel('Name', { exact: true }).fill(personaName);
+      // Exercise the review pipeline without relying on a paid model.
+      await page.getByLabel('Distillation mode').selectOption('deterministic');
       await page.getByText(filename).click();
       await page.getByRole('button', { name: /Generate draft/i }).click();
 
@@ -215,9 +185,10 @@ test.describe('persona factory', () => {
         })
         .toBe('published');
 
-      await page.goto(`${frontendBaseUrl}/persona`);
+      await page.goto(`${frontendBaseUrl}/persona`, { waitUntil: 'networkidle' });
       await page.getByRole('button', { name: new RegExp(`Select ${personaName}`) }).click();
-      await page.getByRole('tab', { name: '5. Use' }).click();
+      await expect(page).toHaveURL((url) => url.pathname === `/persona/${personaId}`, { timeout: 25000 });
+      await page.getByRole('tab', { name: '5. Use' }).click({ timeout: 15000 });
       await expect(page.getByRole('button', { name: /Invoke @/ })).toBeVisible();
     } finally {
       if (personaId) {

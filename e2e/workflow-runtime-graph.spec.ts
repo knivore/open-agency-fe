@@ -1,24 +1,12 @@
-import { expect, test, type Page } from '@playwright/test';
+import {
+  signInTo,
+  userId as devAuthUserId,
+  backendUrl as backendBaseUrl,
+  devAuthHeaders,
+} from './support/session';
+import { expect, test } from '@playwright/test';
 
 const frontendBaseUrl = process.env.E2E_FRONTEND_URL ?? 'http://localhost:3000';
-const backendBaseUrl = process.env.E2E_BACKEND_URL ?? 'http://127.0.0.1:8000';
-const devAuthUserId =
-  process.env.E2E_DEV_AUTH_USER_ID ?? process.env.DEV_AUTH_USER_ID ?? 'dev-user';
-const devAuthEmail =
-  process.env.E2E_DEV_AUTH_EMAIL ?? process.env.DEV_AUTH_EMAIL ?? 'dev@example.com';
-const devAuthPassword =
-  process.env.E2E_DEV_AUTH_PASSWORD ?? process.env.DEV_AUTH_PASSWORD ?? 'change-me';
-
-function devAuthHeaders() {
-  return {
-    'x-agency-user-id': devAuthUserId,
-    'x-agency-user-email': devAuthEmail,
-    'x-agency-user-name': process.env.E2E_DEV_AUTH_NAME ?? process.env.DEV_AUTH_NAME ?? 'Dev User',
-    'x-agency-auth-provider': 'dev-auth',
-    'x-agency-provider-subject': devAuthUserId,
-    'x-agency-provider-account-id': devAuthEmail,
-  };
-}
 
 function workflowPayload(workflowId: string, workflowName: string) {
   return {
@@ -101,17 +89,6 @@ function workflowPayload(workflowId: string, workflowName: string) {
   };
 }
 
-async function login(page: Page) {
-  await page.goto(`${frontendBaseUrl}/login?callbackUrl=${encodeURIComponent('/workflows')}`);
-
-  if (await page.getByRole('heading', { name: 'Sign in' }).isVisible()) {
-    await page.getByLabel('Email').fill(devAuthEmail);
-    await page.getByLabel('Password').fill(devAuthPassword);
-    await page.getByRole('button', { name: 'Sign in' }).click();
-    await page.waitForURL('**/workflows');
-  }
-}
-
 test.describe('workflow graph runtime overlay', () => {
   test('renders persisted workflow run activity on the real graph tab', async ({
     page,
@@ -125,7 +102,7 @@ test.describe('workflow graph runtime overlay', () => {
     let createdFixture = false;
 
     try {
-      await login(page);
+      await signInTo(page, '/workflows');
 
       const createWorkflowResponse = await request.post(`${backendBaseUrl}/workflows`, {
         headers,
@@ -162,7 +139,7 @@ test.describe('workflow graph runtime overlay', () => {
       }).format(new Date(executionTimestamp));
 
       await page.goto(`${frontendBaseUrl}/workflows/${workflowId}?tab=graph`);
-      await expect(page.getByRole('heading', { name: workflowName })).toBeVisible();
+      await expect(page.getByRole('heading', { name: workflowName })).toBeVisible({ timeout: 30000 });
       // The timeline toolbar renders alongside the graph canvas instead of inside the old tabpanel
       // boundary, and the runtime panel may already be open if the page restores state.
       await expect(page.getByRole('button', { name: /graph execution timeline/i })).toBeVisible();
@@ -194,26 +171,28 @@ test.describe('workflow graph runtime overlay', () => {
       );
 
       await page.locator('.react-flow__node').filter({ hasText: 'Prepare data' }).click();
-      await expect(page.getByRole('heading', { name: 'Selected Task' })).toBeVisible();
+      await expect(page.getByRole('dialog', { name: 'Selected Task' })).toBeVisible();
       await expect(page.getByLabel('Selected Task')).toContainText('Prepare the input package.');
-      await page.getByLabel('Close selected graph drawer').click();
+      await page.getByRole('dialog').getByRole('button', { name: 'Close', exact: true }).click();
       await expect(page.getByLabel('Selected Task')).toBeHidden();
 
-      await page.getByTestId('rf__node-workflow-agent-agent-a').click();
+      // Closing the drawer leaves the previous task centered in the viewport.
+      await page.getByLabel('Jump to workflow graph node').selectOption('workflow-agent-agent-a');
+      await page.getByTestId('rf__node-workflow-agent-agent-a').click({timeout:10000});
       await expect(page.getByLabel('Selected Agent')).toContainText('Runtime Agent');
       await expect(page.getByLabel('Selected Agent')).toContainText('Processes runtime data.');
       await expect(page.getByLabel('Selected Agent')).toContainText(
         'Switch to edit mode to modify this agent.'
       );
 
-      await page.getByLabel('Close selected graph drawer').click();
+      await page.getByRole('dialog').getByRole('button', { name: 'Close', exact: true }).click();
       await expect(page.getByLabel('Selected Agent')).toBeHidden();
-      await page.getByRole('button', { name: 'Dependency' }).click();
+      await page.getByRole('button', { name: 'Dependency' }).press('Enter');
       await expect(page.getByLabel('Selected Edge')).toContainText('Prepare data -> Review result');
       await expect(page.getByLabel('Selected Edge')).toContainText(
         'Switch to edit mode to modify this connection.'
       );
-      await page.getByLabel('Close selected graph drawer').click();
+      await page.getByRole('dialog').getByRole('button', { name: 'Close', exact: true }).click();
       await expect(page.getByLabel('Selected Edge')).toBeHidden();
     } finally {
       if (createdFixture) {

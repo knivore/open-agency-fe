@@ -1,14 +1,8 @@
-import { expect, test, type Page } from '@playwright/test';
+import { signInTo, devAuthHeaders, backendUrl as backendBaseUrl } from './support/session';
+import { expect, test } from '@playwright/test';
 import fs from 'node:fs/promises';
 
 const frontendBaseUrl = process.env.E2E_FRONTEND_URL ?? 'http://localhost:3000';
-const backendBaseUrl = process.env.E2E_BACKEND_URL ?? 'http://127.0.0.1:8000';
-const devAuthUserId =
-  process.env.E2E_DEV_AUTH_USER_ID ?? process.env.DEV_AUTH_USER_ID ?? 'dev-user';
-const devAuthEmail =
-  process.env.E2E_DEV_AUTH_EMAIL ?? process.env.DEV_AUTH_EMAIL ?? 'dev@example.com';
-const devAuthPassword =
-  process.env.E2E_DEV_AUTH_PASSWORD ?? process.env.DEV_AUTH_PASSWORD ?? 'change-me';
 
 function workflowPayload(workflowId: string, workflowName: string) {
   return {
@@ -125,17 +119,6 @@ function workflowPayload(workflowId: string, workflowName: string) {
   };
 }
 
-async function login(page: Page) {
-  await page.goto(`${frontendBaseUrl}/login?callbackUrl=${encodeURIComponent('/workflows')}`);
-
-  if (await page.getByRole('heading', { name: 'Sign in' }).isVisible()) {
-    await page.getByLabel('Email').fill(devAuthEmail);
-    await page.getByLabel('Password').fill(devAuthPassword);
-    await page.getByRole('button', { name: 'Sign in' }).click();
-    await page.waitForURL('**/workflows');
-  }
-}
-
 test.describe('workflow export/import', () => {
   test('round-trips an exported workflow package through the workflows page importer', async ({
     page,
@@ -148,7 +131,7 @@ test.describe('workflow export/import', () => {
     let createdFixture = false;
 
     try {
-      await login(page);
+      await signInTo(page, '/workflows');
       const createResult = await page.evaluate(
         async (payload) => {
           const response = await fetch('/api/workflows', {
@@ -241,7 +224,7 @@ test.describe('workflow export/import', () => {
           response.url().endsWith('/api/workflows') && response.request().method() === 'POST',
         { timeout: 10_000 }
       );
-      await importDialog.getByRole('button', { name: 'Import workflow' }).click();
+      await importDialog.getByRole('button', { name: 'Import workflow', exact: true }).click();
       const importResponse = await importResponsePromise;
       expect(importResponse.ok(), await importResponse.text()).toBe(true);
 
@@ -256,8 +239,9 @@ test.describe('workflow export/import', () => {
         page.getByText('Model profile "missing-model-profile-e2e" was not found')
       ).toBeVisible();
       await expect(page.getByText('Tool "missing-tool-e2e" was not found')).toBeVisible();
-      await page.getByRole('tab', { name: 'Graph' }).click();
-      const graphPanel = page.getByRole('tabpanel', { name: 'Graph' });
+      const graphPanel = page
+        .getByRole('region', { name: 'Workflow graph' })
+        .locator('.react-flow__node');
       await expect(graphPanel.getByText('Round Trip Agent').first()).toBeVisible();
       await expect(graphPanel.getByText('No model selected').first()).toBeVisible();
       await expect(graphPanel.getByText('1 tool').first()).toBeVisible();
@@ -265,15 +249,7 @@ test.describe('workflow export/import', () => {
       await expect(graphPanel.getByText('Summarize').first()).toBeVisible();
     } finally {
       if (createdFixture || importedWorkflowId) {
-        const headers = {
-          'x-agency-user-id': devAuthUserId,
-          'x-agency-user-email': devAuthEmail,
-          'x-agency-user-name':
-            process.env.E2E_DEV_AUTH_NAME ?? process.env.DEV_AUTH_NAME ?? 'Dev User',
-          'x-agency-auth-provider': 'dev-auth',
-          'x-agency-provider-subject': devAuthUserId,
-          'x-agency-provider-account-id': devAuthEmail,
-        };
+        const headers = devAuthHeaders();
         await Promise.all(
           [createdFixture ? workflowId : null, importedWorkflowId]
             .flatMap((id) => (id ? [id] : []))

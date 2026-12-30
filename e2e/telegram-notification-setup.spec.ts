@@ -1,3 +1,4 @@
+import { signInTo } from './support/session';
 import {expect, test} from '@playwright/test';
 
 test('links Telegram, confirms the account, and enables notifications', async ({page}) => {
@@ -67,15 +68,8 @@ test('links Telegram, confirms the account, and enables notifications', async ({
     })
   );
   await page.route('**/api/backend-credentials', (route) => route.fulfill({json: {items: []}}));
-  await page.goto('/login?callbackUrl=%2Foperations%2Fmain-agent-monitor');
-  await page
-    .getByLabel('Email')
-    .fill(process.env.E2E_DEV_AUTH_EMAIL ?? process.env.DEV_AUTH_EMAIL ?? 'dev@example.com');
-  await page
-    .getByLabel('Password')
-    .fill(process.env.E2E_DEV_AUTH_PASSWORD ?? process.env.DEV_AUTH_PASSWORD ?? 'change-me');
-  await page.getByRole('button', {name: 'Sign in', exact: true}).click();
-  await page.waitForURL('**/operations/main-agent-monitor', {timeout: 60000});
+  await signInTo(page, '/operations/main-agent-monitor');
+  await page.getByRole('tab', {name:'Notification settings'}).click();
   await expect(page).toHaveTitle(/Open Agency/);
   const panel = page.getByRole('region', {name: 'Telegram notifications'});
   await expect(

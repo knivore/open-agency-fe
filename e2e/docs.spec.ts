@@ -1,18 +1,10 @@
+import { signInTo } from './support/session';
 import { expect, test } from '@playwright/test';
 
 test('workspace documentation retains chat and separates guide and workspace search', async ({
   page,
 }) => {
-  await page.goto('/login?callbackUrl=%2Fdocs', { waitUntil: 'networkidle' });
-  if (new URL(page.url()).pathname === '/login') {
-    await page
-      .getByLabel('Email')
-      .fill(process.env.E2E_DEV_AUTH_EMAIL ?? process.env.DEV_AUTH_EMAIL ?? 'dev@example.com');
-    await page
-      .getByLabel('Password')
-      .fill(process.env.E2E_DEV_AUTH_PASSWORD ?? process.env.DEV_AUTH_PASSWORD ?? 'change-me');
-    await page.getByRole('button', { name: 'Sign in' }).click();
-  }
+  await signInTo(page, '/docs');
   const nav = page.getByRole('navigation', { name: 'Workspace navigation' });
   await expect(nav.getByRole('link', { name: 'Documentation' })).toBeVisible();
   await expect(page).toHaveURL(/\/docs$/, { timeout: 15000 });
@@ -45,7 +37,7 @@ test('workspace documentation retains chat and separates guide and workspace sea
   await page.setViewportSize(desktop);
   await expect(guides).toBeVisible();
 
-  await expect(nav.getByRole('link', { name: 'Workspace home' })).toHaveCount(0);
+  await expect(nav.getByRole('link', { name: 'Observatory', exact: true })).toHaveCount(0);
   await expect(page.getByRole('link', { name: 'Voice', exact: true })).toHaveCount(1);
   await expect(page.getByRole('main')).toHaveCount(1);
   await page.keyboard.press('Control+k');
@@ -102,10 +94,11 @@ test('old FAQ bookmarks open the original answer and handbook search can switch 
   await expect(
     page.getByRole('button', { name: 'Why is a workflow not running on schedule?' })
   ).toHaveAttribute('aria-expanded', 'true');
-  await expect(page.getByRole('link', { name: 'Link to this answer' })).toHaveAttribute(
-    'href',
-    '#faq-why-is-a-workflow-not-running-on-schedule'
-  );
+  await expect(
+    page
+      .getByRole('region', { name: 'Why is a workflow not running on schedule?' })
+      .getByRole('link', { name: 'Link to this answer' })
+  ).toHaveAttribute('href', '#faq-why-is-a-workflow-not-running-on-schedule');
 });
 
 test('mobile readers can reach setup instructions while signed out', async ({ page }) => {

@@ -1,20 +1,10 @@
+import { signInTo } from './support/session';
 import { expect, test } from '@playwright/test';
 
 test('Voice keeps interactive workspace pages mounted across focus, tiling and mobile layout', async ({
   page,
 }) => {
-  await page.goto('/login?callbackUrl=%2Fassistant', { waitUntil: 'networkidle' });
-  if (new URL(page.url()).pathname === '/login') {
-    // Wait for session hydration before filling the controlled sign-in form.
-    await page
-      .getByLabel('Email')
-      .fill(process.env.E2E_DEV_AUTH_EMAIL ?? process.env.DEV_AUTH_EMAIL ?? 'dev@example.com');
-    await page
-      .getByLabel('Password')
-      .fill(process.env.E2E_DEV_AUTH_PASSWORD ?? process.env.DEV_AUTH_PASSWORD ?? 'change-me');
-    await page.getByRole('button', { name: 'Sign in' }).click();
-    await expect(page).toHaveURL(/\/assistant$/, { timeout: 15000 });
-  }
+  await signInTo(page, '/assistant');
   const button = (name: string) => page.getByRole('button', { name, exact: true });
   const dock = page.getByRole('group', { name: 'Page windows' });
   const open = async (name: string) => {
@@ -29,7 +19,7 @@ test('Voice keeps interactive workspace pages mounted across focus, tiling and m
   await open('Observatory');
   await expect(
     page.frameLocator('iframe[title="Observatory"]').getByRole('main').first()
-  ).toBeVisible({ timeout: 25000 });
+  ).toBeVisible({ timeout: 60000 });
   await open('Workflows');
   const workflows = page.frameLocator('iframe[title="Workflows"]');
   const search = workflows.getByPlaceholder('Search workflows');

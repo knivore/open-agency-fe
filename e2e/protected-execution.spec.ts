@@ -1,11 +1,6 @@
 import { expect, test } from '@playwright/test';
 
-const frontendBaseUrl = process.env.E2E_FRONTEND_URL ?? 'http://localhost:3000';
-const backendBaseUrl = process.env.E2E_BACKEND_URL ?? 'http://127.0.0.1:8000';
-const devAuthEmail =
-  process.env.E2E_DEV_AUTH_EMAIL ?? process.env.DEV_AUTH_EMAIL ?? 'dev@example.com';
-const devAuthPassword =
-  process.env.E2E_DEV_AUTH_PASSWORD ?? process.env.DEV_AUTH_PASSWORD ?? 'change-me';
+import { signInTo, backendUrl as backendBaseUrl, devAuthHeaders } from './support/session';
 const activeConversationStorageKey = 'agency.active_conversation_id';
 
 function workflowPayload(workflowId: string, workflowName: string) {
@@ -28,7 +23,7 @@ function workflowPayload(workflowId: string, workflowName: string) {
   };
 }
 
-test.describe('workflow-builder protected execution', () => {
+test.describe('assistant protected execution', () => {
   test('approves a protected workflow and renders execution lifecycle messages', async ({
     page,
     request,
@@ -36,71 +31,84 @@ test.describe('workflow-builder protected execution', () => {
     const workflowId = `workflow-protected-e2e-${Date.now()}`;
     const workflowName = `Protected E2E Workflow ${Date.now()}`;
 
-    await request.post(`${backendBaseUrl}/workflows`, {
+    const headers = devAuthHeaders();
+    await signInTo(page, '/workflows');
+    const created = await request.post(`${backendBaseUrl}/workflows`, {
+      headers,
       data: workflowPayload(workflowId, workflowName),
     });
+    expect(created.ok(), await created.text()).toBe(true);
+    try {
+      await page.getByRole('button', { name: /^Expand .+ conversation$/ }).click();
+      const chat = page.getByRole('region', { name: 'Assistant chat' });
+      await expect(chat).toBeVisible();
+      const initialMessage = `Protected execution smoke setup ${Date.now()}`;
+      await chat.getByRole('textbox', { name: /^Message / }).fill(initialMessage);
+      await chat.getByRole('button', { name: 'Send', exact: true }).click();
+      await expect(chat.getByText(initialMessage, { exact: true })).toBeVisible({ timeout: 20000 });
+      await expect(chat.getByText(`I received your message: ${initialMessage}`)).toBeVisible({
+        timeout: 20000,
+      });
+      await page.waitForFunction(
+        (storageKey) => window.localStorage.getItem(storageKey),
+        activeConversationStorageKey
+      );
+      const conversationId = await page.evaluate(
+        (storageKey) => window.localStorage.getItem(storageKey),
+        activeConversationStorageKey
+      );
+      expect(conversationId).toBeTruthy();
 
-    await page.goto(
-      `${frontendBaseUrl}/login?callbackUrl=${encodeURIComponent('/workflow-builder')}`
-    );
-
-    if (await page.getByRole('heading', { name: 'Sign in' }).isVisible()) {
-      await page.getByLabel('Email').fill(devAuthEmail);
-      await page.getByLabel('Password').fill(devAuthPassword);
-      await page.getByRole('button', { name: 'Sign in' }).click();
-    }
-
-    await page.goto(`${frontendBaseUrl}/workflow-builder`);
-    await expect(page.getByRole('heading', { name: 'Main Agent Chat' })).toBeVisible();
-
-    const initialMessage = `Protected execution smoke setup ${Date.now()}`;
-    await page.getByPlaceholder('Message the main agent').fill(initialMessage);
-    await page.getByRole('button', { name: 'Send' }).click();
-
-    await expect(page.getByText(initialMessage)).toBeVisible();
-    await expect(page.getByText(`I received your message: ${initialMessage}`)).toBeVisible();
-
-    await page.waitForFunction(
-      (storageKey) => window.localStorage.getItem(storageKey),
-      activeConversationStorageKey
-    );
-    const conversationId = await page.evaluate(
-      (storageKey) => window.localStorage.getItem(storageKey),
-      activeConversationStorageKey
-    );
-    expect(conversationId).toBeTruthy();
-
-    const executionPrompt = `Run protected workflow ${workflowName}`;
-    const inject = await request.post(
-      `${backendBaseUrl}/conversations/${conversationId}/messages`,
-      {
-        data: {
-          message: {
-            role: 'user',
-            message_type: 'user_text',
-            plain_text: executionPrompt,
-            content: {
-              text: executionPrompt,
-              execution_request: {
-                workflow_id: workflowId,
+      const executionPrompt = `Run protected workflow ${workflowName}`;
+      const inject = await request.post(
+        `${backendBaseUrl}/conversations/${conversationId}/messages`,
+        {
+          headers,
+          data: {
+            message: {
+              role: 'user',
+              message_type: 'user_text',
+              plain_text: executionPrompt,
+              content: {
+                text: executionPrompt,
+                execution_request: {
+                  workflow_id: workflowId,
+                },
               },
             },
+            response_mode: 'sync',
           },
-          response_mode: 'sync',
-        },
-      }
-    );
+        }
+      );
 
-    expect(inject.ok()).toBeTruthy();
+      expect(inject.ok()).toBeTruthy();
 
-    const approvalSummary = `Run protected workflow '${workflowName}'.`;
-    await expect(page.getByText(approvalSummary)).toBeVisible();
-    await page.getByRole('button', { name: 'Approve' }).click();
+      const approvalSummary = `Run protected workflow '${workflowName}'.`;
+      const pending = chat.getByTestId('pending-approvals-list');
+      await expect(pending.getByText(approvalSummary, { exact: true })).toBeVisible({
+        timeout: 20000,
+      });
+      await pending.getByRole('button', { name: 'Approve', exact: true }).click();
 
-    await expect(page.getByText(`Approval granted: ${approvalSummary}`)).toBeVisible();
-    await expect(page.getByText(`Started workflow '${workflowName}'.`)).toBeVisible();
-    await expect(page.getByText(`Workflow '${workflowName}' completed.`)).toBeVisible();
-
-    await request.delete(`${backendBaseUrl}/workflows/${workflowId}`);
+      for (const text of [
+        `Approval granted: ${approvalSummary}`,
+        `Queued workflow '${workflowName}'.`,
+        `Workflow '${workflowName}' completed.`,
+      ])
+        await expect(chat.getByTestId('message-body').getByText(text, { exact: true })).toBeVisible(
+          { timeout: 20000 }
+        );
+      await page.reload();
+      if (!(await chat.isVisible()))
+        await page.getByRole('button', { name: /^Expand .+ conversation$/ }).click();
+      await expect(chat.getByText(initialMessage, { exact: true })).toBeVisible({ timeout: 20000 });
+      await expect(
+        chat
+          .getByTestId('message-body')
+          .getByText(`Workflow '${workflowName}' completed.`, { exact: true })
+      ).toBeVisible();
+    } finally {
+      await request.delete(`${backendBaseUrl}/workflows/${workflowId}`, { headers });
+    }
   });
 });
