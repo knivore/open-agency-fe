@@ -1,11 +1,18 @@
 ## Read your workspace
 
-In Advanced mode, [Workspace](/workspace) opens the live Observatory. The first desktop view fits the floor. Phones start closer to reception. Select **Directory → Fit whole floor** to see the building level at any time.
+In Advanced mode, open [Observatory](/workspace) to see **Agents at work**. **On this floor** lists the agents currently on the visible floor and what they’re doing. Select a name to open the same view as selecting the agent in the office. Select **On this floor** to collapse the list and enlarge the canvas. Select it again above the canvas to reopen the list. On phones, the control stays below the office.
 
-- **Directory → All pages** opens navigation, search and account settings. **Browse** has the floor picker, people, mini-map, activity, seating and **My views**.
-- The reception counter shows pending approvals. Select a request and **Review** to open its existing review page. The desk phone opens the main agent controls.
-- Select the running count above the desks to find active work. The planning board shows the next scheduled start. The lab monitor opens **Workflow activity**.
-- Select **Runs** by the printer for the [run list](/runs). Open a run to inspect the steps, evidence and data. **Locate in workspace** takes you back to active work on the floor.
+Select the current work, an approval or **Next run** to focus its board and open the details. Close the board or press **Escape** to return to the whole floor.
+
+On smaller screens, open the left menu from the top bar. Look for a gold pixel glint on the furniture you can use. With reduced motion turned on, the glints stay still. Select **Directory → Fit whole floor** to see the building level at any time.
+
+- Select **Receptionist** behind the counter on Level 1. She’ll welcome you and show you where to go. Upstairs, select the blue **Office directory** sign in the meeting room. **All pages** opens navigation and account settings. Search and notifications are in the top bar. **Browse** has the floor picker, people, mini-map, activity, seating and **My views**.
+- The executive whiteboard downstairs and the project board in the upstairs war room show pending approvals. Select a request and **Review** to open its existing review page.
+- Select another agent or their assigned desk to see current work, recent activity and a text chat. Select a task or activity to open the run or review. Completed exchanges are saved to your account. Reopen the agent or desk to continue, or select **Show earlier messages** to read older replies. Agents defined only in a workflow have a separate thread for that workflow. The agent’s model receives your message, up to four recent exchanges and a short summary of the displayed work. The workspace default model is used if the agent has no assigned model. Dedicated workers such as the embedding agent show activity without accepting messages. Chat only sends messages. For independent agents that support tasks, choose **Assign task**, check the available tools, describe the work and select **Start run**. Include all instructions in the task. Earlier chat messages are excluded. The agent appears on the live work board and the saved reply links to [Runs](/runs). Tasks can use only the tools listed for that agent and model, with the usual approval checks. Agents without tools can produce text. For a workflow-only agent, start the original workflow to retain its rules. The desk checks the current model profile and, for local Ollama models, reported capabilities. The desk checks the configured model when you open it, once a minute while it stays open, and before sending chat or starting work. **Recheck** refreshes the status without sending a prompt. **Unavailable** blocks new messages and assignments while keeping history and approvals accessible. **Unverified** means the provider did not confirm availability and may still reject a request. A listed model can still encounter rate limits or permission errors. Under [Models](/models), edit a preset’s **Desk access** to choose **Automatic**, **Chat and tasks**, **Chat only** or **Activity only**. This applies to all agents using the preset and cannot override model limitations.
+- Select the desk in the **Executive Work Room** to open **Main Agent** controls, even when the agent is away. Select the agent directly to open chat. To use the microphone, choose **Start voice** at the desk. To stop, expand the agent in the corner and select **Turn voice off** in the chat header.
+- The work board pairs agents with their current tasks. **Up next** lists scheduled runs by name and local start time. At small sizes, the boards show counts and the next start time. Zoom in for up to two entries or select a board for the full list. The lab monitor opens **Workflow activity**.
+- Select the pantry coffee machine to see who’s on break.
+- Select a printer for the [run list](/runs). Open a run to inspect the steps, evidence and data. **Locate in workspace** takes you back to active work on the floor.
 
 Signs move with the office. If you change the layout, **Directory** still provides access to all the displays. If the live feed is delayed, check the message inside a display and use **Retry** when available. See [troubleshooting](/docs/troubleshooting).
 
@@ -14,6 +21,14 @@ Signs move with the office. If you change the layout, **Directory** still provid
 In **Directory → All pages**, choose **Light** or **Dark** under **Appearance**. The choice applies to this browser. If another device looks different, check its own setting and system theme.
 
 If a page is missing, check which modules are enabled on this installation. Some pages only appear when the backend reports that capability. For **Diagnostics**, check your [Profile](/profile) preferences as well.
+
+## Switch the lights and check the weather
+
+The office keeps a constant light level. In **Builder → Setup library → Campus**, set **Lamp defaults** to **Auto**, **On** or **Off**. Auto lights occupied desks during work and garden lamps at dusk. Tap a bulb to override its setting. **Directory → Browse → Reset indoor lamps to automatic** clears indoor overrides.
+
+The garden follows your device clock. **Local weather** in the same builder section is off by default. If you enable it, opening the garden asks your browser for permission to use your location. The garden sends coordinates rounded to one decimal place to [Open-Meteo](https://open-meteo.com/) and refreshes conditions every 15 minutes while visible. Turning it off clears the location and reading. Only the preferences are saved for your account on this browser. If weather is unavailable, the garden uses the clock alone. Reduced motion keeps the weather still.
+
+Use the green **EXIT** door in the Level 1 corridor to go outdoors. From upstairs, take the stairs down first. Tap a building to enter its first floor. Drag to move around and pinch or scroll to zoom. Tap a facility to see its status or a lantern to switch it.
 
 ## Check workflow activity
 
@@ -43,11 +58,13 @@ Commands go through review, so approve or reject them in the conversation. To ve
 
 ## Watch agents in the Observatory
 
-Select an agent to follow their work. Drag the office to pan. Zoom with the wheel or pinch. With the camera focused, **Home** fits the floor and **Page Up** and **Page Down** change floors. You can also use the stairs.
+Select an agent to follow their work. Drag the office to pan. On a touch screen, double-tap a room to zoom in or tap a board to bring its text into focus. Pinch inward to fit the whole floor. You can also zoom with the mouse wheel. With the camera focused, **Home** fits the floor and **Page Up** and **Page Down** change floors. You can also use the stairs.
 
-Selecting furniture or a room clears open panels. To inspect your selection, choose **Directory → Browse**. **Escape** closes the panel. Choose **Directory → Campus** to visit the grounds. **Edit layout** opens the [builder](/observatory/builder).
+Selecting other furniture or a room clears open panels. To inspect your selection, choose **Directory → Browse**. **Escape** closes the panel. Choose **Directory → Campus** to visit the grounds. **Edit layout** opens the [builder](/observatory/builder).
 
-The floor reflects tasks and reviews from the live feed. Idle walks, breaks and chats are simulated. They do not launch a workflow or record work.
+Desk screens show writing, checking, processing or waiting. A brief thinking cue marks a new step. Rack lights reflect the number of running workflows. Look for a new note on the approval board, a ringing phone when the Main Agent needs your attention, and a sheet at the printer when a run succeeds. Agents can meet at a shared table for a handoff.
+
+Idle walks, breaks and chats are simulated. Select the coffee machine to see who is taking a break and what they chose. During this visit to the workspace, agents can return to favorite seats and meet familiar colleagues. Work takes priority. Breaks never launch workflows or change assigned desks. Reduced motion keeps the office still and the live boards available.
 
 For floor layouts and events, see the module documentation in `modules/observatory/README.md` in the Open Agency frontend repository.
 

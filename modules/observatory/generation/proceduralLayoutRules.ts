@@ -1,8 +1,9 @@
-import { normalizeSize, rectsOverlap } from '../engine/world/grid';
-import type {
-  ObservatoryGridPoint,
-  ObservatoryGridRect,
-  ObservatoryGridSize,
+import {
+  normalizeSize,
+  rectsOverlap,
+  type ObservatoryGridPoint,
+  type ObservatoryGridRect,
+  type ObservatoryGridSize,
 } from '@/modules/observatory/engine/world/grid';
 import type {
   ObservatoryLayoutIssue,
@@ -161,7 +162,7 @@ function createDoorObjectForRoom(
   existingObjectIds: string[]
 ): ObservatoryObject {
   const idBase = `object:door-${room.id.replace(/^room:/, '')}`;
-  const id = uniqueId(idBase, existingObjectIds);
+  const id = createNextId(idBase, existingObjectIds);
 
   return {
     assetId: OBSERVATORY_DOOR_ASSET_ID,
@@ -295,7 +296,7 @@ function pointKey(point: ObservatoryGridPoint) {
   return `${point.x}:${point.y}`;
 }
 
-function uniqueId(prefix: string, existingIds: string[]) {
+export function createNextId(prefix: string, existingIds: string[]) {
   const existing = new Set(existingIds);
   let index = existing.size + 1;
   let candidate = `${prefix}-${index}`;

@@ -30,7 +30,8 @@ const { maps, ids } = placeRoster(
 );
 
 describe('furniture catalog', () => {
-  it('books distinct cushions and ends the conversation on a work recall', () => {
+  it.each(['down', 'left'])('books both cushions facing %s and ends the conversation on recall', (facing) => {
+    const side = facing === 'left';
     const map = {
       ...maps[0],
       size: { width: 12, height: 10 },
@@ -46,11 +47,13 @@ describe('furniture catalog', () => {
         {
           id: 'couch',
           roomId: 'studio',
-          assetId: 'decor:reading-sofa',
+          assetId: side ? 'decor:reading-sofa-left' : 'decor:reading-sofa',
           position: { x: 4, y: 5 },
-          size: { width: 2, height: 1 },
+          size: side ? { width: 1, height: 2 } : { width: 2, height: 1 },
           blocksMovement: true,
-          render: { sizePx: { width: 96, height: 72 }, offsetPx: { x: 0, y: -24 } },
+          render: side
+            ? { sizePx: { width: 60, height: 108 }, offsetPx: { x: -9, y: -9 } }
+            : { sizePx: { width: 96, height: 72 }, offsetPx: { x: 0, y: -24 } },
         },
       ],
       agents: maps[0].agents
@@ -69,9 +72,9 @@ describe('furniture catalog', () => {
     expect(pair[0].speechGroupKey).toBe(pair[1].speechGroupKey);
     expect(pair[0].speechMessage).not.toBe(pair[1].speechMessage);
     expect(pair[0].targetPoint).not.toEqual(pair[1].targetPoint);
-    const x = pair.map((p) => p.visit!.interaction!.cushionPx!.x);
-    expect(Math.abs(x[0] - x[1])).toBeGreaterThan(tile * 0.9);
-    for (const actor of pair) expect(actor.visit?.interaction?.seatId).toBe('couch');
+    const positions = pair.map((p) => p.visit!.interaction!.cushionPx![side ? 'y' : 'x']);
+    expect(Math.abs(positions[0] - positions[1])).toBeCloseTo(side ? 43.2 : 46.08);
+    for (const actor of pair) expect(actor.visit?.interaction).toMatchObject({ seatId: 'couch', direction: facing });
     const late = simulate([], 90000, 90000, false);
     expect(late[1].targetPoint).toEqual(pair[1].targetPoint);
     expect(late[1].speechGroupKey).toBeUndefined();

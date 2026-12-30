@@ -3,7 +3,7 @@ import Link from 'next/link';
 import { ChevronDown, ArrowUpRight } from 'lucide-react';
 import { NativeSelect } from '@/components/library/shadcn/select';
 import type { AgentRun } from '@/types/runtime';
-import { hour, ranges, initialRange, runStart, timeline } from './dashboard';
+import { hour, ranges, initialRange, runPath, runStart, timeline } from './dashboard';
 import styles from './workspace.module.css';
 
 const clock = new Intl.DateTimeFormat('en-US', { hour: 'numeric', minute: '2-digit' });
@@ -16,7 +16,6 @@ const fullDate = new Intl.DateTimeFormat('en-GB', {
   timeZoneName: 'short',
 });
 const status = (run: AgentRun) => run.status[0].toUpperCase() + run.status.slice(1).replaceAll('_', ' ');
-const runPath = (run: AgentRun) => '/runs/' + encodeURIComponent(run.id);
 
 export function Activity({
   runs,
@@ -91,7 +90,7 @@ export function Activity({
                       return (
                         <Link
                           key={run.id}
-                          href={runPath(run)}
+                          href={runPath(run.id)}
                           aria-label={label}
                           data-status={run.status}
                           title={label}
@@ -137,7 +136,7 @@ export function Activity({
                 return (
                   <tr key={run.id}>
                     <td>
-                      <Link href={runPath(run)} title={name(run.workflowId!)}>
+                      <Link href={runPath(run.id)} title={name(run.workflowId!)}>
                         {name(run.workflowId!)}
                       </Link>
                     </td>

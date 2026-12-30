@@ -1,12 +1,14 @@
 import type { AgentRun, ScheduleDefinition } from '@/types/runtime';
 
 export const monitorPath = '/operations/main-agent-monitor';
+export const runPath = (id: string) => '/runs/' + encodeURIComponent(id);
+
 // Deep links only select a review. The monitor and run workspaces retain all
 // authorization, evidence and explicit decision steps.
 export function reviewPath(requestId?: string, runId?: string) {
   if (requestId)
     return monitorPath + '?approval=' + encodeURIComponent(requestId) + '#approval-inbox';
-  if (runId) return '/runs/' + encodeURIComponent(runId) + '?evidence=approvals#run-evidence';
+  if (runId) return runPath(runId) + '?evidence=approvals#run-evidence';
   return monitorPath;
 }
 export const ranges = [6, 24, 168, 720];

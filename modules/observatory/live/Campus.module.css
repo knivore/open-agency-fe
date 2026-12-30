@@ -122,37 +122,88 @@
   height: 36px;
   font-size: 13px;
 }
-.activity {
-  font-size: 13px;
-  color: var(--accent);
+.panel[aria-label='Outdoor view'] {
+  position: relative;
+  display: block;
+  margin: 0;
+  height: var(--office-height, 100cqh);
+  overflow: hidden;
+  isolation: isolate;
+}
+.panel[aria-label='Outdoor view'] .scene {
+  border: 0;
+  border-radius: 0;
+  height: 100%;
+}
+.panel[aria-label='Outdoor view'] .scene > svg {
+  height: 100%;
+}
+.enter:focus-visible {
+  outline: .5px solid #263849;
+  outline-offset: .4px;
+  filter: brightness(1.15);
+}
+.entryMark {
+  pointer-events: none;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .entryMark {
+    animation: invite 2.6s steps(2) infinite;
+  }
+}
+@keyframes invite {
+  0%, 60%, 100% { translate: 0 0; }
+  75% { translate: 0 -1px; }
+}
+.weather, .visits, .controls {
+  position: absolute;
+  z-index: 2;
+  font-size: 12px;
+  line-height: 1.4;
+}
+.visits {
+  top: 12px;
+  left: 12px;
+  max-width: calc(100% - 24px);
+  pointer-events: none;
+  display: grid;
+  gap: 4px;
+  justify-items: start;
+}
+.activity, .weather, .controls {
+  background: #16293be8;
+  color: #fff8d8;
+  padding: 3px 7px;
   overflow-wrap: anywhere;
 }
-/* Reserve space for the workspace companion and keep facility controls
-   reachable on short screens. Only the full outdoor view owns the stage. */
-.panel[aria-label='Outdoor view'] {
-  box-sizing: border-box;
-  max-height: 100dvh;
-  overflow-y: auto;
-  width: min(100%, max(520px, calc((100dvh - 238px) * 1.7)));
-  margin-inline: auto;
-  padding: 8px 12px 96px;
-  align-content: start;
-  grid-auto-rows: max-content;
-  scroll-padding-block: 8px 96px;
+.weather {
+  bottom: max(10px, env(safe-area-inset-bottom));
+  left: 10px;
+  max-width: calc(100% - 90px);
+}
+.weather a {
+  text-decoration: underline;
+  text-underline-offset: 2px;
 }
 .controls {
   display: flex;
   align-items: center;
-  gap: 6px;
-  max-width: 100%;
-  min-width: 0;
-}
-.controls select {
-  min-width: 0;
-  flex: 1;
-  height: 36px;
-  font-size: 13px;
+  gap: 12px;
+  padding: 6px 8px 6px 12px;
+  width: max-content;
+  transform: translateX(-50%);
+  max-width: calc(100% - 24px);
   text-transform: capitalize;
+  box-shadow: 0 3px 0 #0f1d2b;
+}
+.controls button {
+  background: #fff4d5;
+  color: #22304a;
+  height: 36px;
+  border-radius: 2px;
+}
+.controls button:enabled:hover {
+  background: #ffde8f;
 }
 .scene [data-disabled] {
   filter: grayscale(80%);

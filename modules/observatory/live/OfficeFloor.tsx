@@ -4,24 +4,28 @@ import {
   type ReactNode,
   useCallback,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
   useSyncExternalStore,
 } from 'react';
+import { requestAssistantOpen } from '@/lib/assistant/events';
 import { useAgentContext } from './useAgentContext';
-import { OfficeDisplays, type Dashboard } from './OfficeStations';
-import { openingPose, type Display } from './officeDisplays';
+import { OfficeDisplays } from './OfficeStations';
+import type { Dashboard } from '@/components/workspace/useDashboard';
+import { useOfficeBoards, type SummaryBoard } from './useOfficeBoards';
+import { AgentWindow } from './AgentWindow';
+import { OfficeWorkspace, type OfficeFeed } from './OfficeWorkspace';
+import { indexAgents } from './agentIndex';
+import { displayAnchors, type Display } from './officeDisplays';
+import { executiveDeskId } from './stations';
 import { SelectionDetails } from './SelectionDetails';
 import { FloorDirectory } from './FloorDirectory';
 import { useQuery } from '@tanstack/react-query';
-import { Layers, Users, Plus, Minus, Scan } from 'lucide-react';
+import { Layers, Users } from 'lucide-react';
 import { Button } from '@/components/library/shadcn/button';
-import {
-  LiveCamera,
-  readPreference,
-  remember,
-} from '../engine/rendering/liveCamera';
+import { LiveCamera, readPreference, remember } from '../engine/rendering/liveCamera';
 import { useOfficeChoice, type Choice } from './useOfficeChoice';
 import { useRunFocus } from './useRunFocus';
 import { useGroundObjects } from './useGroundObjects';
@@ -29,8 +33,10 @@ import { FacilityVisit } from './FacilityVisit';
 import { groupTrip, gardenScheduler } from './gardenTrip';
 import { visitFrame } from '../world-sim/journey';
 import { Campus } from './Campus';
-import { skyAt } from './environment';
-import { Weather, Lamps } from './Atmosphere';
+import { useGardenWeather } from './GardenWeather';
+import { GardenExit, lampFixtures, Lamps } from './Atmosphere';
+import { OfficeGrounds } from './GardenBanks';
+import { useCampusPreferences } from './useCampusPreferences';
 import atmosphere from './Atmosphere.module.css';
 import { ProjectRooms } from './ProjectRooms';
 import { projectRooms } from './projects';
@@ -48,9 +54,12 @@ import { getObservatoryFullModuleAssetRegistry } from '../engine/assets/moduleFu
 import { validateObservatoryLayout } from '../engine/world/layoutValidation';
 import {
   activeHandoff,
+  breakSchedule,
   createFloorSimulation,
   directorTargets,
 } from './simulation';
+import { createOfficeSignals, showWork, type OfficeSignals } from './officeSignals';
+import { createOfficeHabits, type Habits } from './officeHabits';
 import { useOfficeClock } from './useOfficeClock';
 import bundled from '../layouts/publishedLayout.json';
 import type { OfficeActivity, Work } from './activity';
@@ -99,7 +108,7 @@ type Props = {
   rosterPending: boolean;
   dashboard: Dashboard;
   tools: ReactNode;
-  loading: boolean;
+  feed: OfficeFeed;
 };
 
 export default function OfficeFloor(props: Props) {
@@ -150,6 +159,23 @@ function clearCameraLink() {
   window.history.replaceState(null, '', url);
 }
 
+// Share a stable set of reservations between the renderer and the clock.
+function useFloorStates(...args: Parameters<typeof floorStates>) {
+  const [floor, simulate, work, clock, trips, habits] = args;
+  return useMemo(
+    () => floorStates(floor, simulate, work, clock, trips, habits),
+    [floor, simulate, work, clock, trips, habits]
+  );
+}
+
+function useWorkStates(...args: Parameters<typeof showWork>) {
+  const [visits, ids, work, signals] = args;
+  return useMemo(
+    () => showWork(visits, ids, work, signals),
+    [visits, ids, work, signals]
+  );
+}
+
 function LoadedOffice({
   accountId,
   recent,
@@ -157,7 +183,7 @@ function LoadedOffice({
   office,
   dashboard,
   tools,
-  loading,
+  feed,
   layout,
   preference,
   offline,
@@ -167,10 +193,17 @@ function LoadedOffice({
   offline: boolean;
   seating: ReturnType<typeof useSeating>;
 }) {
+  const loading = feed !== 'live';
   const [choice, setChoice] = useOfficeChoice(preference);
+  const rosterKey = preference + ':roster:v1';
+  const [rosterCollapsed, setRosterCollapsed] = useState(
+    () => readPreference(rosterKey) === 'collapsed'
+  );
+  const [observeOffice] = useState(createOfficeSignals);
+  const [signals, setSignals] = useState<OfficeSignals>();
   const clock = useOfficeClock(updateTravel);
   const views = useViews(accountId);
-  const sky = skyAt(views.settings, clock.now);
+  const [lampOverrides, setLampOverrides] = useState(() => new Map<string, boolean>());
   const [director, setDirector] = useState<{ since: number; lead?: string }>();
   const [panel, select] = useState<Display | undefined>(() =>
     choice.key ? 'agent' : undefined
@@ -231,6 +264,8 @@ function LoadedOffice({
     [organization]
   );
   const { maps, seats, ids } = plan;
+  const [observeVisits] = useState(createOfficeHabits);
+  const [round, setRound] = useState<{ floor: string; habits: Habits }>();
   const grounds = useMemo(() => campusGrounds(plan), [plan]);
   const groundObjects = useGroundObjects(
     JSON.stringify([
@@ -323,6 +358,23 @@ function LoadedOffice({
   const floor =
     maps.find((m) => m.id === (requestedSeat?.floorId ?? choice.floor)) ??
     maps[0];
+  const canExit = floor.id === maps[0].id;
+  const mainId = office.residents.find((resident) => resident.main)?.id;
+  const [chat, setChat] = useState<{ id: string; trigger?: HTMLElement }>();
+  const chatPerson = chat ? people.find((p) => p.id === chat.id) : undefined;
+  // Use permanent assignments even while an agent visits another room.
+  const deskOwners = useMemo(() => {
+    const owners = new Map<string, string>();
+    for (const { id, home } of assignments.values()) {
+      if (home?.floor === floor.id && seats.has(id)) owners.set(home.desk, id);
+    }
+    return owners;
+  }, [assignments, floor.id, seats]);
+  const openAgent = useCallback((id: string, trigger?: HTMLElement) => {
+    select(undefined);
+    if (id === mainId) requestAssistantOpen();
+    else setChat({ id, trigger });
+  }, [mainId, select, setChat]);
   const present = useMemo(() => travelFloor(floor, trips), [floor, trips]);
   const here = (id?: string) => seatFor(id)?.floorId === floor.id;
   // Roster refreshes can rebuild Phaser, but only a different layout should reset the camera.
@@ -344,36 +396,47 @@ function LoadedOffice({
       floor.rooms[0]
     );
   }, [floor]);
-  const { width, height } = floor.size;
-  const camera = useMemo(() => {
-    const key = preference + ':' + floor.id;
-    const camera = new LiveCamera(
-      key,
-      false,
-      defaultRoom?.id,
-      JSON.parse(roomIds),
-      { rosterTracking: true }
-    );
-    const pose = openingPose(
-      { width, height },
-      window.innerWidth,
-      window.innerHeight
-    );
-    // A first-visit framing is not a saved preference. Fit, links and bookmarks win.
-    if (pose && !readPreference(key))
-      camera.go({ kind: 'free', pose }, true, true);
-    return camera;
-  }, [preference, floor.id, defaultRoom?.id, roomIds, width, height]);
+  // Fit the published floor inside the page until a manual camera or link takes over.
+  const camera = useMemo(
+    () =>
+      new LiveCamera(
+        preference + ':' + floor.id,
+        false,
+        defaultRoom?.id,
+        JSON.parse(roomIds),
+        { rosterTracking: true }
+      ),
+    [preference, floor.id, defaultRoom?.id, roomIds]
+  );
   const activityControls = useFloorActivity(
     layout,
     !offline ? accountId : undefined
   );
   const focus = useSyncExternalStore(camera.subscribe, camera.current);
+  // Refit the whole floor on entry and on either roster toggle. The transient
+  // hover preview leaves manual zoom and agent tracking alone.
+  useLayoutEffect(() => {
+    camera.go({ kind: 'floor' }, true, true);
+  }, [camera, rosterCollapsed]);
   const objectId = useSyncExternalStore(camera.subscribe, camera.currentObject);
   const selectedObject = floor.objects.find((o) => o.id === objectId);
   // Route independent handoffs in the same pulse, including any reservations
   // just made by an earlier task. Only the selected agent moves the camera.
   function updateTravel(clock: Pulse) {
+    const active = !clock.reduced && !offline && !loading && !inGarden;
+    setSignals(
+      observeOffice(
+        work, recent, clock.now,
+        active && !dashboard.runs.isPending && !dashboard.runs.isError
+      )
+    );
+    if (active) {
+      const { turn } = breakSchedule(floor.agents.length, clock.elapsed);
+      const nextHabits = observeVisits(
+        floor.id, turn, people, ids, visits, camera.settledTile
+      );
+      if (nextHabits !== habits) setRound({ floor: floor.id, habits: nextHabits });
+    }
     const next = advanceTrips(trips, work, clock, floor, camera);
     for (const task of work) {
       const edge = activeHandoff(task, clock.now);
@@ -445,6 +508,17 @@ function LoadedOffice({
     (outsideSince !== undefined &&
       outsideSince !== dismissed &&
       !choice.paused);
+  const preferences = useCampusPreferences(accountId);
+  const weather = useGardenWeather(inGarden, clock.now, preferences.weather);
+  const { sky } = weather;
+  const wasOutside = useRef(false);
+  useEffect(() => {
+    if (!inGarden && wasOutside.current && document.activeElement === document.body) {
+      stage.current?.querySelector<HTMLElement>('[aria-label="Office camera"]')
+        ?.focus({ preventScroll: true });
+    }
+    wasOutside.current = inGarden;
+  }, [inGarden]);
   const requestedAgent = outside ? undefined : requestedSeat?.agent.id;
   const directedEdge =
     auto && item && !item.approval ? activeHandoff(item, clock.now) : undefined;
@@ -473,6 +547,26 @@ function LoadedOffice({
   useEffect(() => {
     return camera.connect({
       onCanvasTap: () => select(undefined),
+      activate: (hit) => {
+        const object = hit.kind === 'object' && floor.objects.find((o) => o.id === hit.id);
+        // The monitor can extend above the button's bounds. Treat its exposed
+        // pixels like the desk, leaving the chair and seated agent for chat.
+        if (
+          object &&
+          (object.id === executiveDeskId ||
+            (object.runtime?.targetObjectId === executiveDeskId &&
+              object.runtime.role !== 'workstation-seat'))
+        ) {
+          select('phone');
+          return true;
+        }
+        const id = hit.kind === 'agent'
+          ? ids.get(hit.id)
+          : deskOwners.get(hit.id) ?? (object && deskOwners.get(object.runtime?.targetObjectId ?? ''));
+        if (!id) return false;
+        openAgent(id);
+        return true;
+      },
       toggleDirector,
       inspectObject: () => {
         // A tap outside a board dismisses it. A tap on the clear floor opens inventory.
@@ -521,6 +615,8 @@ function LoadedOffice({
     camera,
     floor,
     ids,
+    deskOwners,
+    openAgent,
     maps,
     preference,
     choose,
@@ -673,20 +769,48 @@ function LoadedOffice({
     [layout, floor]
   );
 
+  const lamps = useMemo(
+    () => lampFixtures(floor, assets, layout.world.grid.tileSize),
+    [floor, layout.world.grid.tileSize]
+  );
+  const anchors = useMemo(
+    () => displayAnchors(floor, assets, layout.world.grid.tileSize, deskOwners, lamps, mainId),
+    [floor, layout.world.grid.tileSize, deskOwners, lamps, mainId]
+  );
+  const habits = round?.floor === floor.id ? round.habits : undefined;
   const simulate = useMemo(
     () => createFloorSimulation(floor, ids, assets, layout.world.grid.tileSize),
     [floor, ids, layout]
   );
-  const states = useMemo(
-    () => floorStates(floor, simulate, work, clock, trips),
-    [floor, work, simulate, clock, trips]
-  );
+  const visits = useFloorStates(floor, simulate, work, clock, trips, habits);
+  const states = useWorkStates(visits, ids, work, signals);
   const transfer = work.find(
     (w) =>
       activeHandoff(w, clock.now) &&
       (here(w.handoff?.from) || here(w.handoff?.to))
   )?.handoff;
   const name = (id: string) => people.find((p) => p.id === id)?.name ?? id;
+  const data = useOfficeBoards(dashboard, work, clock.now, name);
+  const summaryOriginRef = useRef<HTMLButtonElement | null>(null);
+  const openBoard = (board: SummaryBoard, trigger: HTMLButtonElement) => {
+    if (panel === board && !inGarden) {
+      select(undefined);
+      camera.go({ kind: 'floor' }, true, true);
+      return;
+    }
+    // Stay on the current floor when possible. Custom layouts may have
+    // moved a board upstairs or removed the physical fixture entirely.
+    const target = anchors.some((a) => a.display === board)
+      ? floor
+      : maps.find((m) =>
+          displayAnchors(m, assets, layout.world.grid.tileSize).some((a) => a.display === board)
+        ) ?? floor;
+    summaryOriginRef.current = trigger;
+    dismiss(outsideSince);
+    remember(preference, target.id);
+    choose({ floor: target.id });
+    select(board);
+  };
   const taskState = states.find((s) => s.agentId === seat?.agent.id);
   const destination = floor.objects.find(
     (o) => o.id === taskState?.targetObjectId
@@ -762,16 +886,30 @@ function LoadedOffice({
         : selectedRoom
           ? 'Room details'
           : undefined;
-  const breaks = [
-    ...new Set(
-      trips.flatMap((t) =>
-        t.phase === 'visiting' && t.route.automatic
-          ? [t.route.id, ...(t.route.companion ? [t.route.companion] : [])]
-          : []
-      )
-    ),
-  ].map(name);
-  return (
+  const onBreak = new Set(
+    trips.flatMap((t) =>
+      t.phase === 'visiting' && t.route.automatic
+        ? [t.route.id, ...(t.route.companion ? [t.route.companion] : [])]
+        : []
+    )
+  );
+  const breaks = [...onBreak].map(name);
+  for (const state of states) {
+    const id = ids.get(state.agentId);
+    if (!id || state.visit?.purpose !== 'break') continue;
+    onBreak.add(id);
+    const slot = state.visit.interaction;
+    const label = slot?.furniture?.label ?? (slot?.seatId ? 'Take a seat' : 'Short walk');
+    const favorite = slot?.seatId && habits?.get(id)?.seat === slot.seatId;
+    breaks.push(name(id) + ' · ' + label + (favorite ? ' · usual spot' : ''));
+  }
+  // The camera and roster should agree while agents travel between floors.
+  const tasks = indexAgents(work);
+  const floorAgents = present.agents.flatMap((agent) => {
+    const id = ids.get(agent.id);
+    return id ? [{ id, name: agent.name, task: tasks.get(id), onBreak: onBreak.has(id) }] : [];
+  });
+  const sceneContent = (
     <div
       className={styles.body}
       data-inspecting={(!inGarden && panel === 'agent' && !!inspector) || undefined}
@@ -780,8 +918,6 @@ function LoadedOffice({
         key={floor.id}
         ref={restoreFocus}
         className={`${styles.stage} ${frames.stage}`}
-        data-night={sky.period === 'night' || undefined}
-        data-ambient={views.settings.ambient || undefined}
       >
         {inGarden && (
           <Campus
@@ -796,7 +932,12 @@ function LoadedOffice({
             selected={focusId}
             current={floor.id}
             sky={sky}
-            onEnter={switchFloor}
+            weather={weather}
+            power={preferences.power}
+            onEnter={(id) => {
+              select(undefined);
+              switchFloor(id);
+            }}
             onExplore={() => {
               showGrounds(false);
               dismiss(outsideSince);
@@ -840,14 +981,31 @@ function LoadedOffice({
             presentation="viewerCompact"
             liveStates={states}
           />
-          <Weather sky={sky} />
-          {sky.darkness > 0 && (
-            <Lamps camera={camera} floor={floor} darkness={sky.darkness} />
+          {!inGarden && (
+            <OfficeGrounds camera={camera} columns={floor.size.width} snow={sky.weather === 'snow'} />
+          )}
+          {!inGarden && canExit && (
+            <GardenExit
+              camera={camera}
+              floor={floor}
+              assets={assets}
+              tile={layout.world.grid.tileSize}
+              onExit={() => {
+                select(undefined);
+                showGrounds(true);
+              }}
+            />
           )}
         </div>
       </div>
       {!inGarden && (
         <OfficeDisplays
+          data={data}
+          summaryOriginRef={summaryOriginRef}
+          anchors={anchors}
+          openAgent={openAgent}
+          mainId={mainId}
+          signals={signals}
           dashboard={dashboard}
           camera={camera}
           floor={floor}
@@ -862,7 +1020,21 @@ function LoadedOffice({
           inspector={inspector}
           select={select}
           tools={tools}
-          garden={() => showGrounds(true)}
+          lamps={
+            <Lamps
+              power={preferences.power}
+              camera={camera}
+              floorId={floor.id}
+              lamps={lamps}
+              working={new Set(states.filter((s) => s.deskMode).map((s) => s.targetObjectId))}
+              overrides={lampOverrides}
+              toggle={(id, on) => {
+                select(undefined);
+                setLampOverrides((prev) => new Map(prev).set(id, on));
+              }}
+            />
+          }
+          garden={canExit ? () => showGrounds(true) : undefined}
         >
           {browse && (
             <>
@@ -920,39 +1092,6 @@ function LoadedOffice({
                 className={styles.caption}
                 style={inGarden ? { display: 'none' } : undefined}
               >
-                <div
-                  role="group"
-                  aria-label="Zoom controls"
-                  className={styles.zoom}
-                >
-                  <Button
-                    size="icon"
-                    variant="ghost"
-                    title="Zoom out"
-                    aria-label="Zoom out"
-                    onClick={() => camera.zoomBy(0.8)}
-                  >
-                    <Minus />
-                  </Button>
-                  <Button
-                    size="icon"
-                    variant="ghost"
-                    title="Fit whole floor"
-                    aria-label="Fit whole floor"
-                    onClick={() => camera.go({ kind: 'floor' })}
-                  >
-                    <Scan />
-                  </Button>
-                  <Button
-                    size="icon"
-                    variant="ghost"
-                    title="Zoom in"
-                    aria-label="Zoom in"
-                    onClick={() => camera.zoomBy(1.25)}
-                  >
-                    <Plus />
-                  </Button>
-                </div>
                 <span>{floor.name.split(' - ').at(-1)}</span>
                 <span>
                   {
@@ -976,17 +1115,18 @@ function LoadedOffice({
                 objects={groundObjects}
                 maps={maps}
                 current={floor.id}
+                power={preferences.power}
                 sky={sky}
                 trips={trips}
                 elapsed={clock.elapsed}
                 grounds={grounds}
                 name={name}
                 onExplore={
-                  inGarden
+                  inGarden || !canExit
                     ? undefined
                     : () => {
                         // The indoor panel unmounts outside. Remember Browse so
-                        // Back inside restores the same directory and camera.
+                        // Escape restores the same directory and camera.
                         showGrounds(true);
                         stage.current?.scrollIntoView({ block: 'nearest' });
                       }
@@ -1163,6 +1303,11 @@ function LoadedOffice({
                 states={states}
               />
             )}
+            {browse && lampOverrides.size > 0 && (
+              <Button variant="outline" onClick={() => setLampOverrides(new Map())}>
+                Reset indoor lamps to automatic
+              </Button>
+            )}
             {browse && accountId && (
               <SavedViews
                 views={views}
@@ -1248,5 +1393,41 @@ function LoadedOffice({
         </OfficeDisplays>
       )}
     </div>
+  );
+  return (
+    <OfficeWorkspace
+      data={data}
+      feed={feed}
+      agents={floorAgents}
+      openAgent={openAgent}
+      collapsed={rosterCollapsed}
+      onRosterChange={(collapsed) => {
+        setRosterCollapsed(collapsed);
+        remember(rosterKey, collapsed ? 'collapsed' : 'expanded');
+      }}
+      name={name}
+      size={floor.size}
+      panel={inGarden ? undefined : panel}
+      outdoors={inGarden}
+      openBoard={openBoard}
+    >
+      {sceneContent}
+      <AgentWindow
+        accountId={accountId}
+        person={chatPerson}
+        asset={chatPerson ? assets.get(seats.get(chatPerson.id)?.agent.assetId ?? '') : undefined}
+        resident={office.residents.some((r) => r.id === chat?.id)}
+        work={work}
+        dashboard={dashboard}
+        loading={loading}
+        onClose={() => setChat(undefined)}
+        restoreFocus={() => {
+          const target = chat?.trigger?.isConnected
+            ? chat.trigger
+            : stage.current?.querySelector<HTMLElement>('[aria-label="Office camera"]');
+          target?.focus({ preventScroll: true });
+        }}
+      />
+    </OfficeWorkspace>
   );
 }

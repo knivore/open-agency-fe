@@ -8,7 +8,7 @@ const assets = new Map(
   getObservatoryFullModuleAssetRegistry().assets.map((asset) => [asset.id, asset])
 );
 describe('live layout checks', () => {
-  it('recognizes all twenty reachable workstations across the furnished floors', () => {
+  it('recognizes all nineteen reachable workstations across the furnished floors', () => {
     const results = (published as ObservatoryLayoutDocument).world.maps.map((map) =>
       inspectObservatoryMap(map, assets)
     );
@@ -17,9 +17,9 @@ describe('live layout checks', () => {
     ).toEqual([]);
     expect(results.flatMap((result) => result.disconnected)).toEqual([]);
     expect(results.flatMap((result) => result.issues)).toEqual([]);
-    expect(results.reduce((count, result) => count + result.workstations, 0)).toBe(20);
-    expect(results.reduce((count, result) => count + result.reachableWorkstations, 0)).toBe(20);
-    expect(results.map((result) => result.seats)).toEqual([20, 21]);
+    expect(results.reduce((count, result) => count + result.workstations, 0)).toBe(19);
+    expect(results.reduce((count, result) => count + result.reachableWorkstations, 0)).toBe(19);
+    expect(results.map((result) => result.seats)).toEqual([18, 21]);
   });
   it('reports overlapping meeting chairs even when the other side of the table is usable', () => {
     const map = cloneObservatoryLayout(published as ObservatoryLayoutDocument).world.maps[1];

@@ -24,6 +24,7 @@ export type Station = {
   department?: Department;
   position: Point;
 };
+export const executiveDeskId = 'object:level-1-executive-primary-desk';
 export const stationKey = (s: Pick<Station, 'floor' | 'desk'>) => JSON.stringify([s.floor, s.desk]);
 const key = (p: Point) => p.x + ',' + p.y;
 

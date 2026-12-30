@@ -4,8 +4,26 @@ import {
 } from '@/modules/observatory/engine/assets/assetRegistry';
 import type { ObservatoryMap } from '@/modules/observatory/engine/world/layoutTypes';
 
+// This attendant is part of the entrance scene, independent of the live roster.
+// Copies of the counter elsewhere should remain ordinary assignable desks.
+export const receptionistAsset = 'human:clio';
+export function receptionSeat(map: Pick<ObservatoryMap, 'objects'>) {
+  const counter = map.objects.find(
+    (o) => o.id === 'object:level-1-reception-counter' && o.assetId === 'decor:reception-counter'
+  );
+  if (!counter) return;
+  return map.objects.find(
+    (o) =>
+      o.roomId === counter.roomId &&
+      o.runtime?.targetObjectId === counter.id &&
+      o.runtime.role === 'workstation-seat' &&
+      o.position.y < counter.position.y
+  );
+}
+
 export function collectObservatoryMapAssetIds(map: ObservatoryMap): Set<string> {
   const assetIds = new Set<string>();
+  if (receptionSeat(map)) assetIds.add(receptionistAsset);
   // A visitor can arrive without reloading the current scene.
   for (const id of map.visitorAssetIds ?? []) assetIds.add(id);
 

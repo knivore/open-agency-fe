@@ -15,6 +15,8 @@ export interface ObservatoryAgentVisualState {
     purpose: 'desk' | 'break' | 'review' | 'handoff' | 'remote' | 'stairs' | 'visit';
   };
   action?: ObservatoryCharacterActionName;
+  deskMode?: 'write' | 'check' | 'process' | 'wait';
+  workload?: number;
   attention?: 'approval' | 'error' | 'thinking';
   direction?: ObservatoryCharacterDirection;
   agentId: string;

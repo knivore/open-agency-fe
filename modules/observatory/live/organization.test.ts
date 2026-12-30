@@ -106,8 +106,26 @@ describe('department seating', () => {
       new Map([['run', { agentId: 'guest', sequence: 1 }]]),
       { agent_id: 'main', name: 'Lead' }
     );
-    expect(office.residents).toEqual([{ id: 'main', department: 'Leadership' }]);
+    expect(office.residents).toEqual([{ id: 'main', department: 'Leadership', main: true }]);
     expect(office.people.map((p) => p.id)).toContain('guest');
+  });
+  it('gives the active main agent the executive desk without displacing manual pins', () => {
+    const team = officeActivity(people, [], [], [], new Map(), {
+      agent_id: 'e',
+      name: 'Ellis',
+      enabled: true,
+    }).residents;
+    const next = organize(team, stations, initial, undefined, true);
+    const lead = next.find((a) => a.id === 'e')!;
+    expect(lead.home?.desk).toBe('object:level-1-executive-primary-desk');
+    expect(next.filter((a) => a.home?.desk === lead.home?.desk)).toHaveLength(1);
+    expect(organize(team, stations, next)).toEqual(next);
+    for (const id of ['e', 'f']) {
+      const pinned = initial.map((a) => (a.id === id ? { ...a, pinned: true as const } : a));
+      const kept = organize(team, stations, pinned).find((a) => a.id === id);
+      expect(kept?.home).toEqual(assigned(id).home);
+      expect(kept?.pinned).toBe(true);
+    }
   });
   it('seats service agents by responsibility even when their names are opaque', () => {
     const profiles = [
@@ -186,7 +204,7 @@ describe('department seating', () => {
     }
   });
   it('matches specialist rooms and seats related roles together independent of input order', () => {
-    expect(stations).toHaveLength(20);
+    expect(stations).toHaveLength(19);
     expect(room('a')).toBe('Runtime Lab');
     expect(room('b')).toBe(room('a'));
     expect(room('c')).toBe('Runtime War Room');
@@ -268,7 +286,7 @@ describe('department seating', () => {
   });
 
   it('protects permanent workstations from visitors and keeps the stairs reachable at capacity', () => {
-    const residents: Resident[] = Array.from({ length: 22 }, (_, i) => ({
+    const residents: Resident[] = Array.from({ length: stations.length + 2 }, (_, i) => ({
       id: 'user-' + i,
       department: 'General',
     }));

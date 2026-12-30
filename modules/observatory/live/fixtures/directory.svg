@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="24" height="20" viewBox="0 0 24 20" shape-rendering="crispEdges">
+  <title>Wall directory and floor plan</title>
+  <path fill="#36364d" d="M0 0h24v19H0z"/>
+  <path fill="#454358" opacity=".5" d="M1 19h22v1H1z"/>
+  <path fill="#9797ac" d="M1 1h22v17H1z"/>
+  <path fill="#d2d4de" d="M1 1h22v1H2v15H1z"/>
+  <path fill="#385984" d="M2 2h20v15H2z"/>
+  <path fill="#4672a1" d="M3 3h7v13H3z"/>
+  <path fill="#fff8d7" d="M5 4h3v3H5zm-1 4h4v5h1v1H4v-1h1V9H4zm7-5h10v13H11z"/>
+  <path fill="#92b59d" d="M12 4h4v5h-4zm5 0h3v3h-3zm0 4h3v4h-3z"/>
+  <path fill="#c98960" d="M12 10h3v4h-3z"/>
+  <path fill="#737a93" d="M16 13h4v1h-4z"/>
+  <path fill="#bb4936" d="M15 8h3v3h-3zm1 3h1v1h-1z"/>
+</svg>

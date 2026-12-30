@@ -2,7 +2,13 @@ import type Phaser from 'phaser';
 import type { ObservatoryMap } from '../world/layoutTypes';
 import { pointInRoom } from '../world/roomShape';
 import type { ObservatoryRenderedOfficeMap } from './officeMapRenderer';
-import { cameraGeometry, readFocus, type Focus, type Point, type View } from './liveCameraGeometry';
+import {
+  cameraGeometry,
+  readFocus,
+  type Focus,
+  type Point,
+  type View,
+} from './liveCameraGeometry';
 import { cameraInput } from './liveCameraInput';
 import { flightAt, type StairFlight } from '../world/stairs';
 import { drawFlight } from './stairArtwork';
@@ -25,6 +31,7 @@ export function remember(key: string, value: string) {
 
 type Hooks = {
   onCanvasTap?: () => void;
+  activate?: (hit: { kind: 'agent' | 'object'; id: string }) => boolean;
   inspect: (agentId?: string) => void;
   inspectObject?: (id: string) => void;
   changeFloor: (step: number) => void;
@@ -86,7 +93,11 @@ export class LiveCamera {
   private save = () => {
     // A seat sprite can be reassigned. Workspace restores a stable person/run
     // through the roster and keeps the most recent manual camera pose here.
-    if (this.focus.kind === 'agent' && (this.focus.shot || this.options.rosterTracking)) return;
+    if (
+      this.focus.kind === 'agent' &&
+      (this.focus.shot || this.options.rosterTracking)
+    )
+      return;
     remember(this.key, JSON.stringify(this.focus));
   };
 
@@ -118,9 +129,14 @@ export class LiveCamera {
 
   zoomBy(factor: number) {
     if (!this.view || !Number.isFinite(factor) || factor <= 0) return;
-    const { x, y, zoom } = this.focus.kind === 'free' ? this.focus.pose : this.view;
+    const { x, y, zoom } =
+      this.focus.kind === 'free' ? this.focus.pose : this.view;
     const next = Math.min(5, Math.max(1, zoom * factor));
-    this.go(next === 1 ? { kind: 'floor' } : { kind: 'free', pose: { x, y, zoom: next } });
+    this.go(
+      next === 1
+        ? { kind: 'floor' }
+        : { kind: 'free', pose: { x, y, zoom: next } }
+    );
   }
 
   attach(
@@ -139,16 +155,23 @@ export class LiveCamera {
     const motion = window.matchMedia('(prefers-reduced-motion: reduce)');
     // Each canvas owns its own Phaser game. Pause decorative sprites and
     // idle loops as well as disabling camera interpolation and walking.
-    const syncMotion = () => (motion.matches ? scene.anims.pauseAll() : scene.anims.resumeAll());
+    const syncMotion = () =>
+      motion.matches ? scene.anims.pauseAll() : scene.anims.resumeAll();
     syncMotion();
     motion.addEventListener('change', syncMotion);
     let geometry = cameraGeometry(map.size, camera);
     let shown = geometry.view(geometry.floor);
     const stairsAt = (x: number, y: number) =>
-      flightAt(flights, { x, y }, Math.min(0.45, 3 / (geometry.fit * shown.zoom)));
+      flightAt(
+        flights,
+        { x, y },
+        Math.min(0.45, 3 / (geometry.fit * shown.zoom))
+      );
     let target = shown;
     let animating = false;
-    let transition: { from: View; elapsed: number; duration: number } | undefined;
+    let transition:
+      | { from: View; elapsed: number; duration: number }
+      | undefined;
     let lastOverview = -Infinity;
     const resolve = () => {
       const focus = this.focus;
@@ -173,7 +196,10 @@ export class LiveCamera {
       shown = view;
       renderer.frameRoomLabels?.(view);
       camera.setZoom((geometry.fit * view.zoom) / tile);
-      camera.setScroll(view.x * tile - camera.width / 2, view.y * tile - camera.height / 2);
+      camera.setScroll(
+        view.x * tile - camera.width / 2,
+        view.y * tile - camera.height / 2
+      );
       element.dataset.cameraZoom = view.zoom.toFixed(3);
       this.view = view;
       // The web map only needs a sampled viewport during camera animation.
@@ -187,7 +213,8 @@ export class LiveCamera {
     };
     const redraw = (snap: boolean) => {
       renderer.hoverAt(null);
-      if (renderer.getSelectedObjectId() !== this.objectId) renderer.selectObject(this.objectId);
+      if (renderer.getSelectedObjectId() !== this.objectId)
+        renderer.selectObject(this.objectId);
       const bounds = this.objectId && renderer.getSelectedObjectBounds();
       if (bounds) {
         const { x, y, zoom } = geometry.room({
@@ -208,7 +235,11 @@ export class LiveCamera {
       animating = !snap && !motion.matches;
       const directed = this.focus.kind === 'agent' && this.focus.shot;
       transition = animating
-        ? { from: shown, elapsed: 0, duration: directed ? geometry.duration(shown, target) : 320 }
+        ? {
+            from: shown,
+            elapsed: 0,
+            duration: directed ? geometry.duration(shown, target) : 320,
+          }
         : undefined;
       if (!animating) paint(target);
     };
@@ -248,9 +279,14 @@ export class LiveCamera {
         }
       }
       if (this.focus.kind === 'agent') {
-        if (renderer.getSelectedAgentId() !== this.focus.id) renderer.selectAgent(this.focus.id);
+        if (renderer.getSelectedAgentId() !== this.focus.id)
+          renderer.selectAgent(this.focus.id);
         target = resolve();
-        if (target.x !== shown.x || target.y !== shown.y || target.zoom !== shown.zoom)
+        if (
+          target.x !== shown.x ||
+          target.y !== shown.y ||
+          target.zoom !== shown.zoom
+        )
           animating = true;
       }
       if (!animating) return;
@@ -280,7 +316,10 @@ export class LiveCamera {
       const dx = target.x - shown.x,
         dy = target.y - shown.y,
         dz = target.zoom - shown.zoom;
-      if (motion.matches || Math.abs(dx) + Math.abs(dy) + Math.abs(dz) < 0.005) {
+      if (
+        motion.matches ||
+        Math.abs(dx) + Math.abs(dy) + Math.abs(dz) < 0.005
+      ) {
         animating = false;
         paint(target);
       } else
@@ -303,6 +342,9 @@ export class LiveCamera {
         return;
       }
       const hit = renderer.pickAt({ x: x * tile, y: y * tile });
+      // Only explicit taps activate a shortcut. Following someone or restoring
+      // a saved camera must never open a conversation.
+      if (hit && this.hooks?.activate?.(hit)) return;
       if (hit?.kind === 'agent') {
         this.go({ kind: 'agent', id: hit.id });
         return;
@@ -319,11 +361,27 @@ export class LiveCamera {
           : { kind: 'floor' }
       );
     };
+    const doubleTap = (at: Point) => {
+      const x = shown.x + at.x * shown.width,
+        y = shown.y + at.y * shown.height;
+      const room = map.rooms.find((r) =>
+        pointInRoom({ x: Math.floor(x), y: Math.floor(y) }, r)
+      );
+      // A room gesture also works over its furniture, without first opening
+      // the item inspector or toggling a second tap back to the floor.
+      if (!room || stairsAt(x, y)) return tap(at);
+      this.go({ kind: 'room', id: room.id });
+      this.hooks?.onCanvasTap?.();
+    };
     const gesture = (from: Point, to: Point, factor: number) => {
-      const { x, y, zoom } = geometry.gesture(shown, from, to, factor);
+      const next = geometry.gesture(shown, from, to, factor);
+      const { x, y } = next;
+      const zoom = factor < 1 && next.zoom < 1.075 ? 1 : next.zoom;
+      if (zoom === 1 && factor < 1) this.hooks?.onCanvasTap?.();
       const dismiss = this.objectId || this.focus.kind !== 'free';
       this.objectId = null;
-      this.focus = zoom === 1 ? { kind: 'floor' } : { kind: 'free', pose: { x, y, zoom } };
+      this.focus =
+        zoom === 1 ? { kind: 'floor' } : { kind: 'free', pose: { x, y, zoom } };
       if (dismiss) this.hooks?.inspect();
       redraw(true);
     };
@@ -335,6 +393,7 @@ export class LiveCamera {
       element,
       {
         tap,
+        doubleTap: this.options.rosterTracking ? doubleTap : undefined,
         gesture,
         save: this.save,
         home: () => this.go({ kind: 'floor' }),
@@ -348,13 +407,21 @@ export class LiveCamera {
       const x = shown.x + (hoverPoint?.x ?? 0) * shown.width;
       const y = shown.y + (hoverPoint?.y ?? 0) * shown.height;
       const stair = hoverPoint && stairsAt(x, y);
-      const hovered = renderer.hoverAt(hoverPoint && !stair ? { x: x * tile, y: y * tile } : null);
+      const hovered = renderer.hoverAt(
+        hoverPoint && !stair ? { x: x * tile, y: y * tile } : null
+      );
       element.style.cursor = stair || hovered ? 'pointer' : '';
-      artwork.forEach((art, i) => art.setAlpha(stair === flights[i] ? 0.84 : 1));
+      artwork.forEach((art, i) =>
+        art.setAlpha(stair === flights[i] ? 0.84 : 1)
+      );
     }
     const hover = (event: PointerEvent) => {
       hoverPoint = undefined;
-      if (event.type === 'pointermove' && !event.buttons && event.pointerType !== 'touch') {
+      if (
+        event.type === 'pointermove' &&
+        !event.buttons &&
+        event.pointerType !== 'touch'
+      ) {
         const r = scene.game.canvas.getBoundingClientRect();
         hoverPoint = {
           x: (event.clientX - r.left) / r.width - 0.5,
@@ -379,8 +446,10 @@ export class LiveCamera {
       events.off('postupdate', update);
       scale.off('resize', resize);
       if (this.redraw === redraw) this.redraw = undefined;
-      if (this.settledTile === renderer.settledTile) this.settledTile = undefined;
-      if (this.landingFree === renderer.landingFree) this.landingFree = undefined;
+      if (this.settledTile === renderer.settledTile)
+        this.settledTile = undefined;
+      if (this.landingFree === renderer.landingFree)
+        this.landingFree = undefined;
     };
   }
 }

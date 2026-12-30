@@ -1,7 +1,7 @@
 .world.world {
   position: relative;
   width: 100%;
-  height: 100dvh;
+  height: 100%;
   container-type: size;
   overflow: hidden;
   isolation: isolate;
@@ -29,80 +29,422 @@
   z-index: 3;
   container-type: size;
 }
+/* Use the same dimensions as Phaser. Only the transparent touch region can
+   grow beyond the painted crop, including on a phone at whole-floor zoom. */
 .station {
   position: absolute;
+  left: var(--x);
+  top: var(--y);
+  transform: translate(-50%, -50%);
+  width: calc(var(--tile-width) * var(--object-width));
+  height: calc(var(--tile-width) * var(--object-height));
   display: grid;
   place-items: center;
-  min-height: 34px;
-  min-width: 34px;
-  transform: translate(-50%, -50%);
-  white-space: nowrap;
   border: 0;
   padding: 0;
   background: transparent;
   cursor: pointer;
   pointer-events: auto;
-  user-select: none;
   touch-action: manipulation;
+  user-select: none;
+  white-space: nowrap;
+}
+.station::before {
+  content: '';
+  position: absolute;
+  width: max(100% + 8px, 44px);
+  height: max(100%, 44px);
+}
+/* In a small upstairs overview the printer sits just below the board. */
+.station:is(
+    [data-object='object:level-2-war-room-printer'],
+    [data-object='object:level-2-war-board'],
+    [data-object='object:level-2-war-phone'],
+    [data-object='object:level-2-war-telemetry']
+  )::before {
+  width: max(100%, min(44px, 2 * var(--tile-width)));
+  height: max(100%, min(44px, 2 * var(--tile-width)));
+}
+.surface {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+  container: art / size;
   font:
-    700 clamp(11px, min(1.15cqw, 1.62cqh), 17px)/1.15 'Consolas',
+    700 12px/1.1 Arial,
+    sans-serif;
+}
+.station[data-display='directory']:not([data-object]) .surface {
+  background: url('./fixtures/directory.svg') center / contain no-repeat;
+  image-rendering: pixelated;
+}
+/* Match the live agent names while keeping the portrait and name one button. */
+.nameplate {
+  position: absolute;
+  top: calc(100% + var(--nameplate-offset) * var(--tile-width));
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 0.21em 0.37em;
+  font: 700 max(8px, 19 / 48 * var(--tile-width)) / 1.15 Arial, sans-serif;
+  color: #fff;
+  background: #13253e;
+}
+/* Keep the frame and printed plan visible around a small information mark. */
+.station[data-display='directory'][data-object]:not([data-receptionist]) .surface::before {
+  content: '';
+  position: absolute;
+  left: 15%;
+  top: 30%;
+  width: min(54%, 55cqh);
+  height: 55%;
+  background: #2e5983;
+}
+.station[data-display='directory'][data-object]:not([data-receptionist]) .surface::after {
+  content: '';
+  position: absolute;
+  left: calc(15% + min(27%, 27.5cqh));
+  top: 37%;
+  width: min(25%, 25cqh);
+  height: 38%;
+  transform: translateX(-50%);
+  background: #fff9de;
+  clip-path: polygon(
+    33% 0,
+    67% 0,
+    67% 21%,
+    33% 21%,
+    33% 0,
+    0 0,
+    0 34%,
+    67% 34%,
+    67% 83%,
+    100% 83%,
+    100% 100%,
+    0 100%,
+    0 83%,
+    33% 83%,
+    33% 52%,
+    0 52%,
+    0 0
+  );
+}
+.glint {
+  pointer-events: auto;
+  position: absolute;
+  width: clamp(9px, 0.34 * var(--tile-width), 17px);
+  height: auto;
+  right: 0;
+  top: 0;
+  translate: 35% -25%;
+}
+/* Keep the lamp and passing agents accessible. Phaser handles the desk itself,
+   while the glint gives keyboard and touch users the same chat shortcut. */
+.station[data-display='chat'] {
+  /* Nearby wall boards have enlarged touch areas on small screens. */
+  z-index: 1;
+  pointer-events: none;
+}
+/* Leave the seated agent below the desk clickable at whole-floor zoom. */
+.station[data-object='object:level-1-executive-primary-desk']::before {
+  bottom: 0;
+  height: max(100%, min(44px, 1.75 * var(--tile-width)));
+}
+.station[data-object='object:level-1-executive-primary-desk'] .ring {
+  width: 48%;
+  left: 26%;
+  height: 42%;
+  bottom: 130%;
+}
+.station[data-display='chat']::before {
+  pointer-events: auto;
+  left: 0;
+  width: 65%;
+  height: 100%;
+}
+.station[data-lamp-left]::before {
+  left: auto;
+  right: 0;
+}
+.station:is(
+    [data-display='chat'],
+    [data-object='object:level-1-executive-primary-desk']
+  ):not([data-lamp-left]) .glint {
+  left: 0;
+  right: auto;
+  translate: -35% -25%;
+}
+.station[data-display='running'] .glint {
+  translate: 35% 0;
+}
+.station[data-display='activity'] .glint,
+.station[data-object='object:level-2-war-screens'] .glint {
+  top: 13%;
+}
+/* Animate the glint alone so the outlines and lettering stay pixel-still. */
+@media (prefers-reduced-motion: no-preference) {
+  .glint {
+    animation: twinkle 4.8s steps(3, end) var(--spark-delay) infinite;
+  }
+}
+@keyframes twinkle {
+  0%,
+  24%,
+  100% {
+    opacity: 0.86;
+    transform: scale(0.9);
+  }
+  8% {
+    opacity: 1;
+    transform: scale(1.2);
+  }
+  16% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+.station:is(:hover, :focus-visible, [aria-expanded='true']) {
+  z-index: 5;
+}
+.station:is(:hover, :focus-visible, [aria-expanded='true']) .glint {
+  animation: none;
+  filter: brightness(1.12) drop-shadow(0 0 2px #ffdd83);
+}
+.station:where(:not([aria-expanded='true'], :has(.nameplate)):is(:hover, :focus-visible))::after {
+  content: attr(data-hint);
+  pointer-events: none;
+  position: absolute;
+  bottom: calc(100% + 6px);
+  padding: 4px 7px;
+  font:
+    700 12px/1.15 Consolas,
+    monospace;
+  color: #fffae7;
+  background: #26384e;
+  border: 2px solid #161c33;
+}
+.station:is(
+    [data-display='directory'],
+    [data-display='breaks'],
+    [data-display='running'],
+    [data-display='handoffs'],
+    [data-display='next'],
+    [data-object='object:level-1-common-printer']
+  )::after {
+  bottom: auto;
+  top: calc(100% + 5px);
+}
+.station[data-display='directory']::after {
+  left: 0;
+}
+.station[data-display='breaks']::after {
+  right: 0;
+}
+
+/* Paint inside the existing magnetic board's 44 x 20 writing area. */
+.face {
+  position: absolute;
+  inset: 8% 4.2% 15%;
+  background: #efe9df;
+  color: #2f3045;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 1px;
+  padding-inline: 2%;
+  overflow: hidden;
+  font-size: clamp(10px, min(9.4cqw, 21cqh), 16px);
+  text-align: left;
+}
+.station[data-object='object:level-1-executive-whiteboard'] .face {
+  inset: 16% 10% 24%;
+  background: #eceaf0;
+}
+.legend,
+.entry {
+  display: flex;
+  align-items: center;
+  gap: 0.35em;
+  min-width: 0;
+}
+.legend {
+  color: #285878;
+  font:
+    700 0.96em/1 Consolas,
+    monospace;
+  text-transform: uppercase;
+  border-bottom: 1px solid #c6bebc;
+  padding-bottom: 0.12em;
+  margin-bottom: 0.08em;
+}
+.legend::before {
+  content: '';
+  width: 0.52em;
+  height: 0.52em;
+  flex: none;
+  background: #499982;
+}
+.station[data-display='next'] .legend::before {
+  background: #5085ba;
+}
+.entry {
+  font-weight: 500;
+  letter-spacing: -0.01em;
+}
+.entry > *,
+.legend span,
+.entry {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.entry strong {
+  color: #285878;
+  max-width: 40%;
+  flex-shrink: 0;
+}
+.station[data-display='next'] strong {
+  max-width: 50%;
+  font-variant-numeric: tabular-nums;
+  font-size: 0.97em;
+}
+.station[data-alert] :is(.legend, .compact) {
+  color: #882c22;
+}
+.station[data-alert] .legend::before {
+  background: #db5042;
+}
+.station[data-object='object:level-2-war-screens'] .face {
+  inset: 19.5% 6.25% 16.7%;
+  background: #172554;
+  color: #f4f9ff;
+}
+.station[data-object='object:level-2-war-screens'] :is(.legend, strong) {
+  color: #8af2d5;
+  border-color: #456a80;
+}
+.compact {
+  display: none;
+}
+@container art (max-width: 186px) {
+  .entry strong span {
+    display: none;
+  }
+}
+/* A single decision can use both lines for the reviewer and request. */
+.station[data-display='reviews'] .entry:nth-child(3):last-child {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0;
+}
+.station[data-display='reviews'] .entry:nth-child(3):last-child strong {
+  max-width: 100%;
+}
+.station[data-display='reviews'] .entry:nth-child(3):last-child strong span {
+  display: inline;
+}
+
+@container art (max-width: 105px) {
+  .entry {
+    gap: 0.22em;
+  }
+  .legend::before {
+    display: none;
+  }
+  .legend {
+    font-size: 0.94em;
+  }
+}
+@container art (max-height:52px) or (max-width:90px) {
+  .face {
+    gap: 0;
+    font-size: 10px;
+  }
+  .legend {
+    padding: 0;
+    margin: 0;
+  }
+}
+/* At phone scale, a count or next start time takes the place of microtype.
+   Zooming the camera naturally reveals the same live rows on the same object. */
+@container art (max-width:74px) or (max-height:43px) {
+  .face {
+    padding: 0;
+    align-items: center;
+  }
+  .compact {
+    display: block;
+    color: inherit;
+    font:
+      700 clamp(8px, 18cqw, 12px)/1 Consolas,
+      monospace;
+  }
+  .legend,
+  .entry,
+  .station[data-display='reviews'] .entry:nth-child(3):last-child {
+    display: none;
+  }
+}
+/* A phone can have less than 20 CSS pixels of whiteboard between the rails. */
+@container art (max-width: 38px) {
+  .compact {
+    font-family: Arial, sans-serif;
+    letter-spacing: -0.04em;
+  }
+  .station[data-display='reviews'] .compact {
+    font-size: 8px;
+  }
+}
+.bars,
+.volume,
+.handoffs {
+  position: absolute;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font:
+    700 clamp(8px, 11cqw, 16px)/1 Consolas,
     monospace;
 }
-.station > span {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.3em;
-  padding: 0.32em 0.55em;
-  background: #253b52;
-  color: #fff;
-  border: 2px solid #182c42;
-  box-shadow:
-    inset 0 2px #ffffff2b,
-    0 2px #11233955;
-}
-.station svg {
-  width: 1.1em;
-  height: 1.1em;
-}
-.station[data-tone='screen'] > span {
-  color: #87f4dd;
-  background: #14273d;
-  border-color: #384e69;
-}
-.station[data-tone='amber'] > span {
-  background: #ffcf72;
-  color: #4c280b;
-  border-color: #7f5329;
-}
-.station[data-tone='paper'] > span {
-  background: #fff5dd;
-  border-color: #775655;
-  color: #3a3341;
-  box-shadow:
-    inset 0 3px #eba18e,
-    0 2px #11233955;
-}
-.station[data-display='activity'] > span {
-  flex-direction: column;
-  gap: 0.25em;
-  padding: 0.25em 0.5em;
-}
 .bars {
-  height: 1em;
-  width: 100%;
-  display: flex;
+  inset: 19.45% 6.25% 41.67%;
+  gap: 2%;
+  background: linear-gradient(
+    90deg,
+    #172554 47.6%,
+    transparent 47.6% 52.4%,
+    #172554 52.4%
+  );
   align-items: end;
-  gap: 2px;
 }
 .bars i {
   flex: 1;
-  background: #53dacc;
+  background: #22d3ee;
+  border-bottom: 1px solid #426785;
 }
-.station:hover > span,
-.station[aria-expanded='true'] > span {
-  filter: brightness(1.16);
-  outline: 2px solid #fff9;
-  outline-offset: 1px;
+.bars i:nth-child(n + 7) {
+  background: #a78bfa;
+}
+.bars i:nth-child(6) {
+  margin-right: 4%;
+}
+.volume {
+  inset: 64% 6.25% 16.67%;
+  background: #1e293b;
+  color: #adffdf;
+}
+.handoffs {
+  inset: 19.23% 37.5% 23.08% 6.25%;
+  background: #d4d7db;
+  color: #2b4060;
+  flex-direction: column;
+}
+@container art (max-width:85px) {
+  .handoffs span,
+  .volume,
+  .bars {
+    display: none;
+  }
 }
 .station:focus-visible,
 .world :is(button, a, select):focus-visible {
@@ -111,7 +453,7 @@
   z-index: 5;
 }
 /* Keep the directory in the tab order when the saved camera crops out
-   reception. Pointer users can return to the sign by panning or zooming. */
+   reception. Pointer users can return by panning or zooming. */
 .recover {
   position: absolute;
   top: 8px;
@@ -137,14 +479,15 @@
   flex-direction: column;
   overflow: hidden;
   --w: min(370px, 100% - 20px);
+  --panel-height: 640px;
   width: var(--w);
-  max-height: min(640px, calc(100% - 20px));
+  max-height: min(var(--panel-height), calc(100% - 20px));
   left: clamp(
     10px,
     calc(var(--anchor-x, 50%) - var(--w) / 2),
     calc(100% - var(--w) - 10px)
   );
-  top: clamp(10px, calc(var(--anchor-y, 4%) + 24px), max(10px, 100% - 650px));
+  top: clamp(10px, calc(var(--anchor-y, 4%) + 24px), max(10px, 100% - var(--panel-height) - 10px));
   background: var(--panel);
   color: var(--ink);
   border: 2px solid #253a50;
@@ -160,8 +503,12 @@
   bottom: clamp(
     10px,
     calc(100% - var(--anchor-y, 96%) + 25px),
-    max(10px, 100% - 650px)
+    max(10px, 100% - var(--panel-height) - 10px)
   );
+}
+.pop[data-receptionist] {
+  /* Keep the final directory link in view below the welcome on tall screens. */
+  --panel-height: 712px;
 }
 .pop[data-large] {
   --w: min(510px, 100% - 20px);
@@ -189,6 +536,31 @@
   overflow: auto;
   overscroll-behavior: contain;
   overflow-wrap: anywhere;
+}
+.welcome {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 10px;
+  margin-bottom: 7px;
+  color: #23304a;
+  background: #fff4d9;
+  box-shadow: inset 0 -3px #dab879;
+  line-height: 1.4;
+}
+.welcome > svg {
+  flex: none;
+  width: 48px;
+  height: 48px;
+  background: #b7dbcf;
+  image-rendering: pixelated;
+  border: 2px solid #365961;
+}
+.welcome p {
+  margin: 0;
+}
+.welcome strong {
+  display: block;
 }
 .shortcuts {
   display: grid;
@@ -262,67 +634,32 @@
   justify-content: space-between;
   gap: 6px;
 }
-@container (max-width:650px) {
-  .station {
-    font-size: 11px;
-    min-width: 32px;
-    min-height: 32px;
-  }
-  .station > span {
-    padding: 3px 4px;
-    border-width: 1px;
-  }
-  .bars {
-    display: none;
-  }
-  .station[data-display='phone'] {
-    min-height: 22px;
-  }
+.rows > .mic {
+  padding: 0;
 }
-@media (pointer: coarse) and (min-width: 820px) {
-  .station {
-    min-height: 44px;
-    min-width: 44px;
-  }
-}
-
-.mic {
-  position: absolute;
-  transform: translate(3px, -50%);
-  pointer-events: auto;
+.rows > .mic:empty {
+  display: none;
 }
 .mic button {
-  width: 34px;
-  height: 34px;
-  display: grid;
-  place-items: center;
-  background: #205c61;
-  color: white;
-  border: 2px solid #163044;
-  box-shadow:
-    inset 0 2px #ffffff2b,
-    0 2px #11233955;
+  display: flex;
+  align-items: center;
+  padding-inline: 5px;
+  width: 100%;
   cursor: pointer;
+  gap: 0.6em;
+  justify-content: flex-start;
 }
-.mic button:hover {
-  background: #267177;
+.mic button::after {
+  content: attr(aria-label);
 }
-.mic svg {
-  width: 17px;
-  height: 17px;
+.mic button:disabled {
+  opacity: 0.55;
+  cursor: default;
 }
-.station[data-display='phone'] {
-  transform: translate(calc(-100% - 3px), -50%);
-}
-.station[data-display='phone'] > span {
-  height: 34px;
-  min-width: 34px;
-  justify-content: center;
-}
-
-/* Leave the reception furniture available while reviewing the queue. */
+/* Leave the receptionist or review board visible beside the open panel. */
 @container (min-width:820px) {
-  .pop[data-station='reviews'] {
+  .pop[data-station='reviews'],
+  .pop[data-receptionist] {
     left: clamp(
       10px,
       calc(var(--anchor-x, 50%) + 90px),
@@ -330,24 +667,144 @@
     );
   }
 }
-@container (max-width:650px) {
-  .station[data-display='reviews'] {
-    margin-top: 12px;
+
+/* Event art follows the furniture, never the viewport or the pointer. */
+.sheet,
+.note,
+.ring {
+  position: absolute;
+  pointer-events: none;
+  image-rendering: pixelated;
+}
+.sheet {
+  width: 54%;
+  height: 43%;
+  top: -12%;
+  left: 23%;
+  background: linear-gradient(
+    #f7fffc 22%,
+    #62aca6 22% 32%,
+    #f7fffc 32% 54%,
+    #89a2b1 54% 65%,
+    #f7fffc 65%
+  );
+  border: 1px solid #373952;
+}
+.note {
+  top: 2%;
+  left: -4%;
+  width: 17%;
+  aspect-ratio: 1;
+  background: linear-gradient(#ffde83 74%, #f9b45b 74%);
+  border: 1px solid #905233;
+}
+.note::before {
+  content: '';
+  position: absolute;
+  inset: -8% 34% 76%;
+  background: #bf4136;
+}
+.ring {
+  width: 86%;
+  left: 7%;
+  bottom: 110%;
+  height: 88%;
+  background: #ffde72;
+  clip-path: polygon(
+    0 0,
+    24% 45%,
+    17% 50%,
+    0 29%,
+    0 60%,
+    24% 83%,
+    18% 100%,
+    0 81%,
+    0 100%,
+    100% 100%,
+    83% 100%,
+    76% 83%,
+    100% 60%,
+    100% 29%,
+    83% 50%,
+    76% 45%,
+    100% 0,
+    100% 100%,
+    0 100%
+  );
+}
+@media (prefers-reduced-motion: no-preference) {
+  .sheet {
+    animation: print 2.75s steps(6, end) both;
   }
-  .station[data-display='phone'] > span,
-  .mic button {
-    height: 30px;
-    min-width: 30px;
-    width: 30px;
+  .note {
+    animation: pin 2.75s steps(5, end) both;
   }
-  .station[data-display='running'] > span {
-    max-width: 24cqw;
-    white-space: normal;
-    text-align: center;
+  .ring {
+    animation: ring 3.6s steps(2, end) infinite;
   }
-  .station[data-display='next'] > span {
-    max-width: 18cqw;
-    white-space: normal;
-    text-align: center;
+}
+@keyframes print {
+  0% {
+    transform: translateY(90%);
+    opacity: 0;
   }
+  18%,
+  80% {
+    transform: translateY(0);
+    opacity: 1;
+  }
+  100% {
+    transform: translateY(-25%);
+    opacity: 0;
+  }
+}
+@keyframes pin {
+  0% {
+    transform: translateY(-75%);
+    opacity: 0;
+  }
+  15%,
+  82% {
+    transform: none;
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+@keyframes ring {
+  0%,
+  18%,
+  38%,
+  100% {
+    opacity: 0.75;
+    transform: scale(0.88);
+  }
+  8%,
+  28% {
+    opacity: 1;
+    transform: scale(1.12) translateY(-15%);
+  }
+}
+
+/* Use the free half of the office for the selected board's full text. */
+.world .pop[data-reader] {
+  top: 10px;
+  bottom: auto;
+  left: calc((100% - var(--w)) / 2);
+  right: auto;
+  max-height: calc(54% - 10px);
+}
+.world .pop[data-reader='below'] {
+  top: auto;
+  bottom: 10px;
+}
+.world .pop:is([data-reader='right'], [data-reader='left']) {
+  --w: min(370px, 47% - 10px);
+  max-height: calc(100% - 20px);
+  left: 10px;
+}
+.world .pop[data-reader='right'] {
+  left: auto;
+  right: 10px;
 }

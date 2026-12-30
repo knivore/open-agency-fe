@@ -1,3 +1,5 @@
+import { directionFromGridDelta } from '../engine/world/grid';
+import { hashString } from '@/lib/hashString';
 import { type ObservatoryAgentVisualState } from '@/modules/observatory/engine/rendering/agentVisualState';
 import {
   resolveObservatoryObjectInteraction,
@@ -12,7 +14,6 @@ import {
   pickRoomRoamPoint,
   isLayoutGridWalkable,
   classifyObjectBehaviorRole,
-  hashString,
 } from './runtimeBehavior';
 
 type ObservatoryAmbientInteractionKind =
@@ -160,9 +161,9 @@ export function createAmbientAgentVisualStates(
       direction:
         socialPlan?.directionByAgentId.get(agent.id) ??
         (ambientInteractionTargetPoint && interactionObject
-          ? pickDirectionBetweenPoints(ambientInteractionTargetPoint, interactionObject.position)
+          ? directionFromGridDelta(ambientInteractionTargetPoint, interactionObject.position)
           : targetPoint
-            ? pickDirectionBetweenPoints(
+            ? directionFromGridDelta(
                 targetPoint,
                 socialPlan?.centerPoint ?? ambientInteractionTargetPoint ?? targetPoint
               )
@@ -262,7 +263,7 @@ function createRuntimeAgentVisualState(
     targetObjectId: targetObject?.id,
     agentId: agent.id,
     attention: behavior === 'approval' ? 'approval' : 'thinking',
-    direction: interaction?.direction ?? pickDirectionBetweenPoints(agent.position, targetPoint),
+    direction: interaction?.direction ?? directionFromGridDelta(agent.position, targetPoint),
     movementKey: isWorkingBehavior(behavior)
       ? `runtime-working:${agent.id}:${runtime.runId ?? 'run'}:${targetPoint.x}:${targetPoint.y}`
       : `runtime:${agent.id}:${runtime.runId ?? 'run'}:${targetPoint.x}:${targetPoint.y}:${tick}`,
@@ -639,7 +640,7 @@ function createAmbientSocialPlanForParticipants(
     directionByAgentId: new Map(
       participants.map((agent) => [
         agent.id,
-        pickDirectionBetweenPoints(targetPointByAgentId.get(agent.id) ?? centerPoint, centerPoint),
+        directionFromGridDelta(targetPointByAgentId.get(agent.id) ?? centerPoint, centerPoint),
       ])
     ),
     expiresAtTick: chatStartsAtTick + 5,
@@ -1285,18 +1286,4 @@ function pickAmbientDirection(seed: number): ObservatoryAgentVisualState['direct
     'left',
   ];
   return directions[seed % directions.length];
-}
-
-function pickDirectionBetweenPoints(
-  from: { x: number; y: number },
-  to: { x: number; y: number }
-): ObservatoryAgentVisualState['direction'] {
-  const deltaX = to.x - from.x;
-  const deltaY = to.y - from.y;
-
-  if (Math.abs(deltaX) >= Math.abs(deltaY)) {
-    return deltaX >= 0 ? 'right' : 'left';
-  }
-
-  return deltaY >= 0 ? 'down' : 'up';
 }

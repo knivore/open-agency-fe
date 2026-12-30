@@ -79,7 +79,7 @@ describe('guided doorways', () => {
   it('finds a clear route around the reception furniture and repairs a single-side draft', () => {
     const plan = planDoorway(original, east, assets, 48)!;
     expect(plan.issue).toMatch(/chair|sofa/i);
-    expect(plan.entrance).toEqual({ x: 6, y: 4 });
+    expect(plan.entrance).toEqual({ x: 6, y: 5 });
     expect(plan.proposed?.objects).toEqual(original.objects);
     const saved = toggleObservatoryRoomWallCellKind(
       layout,
@@ -100,8 +100,8 @@ describe('guided doorways', () => {
     expect(updated.rooms[0].wallDoors).toContainEqual(plan.entrance);
     expect(inspectObservatoryMap(updated, assets).issues).toEqual([]);
     expect(
-      resolveObservatoryGridPath(updated, { x: 5, y: 4 }, { x: 8, y: 4 }, assets, [], 48)?.at(-1)
-    ).toEqual({ x: 8, y: 4 });
+      resolveObservatoryGridPath(updated, { x: 5, y: 5 }, { x: 8, y: 5 }, assets, [], 48)?.at(-1)
+    ).toEqual({ x: 8, y: 5 });
   });
 
   it('leaves outer walls, corners and fully obstructed walls unchanged', () => {
@@ -115,7 +115,7 @@ describe('guided doorways', () => {
       id: 'barrier',
       blocksMovement: true,
       position: { x: 5, y: 4 },
-      size: { width: 1, height: 1 },
+      size: { width: 1, height: 2 },
       render: undefined,
     });
     expect(check('east', 6, 6).proposed).toBeNull();

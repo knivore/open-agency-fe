@@ -5,7 +5,7 @@ import {
   observatorySeatContact,
   resolveObservatoryObjectInteraction,
 } from '../engine/rendering/agentBehaviorTargets';
-import { furnitureOnFloor } from '../engine/rendering/furnitureContacts';
+import { cushionApproaches, furnitureOnFloor } from '../engine/rendering/furnitureContacts';
 import { stairTiles } from '../engine/world/stairs';
 import { doorLane } from '../engine/world/doorClearance';
 import type { ObservatoryMap, ObservatoryRoom } from '../engine/world/layoutTypes';
@@ -147,10 +147,7 @@ export function aisles(
     // The simulation assigns multi-seat sofas one approach per cushion.
     for (const option of contacts.length ? contacts : [undefined]) {
       const action = option?.action;
-      const cushions =
-        action?.anchor && action.extraAnchors && (o.size?.width ?? 1) >= 2
-          ? [action.anchor, ...action.extraAnchors]
-          : [undefined];
+      const cushions = cushionApproaches(o, action);
       for (const [index, cushion] of cushions.entries()) {
         const target = resolveObservatoryObjectInteraction(map, o, {
           assetsById: assets,
@@ -158,7 +155,7 @@ export function aisles(
 
           acceptStandingPoint: (p, bounds) =>
             parent.has(key(p)) &&
-            (!cushion || p.x === bounds.x + Math.floor(cushion.x * bounds.width)) &&
+            (!cushion || cushion.accepts(p, bounds)) &&
             !map.agents.some((a) => key(a.position) === key(p)) &&
             !map.stairs?.some((s) => p.y === s.y && p.x >= s.x && p.x < s.x + s.width) &&
             !landing.has(key(p)) &&

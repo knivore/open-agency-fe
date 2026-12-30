@@ -72,6 +72,14 @@ it('restores desks across reads, rejects stale editors, isolates accounts and st
   owner.id = '';
   expect((await send()).status).toBe(401);
 });
+it('reserves one executive desk for the current profile without storing its main flag', async () => {
+  const residents = [body.residents[0], { ...body.residents[1], main: true }];
+  const plan: Seating = await (await send({ ...body, residents })).json();
+  expect(plan.assignments[1].home?.desk).toBe('object:level-1-executive-primary-desk');
+  expect(plan.assignments[1]).not.toHaveProperty('main');
+  const duplicate = residents.map((r) => ({ ...r, main: true }));
+  expect((await send({ ...body, residents: duplicate })).status).toBe(400);
+});
 it('rejects invalid rosters, arbitrary locations, stale layouts and double booking', async () => {
   const plan = await get();
   for (const bad of [

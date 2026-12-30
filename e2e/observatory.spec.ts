@@ -73,7 +73,7 @@ async function open(
   // The office deep link now lands on the workspace. Open its interactive
   // directory for scenarios that previously started in the full Observatory.
   if (path === '/observatory') {
-    await button(page, 'Office directory').click();
+    await page.getByRole('button', { name: /^(Receptionist|Office directory)$/ }).click();
     await button(page, 'Browse').click();
   }
 }
@@ -85,6 +85,67 @@ async function capture(page: Page, name: string) {
 
 const button = (scope: Page | Locator, name: string) =>
   scope.getByRole('button', { name, exact: true });
+
+// Center the floor and roster together. On phones the floor gets the whole row.
+async function expectOfficeFit(page: Page, scene: Locator) {
+  const header = page.getByRole('banner');
+  const sidebar = page.getByRole('complementary', { name: 'Workspace sidebar' });
+  const desktop = page.viewportSize()!.width >= 1024;
+  await expect(header).toBeVisible();
+  if (desktop) await expect(sidebar).toBeVisible();
+  else {
+    await expect(sidebar).toBeHidden();
+    await expect(button(header, 'Open navigation menu')).toBeVisible();
+  }
+  const title = page.getByRole('heading', { name: 'Agents at work' });
+  await expect(title).toBeVisible();
+  await expect.poll(async () => {
+    const bounds = await scene.boundingBox();
+    const frame = await page.getByRole('group', { name: 'Office scene' }).boundingBox();
+    const list = page.getByRole('region', { name: 'On this floor' });
+    const roster = (await list.isVisible()) ? await list.boundingBox() : null;
+    const heading = await title.boundingBox();
+    const bar = await header.boundingBox();
+    const rail = desktop ? await sidebar.boundingBox() : null;
+    if (!bounds || !bar || !frame || !heading) return Infinity;
+    const { width, height } = page.viewportSize()!;
+    const left = rail ? rail.x + rail.width : 0;
+    const right = roster && roster.x >= bounds.x + bounds.width
+      ? roster.x + roster.width
+      : bounds.x + bounds.width;
+    return Math.max(
+      Math.abs(bounds.x - frame.x), Math.abs(bounds.y - frame.y),
+      Math.abs(bounds.width - frame.width), Math.abs(bounds.height - frame.height),
+      Math.abs((bounds.x + right) / 2 - (width + left) / 2),
+      left + 10 - bounds.x, bar.y + bar.height - bounds.y,
+      heading.y + heading.height - bounds.y, bounds.y + bounds.height - height
+    );
+  }).toBeLessThanOrEqual(2);
+}
+
+async function expectWholeFloor(page: Page, camera: Locator) {
+  await expectOfficeFit(page, camera);
+  await expect(camera).toHaveAttribute('data-camera-mode', 'floor');
+  await expect(camera).toHaveAttribute('data-camera-zoom', '1.000');
+}
+
+async function expectDockedRoster(camera: Locator, toggle: Locator) {
+  await expect(toggle).toHaveAttribute('aria-expanded', 'false');
+  await expect(toggle).toBeInViewport({ ratio: 1 });
+  const scene = (await camera.boundingBox())!;
+  const tab = (await toggle.boundingBox())!;
+  expect(tab.width).toBeLessThanOrEqual(48);
+  expect(Math.abs(tab.x + tab.width - scene.x - scene.width)).toBeLessThan(25);
+  expect(tab.y).toBeGreaterThan(scene.y);
+  expect(tab.y + tab.height).toBeLessThan(scene.y + scene.height);
+  const board = (await button(camera.page(), 'Up next').boundingBox())!;
+  expect(
+    tab.x >= board.x + board.width ||
+      tab.y + tab.height <= board.y ||
+      tab.y >= board.y + board.height,
+    'The dock must leave the Up next board clear'
+  ).toBe(true);
+}
 
 // Fit centers the 27 by 22 tile floor, including when the frame is letterboxed.
 async function tile(canvas: Locator, x: number, y: number) {
@@ -117,7 +178,9 @@ test('pins a workstation across floors and finds the agent by department after r
   await button(details, 'Save seating').click();
   await expect(details).toContainText('Pinned · ' + target);
   await page.reload();
-  await button(page, 'Office directory').click({ timeout: 30000 });
+  // Reload restores the selected desk on Level 2, which uses the directory sign.
+  await expect(details).toContainText('Pinned · ' + target, {timeout:30000});
+  await button(page, 'Office directory').press('Enter');
   await button(page, 'Browse').click();
   await page.getByLabel('Search agents').fill('Operations');
   await page
@@ -157,7 +220,8 @@ test('splits and rejoins buildings in a draft, then opens the outdoor campus wit
   await capture(page, 'campus');
   await button(sites, 'Enter Studio').click();
   await expect(button(page, 'Level 2')).toHaveAttribute('aria-pressed', 'true');
-  await button(sites, 'Enter Main').click();
+  // Only Level 1 offers the outside entrance. The floor picker remains available upstairs.
+  await button(page, 'Level 1').click();
   await expect(button(page, 'Level 1')).toHaveAttribute('aria-pressed', 'true');
   await page.getByRole('button', { name: /Office tester Level 1/ }).click();
   await button(page, 'Visit Level 2').click();
@@ -169,51 +233,267 @@ test('splits and rejoins buildings in a draft, then opens the outdoor campus wit
     outside.getByLabel('Outdoor grid').locator('title').filter({ hasText: 'Office tester' })
   ).toHaveCount(1);
   await capture(page, 'crossing');
-  await expect(sites).toContainText('0 outside', { timeout: 12000 });
+  // The campus directory is only available on the ground floor.
+  await expect(outside).toBeHidden({ timeout: 12000 });
   await expect(button(page, 'Level 2')).toHaveAttribute('aria-pressed', 'true', { timeout: 9000 });
   const details = page.getByRole('region', { name: 'Selection details' });
   await expect(details.getByRole('heading').first()).toHaveText('Office tester');
   await expect(button(details, 'Pause follow')).toBeVisible();
 });
-test('saves simulated weather and lighting without blocking the camera', async ({ page }) => {
-  let data = { lighting: 'day', ambient: false, bookmarks: [] };
-  await page.route('**/api/observatory/views?*', (route) => {
-    if (route.request().method() === 'PUT') data = route.request().postDataJSON();
-    return route.fulfill({ json: data });
+async function weatherPreference(page: Page, enabled: boolean) {
+  await open(page, '/observatory/builder');
+  await button(page, 'Setup library').click();
+  const dialog = page.getByRole('dialog');
+  await button(dialog, 'Campus').click();
+  const weather = dialog.getByRole('group', { name: 'Local weather' });
+  await expect(weather.getByRole('radio', { name: enabled ? 'Off' : 'On' })).toBeChecked();
+  await weather.getByRole('radio', { name: enabled ? 'On' : 'Off' }).check();
+  await expect(dialog.getByRole('radio', { name: 'Auto' })).toBeChecked();
+  await capture(page, 'campus-preferences');
+}
+
+test.describe('indoor lamps and outdoor weather', () => {
+  test.use({ timezoneId: 'UTC', hasTouch: true });
+  test('enters through the building, zooms around gestures and exits only from Level 1', async ({ page }) => {
+    await dashboardData(page);
+    const campus = structuredClone(layout);
+    campus.world.maps[1].building = 'Studio';
+    await open(page, '/workspace', campus);
+    const door = button(page, 'Exit to garden');
+    const garden = page.getByRole('region', { name: 'Outdoor view' });
+    const grid = garden.getByLabel('Outdoor grid');
+    const studio = button(garden, 'Enter Studio');
+    const camera = page.getByLabel('Office camera', { exact: true });
+    await door.press('Enter');
+    await expect(grid).toBeFocused();
+    await expect(page.getByRole('region', { name: 'On this floor' })).toHaveCount(0);
+    await expectOfficeFit(page, grid);
+    await expect(garden.getByRole('combobox')).toHaveCount(0);
+    await expect(garden.getByRole('button', { name: /Back inside|weather|grounds/ })).toHaveCount(0);
+    await waitForGardenArt(grid);
+    await capture(page, 'world-garden');
+    const initial = await grid.getAttribute('viewBox');
+    await studio.hover();
+    await page.mouse.wheel(0, -320);
+    await expect(grid).not.toHaveAttribute('viewBox', initial!);
+    const enlarged = await grid.getAttribute('viewBox');
+    await page.mouse.down();
+    await page.mouse.move(1190, 430, { steps: 5 });
+    await page.mouse.up();
+    await expect(grid).toBeVisible();
+    await expect(grid).not.toHaveAttribute('viewBox', enlarged!);
+    await page.mouse.wheel(0, 340);
+    await expect(grid).toHaveAttribute('viewBox', initial!);
+    await studio.click();
+    await expect(camera).toHaveAttribute('data-floor', 'map:level-2');
+    await expect(door).toHaveCount(0);
+    await camera.press('PageDown');
+    await expect(camera).toHaveAttribute('data-floor', 'map:level-1');
+    await expect(door).toBeVisible();
+    await page.setViewportSize({ width: 390, height: 844 });
+    await door.tap();
+    const main = button(garden, 'Enter Main');
+    await expect(main).toBeVisible();
+    await waitForGardenArt(grid);
+    await expectOfficeFit(page, grid);
+    await capture(page, 'mobile-world');
+    const fit = await grid.getAttribute('viewBox');
+    const box = (await main.boundingBox())!;
+    const x = box.x + box.width / 2, y = box.y + box.height / 2;
+    const pinch = await page.context().newCDPSession(page);
+    const move = async (span: number, start = false) => {
+      await pinch.send('Input.dispatchTouchEvent', {
+        type: start ? 'touchStart' : 'touchMove',
+        touchPoints: [{ x, y: y - span, id: 1 }, { x, y: y + span, id: 2 }],
+      });
+    };
+    await move(10, true);
+    for (const span of [15, 23, 34, 50]) await move(span);
+    await expect(grid).not.toHaveAttribute('viewBox', fit!);
+    await capture(page, 'mobile-garden-zoom');
+    for (const span of [33, 22, 12, 5, 2]) await move(span);
+    await pinch.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    await expect(grid).toHaveAttribute('viewBox', fit!);
+    await main.tap();
+    await expect(camera).toHaveAttribute('data-floor', 'map:level-1');
+    await expect(button(page, 'Running work')).toBeVisible();
+    await expect(camera).toBeFocused();
+    await door.tap();
+    await expect(grid).toBeVisible();
+    await page.getByRole('region', {name:'Office summary'}).getByRole('button', {name:/Morning brief/}).tap();
+    await expect(garden).toBeHidden();
+    await expect(button(page,'Up next')).toHaveAttribute('aria-expanded','true');
   });
-  await open(page, '/observatory');
-  const settings = page.getByText(/^My views/);
-  await settings.click();
-  await page.getByLabel('Lighting', { exact: true }).selectOption('dusk', { timeout: 5000 });
-  const weather = page.getByLabel('Weather', { exact: true });
-  await page.getByLabel('Garden routine').selectOption('social');
-  await weather.selectOption('rain');
-  const sky = page.locator('[data-weather="rain"][data-period="dusk"]');
-  await expect(sky).toHaveCount(1);
-  const camera = page.getByLabel('Office camera', { exact: true });
-  await camera.press('=');
-  await expect(camera).not.toHaveAttribute('data-camera-zoom', '1.000');
-  await camera.press('Home');
-  await expect(camera).toHaveAttribute('data-camera-zoom', '1.000');
-  await camera.scrollIntoViewIfNeeded();
-  await capture(page, 'dusk');
-  await page.reload();
-  await button(page, 'Office directory').click({ timeout: 30000 });
-  await button(page, 'Browse').click();
-  await expect(sky).toHaveCount(1, { timeout: 35000 });
-  await page.emulateMedia({ reducedMotion: 'reduce' });
-  await settings.click();
-  await expect(page.getByLabel('Garden routine')).toHaveValue('social');
-  await weather.selectOption('snow');
-  await expect(page.locator('[data-weather="snow"]')).toHaveCount(1);
-  await expect
-    .poll(() =>
-      page
-        .locator('[data-weather="snow"]')
-        .evaluate((el) => el.getAnimations({ subtree: true }).length)
-    )
-    .toBe(0);
+
+  test('keeps the floor clear, switches lamps, and follows local time only in the garden', async ({
+    page,
+  }) => {
+    test.setTimeout(135000);
+    await dashboardData(page);
+    let data = {
+      lighting: 'night',
+      ambient: true,
+      weather: 'snow',
+      bookmarks: [],
+    };
+    await page.route('**/api/observatory/views?*', (route) => {
+      if (route.request().method() === 'PUT')
+        data = route.request().postDataJSON();
+      return route.fulfill({ json: data });
+    });
+    await page.context().grantPermissions(['geolocation']);
+    await page
+      .context()
+      .setGeolocation({ latitude: 12.34567, longitude: -20.75643 });
+    const requests: URL[] = [];
+    let code = 63;
+    await page.route('https://api.open-meteo.com/**', (route) => {
+      requests.push(new URL(route.request().url()));
+      return route.fulfill({ json: { current: { weather_code: code } } });
+    });
+    await open(page, '/workspace', layout, [
+      { id: 'sunny', name: 'Sunny', role: 'Assistant' },
+    ]);
+    const camera = page.getByLabel('Office camera', { exact: true });
+    const clock = new Date();
+    const hour = async (h: number) => {
+      clock.setUTCHours(h, 0, 0, 0);
+      await page.clock.setFixedTime(clock);
+    };
+    await hour(2);
+    const lamp = page.locator('[data-lamp="object:level-1-common-a-lamp"]');
+    const standing = page.locator(
+      '[data-lamp="object:level-1-planning-lounge-floor-lamp"]'
+    );
+    await expect(lamp).toHaveAttribute('aria-pressed', 'false');
+    await expect(
+      page.locator('[data-period],[data-ambient],[data-night]')
+    ).toHaveCount(0);
+    await expect(camera.locator('canvas')).toHaveCSS('filter', 'none');
+    await lamp.click();
+    await standing.press('Enter');
+    await expect(lamp).toHaveAttribute('aria-pressed', 'true');
+    await expect(standing.locator('[data-lit]')).toHaveCSS('opacity', '1');
+    await capture(page, 'lamp-glows');
+    await camera.press('=');
+    await expect(camera).not.toHaveAttribute('data-camera-zoom', '1.000');
+    await camera.press('Home');
+    await expect(camera).toHaveAttribute('data-camera-zoom', '1.000');
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await lamp.tap();
+    await expect(lamp).toHaveAttribute('aria-pressed', 'false');
+    await expect(lamp.locator('[data-lit]')).toHaveCSS('opacity', '0');
+    await capture(page, 'mobile-lamp');
+    await button(page, 'Receptionist').click();
+    await button(page, 'Browse').click();
+    await button(page, 'Reset indoor lamps to automatic').click();
+    await expect(standing).toHaveAttribute('aria-pressed', 'false');
+    await page.getByText(/^My views/).click();
+    await expect(page.getByLabel('Lighting', { exact: true })).toHaveCount(0);
+    await page.getByLabel('Garden routine').selectOption('social');
+    await expect(page.getByLabel('Garden routine')).toHaveValue('social');
+    await page.keyboard.press('Escape');
+    await button(page, 'Receptionist').click();
+    await button(page, 'Campus').click();
+    const garden = page.getByRole('region', { name: 'Outdoor view' });
+    const sky = garden.locator('[data-outside]');
+    await expect(sky).toHaveAttribute('data-period', 'night');
+    await expect(sky).toHaveAttribute('data-weather', 'clear');
+    const outside = garden.locator('[data-outdoor-lamp]').first();
+    const bulb = outside.locator('[data-lit]').first();
+    await expect(bulb).toHaveAttribute('data-lit', 'true');
+    await outside.locator('image').first().tap();
+    await expect(bulb).toHaveAttribute('data-lit', 'false');
+    expect(requests).toHaveLength(0);
+    await button(garden, 'Enter Main').tap();
+    await page.setViewportSize({ width: 1440, height: 960 });
+    await weatherPreference(page, true);
+    await open(page, '/workspace');
+    await page.setViewportSize({ width: 390, height: 844 });
+    await hour(2);
+    expect(requests).toHaveLength(0);
+    await button(page, 'Exit to garden').tap();
+    await expect(sky).toHaveAttribute('data-weather', 'rain');
+    expect(requests[0].searchParams.get('latitude')).toBe('12.3');
+    expect(requests[0].searchParams.get('longitude')).toBe('-20.8');
+    expect(
+      await sky.evaluate((el) => el.getAnimations({ subtree: true }).length)
+    ).toBe(0);
+    await capture(page, 'rain-garden');
+    code = 73;
+    await hour(12);
+    await expect(sky).toHaveAttribute('data-period', 'day');
+    await expect(sky).toHaveAttribute('data-weather', 'snow');
+    await expect(bulb).toHaveAttribute('data-lit', 'false');
+    expect(requests).toHaveLength(2);
+    await page.setViewportSize({ width: 1440, height: 960 });
+    await capture(page, 'snow-garden');
+    await button(garden, 'Enter Main').click();
+    await expect(page.locator('[data-period]')).toHaveCount(0);
+    await expect(camera.locator('canvas')).toHaveCSS('filter', 'none');
+    await expect(lamp).toHaveAttribute('aria-pressed', 'false');
+  });
+
+  test('falls back to the local clock when location or weather is unavailable', async ({
+    page,
+  }) => {
+    test.setTimeout(160000);
+    await dashboardData(page);
+    let calls = 0;
+    await page.route('https://api.open-meteo.com/**', (route) => {
+      calls++;
+      return route.abort();
+    });
+    const builder = await page.context().newPage();
+    await weatherPreference(builder, true);
+    const weather = builder.getByRole('group', { name: 'Local weather' });
+    const lamps = builder.getByRole('group', { name: 'Lamp defaults' });
+    await page.addInitScript(() => {
+      let denied = true;
+      Object.defineProperty(navigator, 'geolocation', {
+        value: {
+          getCurrentPosition: (ok: PositionCallback, fail: () => void) => {
+            if (denied) {
+              denied = false;
+              fail();
+            } else
+              ok({
+                coords: { latitude: 12, longitude: 32 },
+              } as GeolocationPosition);
+          },
+        },
+      });
+    });
+    await page.bringToFront();
+    await open(page, '/workspace');
+    const lamp = page.locator('[data-lamp="object:level-1-planning-lounge-floor-lamp"]');
+    await lamps.getByRole('radio', { name: 'On' }).check();
+    await expect(lamp).toHaveAttribute('aria-pressed', 'true');
+    await lamps.getByRole('radio', { name: 'Off' }).check();
+    await expect(lamp).toHaveAttribute('aria-pressed', 'false');
+    await lamps.getByRole('radio', { name: 'Auto' }).check();
+    await button(page, 'Receptionist').click();
+    await button(page, 'Campus').click();
+    await expect(page.getByText(/Location unavailable/)).toBeVisible();
+    expect(calls).toBe(0);
+    await weather.getByRole('radio', { name: 'Off' }).check();
+    await expect(page.getByText(/Location unavailable/)).toHaveCount(0);
+    await expect(page.locator('[data-outside]')).toHaveAttribute('data-weather', 'clear');
+    expect(calls).toBe(0);
+    await weather.getByRole('radio', { name: 'On' }).check();
+    await page.bringToFront();
+    await expect(page.getByText(/Weather unavailable/)).toBeVisible();
+    expect(calls).toBe(1);
+    await expect(page.locator('[data-outside]')).toHaveAttribute(
+      'data-weather',
+      'clear'
+    );
+    await page.getByLabel('Outdoor grid').press('Escape');
+    await expect(button(page, 'Running work')).toBeVisible();
+  });
 });
+
 test('locates a project room from live workflow runs and releases it when they finish', async ({
   page,
 }) => {
@@ -318,13 +598,12 @@ test('measures visible room use and clears local traffic without changing camera
   await layer.selectOption('off');
   await expect(report).toHaveCount(0);
   await page.reload();
-  // The restored room can crop out reception. Home brings the directory
-  // sign back into view without changing the map layer.
+  // Home brings the receptionist back into view without changing the map layer.
   const camera = page.getByLabel('Office camera', { exact: true });
   await expect(camera).toHaveAttribute('aria-busy', 'false', { timeout: 30000 });
   await camera.press('Home');
   await expect(camera).toHaveAttribute('data-camera-zoom', '1.000');
-  await button(page, 'Office directory').click();
+  await button(page, 'Receptionist').click();
   await button(page, 'Browse').click();
   await expect(layer).toHaveValue('off', { timeout: 35000 });
 });
@@ -527,9 +806,9 @@ test('inspects furniture, follows a seated agent, and preserves the scene in ful
       .getByRole('button', { name: 'Follow Office tester' })
   ).toBeVisible({ timeout: 15000 });
   await expect(camera).toHaveAttribute('data-camera-zoom', '1.000');
-  await camera.click({ position: await tile(camera, 4.6, 6.3) });
+  await camera.click({ position: await tile(camera, 5.5, 7.3) });
   await expect(details).toBeHidden();
-  await button(page, 'Office directory').press('Enter');
+  await button(page, 'Receptionist').press('Enter');
   await button(page, 'Browse').click();
   await expect(details).toContainText(/sofa/i);
   await button(details, 'Room').click();
@@ -564,6 +843,47 @@ test('inspects furniture, follows a seated agent, and preserves the scene in ful
   await expect(details).toHaveCount(0);
 });
 
+async function mockCompletionStream(page: Page, runId: string) {
+  await page.addInitScript((id: string) => {
+    const original = window.fetch;
+    window.fetch = (input, init) => {
+      if (
+        !String(input instanceof Request ? input.url : input).includes(
+          '/executions/' + id + '/stream'
+        )
+      )
+        return original(input, init);
+      const stream = new ReadableStream({
+        start(controller) {
+          window.addEventListener(
+            'finish-example',
+            () => {
+              const event = {
+                execution_id: id,
+                event_type: 'execution.completed',
+                sequence: 3,
+                timestamp: new Date().toISOString(),
+                payload: {},
+              };
+              controller.enqueue(
+                new TextEncoder().encode(
+                  'data: ' + JSON.stringify(event) + '\n\n'
+                )
+              );
+            },
+            { once: true }
+          );
+        },
+      });
+      return Promise.resolve(
+        new Response(stream, {
+          headers: { 'content-type': 'text/event-stream' },
+        })
+      );
+    };
+  }, runId);
+}
+
 async function dashboardData(page: Page) {
   // Use a known review and schedule so these checks never depend on a user's queue.
   await page.route('**/api/main-agent/monitor', (route) =>
@@ -591,6 +911,13 @@ async function dashboardData(page: Page) {
       json: {
         items: [
           {
+            id: 'weekly',
+            name: 'Weekly digest',
+            workflow_id: 'digest',
+            enabled: true,
+            next_fire_at: new Date(Date.now() + 7200000).toISOString(),
+          },
+          {
             id: 'morning',
             name: 'Morning brief',
             workflow_id: 'edition',
@@ -602,6 +929,980 @@ async function dashboardData(page: Page) {
     })
   );
 }
+test('simulated breaks yield to a live review and respect reduced motion', async ({ page }) => {
+  await dashboardData(page);
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  let review = false;
+  const actor = '000-office-e2e';
+  await page.route('**/api/main-agent/monitor', (route) =>
+    route.fulfill({
+      json: {
+        active_profile: null,
+        pending_approvals: review
+          ? [{ id: 'proof', summary: 'Approve proof', status: 'pending', requested_by_agent_id: actor }]
+          : [],
+      },
+    })
+  );
+  await open(page, '/workspace', layout, [
+    { id: actor, name: 'Sunny', role: 'Coffee enthusiast' },
+  ]);
+  const coffee = button(page, 'Breaks');
+  await expect(coffee).toHaveAttribute('data-hint', 'Breaks · 1', { timeout: 35000 });
+  await coffee.click();
+  await expect(page.getByText('Simulated breaks')).toBeVisible();
+  await expect(page.getByText(/^Sunny · Make coffee/)).toBeVisible();
+  await capture(page, 'idle-break');
+  review = true;
+  await expect(button(page, 'Needs attention')).toContainText('Approve proof', { timeout: 16000 });
+  await expect(page.getByText('No breaks right now')).toBeVisible();
+  await expect(coffee).toHaveAttribute('data-hint', 'Breaks');
+  review = false;
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await expect(button(page, 'Needs attention')).not.toContainText('Approve proof', { timeout: 16000 });
+  await expect(page.getByText('No breaks right now')).toBeVisible();
+});
+
+test('office reactions follow current events without replaying history', async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await dashboardData(page);
+  const actor = '000-office-e2e';
+  const workflow = {
+    id: 'greeting',
+    name: 'Welcome',
+    nodes: [
+      { id: 'draft', node_type: 'task', agent_id: actor, name: 'Write reply' },
+    ],
+  };
+  const started = new Date(Date.now() - 120000).toISOString();
+  let review = false;
+  let complete: string | undefined;
+  const run = () => ({
+    id: 'live-cue',
+    workflow_id: 'greeting',
+    current_node_id: 'draft',
+    status: complete ? 'completed' : 'running',
+    started_at: started,
+    completed_at: complete,
+  });
+  await page.route('**/workflows', (route) =>
+    route.fulfill({ json: { items: [workflow] } })
+  );
+  await page.route('**/executions/active', (route) =>
+    route.fulfill({ json: { items: [run()] } })
+  );
+  await page.route('**/executions/live-cue/events*', (route) =>
+    route.fulfill({ json: { items: [] } })
+  );
+  await page.route('**/api/main-agent/monitor', (route) =>
+    route.fulfill({
+      json: {
+        active_profile: { agent_id: actor, name: 'Office tester' },
+        pending_approvals: review
+          ? [
+              {
+                id: 'send',
+                status: 'pending',
+                summary: 'Send reply',
+                requested_by_agent_id: actor,
+              },
+            ]
+          : [],
+      },
+    })
+  );
+  await mockCompletionStream(page, 'live-cue');
+  await open(page, '/workspace');
+  await expect(button(page, 'Running work')).toContainText('Write reply', {
+    timeout: 30000,
+  });
+  await expect(page.locator('[data-reaction]')).toHaveCount(0);
+  await capture(page, 'typing');
+  review = true;
+  await expect(page.locator('[data-reaction="ring"]')).toBeVisible({
+    timeout: 16000,
+  });
+  await expect(page.locator('[data-reaction="pin"]')).toBeVisible({
+    timeout: 4000,
+  });
+  await capture(page, 'new-approval');
+  complete = new Date().toISOString();
+  await page.evaluate(() => window.dispatchEvent(new Event('finish-example')));
+  await expect(page.locator('[data-reaction="print"]').first()).toBeVisible({
+    timeout: 9500,
+  });
+  await capture(page, 'completed');
+  await expect(page.locator('[data-reaction="print"]')).toHaveCount(0, {
+    timeout: 6000,
+  });
+  await expect(page.locator('[data-reaction="pin"]')).toHaveCount(0);
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await expect(page.locator('[data-reaction="ring"]')).toHaveCSS(
+    'animation-name',
+    'none'
+  );
+  await button(page, 'Main Agent').click();
+  await expect(page.locator('[data-reaction="ring"]')).toHaveCount(0);
+});
+
+test('collapsing the floor roster grows the canvas while keeping the whole floor visible', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await dashboardData(page);
+  await open(page, '/workspace');
+  const camera = page.getByLabel('Office camera', { exact: true });
+  const canvas = camera.locator('canvas');
+  const roster = page.getByRole('region', { name: 'On this floor' });
+  const toggle = roster.getByRole('button', { name: /On this floor/ });
+  const agent = roster.getByRole('button', { name: /Office tester/ });
+  await expect(toggle).toHaveAttribute('aria-expanded', 'true');
+  await expect(agent).toBeVisible();
+  const before = (await canvas.boundingBox())!;
+  await camera.press('=');
+  await expect(camera).toHaveAttribute('data-camera-mode', 'free');
+  await toggle.press('Enter');
+  await expect(toggle).toHaveAttribute('aria-expanded', 'false');
+  await expect(toggle).toBeFocused();
+  await expect(agent).toBeHidden();
+  await expect.poll(async () => (await canvas.boundingBox())!.width).toBeGreaterThan(before.width + 100);
+  await expect.poll(async () => (await canvas.boundingBox())!.height).toBeGreaterThan(before.height);
+  await expectWholeFloor(page, camera);
+  await expectDockedRoster(camera, toggle);
+  await expect(button(page, 'Fit floor')).toHaveCount(0);
+  await capture(page, 'roster-collapsed');
+  await camera.press('PageUp');
+  await expect(camera).toHaveAttribute('data-floor', 'map:level-2');
+  await expect(toggle).toHaveAttribute('aria-expanded', 'false');
+  await expectWholeFloor(page, camera);
+  await camera.press('=');
+  await expect(camera).not.toHaveAttribute('data-camera-zoom', '1.000');
+  await toggle.press('Space');
+  await expect(toggle).toHaveAttribute('aria-expanded', 'true');
+  await expectWholeFloor(page, camera);
+  await expect(camera).toHaveAttribute('data-floor', 'map:level-2');
+  await camera.press('PageDown');
+  await expect(camera).toHaveAttribute('data-floor', 'map:level-1');
+  await expect(agent).toBeVisible();
+  await page.setViewportSize({ width: 390, height: 844 });
+  const height = (await roster.boundingBox())!.height;
+  await toggle.click();
+  await expect(agent).toBeHidden();
+  expect((await roster.boundingBox())!.height).toBeLessThan(height);
+  await expectWholeFloor(page, camera);
+  await expectDockedRoster(camera, toggle);
+  await capture(page, 'roster-collapsed-mobile');
+  await toggle.click();
+  await expect(agent).toBeVisible();
+  await page.setViewportSize({ width: 844, height: 390 });
+  const landscape = (await canvas.boundingBox())!;
+  await toggle.click();
+  await expectWholeFloor(page, camera);
+  await expectDockedRoster(camera, toggle);
+  await expect.poll(async () => (await canvas.boundingBox())!.width).toBeGreaterThan(landscape.width);
+  expect((await canvas.boundingBox())!.height).toBeGreaterThanOrEqual(landscape.height);
+  await capture(page, 'roster-collapsed-landscape');
+});
+
+test('hovering the dock previews agents without moving the camera or saving an expanded roster', async ({ page }) => {
+  await dashboardData(page);
+  const people = ['Editor', 'Writer', 'Planner', 'Research assistant', 'Office tester'].map(
+    (name, i) => ({ id: i ? 'staff-' + i : '000-office-e2e', name, role: 'Assistant' })
+  );
+  await open(page, '/workspace', layout, people);
+  const camera = page.getByLabel('Office camera', { exact: true });
+  const canvas = camera.locator('canvas');
+  const roster = page.getByRole('region', { name: 'On this floor' });
+  const toggle = roster.getByRole('button', { name: /On this floor/ });
+  const agent = roster.getByRole('button', { name: /Office tester/ });
+  await toggle.click();
+  await expectWholeFloor(page, camera);
+  await camera.press('=');
+  await camera.press('ArrowUp');
+  await expect(camera).toHaveAttribute('data-camera-mode', 'free');
+  const bounds = (await canvas.boundingBox())!;
+  const zoom = await camera.getAttribute('data-camera-zoom');
+  await toggle.hover();
+  await expect(agent).toBeVisible();
+  await agent.hover();
+  await expect(agent).toBeInViewport({ ratio: 1 });
+  expect((await agent.boundingBox())!.x).toBeLessThan(bounds.x + bounds.width - 100);
+  expect(await canvas.boundingBox()).toEqual(bounds);
+  await expect(camera).toHaveAttribute('data-camera-mode', 'free');
+  await expect(camera).toHaveAttribute('data-camera-zoom', zoom!);
+  await capture(page, 'roster-hover');
+  await page.mouse.move(bounds.x + 10, bounds.y + 10);
+  await expect(agent).toBeHidden();
+  await toggle.hover();
+  await expect(agent).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(agent).toBeHidden();
+  await expect(camera).toHaveAttribute('data-camera-mode', 'free');
+  await camera.hover();
+  await toggle.hover();
+  await expect(agent).toBeVisible();
+  await page.mouse.move(0, 0);
+  await page.reload({ waitUntil: 'domcontentloaded' });
+  await expect(toggle).toBeVisible({ timeout: 30000 });
+  await expectWholeFloor(page, camera);
+  await expectDockedRoster(camera, toggle);
+  await toggle.hover();
+  await expect(agent).toBeVisible();
+  await toggle.click();
+  await camera.hover();
+  await expect(agent).toBeVisible();
+  await expect(camera).toHaveAttribute('data-camera-zoom', '1.000');
+});
+
+test('selecting an agent in the roster preview returns focus to the dock after chat', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await dashboardData(page);
+  await open(page, '/workspace');
+  const camera = page.getByLabel('Office camera', { exact: true });
+  const roster = page.getByRole('region', { name: 'On this floor' });
+  const toggle = roster.getByRole('button', { name: /On this floor/ });
+  const agent = roster.getByRole('button', { name: /Office tester/ });
+  await toggle.press('Enter');
+  await expectWholeFloor(page, camera);
+  await toggle.hover();
+  await expect(agent).toBeVisible();
+  await agent.click();
+  await expect(page.getByRole('dialog', { name: 'Office tester' })).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(toggle).toBeFocused();
+  await expect(agent).toBeHidden();
+  await expectWholeFloor(page, camera);
+});
+
+test('the roster uses spare width and fits five agents without shrinking the office', async ({ page }) => {
+  // Hold height steady so both the canvas and roster must benefit from extra width.
+  await page.setViewportSize({ width: 1536, height: 1024 });
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await dashboardData(page);
+  const staff = [
+    'Editor',
+    'Writer',
+    'Planner',
+    'Research assistant · Live reports',
+    'Assistant · Document review',
+  ].map((name, i) => ({ id: i ? 'staff-' + i : '000-office-e2e', name, role: 'Assistant' }));
+  await open(page, '/workspace', layout, staff);
+  const roster = page.getByRole('region', { name: 'On this floor' });
+  const camera = page.getByLabel('Office camera', { exact: true });
+  const entries = roster.getByRole('button').filter({ hasNotText: 'On this floor' });
+  await expect(entries).toHaveCount(staff.length);
+  await expectOfficeFit(page, camera);
+  const initial = (await camera.boundingBox())!;
+  const compact = (await roster.boundingBox())!;
+  await page.setViewportSize({ width: 1920, height: 1024 });
+  await expectOfficeFit(page, camera);
+  const wider = (await roster.boundingBox())!;
+  expect(wider.width).toBeGreaterThan(compact.width);
+  const desktop = (await camera.boundingBox())!;
+  expect(desktop.width).toBeGreaterThan(initial.width);
+  expect(desktop.height).toBeGreaterThanOrEqual(initial.height - 1);
+  await page.setViewportSize({ width: 2559, height: 1266 });
+  await expectOfficeFit(page, camera);
+  const wide = (await roster.boundingBox())!;
+  expect(wide.width).toBeGreaterThan(wider.width);
+  expect(wide.width).toBeLessThan((await camera.boundingBox())!.width / 3);
+  await expect(entries.first()).toBeInViewport({ ratio: 1 });
+  await expect(entries.last()).toBeInViewport({ ratio: 1 });
+  await capture(page, 'wide-roster');
+});
+
+test('a wide canvas fills the workspace and reclaims the whole roster column', async ({ page }) => {
+  await page.setViewportSize({ width: 2559, height: 1266 });
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await dashboardData(page);
+  await open(page, '/workspace');
+  const camera = page.getByLabel('Office camera', { exact: true });
+  const canvas = camera.locator('canvas');
+  const roster = page.getByRole('region', { name: 'On this floor' });
+  const toggle = roster.getByRole('button', { name: /On this floor/ });
+  const sidebar = page.getByRole('complementary', { name: 'Workspace sidebar' });
+  const available = page.viewportSize()!.width - (await sidebar.boundingBox())!.width;
+  await expectOfficeFit(page, camera);
+  const before = (await canvas.boundingBox())!;
+  const column = (await roster.boundingBox())!.width;
+  expect(before.width + column).toBeGreaterThan(available * 0.95);
+  await toggle.click();
+  await expectWholeFloor(page, camera);
+  await expect(button(page, 'Running work')).toBeInViewport({ ratio: 1 });
+  await expect(button(page, 'Needs attention')).toBeInViewport({ ratio: 1 });
+  await expect
+    .poll(async () => (await canvas.boundingBox())!.width)
+    .toBeGreaterThan(before.width + column);
+  const after = (await canvas.boundingBox())!;
+  expect(after.width).toBeGreaterThan(available * 0.97);
+  expect(after.height).toBeGreaterThan(before.height);
+  await capture(page, 'wide-canvas');
+  await page.setViewportSize({ width: 1920, height: 1080 });
+  await expectWholeFloor(page, camera);
+  await expect.poll(async () => (await canvas.boundingBox())!.width).toBeLessThan(after.width);
+  await toggle.click();
+  await expectOfficeFit(page, camera);
+  await expect(camera).toHaveAttribute('data-camera-zoom', '1.000');
+  await expect(button(page, 'Fill width')).toHaveCount(0);
+  // Click the receptionist through the station layer after the canvas resizes.
+  const bounds = (await camera.boundingBox())!;
+  const greeter = await tile(camera, 3, 3.4);
+  await page.mouse.click(bounds.x + greeter.x, bounds.y + greeter.y);
+  await expect(button(page, 'All pages')).toBeVisible();
+});
+
+test('roster and camera framing survive reloads and a return to the Observatory', async ({ page }) => {
+  await page.setViewportSize({ width: 2559, height: 1266 });
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await dashboardData(page);
+  await open(page, '/workspace');
+  const camera = page.getByLabel('Office camera', { exact: true });
+  const toggle = page.getByRole('button', { name: /On this floor/ });
+  const sidebar = page.getByRole('complementary', { name: 'Workspace sidebar' });
+  const returnToOffice = async () => {
+    await sidebar.getByRole('link', { name: 'Runs', exact: true }).click();
+    await expect(page.getByRole('heading', { name: 'Runs', exact: true })).toBeVisible();
+    await sidebar.getByRole('link', { name: 'Observatory', exact: true }).click();
+    await expect(camera).toHaveAttribute('data-floor', 'map:level-1', { timeout: 30000 });
+  };
+  await toggle.click();
+  await expectWholeFloor(page, camera);
+  await page.reload({ waitUntil: 'domcontentloaded' });
+  await expect(toggle).toHaveAttribute('aria-expanded', 'false', { timeout: 30000 });
+  await expectWholeFloor(page, camera);
+  await expectDockedRoster(camera, toggle);
+  await page.setViewportSize({ width: 1920, height: 1080 });
+  await expectWholeFloor(page, camera);
+  await camera.press('=');
+  await camera.press('ArrowUp');
+  await expect(camera).toHaveAttribute('data-camera-mode', 'free');
+  await returnToOffice();
+  await expectDockedRoster(camera, toggle);
+  await expectWholeFloor(page, camera);
+  await toggle.click();
+  await expect(camera).toHaveAttribute('data-camera-zoom', '1.000');
+  await camera.press('=');
+  await expect(camera).toHaveAttribute('data-camera-mode', 'free');
+  await page.reload({ waitUntil: 'domcontentloaded' });
+  await expect(toggle).toHaveAttribute('aria-expanded', 'true', { timeout: 30000 });
+  await expect(camera).toHaveAttribute('data-camera-zoom', '1.000');
+  await returnToOffice();
+  await expect(toggle).toHaveAttribute('aria-expanded', 'true');
+  await expect(camera).toHaveAttribute('data-camera-zoom', '1.000');
+  await expectOfficeFit(page, camera);
+});
+
+test('a busy roster keeps the floor visible and shows a stale feed without claiming agents are idle', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 640 });
+  await page.emulateMedia({ reducedMotion: 'reduce', colorScheme: 'dark' });
+  await dashboardData(page);
+  const staff = Array.from({ length: 22 }, (_, i) => ({
+    id: 'worker-' + i,
+    name: 'Research assistant ' + (i + 1),
+    role: 'Assistant',
+  }));
+  await page.route('**/executions/active', (route) => route.fulfill({ status: 503 }));
+  await open(page, '/workspace', layout, staff);
+  const camera = page.getByLabel('Office camera', { exact: true });
+  const roster = page.getByRole('region', { name: 'On this floor' });
+  const feed = page.getByRole('region', { name: 'Office summary' }).getByRole('status');
+  await expect(feed).toHaveText('Updates delayed');
+  await expect(roster).not.toContainText('Idle');
+  await expect(roster).not.toContainText('Updates delayed');
+  const count = await roster.getByRole('button', { name: /Research assistant/ }).count();
+  await expect(roster.getByRole('heading')).toContainText(String(count));
+  await expectOfficeFit(page, camera);
+  const last = roster.getByRole('button').last();
+  await expect(last).not.toBeInViewport();
+  await last.focus();
+  await expect(last).toBeInViewport();
+  await expectOfficeFit(page, camera);
+  await capture(page, 'busy-roster');
+});
+
+test('live boards show work, reviews and upcoming runs together in the page', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await dashboardData(page);
+  const people = [
+    { id: 'brief-editor', name: 'Kai Brooks', role: 'Editor' },
+    { id: 'brief-writer', name: 'Nia Chen', role: 'Writer' },
+    { id: '000-office-e2e', name: 'Mira Lee', role: 'Reviewer' },
+  ];
+  const steps = ['Verify sources', 'Draft summary', 'Check images'];
+  const workflow = {
+    id: 'edition',
+    name: 'Daily briefing',
+    nodes: steps.map((name, i) => ({
+      id: 'step-' + i,
+      node_type: 'task',
+      name,
+      agent_id: people[i].id,
+    })),
+  };
+  let advanced = false;
+  await page.route('**/workflows', (route) => route.fulfill({ json: { items: [workflow] } }));
+  await page.route('**/executions/active', (route) =>
+    route.fulfill({
+      json: {
+        items: [0, 1].map((i) => ({
+          id: 'office-board-' + i,
+          workflow_id: workflow.id,
+          current_node_id: 'step-' + (!i && advanced ? 2 : i),
+          status: 'running',
+          started_at: new Date(Date.now() - 60000 * (i + 1)).toISOString(),
+        })),
+      },
+    })
+  );
+  await page.route('**/executions/office-board-*/events*', (route) =>
+    route.fulfill({ json: { items: [] } })
+  );
+  await page.addInitScript(() => {
+    const original = window.fetch;
+    window.fetch = (input, init) => {
+      const url = input instanceof Request ? input.url : String(input);
+      if (!/executions\/office-board-\d+\/stream/.test(url)) return original(input, init);
+      return Promise.resolve(
+        new Response(new ReadableStream(), { headers: { 'content-type': 'text/event-stream' } })
+      );
+    };
+  });
+  await open(page, '/workspace', layout, people);
+  const work = button(page, 'Running work');
+  const review = button(page, 'Needs attention');
+  const next = button(page, 'Up next');
+  const camera = page.getByLabel('Office camera', { exact: true });
+  await expect(work).toContainText('Kai Brooks', { timeout: 20000 });
+  await expect(work).toContainText('Verify sources');
+  await expect(work).toHaveAccessibleDescription(/Kai Brooks.*Verify sources/);
+  await expect(work).toContainText('Nia Chen');
+  await expect(work).toContainText('Draft summary');
+  await expect(review).toContainText('Release the brief');
+  await expect(review).toContainText('Mira Lee');
+  await expect(next).toContainText('Morning brief');
+  await expect(next).toContainText('Weekly digest');
+  await expect(next).toContainText(/\d{2}:\d{2}/);
+  expect(await page.evaluate(() => document.fullscreenElement === null)).toBe(true);
+  const summary = page.getByRole('region', { name: 'Office summary' });
+  const roster = page.getByRole('region', { name: 'On this floor' });
+  await expect(summary.getByRole('status')).toHaveText('Live');
+  await expect(roster.getByRole('button', { name: /Kai Brooks/ })).toContainText('Verify sources');
+  await expect(roster.getByRole('button', { name: /Mira Lee/ })).toContainText('Awaiting approval');
+  await expect(page.getByRole('combobox', { name: /floor|level/i })).toHaveCount(0);
+  const running = summary.getByRole('button', { name: /Kai and Nia/ });
+  const approval = summary.getByRole('button', { name: /Mira.*approval/ });
+  const scheduled = summary.getByRole('button', { name: /Morning brief/ });
+  await expect(running).toContainText('Daily briefing');
+  await expect(scheduled).toContainText(/\d{2}:\d{2}/);
+  await camera.press('=');
+  await camera.press('=');
+  for (const [link, station] of [[running,work],[approval,review],[scheduled,next]] as const) {
+    await link.click();
+    await expect(station).toHaveAttribute('aria-expanded','true');
+    await expect(station).toBeInViewport();
+    await expect(button(page, 'Close office panel')).toBeFocused();
+    await page.keyboard.press('Escape');
+    await expect(link).toBeFocused();
+    await expect(camera).toHaveAttribute('data-camera-zoom','1.000');
+  }
+  const checkFit = async (width: number, height: number, level: number) => {
+    await page.setViewportSize({ width, height });
+    await expectOfficeFit(page, camera);
+    const list = (await roster.boundingBox())!;
+    const scene = (await camera.boundingBox())!;
+    if (width >= 1024) {
+      expect(list.x).toBeGreaterThan(scene.x + scene.width);
+      expect(list.width).toBeLessThan(scene.width / 3);
+    } else if (width < 540) {
+      expect(list.y).toBeGreaterThan(scene.y + scene.height);
+      expect(scene.width).toBeGreaterThan(width - 44);
+    }
+    if (level === 2) await expect(roster).not.toContainText('Kai Brooks');
+    await expect(button(page, 'Running work')).toBeVisible();
+    await expect(button(page, 'Needs attention')).toBeVisible();
+    await expect(button(page, 'Up next')).toBeVisible();
+    await expect
+      .poll(
+        async () =>
+          page.getByRole('group', { name: 'Office stations' }).evaluate((group) => {
+            const signs = Array.from(group.querySelectorAll('button,a'), (el) => ({
+              name: el.getAttribute('aria-label'),
+              box: el.getBoundingClientRect(),
+            }));
+            const problems: string[] = [];
+            for (const [i, { name, box: b }] of signs.entries()) {
+              if (
+                b.left < -1 ||
+                b.top < -1 ||
+                b.right > innerWidth + 1 ||
+                b.bottom > innerHeight + 1
+              )
+                problems.push(name + ' clipped');
+              for (const { name: other, box: a } of signs.slice(i + 1)) {
+                if (
+                  Math.min(a.right, b.right) > Math.max(a.left, b.left) + 1 &&
+                  Math.min(a.bottom, b.bottom) > Math.max(a.top, b.top) + 1
+                )
+                  problems.push(name + ' overlaps ' + other);
+              }
+            }
+            return problems;
+          }),
+        { message: 'Level ' + level + ' at ' + width + ' × ' + height }
+      )
+      .toEqual([]);
+    // Each visible glint should be tappable, even if it straddles a frame.
+    const map = layout.world.maps[level - 1].size;
+    const area = (await camera.boundingBox())!;
+    const tileSize = Math.min(area.width / map.width, area.height / map.height);
+    await expect
+      .poll(() =>
+        targets.evaluateAll(
+          (elements, tile) =>
+            elements
+              .filter((el) => {
+                const paint = el.querySelector('[data-surface]')?.getBoundingClientRect();
+                const cue = el.querySelector('[data-glint]')?.getBoundingClientRect();
+                if (!paint || !cue) return true;
+                const hit = document.elementFromPoint(cue.x + cue.width / 2, cue.y + cue.height / 2);
+                const style = getComputedStyle(el);
+                return (
+                  !el.contains(hit) ||
+                  Math.abs(paint.width - tile * Number(style.getPropertyValue('--object-width'))) > 1 ||
+                  Math.abs(paint.height - tile * Number(style.getPropertyValue('--object-height'))) > 1
+                );
+              })
+              .map((el) => {
+                const cue = el.querySelector('[data-glint]')!.getBoundingClientRect();
+                const hit = document.elementFromPoint(cue.x + cue.width / 2, cue.y + cue.height / 2);
+                return [innerWidth, el.getAttribute('data-object'),hit?.closest('button')?.getAttribute('aria-label')];
+              }),
+          tileSize
+        )
+      )
+      .toEqual([]);
+    await capture(page, (level === 1 ? 'live-' : 'upstairs-') + width);
+  };
+  const targets = page.getByRole('group', { name: 'Office stations' }).locator('[data-display]');
+  // Every station has an idle cue. Motion preferences keep the cue in place.
+  const cues = targets.locator('[data-glint]');
+  const boards = targets.and(page.locator(':not([data-display="chat"])'));
+  await expect(boards).toHaveCount(9);
+  await expect(cues).toHaveCount(await targets.count());
+  await expect(cues.first()).toBeVisible();
+  await expect(cues.first()).toHaveCSS('animation-name', 'none');
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await expect(cues.first()).not.toHaveCSS('animation-name', 'none');
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.mouse.move(0,0);
+  await scheduled.evaluate((element) => element.blur());
+  // A smaller page area should size the canvas even without a viewport resize.
+  const fullHeight = (await camera.boundingBox())!.height;
+  const inset = await page.addStyleTag({ content: '#main-content { max-height: 720px; }' });
+  await expect.poll(async () => (await camera.boundingBox())!.height).toBeLessThan(fullHeight - 100);
+  await inset.evaluate((node) => node.parentNode?.removeChild(node));
+  for (const [width, height] of [
+    [1440, 960],
+    [1280, 720],
+    [390, 844],
+    [360, 640],
+    [320, 568],
+    [844, 390],
+    [667, 375],
+    [768, 1024],
+  ])
+    await checkFit(width, height, 1);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await approval.click();
+  await expect(page.getByRole('region', { name:'Needs attention' })).toContainText('Release the brief');
+  const opened = page.getByRole('region', { name: 'Needs attention' });
+  await expect.poll(async () => (await opened.boundingBox())!.width).toBeGreaterThan(300);
+  await expect(review).toBeInViewport();
+  await expect(camera).toHaveAttribute('data-camera-zoom', '5.000');
+  await capture(page, 'summary-approval');
+  await button(page, 'Close office panel').click();
+  await expect(camera).toHaveAttribute('data-camera-zoom','1.000');
+  advanced = true;
+  await expect(work).toContainText('Check images', { timeout: 12000 });
+  await expect(work).not.toContainText('Verify sources');
+  await expect(summary.getByRole('button', { name: /Mira and Nia/ })).toContainText('Daily briefing');
+  await expect(running).toHaveCount(0);
+
+  // Once zoomed, the display travels with the wall, including at the edge of the camera.
+  await page.setViewportSize({ width: 1440, height: 960 });
+  await expectOfficeFit(page, camera);
+  const fitted = (await work.boundingBox())!;
+  await camera.press('=');
+  await camera.press('=');
+  await camera.press('ArrowUp');
+  await camera.press('ArrowUp');
+  await expect.poll(async () => (await work.boundingBox())?.width).toBeGreaterThan(fitted.width);
+  const zoomed = (await work.boundingBox())!;
+  await capture(page, 'work-wall');
+  await camera.press('ArrowRight');
+  await expect.poll(async () => (await work.boundingBox())?.x).toBeLessThan(zoomed.x - 100);
+  await camera.press('Home');
+  await expect(camera).toHaveAttribute('data-camera-zoom', '1.000');
+  await expect(page.getByText(/^My views/)).toBeHidden();
+  await camera.press('PageUp');
+  await expect(camera).toHaveAttribute('data-floor', 'map:level-2');
+  for (const [width, height] of [
+    [1440, 960],
+    [1280, 720],
+    [390, 844],
+    [844, 390],
+  ])
+    await checkFit(width, height, 2);
+  await scheduled.click();
+  await expect(camera).toHaveAttribute('data-floor', 'map:level-2');
+  await expect(next).toHaveAttribute('aria-expanded', 'true');
+  await expect(page.getByRole('region', { name: 'Up next' })).toContainText('Morning brief');
+});
+
+test('summary finds a moved board and opens the queue when a custom office omits a fixture', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await dashboardData(page);
+  const custom = structuredClone(layout);
+  for (const map of custom.world.maps) {
+    map.objects = map.objects.filter(({ id }: { id: string }) =>
+      !['object:level-1-common-tasks', 'object:level-1-lounge-board', 'object:level-2-small-a-board'].includes(id)
+    );
+  }
+  await open(page, '/workspace', custom);
+  const camera = page.getByLabel('Office camera', { exact: true });
+  const summary = page.getByRole('region', { name: 'Office summary' });
+  await expect(camera).toHaveAttribute('data-floor', 'map:level-1');
+  await expect(button(page, 'Running work')).toHaveCount(0);
+  await button(summary, 'No active runs').click();
+  await expect(camera).toHaveAttribute('data-floor', 'map:level-2');
+  await expect(button(page, 'Running work')).toHaveAttribute('aria-expanded', 'true');
+  await expect(button(page, 'Running work')).toBeInViewport();
+  await summary.getByRole('button', { name: /Morning brief/ }).click();
+  await expect(button(page, 'Up next')).toHaveCount(0);
+  await expect(page.getByRole('region', { name: 'Up next' })).toContainText('Morning brief');
+  await expect(camera).toHaveAttribute('data-camera-zoom', '1.000');
+});
+
+test('agent and desk share live work, recent activity and a private chat on desktop and mobile', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await dashboardData(page);
+  const staff = [
+    { id: '000-office-e2e', name: 'Ivy', role: 'Executive director' },
+    { id: 'concierge', name: 'Ben', role: 'Receptionist' },
+  ];
+  const sent: { message: string; current: string[]; recent: string[] }[] = [];
+  await page.route(/\/executions(?:\?.*)?$/, (route) => route.fulfill({ json: { items: [
+    { id: 'past', workflow_id: 'Proofread issue', status: 'completed', completed_at: '2026-08-01T02:00:00Z', metadata: {agent_ids: [staff[0].id]} },
+    { id: 'other', workflow_id: 'Register guests', status: 'completed', metadata: {agent_ids: [staff[1].id]} },
+  ] } }));
+  const turns: { id: number; message: string; reply: string }[] = [];
+  let reads = 0;
+  await page.route('**/agents/000-office-e2e/chat', (route) => {
+    if (route.request().method() === 'GET') {
+      reads++;
+      return route.fulfill({ json: { agent_id: staff[0].id, turns, has_more: false, uses_default_model: true } });
+    }
+    const payload = route.request().postDataJSON();
+    sent.push(payload);
+    const turn = {
+      id: turns.length + 1,
+      message: payload.message,
+      reply: turns.length ? 'Then I will check the sources.' : 'I am reviewing the brief.',
+    };
+    turns.push(turn);
+    return route.fulfill({ json: {agent_id: staff[0].id, ...turn} });
+  });
+  await page.route('**/agents/concierge/chat', (route) =>
+    route.request().method() === 'GET'
+      ? route.fulfill({ json: { agent_id: staff[1].id, turns: [], has_more: false } })
+      : route.fulfill({ status: 503, json: {detail:'This agent needs a model.'} })
+  );
+  await open(page, '/workspace', layout, staff);
+  const camera = page.getByLabel('Office camera', { exact: true });
+  await expect(camera).toHaveAttribute('data-camera-zoom','1.000');
+  const rosterEntry = page.getByRole('region', { name: 'On this floor' })
+    .getByRole('button', { name: /Ivy/ });
+  await rosterEntry.press('Enter');
+  await expect(page.getByRole('dialog', { name: 'Ivy' })).toContainText('Release the brief');
+  await page.keyboard.press('Escape');
+  await expect(rosterEntry).toBeFocused();
+  const desk = button(page, 'Work and chat with Ivy');
+  // Use the assigned chair even when a travel fixture pins a different desk.
+  const targetId = await desk.getAttribute('data-object');
+  const chair = layout.world.maps[0].objects.find(
+    (o: {id: string; runtime?: {targetObjectId?: string; role?: string}}) =>
+      o.runtime?.role === 'workstation-seat' &&
+      (o.id === targetId || o.runtime.targetObjectId === targetId)
+  );
+  // A shared executive desk gives its other occupant an interactive chair above Phaser.
+  // Click the visible seat regardless of which layer owns the pointer.
+  const area = (await camera.boundingBox())!;
+  const seat = await tile(camera, chair.position.x + 1, chair.position.y + 0.45);
+  await page.mouse.click(area.x + seat.x, area.y + seat.y);
+  const ivy = page.getByRole('dialog', { name: 'Ivy' });
+  await expect(ivy).toContainText('Release the brief');
+  await expect(ivy.getByRole('link',{name:/Proofread issue/})).toHaveAttribute('href','/runs/past');
+  await expect(ivy).not.toContainText('Register guests');
+  await expect(ivy).toContainText('workspace default model');
+  expect(sent).toHaveLength(0);
+  await ivy.getByLabel('Message Ivy').fill('What are you doing?');
+  await button(ivy,'Send message to Ivy').click();
+  await expect(ivy).toContainText('I am reviewing the brief.');
+  expect(sent[0].current.join(' ')).toContain('Release the brief');
+  expect(sent[0].recent.join(' ')).toContain('Proofread issue');
+  await capture(page,'agent-chat');
+  await page.keyboard.press('Escape');
+  await expect(ivy).toBeHidden();
+  await button(page, 'Work and chat with Ben').press('Enter');
+  const ben = page.getByRole('dialog', {name:'Ben'});
+  await expect(ben).toContainText('Register guests');
+  await expect(ben).not.toContainText('I am reviewing the brief.');
+  await ben.getByLabel('Message Ben').fill('Hello');
+  await button(ben,'Send message to Ben').click();
+  await expect(ben.getByRole('alert')).toBeVisible();
+  await expect(ben.getByLabel('Message Ben')).toHaveValue('Hello');
+  await button(ben,'Close').click();
+  await expect(button(page, 'Work and chat with Ben')).toBeFocused();
+  // Leave the app document so any client state is gone before reopening the desk.
+  await page.goto('about:blank');
+  await page.setViewportSize({width:390,height:844});
+  await page.goto('/workspace', { waitUntil: 'domcontentloaded' });
+  await expect(desk).toBeVisible({timeout: 30000});
+  await desk.locator('[data-glint]').click();
+  await expect(ivy).toContainText('I am reviewing the brief.');
+  await expect(ivy.getByLabel('Message Ivy')).toHaveValue('');
+  await capture(page,'agent-chat-mobile');
+  await ivy.getByLabel('Message Ivy').fill('What next?');
+  await button(ivy,'Send message to Ivy').click();
+  await expect.poll(()=>sent.length).toBe(2);
+  await expect(ivy).toContainText('Then I will check the sources.');
+  expect(reads).toBeGreaterThanOrEqual(2);
+  expect(sent[1]).not.toHaveProperty('history');
+  await expect(page.getByRole('region',{name:'Assistant chat'})).toHaveCount(0);
+});
+
+test('opening a pending run survives a workspace history update during navigation', async ({ page }) => {
+  await dashboardData(page);
+  const id = '000-office-e2e';
+  const status = 'waiting_for_approval';
+  const runId = 'desk-pending';
+  await page.route('**/agents/000-office-e2e/chat*', route => route.fulfill({ json: {
+    agent_id: id, has_more: false, uses_default_model: false,
+    turns: [{
+      id: 12, message: 'Review the draft', reply: 'Assigned to Robin.',
+      execution_id: runId, execution_status: status,
+    }],
+  } }));
+  await open(page, '/workspace', layout, [{ id, name: 'Robin', role: 'Writer' }]);
+  await button(page, 'Work and chat with Robin').press('Enter');
+  const link = page.getByRole('dialog', { name: 'Robin' }).getByRole('link', {
+    name: 'View run · waiting for approval',
+  });
+  await expect(link).toBeVisible();
+  // A canvas URL update can race the client transition. Keep the run response
+  // pending until the outgoing workspace has made the same-URL history change.
+  let updated!: () => void;
+  const historyChanged = new Promise<void>(resolve => { updated = resolve; });
+  await page.exposeFunction('workspaceUpdated', updated);
+  await link.evaluate(element => {
+    element.addEventListener('click', () => {
+      setTimeout(() => {
+        window.history.replaceState(null, '', location.href);
+        (window as typeof window & { workspaceUpdated: () => void }).workspaceUpdated();
+      }, 0);
+    }, { once: true });
+  });
+  await page.route('**/runs/desk-pending*', async route => {
+    await historyChanged;
+    await route.continue();
+  }, { times: 1 });
+  await link.click();
+  await expect(page).toHaveURL(url => url.pathname === '/runs/' + runId, { timeout: 15000 });
+});
+
+test('a desk assignment links the live office, saved chat and Runs', async ({page}) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await dashboardData(page);
+  const id = '000-office-e2e';
+  const requests: Record<string, unknown>[] = [];
+  const label = 'Robin · Review the draft';
+  const turn = {id: 9, execution_id:'desk-test', message:'Review the draft', reply:'Assigned to Robin.'};
+  let started = false;
+  const run = {
+    id: turn.execution_id, status: 'running', trigger_type:'desk_task',
+    metadata:{office_run_title:label, agent_ids:[id]}, created_at:new Date().toISOString(),
+  };
+  await page.route('**/api/main-agent/monitor', route =>
+    route.fulfill({json:{active_profile:null,pending_approvals:[]}}));
+  await page.route('**/agents/000-office-e2e/chat', route => route.fulfill({json:{
+    agent_id:id, turns:started?[run.status==='completed'
+      ? {...turn,reply:'Draft checked.',execution_status:run.status}
+      : turn]:[], has_more:false, uses_default_model:false,
+    task_unavailable_reason:null, task_tools:[{name:'Run command',requires_approval:true}],
+    capability_source:'unverified',
+  }}));
+  await page.route('**/agents/000-office-e2e/tasks', route => {
+    requests.push(route.request().postDataJSON());
+    if(requests.length===1) return route.fulfill({status:503,json:{detail:'Temporary failure'}});
+    started = true;
+    return route.fulfill({status:202,json:{agent_id:id,...turn,status:'queued'}});
+  });
+  await page.route(/\/executions(?:\/active)?(?:\?.*)?$/, route =>
+    route.fulfill({json:{items:started?[run]:[]}}));
+  await page.route('**/executions/desk-test/events*', route=>route.fulfill({json:{items:[]}}));
+  await mockCompletionStream(page, run.id);
+  await open(page, '/workspace',layout,[{id,name:'Robin',role:'Writer'}]);
+  const desk=button(page,'Work and chat with Robin');
+  await desk.press('Enter');
+  const dialog=page.getByRole('dialog',{name:'Robin'});
+  await expect(dialog).toContainText('Model capabilities unverified');
+  await expect(button(dialog,'Chat')).toHaveAttribute('aria-pressed','true');
+  await button(dialog,'Assign task').click();
+  await dialog.getByText('1 tool available for this run').click();
+  await expect(dialog).toContainText('Run command · Approval required');
+  await dialog.getByLabel('Task for Robin').fill(turn.message);
+  await dialog.getByLabel('Task for Robin').press('Enter');
+  expect(requests).toHaveLength(0);
+  await capture(page,'desk-assign');
+  await button(dialog,'Start run with Robin').click();
+  await expect(dialog.getByRole('alert')).toContainText('Retry');
+  await button(dialog,'Start run with Robin').click();
+  await expect(dialog.getByRole('link',{name:/View run · running/})).toHaveAttribute('href','/runs/desk-test');
+  expect(requests[1]).toEqual(requests[0]);
+  expect(requests[1]).toEqual({message:turn.message, request_id:expect.any(String)});
+  await expect(dialog.getByRole('link',{name:/Robin · Review the draft/})).toBeVisible();
+  await capture(page,'desk-started');
+  await page.keyboard.press('Escape');
+  await expect(button(page,'Running work')).toContainText('Review the draft');
+  await expect(page.locator('[data-summary="running"]')).toContainText('Robin is working on Review the draft');
+  await page.setViewportSize({width:390,height:844});
+  await desk.press('Enter');
+  await expect(dialog.getByRole('link',{name:/View run/})).toHaveAttribute('href','/runs/desk-test');
+  await capture(page,'desk-saved-mobile');
+  const log = dialog.getByRole('log');
+  await expect(log).toContainText('Assigned to Robin.');
+  run.status = 'completed';
+  await page.evaluate(() => window.dispatchEvent(new Event('finish-example')));
+  await expect(log).toContainText('Draft checked.');
+  await expect(log).not.toContainText('Assigned to Robin.');
+  await expect(log.getByRole('link')).toHaveText('View run · completed');
+  await page.keyboard.press('Escape');
+  await desk.press('Enter');
+  await expect(log).toContainText('Draft checked.');
+  expect(requests).toHaveLength(2);
+  await page.goto('/runs',{waitUntil:'domcontentloaded'});
+  await expect(page.getByRole('link',{name:'View run details for '+label})).toHaveAttribute('href','/runs/desk-test',{timeout:30000});
+});
+
+test('a model availability change preserves saved work and the task draft', async ({page}) => {
+  await dashboardData(page);
+  let status = 'unavailable';
+  let writes = 0;
+  let checks = 0;
+  await page.route('**/agents/000-office-e2e/chat*', route => {
+    if (route.request().method() !== 'GET') writes++;
+    const check = new URL(route.request().url()).searchParams.get('availability_only') === 'true';
+    if (check) checks++;
+    const reason = status === 'unavailable' ? 'This model isn’t offered by the signed-in Codex account.' : null;
+    return route.fulfill({json:{
+      agent_id: '000-office-e2e', model_name: 'desk-model', model_availability: status,
+      capability_source: 'profile', unavailable_reason: reason, task_unavailable_reason: reason,
+      task_tools: [], has_more: false,
+      turns: check ? [] : [{id:1, message:'Earlier assignment', reply:'Assigned', execution_id:'keep-run'}],
+    }});
+  });
+  await open(page, '/workspace');
+  await button(page, 'Work and chat with Office tester').press('Enter');
+  const dialog = page.getByRole('dialog', {name:'Office tester'});
+  const recheck = button(dialog, 'Check model availability');
+  await expect(dialog).toContainText('desk-model · Unavailable');
+  await expect(dialog.getByRole('link',{name:'View models'})).toHaveAttribute('href','/models');
+  await expect(dialog.getByRole('textbox')).toHaveCount(0);
+  await expect(button(dialog,'Assign task')).toHaveCount(0);
+  expect(checks).toBe(0);
+  status = 'available';
+  await recheck.click();
+  await expect(dialog).toContainText('desk-model · Available');
+  await button(dialog,'Assign task').click();
+  await dialog.getByRole('textbox').fill('Draft without submission');
+  status = 'unavailable';
+  await recheck.click();
+  await expect(dialog.getByRole('textbox')).toHaveCount(0);
+  await expect(dialog.getByRole('link',{name:/View run/})).toHaveAttribute('href','/runs/keep-run');
+  status = 'unverified';
+  await recheck.click();
+  await expect(dialog).toContainText('desk-model · Unverified');
+  await expect(dialog.getByLabel('Task for Office tester')).toHaveValue('Draft without submission');
+  expect(writes).toBe(0);
+  expect(checks).toBe(3);
+});
+
+test('a non-chat agent shows activity and earlier saved turns without a composer', async ({page}) => {
+  await dashboardData(page);
+  let sends = 0;
+  let reads = 0;
+  await page.route('**/agents/000-office-e2e/chat*', (route) => {
+    if (route.request().method() !== 'GET') sends++;
+    if (++reads === 1) return route.fulfill({ status: 503, json: {detail:'Unavailable'} });
+    const earlier = new URL(route.request().url()).searchParams.get('before') === '2';
+    return route.fulfill({ json: {
+      agent_id: '000-office-e2e',
+      turns: [earlier ? { id: 1, message: 'First', reply: 'An earlier reply.' } : { id: 2, message: 'Last', reply: 'A saved reply.' }],
+      has_more: !earlier,
+      unavailable_reason: 'This agent creates embeddings for search and memory. It doesn’t take chat messages.',
+    } });
+  });
+  await open(page, '/workspace');
+  await button(page, 'Work and chat with Office tester').press('Enter');
+  const dialog = page.getByRole('dialog', {name:'Office tester'});
+  await expect(dialog).toContainText('Current work');
+  await expect(dialog).toContainText('Couldn’t load this conversation.');
+  await button(dialog, 'Retry').click();
+  await expect(dialog).toContainText('This agent creates embeddings');
+  await expect(dialog).toContainText('A saved reply.');
+  await expect(dialog.getByRole('textbox')).toHaveCount(0);
+  await button(dialog, 'Show earlier messages').click();
+  await expect(dialog.getByRole('log').locator('p')).toHaveText(['First', 'An earlier reply.', 'Last', 'A saved reply.']);
+  await expect(button(dialog, 'Show earlier messages')).toHaveCount(0);
+  expect(sends).toBe(0);
+});
+
+test('the executive desk opens Main Agent controls and the seated agent opens chat', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await dashboardData(page);
+  const profile = { agent_id: '000-office-e2e', name: 'Office tester', enabled: true };
+  await page.route('**/api/main-agent/monitor', (route) =>
+    route.fulfill({ json: { active_profile: profile, pending_approvals: [] } })
+  );
+  await page.route('**/conversations/main-agent-profile', (route) =>
+    route.fulfill({ json: profile })
+  );
+  await open(page, '/workspace');
+  const camera = page.getByLabel('Office camera', { exact: true });
+  await expect(camera).toHaveAttribute('data-camera-zoom', '1.000');
+  const chat = page.getByRole('region', { name: 'Assistant chat' });
+  await expect(chat).toHaveCount(0);
+  await capture(page, 'executive-room');
+  const stations = page.getByRole('group', { name: 'Office stations' });
+  const desk = button(stations, 'Main Agent');
+  await expect(desk).toHaveAttribute('data-object', 'object:level-1-executive-primary-desk');
+  await expect(button(stations, 'Chat with the main agent')).toHaveCount(0);
+  await expect(desk.locator('[data-glint]')).toBeVisible();
+  const box = (await camera.boundingBox())!;
+  const point = await tile(camera, 15, 19.8);
+  await page.mouse.click(box.x + point.x, box.y + point.y);
+  await expect(chat).toBeVisible();
+  await expect(chat).toContainText(profile.name);
+  await expect(button(chat, 'Turn voice off')).toHaveCount(0);
+  await button(chat, 'Collapse assistant').click();
+  await desk.press('Enter');
+  const controls = page.getByRole('region', { name: 'Main Agent' });
+  await expect(button(controls, 'Start voice')).toBeVisible();
+  await expect(controls.getByRole('link', { name: 'Main Agent monitor' })).toBeVisible();
+  await button(controls, 'Open voice and chat').click();
+  await expect(chat).toBeVisible();
+});
+
 test('workspace fits the office, opens stations and keeps ordinary clicks clear', async ({
   page,
 }) => {
@@ -610,9 +1911,21 @@ test('workspace fits the office, opens stations and keeps ordinary clicks clear'
   await open(page, '/workspace');
   const camera = page.getByLabel('Office camera', { exact: true });
   await expect(camera).toHaveAttribute('data-camera-zoom', '1.000');
-  await expect.poll(async () => (await camera.boundingBox())?.height).toBe(960);
-  await expect(page.getByRole('banner')).toHaveCount(0);
-  await expect(page.getByRole('complementary', { name: 'Workspace sidebar' })).toHaveCount(0);
+  await expectOfficeFit(page, camera);
+  const header = page.getByRole('banner');
+  const sidebar = page.getByRole('complementary', { name: 'Workspace sidebar' });
+  await expect(sidebar.getByRole('link', { name: 'Observatory', exact: true })).toHaveAttribute('aria-current', 'page');
+  await expect(header.getByRole('button', { name: /Search/ })).toBeVisible();
+  await button(header, 'Notifications').click();
+  await expect(page.getByRole('dialog').getByText('Release the brief', { exact: true })).toBeVisible();
+  await page.keyboard.press('Escape');
+  const expanded = (await camera.boundingBox())!;
+  await button(sidebar, 'Collapse sidebar').click();
+  await expect.poll(async () => (await camera.boundingBox())!.x).toBeLessThan(expanded.x);
+  await expectOfficeFit(page, camera);
+  await button(sidebar, 'Expand sidebar').click();
+  await expect.poll(async () => (await camera.boundingBox())!.x).toBe(expanded.x);
+  await expectOfficeFit(page, camera);
   await button(page, 'Running work').click();
   await expect(page.getByRole('link', { name: 'All runs' })).toBeVisible();
   await page.keyboard.press('Escape');
@@ -622,14 +1935,46 @@ test('workspace fits the office, opens stations and keeps ordinary clicks clear'
     '/workflows/edition'
   );
   await page.keyboard.press('Escape');
-  await expect(
-    button(page.getByRole('group', { name: 'Office stations' }), 'Start voice')
-  ).toBeVisible();
+  // Tap the painted furniture at known floor coordinates, independently of the hit targets.
+  const tapObject = async (x: number, y: number) => {
+    const box = (await camera.boundingBox())!;
+    const point = await tile(camera, x, y);
+    await page.mouse.click(box.x + point.x, box.y + point.y);
+  };
+  const stations = page.getByRole('group', { name: 'Office stations' });
+  await expect(stations).not.toContainText(/Directory|Breaks|Runs/);
+  await expect(stations.getByRole('link', { name: 'Runs from work area printer' })).toHaveAttribute('href', '/runs');
+  await expect(button(page, 'Start voice')).toBeHidden();
+  await tapObject(15, 18.6);
+  const phone = page.getByRole('region', { name: 'Main Agent' });
+  await expect(button(phone, 'Start voice')).toBeVisible();
+  await expect(button(phone, 'Open voice and chat')).toBeVisible();
+  await capture(page, 'desk-phone');
+  await page.keyboard.press('Escape');
+  await expect(button(stations, 'Main Agent')).toBeFocused();
+  await tapObject(22.5, 1.53);
+  await expect(button(page, 'Visit campus')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await page.mouse.move(700, 400);
   await expect(page.locator('[data-voice-companion]')).toHaveCount(0);
   await expect(page.getByRole('link', { name: 'Voice', exact: true })).toHaveCount(0);
   await capture(page, 'workspace-floor');
-  await button(page, 'Office directory').click();
+  await tapObject(1.44, 0.88);
+  const directory = page.getByRole('region', { name: 'Receptionist', exact: true });
+  // The old notice now behaves like other artwork. Close its inspector
+  // before using whole-floor coordinates to click the receptionist.
+  await expect(page.getByRole('region', { name: 'Selection details' })).toBeVisible();
+  await expect(directory).toBeHidden();
+  await button(page, 'Close selection').click();
+  await camera.press('Home');
+  await expect(camera).toHaveAttribute('data-camera-zoom', '1.000');
+  await tapObject(3, 3.4);
+  await expect(directory.getByText('Welcome to Open Agency!')).toBeVisible();
   await capture(page, 'directory');
+  await page.keyboard.press('Escape');
+  await expect(button(stations, 'Receptionist')).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(directory.getByText('Welcome to Open Agency!')).toBeVisible();
   await button(page, 'All pages').click();
   await expect(button(page, 'Close navigation menu')).toBeVisible();
   await button(page, 'Close navigation menu').click();
@@ -640,18 +1985,20 @@ test('workspace fits the office, opens stations and keeps ordinary clicks clear'
     '/operations/main-agent-monitor?approval=approve-edition#approval-inbox'
   );
   // The review panel leaves the sofa exposed so another object can dismiss it.
-  await camera.click({ position: await tile(camera, 4.6, 6.3) });
+  await camera.click({ position: await tile(camera, 5.5, 7.3) });
   await expect(page.getByRole('region', { name: 'Needs attention' })).toBeHidden();
   await expect(camera).toHaveAttribute('data-camera-mode', 'free');
   await expect(page.getByRole('region', { name: 'Selection details' })).toBeHidden();
   await expect(page.getByText(/^My views/)).toBeHidden();
   await camera.press('Home');
-  await button(page, 'Office directory').click();
+  await button(stations, 'Receptionist').getByText('Receptionist', { exact: true }).click();
+  await expect(directory.getByText('Welcome to Open Agency!')).toBeVisible();
   await button(page, 'Browse').click();
   await expect(page.getByText(/^My views/)).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(page.getByText(/^My views/)).toBeHidden();
-  await page.getByRole('link', { name: 'Runs', exact: true }).click();
+  await expect(stations.getByRole('link', { name: 'Runs', exact: true })).toHaveAttribute('href', '/runs');
+  await tapObject(7.66, 18.94);
   await expect(page).toHaveURL(/\/runs$/, { timeout: 30000 });
   await expect(page.getByRole('heading', { name: 'Runs', exact: true })).toBeVisible();
   await expect(page.getByRole('tab', { name: 'Observatory' })).toHaveCount(0);
@@ -661,6 +2008,101 @@ test('workspace fits the office, opens stations and keeps ordinary clicks clear'
   await expect(camera).toHaveAttribute('data-floor', 'map:level-2', { timeout: 30000 });
   await expect(button(page, 'Handoffs')).toBeVisible();
   await capture(page, 'workspace-upstairs');
+  await button(stations, 'Office directory').click();
+  const upstairs = page.getByRole('region', { name: 'Office directory', exact: true });
+  await expect(upstairs).toBeVisible();
+  await expect(upstairs.getByText('Welcome to Open Agency!')).toHaveCount(0);
+  await page.keyboard.press('Escape');
+  await button(stations, 'Breaks').press('Enter');
+  await expect(button(page, 'Browse agents')).toBeVisible();
+  await expect(button(page, 'Visit campus')).toHaveCount(0);
+  await page.keyboard.press('Escape');
+  await button(stations, 'Main Agent').click();
+  await expect(button(phone, 'Start voice')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await stations.getByRole('link', { name: 'Runs', exact: true }).click();
+  await expect(page).toHaveURL(/\/runs$/, { timeout: 30000 });
+});
+
+test.describe('office touch navigation', () => {
+  test.use({ hasTouch: true, viewport: { width: 390, height: 844 } });
+  test('tapping the receptionist welcomes visitors and opens the directory', async ({ page }) => {
+    await dashboardData(page);
+    await open(page, '/workspace');
+    const camera = page.getByLabel('Office camera', { exact: true });
+    await expect(camera).toHaveAttribute('data-camera-zoom', '1.000');
+    await expect(button(page, 'Receptionist')).toHaveAttribute('data-hint', 'Receptionist');
+    const nameplate = button(page, 'Receptionist').getByText('Receptionist', { exact: true });
+    await expect(nameplate).toBeVisible();
+    const bounds = (await camera.boundingBox())!;
+    const label = (await nameplate.boundingBox())!;
+    const counter = await tile(camera, 3, 5.625);
+    expect(Math.abs(label.x + label.width / 2 - bounds.x - counter.x)).toBeLessThan(2);
+    expect(label.y).toBeGreaterThanOrEqual(bounds.y + counter.y);
+    const greeter = await tile(camera, 3, 3.4);
+    await page.touchscreen.tap(bounds.x + greeter.x, bounds.y + greeter.y);
+    const directory = page.getByRole('region', { name: 'Receptionist', exact: true });
+    await expect(directory.getByText('Receptionist', { exact: true })).toBeVisible();
+    await expect(directory.getByRole('navigation', { name: 'Receptionist' })).toBeVisible();
+    await expect(directory.getByText('Welcome to Open Agency!')).toBeVisible();
+    await capture(page, 'mobile-welcome');
+    await button(directory, 'Close office panel').tap();
+    await nameplate.tap();
+    await expect(directory.getByText('Welcome to Open Agency!')).toBeVisible();
+    await button(directory, 'Browse').tap();
+    await expect(page.getByText(/^My views/)).toBeVisible();
+  });
+  test('double tap, board focus and pinch back to fit', async ({ page }) => {
+    await dashboardData(page);
+    await page.emulateMedia({ reducedMotion: 'no-preference' });
+    await open(page, '/workspace');
+    const camera = page.getByLabel('Office camera', { exact: true });
+    await expect(camera).toHaveAttribute('data-camera-zoom', '1.000');
+    const work = button(page, 'Running work');
+    await expect(work).toBeVisible();
+    const room = await tile(camera, 12.1, 5.6);
+    await camera.tap({ position: room });
+    await camera.tap({ position: room });
+    await expect(camera).toHaveAttribute('data-camera-mode', 'room');
+    await expect
+      .poll(async () => Number(await camera.getAttribute('data-camera-zoom')))
+      .toBeGreaterThan(1.5);
+    await expect(
+      page.getByRole('region', { name: 'Room details' })
+    ).toHaveCount(0);
+    await camera.press('Home');
+    await expect(camera).toHaveAttribute('data-camera-zoom', '1.000');
+    await work.tap();
+    await expect(page.getByRole('link', { name: 'All runs' })).toBeVisible();
+    await expect(camera).toHaveAttribute('data-camera-zoom', '5.000');
+    await capture(page, 'mobile-work-focus');
+    const pinch = await page.context().newCDPSession(page);
+    for (const span of [150, 125, 100, 75, 50, 25, 10]) {
+      await pinch.send('Input.dispatchTouchEvent', {
+        type: span === 150 ? 'touchStart' : 'touchMove',
+        touchPoints: [
+          { x: 195 - span, y: 245, id: 1 },
+          { x: 195 + span, y: 245, id: 2 },
+        ],
+      });
+    }
+    await pinch.send('Input.dispatchTouchEvent', {
+      type: 'touchEnd',
+      touchPoints: [],
+    });
+    await expect(camera).toHaveAttribute('data-camera-zoom', '1.000');
+    await expect(page.getByRole('link', { name: 'All runs' })).toHaveCount(0);
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await button(page, 'Needs attention').tap();
+    await expect(camera).toHaveAttribute('data-camera-zoom', '5.000');
+    await expect(
+      page.getByRole('link', { name: 'Review', exact: true })
+    ).toBeVisible();
+    const review = button(page, 'Needs attention');
+    await expect.poll(async () => (await review.boundingBox())?.width ?? 0).toBeGreaterThan(110);
+    await expect(review.getByText('Release the brief', { exact: true })).toBeVisible();
+    await capture(page, 'mobile-review-focus');
+  });
 });
 
 test('mobile directory keeps saved views on demand in the full-height office', async ({ page }) => {
@@ -674,10 +2116,22 @@ test('mobile directory keeps saved views on demand in the full-height office', a
   await dashboardData(page);
   await open(page, '/workspace');
   const camera = page.getByLabel('Office camera', { exact: true });
-  await expect.poll(async () => (await camera.boundingBox())?.height).toBe(844);
+  await expectOfficeFit(page, camera);
   await expect(button(page, 'Running work')).toBeVisible({ timeout: 30000 });
   await capture(page, 'mobile-floor');
-  await button(page, 'Office directory').click();
+  await button(page, 'Open navigation menu').click();
+  const drawer = page.getByRole('dialog');
+  await expect(drawer.getByRole('link', { name: 'Observatory', exact: true })).toBeVisible();
+  await expect(drawer.getByRole('link', { name: 'Runs', exact: true })).toBeVisible();
+  await button(drawer, 'Close navigation menu').click();
+  await expect(button(page, 'Open navigation menu')).toBeFocused();
+  await button(page, 'Main Agent').click();
+  await expect(button(page, 'Start voice')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await button(page, 'Breaks').click();
+  await expect(button(page, 'Visit campus')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await button(page, 'Receptionist').click();
   await button(page, 'Browse').click();
   await page.getByText(/^My views/).click();
   await page.getByLabel('Save current view').fill('Morning desk');
@@ -698,15 +2152,18 @@ test('builder selects two items, rotates, undoes and redoes without publishing',
   page,
 }) => {
   await open(page, '/observatory/builder');
-  const canvas = page.getByLabel('Observatory Phaser canvas').locator('canvas');
+  const canvas = page
+    .getByLabel('Observatory Phaser canvas')
+    .locator('[aria-busy="false"] > canvas');
+  await expect(canvas).toBeVisible({ timeout: 20000 });
   await button(page, 'Fit floor').click();
   await button(page, 'Multi-select').click();
   const tools = page.getByRole('group', { name: 'Furniture tools' });
   await expect(button(page, 'Multi-select')).toHaveAttribute('aria-pressed', 'true');
-  await canvas.click({ position: await tile(canvas, 2.4, 5.3) });
+  await canvas.click({ position: await tile(canvas, 2.4, 6.3) });
   await expect(button(page, 'Multi-select')).toHaveAttribute('aria-pressed', 'true');
   await expect(tools).toContainText('0 selected');
-  await canvas.click({ position: await tile(canvas, 1.5, 6.25) });
+  await canvas.click({ position: await tile(canvas, 1.5, 7.5) });
   await expect(tools).toContainText('1 selected');
   await canvas.click({ position: await tile(canvas, 18.5, 8.25) });
   await expect(tools).toContainText('2 selected');
@@ -728,6 +2185,7 @@ test('builder selects two items, rotates, undoes and redoes without publishing',
 });
 
 test('builder snaps a palette drop and undoes it', async ({ page }) => {
+  // The only staff entrance is the aisle to the right of the wide counter.
   await open(page, '/observatory/builder');
   const canvas = page.getByLabel('Observatory Phaser canvas').locator('canvas');
   await button(page, 'Fit floor').click();
@@ -738,14 +2196,13 @@ test('builder snaps a palette drop and undoes it', async ({ page }) => {
     .filter({ hasText: /small office plant/i })
     .first();
   await expect(plant).toBeVisible();
-  // Reception's old test position would isolate the aisle behind the desk.
   await expect(
     page.getByLabel('Observatory Phaser canvas').locator('[aria-busy="false"] > canvas')
   ).toBeVisible({ timeout: 20000 });
   await plant.hover();
   await page.mouse.down();
   await plant.hover({ position: { x: 2, y: 2 } });
-  const aisle = await tile(canvas, 2.4, 5.4);
+  const aisle = await tile(canvas, 5.4, 4.4);
   await canvas.hover({ position: aisle });
   await canvas.hover({ position: { ...aisle, x: aisle.x + 1 } });
   await expect(page.getByRole('status').filter({ hasText: 'walking aisle' })).toBeVisible();
@@ -755,21 +2212,24 @@ test('builder snaps a palette drop and undoes it', async ({ page }) => {
   await plant.hover();
   await page.mouse.down();
   await plant.hover({ position: { x: 2, y: 2 } });
-  const occupied = await tile(canvas, 4.4, 3.4);
+  const occupied = await tile(canvas, 13.4, 4.4);
   await canvas.hover({ position: occupied });
   await canvas.hover({ position: { ...occupied, x: occupied.x + 1 } });
-  await expect(page.getByRole('status').filter({ hasText: 'Aligned to (5, 3)' })).toBeVisible();
+  await expect(page.getByRole('status').filter({ hasText: 'Aligned to (14, 4)' })).toBeVisible();
   await capture(page, 'placement-alignment');
   await page.mouse.up();
   await capture(page, 'drop');
   await expect(button(page, 'Undo')).toBeEnabled();
-  await expect(page.getByText('5,3', { exact: true })).toBeVisible();
+  await expect(page.getByText('14,4', { exact: true })).toBeVisible();
   await canvas.dragTo(canvas, {
-    sourcePosition: await tile(canvas, 5.5, 3.4),
-    targetPosition: await tile(canvas, 5.5, 4.4),
+    sourcePosition: await tile(canvas, 14.5, 4.4),
+    targetPosition: await tile(canvas, 15.5, 4.4),
   });
-  await expect(page.getByText('5,4', { exact: true })).toBeVisible();
+  // Moving one column right also snaps the plant to the nearby row.
+  await expect(page.getByText('15,3', { exact: true })).toBeVisible();
   await button(page, 'Undo').click();
+  await canvas.click({ position: await tile(canvas, 14.5, 4.4) });
+  await expect(page.getByText('14,4', { exact: true })).toBeVisible();
   await expect(button(page, 'Redo')).toBeEnabled();
 });
 
@@ -816,9 +2276,9 @@ test('builder reroutes a blocked one-sided doorway through layout checks', async
   await button(page, 'Door tool').click();
   // A scrolled workspace changes the canvas origin without firing ResizeObserver.
   await canvas.evaluate((node) => node.scrollIntoView({ block: 'center', behavior: 'instant' }));
-  await canvas.click({ position: await tile(canvas, 6.85, 6.6) });
+  await canvas.click({ position: await tile(canvas, 6.85, 7.4) });
   await expect(preview).toContainText('Blocked by');
-  await expect(preview).toContainText('(6, 4)');
+  await expect(preview).toContainText('(6, 5)');
   await capture(page, 'door-guide0');
   await button(preview, 'This side only').click();
   await expect(checks).toContainText('2 alerts');
@@ -826,7 +2286,7 @@ test('builder reroutes a blocked one-sided doorway through layout checks', async
   await checks.click();
   await expect(page.getByText(/Reception has an isolated walkable area/)).toBeVisible();
   await page.getByRole('button', { name: /Open the west wall of Common Work Area/ }).click();
-  await expect(preview).toContainText('Move the door to (6, 4)');
+  await expect(preview).toContainText('Move the door to (6, 5)');
   await capture(page, 'door-repair0');
   await button(preview, 'Use nearby opening').click();
   await expect(checks).toContainText('0 alerts');
@@ -952,6 +2412,7 @@ async function waitForGardenArt(grid: Locator) {
 test('finds the new courtyard from a single office and returns to the garden overview', async ({
   page,
 }) => {
+  await dashboardData(page);
   await open(page, '/observatory');
   const scene = page.getByRole('region', { name: 'Campus grounds' });
   await button(scene, 'Explore grounds').click();
@@ -962,18 +2423,24 @@ test('finds the new courtyard from a single office and returns to the garden ove
   await waitForGardenArt(grid);
   if (process.env.OFFICE_SCREENSHOTS)
     await grid.screenshot({ path: process.env.OFFICE_SCREENSHOTS + '/office-garden.png' });
-  await view.getByLabel('Outdoor object').selectOption('shelter@17,3');
+  await grid.locator('[data-outdoor-item="shelter@17,3"] image').first().click();
   await expect(grid).not.toHaveAttribute('viewBox', overview!);
   await expect(grid.locator('[data-selected] image')).toHaveAttribute('href', /\/pergola\.png$/);
   await grid.press('0');
   await expect(grid).toHaveAttribute('viewBox', overview!);
-  await expect(view.getByLabel('Outdoor object')).toHaveValue('');
+  await expect(grid.locator('[data-selected]')).toHaveCount(0);
 });
 
 test('edits garden tiles, follows an outdoor visit and restores the indoor camera', async ({
   page,
 }) => {
   test.setTimeout(160000);
+  // This trip needs a fresh, idle office. Live workflow failures or a user's
+  // own pending approvals would correctly suppress the simulated invitation.
+  await dashboardData(page);
+  await page.route('**/conversations/main-agent-profile', (route) =>
+    route.fulfill({ json: { name: 'Main Agent' } })
+  );
   const errors: string[] = [];
   page.on('pageerror', (error) => errors.push(error.message));
   page.on('console', (m) => {
@@ -1006,7 +2473,6 @@ test('edits garden tiles, follows an outdoor visit and restores the indoor camer
   await page.route('**/api/main-agent/monitor', (route) =>
     route.fulfill({ json: { active_profile: null, pending_approvals: [] } })
   );
-  await page.route('**/executions/active', (route) => route.fulfill({ json: { items: [] } }));
   await open(page, '/observatory', campus, [
     { id: '000-office-e2e', name: 'Office tester', role: 'Assistant' },
     { id: '001-office-e2e', name: 'Lunch guest', role: 'Assistant' },
@@ -1030,23 +2496,23 @@ test('edits garden tiles, follows an outdoor visit and restores the indoor camer
   const zoom = await canvas.getAttribute('viewBox');
   await canvas.press('ArrowRight');
   await expect(canvas).not.toHaveAttribute('viewBox', zoom!);
-  const object = view.getByLabel('Outdoor object');
-  await object.selectOption('games@20,11');
+  const object = (id: string) => canvas.locator('[data-outdoor-item="' + id + '"]');
+  await object('games@20,11').locator('image').first().click();
   await expect(canvas.locator('[data-selected] image')).toHaveAttribute('href', /\/games\.png$/);
-  await button(view, 'Fit grounds').click();
+  await canvas.press('Home');
   await expect(canvas).toHaveAttribute('viewBox', before!);
-  await expect(object).toHaveValue('');
-  await object.selectOption('games@20,11');
+  await expect(canvas.locator('[data-selected]')).toHaveCount(0);
+  await object('games@20,11').locator('image').first().click();
   await button(view, 'Close facility').click();
   await expect(button(view, 'Reopen')).toBeVisible();
   await page.reload();
-  await button(page, 'Office directory').click({ timeout: 30000 });
+  await button(page, 'Receptionist').click({ timeout: 30000 });
   await button(page, 'Browse').click();
   await button(scene, 'Explore grounds').click({ timeout: 30000 });
-  await object.selectOption('games@20,11');
+  await object('games@20,11').locator('image').first().click();
   await button(view, 'Reopen').click();
   await expect(button(view, 'Close facility')).toBeVisible();
-  await button(view, 'Back inside').click();
+  await view.getByLabel('Outdoor grid').press('Escape');
   await page.getByRole('button', { name: /Office tester Level 1/ }).click();
   await page.getByLabel('Garden activity').selectOption('3,11');
   await page.getByLabel('Garden companion').selectOption('001-office-e2e');
@@ -1058,8 +2524,9 @@ test('edits garden tiles, follows an outdoor visit and restores the indoor camer
   await capture(page, 'garden-arrival');
   await expect(view).toContainText('Office tester · Lunch', { timeout: 12000 });
   await expect(view).toContainText('Lunch guest · Lunch', { timeout: 12000 });
-  await object.selectOption('cafeteria@3,11');
-  await expect(button(view, 'Close facility')).toBeDisabled();
+  await object('cafeteria@3,11').press('Enter');
+  await expect(view.getByText('cafeteria · Reserved', { exact: true })).toBeVisible();
+  await expect(button(view, 'Close facility')).toHaveCount(0);
   await expect(canvas.locator('[data-in-use]')).toHaveCount(1);
   await expect(canvas.locator('svg[viewBox] image')).toHaveCount(2);
   // The outdoor view replaces the indoor inspector for the duration of the visit.
@@ -1068,9 +2535,8 @@ test('edits garden tiles, follows an outdoor visit and restores the indoor camer
   await capture(page, 'garden-walk');
   await page.setViewportSize({ width: 390, height: 844 });
   await view.scrollIntoViewIfNeeded();
-  const fit = await button(view, 'Fit grounds').boundingBox();
-  const map = await canvas.boundingBox();
-  expect(fit!.y + fit!.height).toBeLessThanOrEqual(map!.y);
+  await expectOfficeFit(page, canvas);
+  await expect(button(view, 'Fit grounds')).toHaveCount(0);
   await capture(page, 'garden-mobile');
   await expect(scene).toContainText('0 outside', { timeout: 28000 });
   await expect(view).toBeHidden();

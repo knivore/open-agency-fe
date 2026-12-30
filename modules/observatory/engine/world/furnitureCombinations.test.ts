@@ -45,13 +45,16 @@ function emptyFloor() {
 }
 
 describe('reusable furniture combinations', () => {
-  it('retains the exact crop, nudge, depth, facing and links of the published setups', () => {
+  it('retains the exact crop, nudge, depth, facing and links of published and standalone setups', () => {
     for (const [id, uri] of Object.entries(generated.decor))
       expect(assets.get(id)?.source).toMatchObject({ kind: 'image', uri });
     expect(combos.length).toBeGreaterThanOrEqual(24);
     expect(new Set(combos.map((c) => c.id)).size).toBe(sources.length);
     for (const source of sources) {
-      const map = layout.world.maps.find((m) => m.id === 'map:level-' + source.level)!;
+      const floor = layout.world.maps.find((m) => m.id === 'map:level-' + source.level)!;
+      const map = source.objects
+        ? { ...floor, objects: source.objects as typeof floor.objects }
+        : floor;
       const groups = source.roots.flatMap((r) =>
         observatoryObjectGroup(map, 'object:level-' + source.level + '-' + r)
       );

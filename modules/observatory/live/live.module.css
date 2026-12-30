@@ -587,53 +587,9 @@
   position: relative;
   isolation: isolate;
 }
-.stage[data-night] [aria-label='Office camera'] canvas {
-  filter: brightness(0.8) saturate(0.88) contrast(1.05);
-}
-.stage[data-ambient] [aria-label='Office camera']::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-  z-index: 1;
-}
-.stage[data-ambient] [aria-label='Office camera']::after {
-  background: linear-gradient(
-    116deg,
-    transparent 12%,
-    #ffefbd33 25%,
-    transparent 25.5% 28%,
-    #ffe6a826 28.5%,
-    transparent 46%
-  );
-  background-size: 140% 100%;
-  mix-blend-mode: screen;
-}
-.stage[data-night][data-ambient] [aria-label='Office camera']::after {
-  background:
-    radial-gradient(ellipse at 55% 48%, #ffcc793d, transparent 44%),
-    radial-gradient(ellipse at 10% 80%, #ffbd6a24, transparent 28%);
-  background-size: 120% 100%;
-}
-@media (prefers-reduced-motion: no-preference) {
-  .stage[data-ambient] [aria-label='Office camera']::after {
-    animation: lightShift 32s ease-in-out infinite alternate;
-  }
-}
-@keyframes lightShift {
-  from {
-    background-position: 0% 0%;
-    opacity: 0.65;
-  }
-  to {
-    background-position: 100% 0%;
-    opacity: 1;
-  }
-}
 .actions,
 .build,
 .expand,
-.zoom,
 .sections {
   display: flex;
   align-items: center;
@@ -645,7 +601,6 @@
 }
 .build,
 .expand,
-.zoom,
 .sections {
   border-radius: 10px;
   border: 1px solid var(--agency-shell-border, #dce3ec);
@@ -692,13 +647,6 @@
 .caption span:first-of-type {
   font-weight: 600;
   color: inherit;
-}
-.zoom {
-  gap: 0;
-}
-.zoom button {
-  width: 34px;
-  height: 32px;
 }
 .hint,
 .roster p {
@@ -792,9 +740,6 @@
   }
   .levels button {
     flex: 1;
-  }
-  .zoom button {
-    width: 32px;
   }
   .caption {
     gap: 8px;

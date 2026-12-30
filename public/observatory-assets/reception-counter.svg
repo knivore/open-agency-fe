@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="192" height="78" viewBox="0 0 64 26" shape-rendering="crispEdges">
+  <title>Oak reception counter with a brass bell and visitor register</title>
+  <path fill="#39394e" d="M2 0h60v1h2v12h-1v11h-2v2H3v-2H1V13H0V1h2z"/>
+  <path fill="#80564d" d="M2 12h60v11H2zM4 23h56v2H4z"/>
+  <path fill="#be8159" d="M2 14h60v8H2z"/>
+  <path fill="#e4ad75" d="M3 14h2v8H3zm4 0h2v8H7zm4 0h2v8h-2zm40 0h2v8h-2zm4 0h2v8h-2zm4 0h2v8h-2z"/>
+  <path fill="#39394e" d="M15 13h34v10H15z"/>
+  <path fill="#366066" d="M16 14h32v8H16z"/>
+  <path fill="#508084" d="M17 15h30v1H17zm0 1h1v5h-1z"/>
+  <path fill="#e8ab61" d="M21 18h6v1h-6zm16 0h6v1h-6zm-6-3h2v1h1v1h1v2h-1v1h-1v1h-2v-1h-1v-1h-1v-2h1v-1h1z"/>
+  <path fill="#ffe2a0" d="M31 15h2v1h-2zm-1 1h1v1h-1zm-1 1h1v2h-1zm2 0h2v2h-2z"/>
+  <path fill="#a57558" d="M1 2h62v10H1z"/>
+  <path fill="#f1d3a3" d="M2 1h60v1h1v8H1V2h1z"/>
+  <path fill="#fff1cd" d="M2 1h60v1H2zM1 9h62v1H1z"/>
+  <path fill="#d9ac7d" d="M1 10h62v1H1zM8 7h9v1H8zm36 0h12v1H44z"/>
+  <path fill="#474055" d="M11 2h2v1h-2zM9 4h1V3h4v1h1v2h1v1H8V6h1z"/>
+  <path fill="#d88e46" d="M10 4h4v2h-4z"/>
+  <path fill="#ffe38b" d="M10 4h3v1h-2v1h-1z"/>
+  <path fill="#855649" d="M43 2h10v6H43z"/>
+  <path fill="#fff8dd" d="M44 2h8v5h-8z"/>
+  <path fill="#6e829a" d="M46 2h4v1h-4zm-1 2h6v1h-6zm0 2h4v1h-4zm10-3h1v4h-1z"/>
+</svg>

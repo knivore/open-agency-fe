@@ -32,7 +32,55 @@ interface AgentImportCommitPayload {
 
 type AgentImportBatchCommitItem = AgentImportCommitPayload;
 
+export type AgentChatTurn = {
+  id: number;
+  message: string;
+  reply: string;
+  execution_id?: string;
+  execution_status?: 'completed' | 'failed' | 'cancelled';
+};
+export type AgentChatPage = {
+  agent_id: string;
+  turns: AgentChatTurn[];
+  has_more: boolean;
+  unavailable_reason: string | null;
+  uses_default_model: boolean;
+  model_name?: string | null;
+  model_availability?: 'available' | 'unavailable' | 'unverified' | null;
+  capability_source: 'provider' | 'profile' | 'unverified';
+  task_unavailable_reason: string | null;
+  task_tools: { name: string; requires_approval: boolean }[];
+};
+
 export const agentsApi = {
+  async chatHistory(agentId: string, workflowId?: string, before?: number, signal?: AbortSignal, availabilityOnly = false) {
+    const page = await agencyApiClient.get<AgentChatPage>(backendRoutes.agents.chat(agentId), {
+      query: { workflow_id: workflowId, before, availability_only: availabilityOnly || undefined },
+      cache: 'no-store',
+      signal,
+    });
+    if (page.agent_id !== agentId || !Array.isArray(page.turns)) throw Error('Invalid chat history');
+    return page;
+  },
+  assignTask(agentId: string, message: string, requestId: string) {
+    return agencyApiClient.post<{
+      agent_id: string;
+      id: number;
+      reply: string;
+      execution_id: string;
+      status: string;
+    }>(backendRoutes.agents.tasks(agentId), { message, request_id: requestId });
+  },
+  chat(agentId: string, payload: {
+    message: string;
+    workflow_id?: string;
+    current: string[];
+    recent: string[];
+  }) {
+    return agencyApiClient.post<{ agent_id: string; id: number; reply: string }>(
+      backendRoutes.agents.chat(agentId), payload, { timeoutMs: 120000 }
+    );
+  },
   listAgents() {
     return agencyApiClient.get<CrudListResponse<AgentDefinition>>(backendRoutes.agents.list());
   },

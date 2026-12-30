@@ -1,7 +1,10 @@
 import {
   useContext,
+  useCallback,
+  useState,
   useEffect,
-  useMemo,
+  useLayoutEffect,
+  type MutableRefObject,
   useRef,
   useId,
   useSyncExternalStore,
@@ -11,7 +14,6 @@ import {
 import Link from 'next/link';
 import {
   ArrowUpRight,
-  Phone,
   X,
   Menu,
   Scan,
@@ -26,32 +28,36 @@ import {
   OpenWorkspaceMenu,
   OfficePhoneSlot,
 } from '@/components/workspace/WorkspaceChrome';
-import {
-  latestRuns,
-  nextSchedules,
-  reviewPath,
-  runStart,
-  hour,
-} from '@/components/workspace/dashboard';
-import type { useDashboard } from '@/components/workspace/useDashboard';
+import { reviewPath, runPath } from '@/components/workspace/dashboard';
+import type { Dashboard } from '@/components/workspace/useDashboard';
+import type { Board, OfficeBoards } from './useOfficeBoards';
 import { requestAssistantOpen } from '@/lib/assistant/events';
+import { cameraGeometry } from '../engine/rendering/liveCameraGeometry';
 import type { LiveCamera } from '../engine/rendering/liveCamera';
 import type { ObservatoryMap } from '../engine/world/layoutTypes';
 import type { Work } from './activity';
+import { WorkLink } from './WorkLink';
 import { workPath } from './workPath';
 import {
-  displayAnchors,
+  type displayAnchors,
   onScreen,
-  titles,
+  readBoard,
+  type BoardSide,
+  titles as defaultTitles,
   type Display,
 } from './officeDisplays';
+import { mainAgentNeedsHelp, type OfficeSignals } from './officeSignals';
+import { Portrait } from './SelectionDetails';
 import styles from './OfficeDisplays.module.css';
 import frames from './InspectorFrames.module.css';
 
-export type Dashboard = ReturnType<typeof useDashboard>;
 type Props = {
   dashboard: Dashboard;
+  data: OfficeBoards;
+  summaryOriginRef: MutableRefObject<HTMLButtonElement | null>;
   floor: ObservatoryMap;
+  signals?: OfficeSignals;
+  anchors: ReturnType<typeof displayAnchors>;
   camera: LiveCamera;
   now: number;
   loading: boolean;
@@ -59,27 +65,88 @@ type Props = {
   recent: Work[];
   breaks: string[];
   name: (id: string) => string;
+  mainId?: string;
+  openAgent: (id: string, trigger?: HTMLElement) => void;
   inspect: (key: string, id?: string) => void;
   panel?: Display;
   inspector?: string;
   select: (display?: Display) => void;
-  garden: () => void;
+  garden?: () => void;
+  lamps?: ReactNode;
   tools: ReactNode;
   children: ReactNode;
 };
-const timeFormat = new Intl.DateTimeFormat(undefined, {
-  hour: '2-digit',
-  minute: '2-digit',
-  hourCycle: 'h23',
-});
-const dayFormat = new Intl.DateTimeFormat(undefined, {
-  day: 'numeric',
-  month: 'short',
-});
-const runPath = (id: string) => '/runs/' + encodeURIComponent(id);
+
+function Readout({ board, display }: { board: Board; display: Display }) {
+  return (
+    <span className={styles.face}>
+      <span className={styles.compact}>
+        {board.delayed ? '!' : board.compact}
+      </span>
+      <span className={styles.legend}>
+        <span>{board.heading}</span>
+        {board.delayed && <b>!</b>}
+      </span>
+      {board.rows.length ? (
+        board.rows.map(({ key, label, detail }) => {
+          // Keep times intact. On small boards reserve space for the task by
+          // showing the first part of the name. The accessible summary is full.
+          const split = display === 'next' ? -1 : label.indexOf(' ');
+          return (
+            <span className={styles.entry} key={key}>
+              {label && (
+                <strong>
+                  {split < 1 ? (
+                    label
+                  ) : (
+                    <>
+                      {label.slice(0, split)}
+                      <span>{label.slice(split)}</span>
+                    </>
+                  )}
+                </strong>
+              )}
+              <span>{detail}</span>
+            </span>
+          );
+        })
+      ) : (
+        <span className={styles.entry}>{board.empty}</span>
+      )}
+    </span>
+  );
+}
+
+// A single glint marks the same corner of each interactive sprite. Its outline
+// stays visible against both the bright kitchenette and the night lighting.
+export function Glint({ className = styles.glint }: { className?: string }) {
+  return (
+    <svg
+      aria-hidden="true"
+      data-glint=""
+      className={className}
+      viewBox="0 0 11 11"
+      shapeRendering="crispEdges"
+    >
+      <path
+        fill="#523744"
+        d="M4 0h3v2h1v1h1v1h2v3H9v1H8v1H7v2H4V9H3V8H2V7H0V4h2V3h1V2h1z"
+      />
+      <path
+        fill="#ffc453"
+        d="M5 1h1v2h1v1h1v1h2v1H8v1H7v1H6v2H5V8H4V7H3V6H1V5h2V4h1V3h1z"
+      />
+      <path fill="#fffce3" d="M5 3h1v1h1v1h1v1H6v2H5V7H4V6H3V5h2z" />
+    </svg>
+  );
+}
 
 export function OfficeDisplays({
+  data,
+  summaryOriginRef,
   dashboard,
+  anchors,
+  signals,
   floor,
   camera,
   now,
@@ -89,64 +156,39 @@ export function OfficeDisplays({
   breaks,
   name,
   inspect,
+  mainId,
+  openAgent,
   panel,
   inspector,
   select,
   garden,
+  lamps,
   tools,
   children,
 }: Props) {
-  const { workflows, runs, active, executions, schedules, reviews } = dashboard;
+  const { workflows, runs, active, schedules, reviews } = dashboard;
+  // Keep the same name when the camera pans away and only the keyboard shortcut remains.
+  const titles = anchors.some((a) => a.receptionist)
+    ? { ...defaultTitles, directory: 'Receptionist' }
+    : defaultTitles;
   const displayId = useId();
   const phone = useContext(OfficePhoneSlot);
   const openMenu = useContext(OpenWorkspaceMenu);
   const view = useSyncExternalStore(camera.subscribe, camera.overview);
-  const anchors = useMemo(() => displayAnchors(floor), [floor]);
-  const current = work.filter((w) => w.status === 'running' && w.runId);
-  const approvals = work.filter((w) => w.approval);
-  const next = nextSchedules(schedules.data ?? [], now);
-  const issues = [workflows, runs, active, reviews, schedules].filter(
-    (q) => q.isError || q.isPaused
-  );
-  const minute = Math.floor(now / 60000);
-  const history = useMemo(() => {
-    // Preserve completions from the newer poll when active and history disagree.
-    const merged =
-      active.dataUpdatedAt > runs.dataUpdatedAt
-        ? [...(runs.data ?? []), ...(executions ?? [])]
-        : [...(executions ?? []), ...(runs.data ?? [])];
-    return latestRuns(
-      [...new Map(merged.map((r) => [r.id, r])).values()],
-      (minute + 1) * 60000
-    );
-  }, [runs.data, runs.dataUpdatedAt, active.dataUpdatedAt, executions, minute]);
-  const failure = useMemo(() => {
-    const seen = new Set<string>();
-    return history.find((run) => {
-      if (!run.workflowId || seen.has(run.workflowId)) return false;
-      seen.add(run.workflowId);
-      return run.status === 'failed';
-    });
-  }, [history]);
-  const volumes = useMemo(() => {
-    const bins = Array<number>(12).fill(0);
-    for (const run of history) {
-      const i =
-        11 - Math.floor((minute * 60000 + 59999 - runStart(run)) / (hour / 2));
-      if (i >= 0 && i < 12) bins[i]++;
-    }
-    return bins;
-  }, [history, minute]);
-  const names = new Map(workflows.data?.items.map((w) => [w.id, w.name]));
-  const workflowName = (id: string) => names.get(id) || id;
-  const when = (iso: string) => {
-    const date = new Date(iso);
-    return (
-      (new Date(now).toDateString() === date.toDateString()
-        ? ''
-        : dayFormat.format(date) + ' · ') + timeFormat.format(date)
-    );
-  };
+  const {
+    boards,
+    current,
+    approvals,
+    next,
+    issues,
+    history,
+    failure,
+    volumes,
+    volume,
+    workflowName,
+    when,
+    scheduleName,
+  } = data;
   const note = loading
     ? 'Updating'
     : approvals.length
@@ -155,8 +197,6 @@ export function OfficeDisplays({
         ? 'Run failed'
         : '0 approvals';
   const labels: Partial<Record<Display, ReactNode>> = {
-    directory: 'Directory',
-    phone: <Phone aria-hidden />,
     reviews: note,
     running: active.data ? current.length + ' running' : 'Runs · –',
     next:
@@ -167,33 +207,57 @@ export function OfficeDisplays({
           : schedules.isPending
             ? 'Checking…'
             : 'No schedules',
-    activity: (
-      <>
-        {volumes.some(Boolean) && (
-          <span aria-hidden className={styles.bars}>
-            {volumes.map((v, i) => (
-              <i
-                key={i}
-                style={{ height: (100 * v) / Math.max(...volumes) + '%' }}
-              />
-            ))}
-          </span>
-        )}
-        Last 6h
-      </>
-    ),
-    breaks: breaks.length ? breaks.length + ' on break' : 'Breaks',
-    handoffs: 'Handoffs',
   };
+  const peakVolume = Math.max(...volumes);
+  const activity = runs.data
+    ? volume + (volume === 1 ? ' run · 6h' : ' runs · 6h')
+    : 'Last 6h';
+  const handoffCount = work.filter((w) => w.handoff).length;
+  const [reader, setReader] = useState<{ display: Display; side: BoardSide }>();
   const close = useRef<HTMLButtonElement>(null);
   const surface = useRef<HTMLElement>(null);
   const detail = panel === 'agent' ? inspector : undefined;
   const origin = useRef<HTMLElement | null>(null);
-  const closePanel = () => {
+  const touchRead = useRef(false);
+  const fromSummary = useRef(false);
+  // Measure after returning indoors or switching floors. A phone grows the
+  // scene for an open panel, so the previous camera can have the wrong aspect.
+  useLayoutEffect(() => {
+    const trigger = summaryOriginRef.current;
+    const frame = surface.current?.closest('[data-office-frame]');
+    if (!panel || !frame || (!trigger && !touchRead.current)) return;
+    summaryOriginRef.current = null;
+    touchRead.current = false;
+    fromSummary.current = !!trigger;
+    if (trigger) {
+      origin.current = trigger;
+      frame.scrollIntoView({ block: 'nearest', behavior: 'instant' });
+    }
+    const anchor = anchors.find((a) => a.display === panel);
+    if (!anchor) {
+      // A custom layout can omit the furniture. The queue remains usable.
+      camera.go({ kind: 'floor' }, true, true);
+      return;
+    }
+    const geometry = cameraGeometry(floor.size, frame.getBoundingClientRect());
+    const { pose, side } = readBoard(
+      anchor,
+      floor.size,
+      geometry.view(geometry.floor)
+    );
+    camera.go({ kind: 'free', pose }, true, true);
+    setReader({ display: panel, side });
+  }, [panel, camera, anchors, floor.size, summaryOriginRef]);
+
+  const closePanel = useCallback(() => {
+    if (fromSummary.current) camera.go({ kind: 'floor' }, true, true);
+    fromSummary.current = false;
     select(undefined);
     if (origin.current?.isConnected)
-      origin.current.focus({ preventScroll: true });
-  };
+      origin.current.focus({
+        preventScroll: !origin.current.hasAttribute('data-summary'),
+      });
+  }, [camera, select]);
   useEffect(() => {
     if (!panel) return;
     const dismissButton = () =>
@@ -215,28 +279,20 @@ export function OfficeDisplays({
           dismissButton()?.click();
           return;
         }
-        select(undefined);
-        origin.current?.focus({ preventScroll: true });
+        closePanel();
       }
     };
     document.addEventListener('keydown', dismiss);
     return () => document.removeEventListener('keydown', dismiss);
-  }, [panel, select, detail]);
+  }, [panel, closePanel, detail]);
   const focusWork = (w: Work) => {
     select('agent');
     inspect(w.key, w.agentId);
   };
   const available =
     view && anchors.map((a) => ({ ...a, ...onScreen(a, view) }));
-  const reception = available?.find(
-    (a) =>
-      a.display === 'phone' &&
-      a.left > 0 &&
-      a.left < 100 &&
-      a.top > 0 &&
-      a.top < 100
-  );
   const anchor = available?.find((a) => a.display === panel);
+  const welcome = anchor?.receptionist;
   const large = panel === 'browse' || panel === 'agent' || panel === 'activity';
   const position =
     anchor && !large
@@ -246,29 +302,31 @@ export function OfficeDisplays({
         } as CSSProperties)
       : undefined;
   const stale = loading || !!issues.length;
+  const ringing =
+    !loading &&
+    panel !== 'phone' &&
+    mainAgentNeedsHelp(work, reviews.data?.active_profile?.agent_id);
   const tasks =
     panel === 'reviews'
       ? approvals
       : panel === 'handoffs'
         ? work.filter((w) => w.handoff)
         : current;
+  const layerProps = {
+    className: `${styles.layer} ${frames.layer}`,
+    style: view ? ({ '--tile-width': 100 / view.width + 'cqw' } as CSSProperties) : undefined,
+  };
   return (
     <>
       <div
-        className={`${styles.layer} ${frames.layer}`}
+        {...layerProps}
         aria-label="Office stations"
+        data-floor={floor.id}
         role="group"
       >
-        {reception && (
-          <div
-            ref={phone}
-            className={styles.mic}
-            style={{ left: reception.left + '%', top: reception.top + '%' }}
-          />
-        )}
-        {available?.map(({ display, left, top }) => {
+        {available?.map(({ display, left, top, fixture, objectId, occupant, receptionist }, index) => {
           if (left < 0 || left > 100 || top < 0 || top > 100) {
-            // Keep the same keyed button while the camera moves off the sign.
+            // Keep the same keyed button while the directory moves off screen.
             // Replacing it between focus and Enter drops keyboard activation.
             if (display !== 'directory') return null;
             return (
@@ -286,76 +344,209 @@ export function OfficeDisplays({
               </button>
             );
           }
-          const style = { left: left + '%', top: top + '%' };
+          const style = {
+            '--x': left + '%',
+            '--y': top + '%',
+            '--spark-delay': -index * 0.53 + 's',
+            '--object-width': fixture.width,
+            '--object-height': fixture.height,
+            '--nameplate-offset': fixture.nameplateOffset,
+          } as CSSProperties;
           if (display === 'runs')
             return (
               <Link
-                key={display}
+                key={objectId}
                 className={styles.station}
                 style={style}
                 href="/runs"
-                aria-label="Runs"
+                data-display={display}
+                data-object={objectId}
+                data-hint="Runs"
+                aria-label={
+                  objectId === 'object:level-1-common-printer'
+                    ? 'Runs from work area printer'
+                    : 'Runs'
+                }
               >
-                <span>
-                  Runs <ArrowUpRight aria-hidden />
-                </span>
+                <span
+                  data-surface=""
+                  className={styles.surface}
+                  aria-hidden="true"
+                />
+                {signals?.printed !== undefined && (
+                  <span
+                    className={styles.sheet}
+                    key={signals.printed}
+                    data-reaction="print"
+                    aria-hidden="true"
+                  />
+                )}
+                <Glint />
               </Link>
             );
-          const tone =
-            display === 'reviews' && (approvals.length || failure)
-              ? 'amber'
-              : display === 'running' || display === 'activity'
-                ? 'screen'
-                : display === 'next'
-                  ? 'paper'
-                  : undefined;
+          const label = occupant && occupant !== mainId
+            ? 'Work and chat with ' + name(occupant)
+            : titles[display];
+          const hint =
+            display === 'breaks' && breaks.length
+              ? 'Breaks · ' + breaks.length
+              : label;
+          const board =
+            display === 'running' || display === 'reviews' || display === 'next'
+              ? boards[display]
+              : undefined;
+          const description =
+            board &&
+            [
+              board.heading,
+              board.delayed && 'Updates delayed',
+              ...(board.rows.length
+                ? board.rows.map((row) =>
+                    [row.label, row.detail].filter(Boolean).join(' · ')
+                  )
+                : [board.empty]),
+            ]
+              .filter(Boolean)
+              .join(', ');
+          const summary =
+            display === 'activity'
+              ? activity + (stale ? ' · Updates delayed' : '')
+              : display === 'handoffs'
+                ? handoffCount + ' handoffs'
+                : display === 'phone' && ringing
+                  ? 'Attention requested'
+                  : description;
           return (
             <button
               type="button"
-              key={display}
+              key={occupant ? objectId : display}
               className={styles.station}
+              data-object={objectId}
+              data-hint={hint}
+              data-receptionist={receptionist ? true : undefined}
               style={style}
               data-display={display}
-              data-tone={tone}
-              aria-describedby={displayId + display}
-              aria-label={titles[display]}
-              aria-expanded={panel === display}
-              title={titles[display]}
+              data-lamp-left={fixture.lampLeft || undefined}
+              data-board={!!board || undefined}
+              aria-describedby={summary ? displayId + display : undefined}
+              data-alert={
+                display === 'reviews' && (approvals.length > 0 || failure)
+                  ? true
+                  : undefined
+              }
+              aria-label={label}
+              aria-haspopup={occupant && occupant !== mainId ? 'dialog' : undefined}
+              aria-expanded={display === 'chat' ? undefined : panel === display}
+              title={description}
               onClick={(e) => {
+                if (occupant) {
+                  openAgent(occupant, e.currentTarget);
+                  return;
+                }
                 if (display === panel) {
                   closePanel();
                   return;
                 }
                 origin.current = e.currentTarget;
+                const touch =
+                  (e.nativeEvent as PointerEvent).pointerType === 'touch' ||
+                  (e.detail > 0 &&
+                    window.matchMedia('(pointer: coarse)').matches);
+                fromSummary.current = false;
+                touchRead.current = !!(
+                  touch &&
+                  (board || display === 'handoffs' || display === 'activity')
+                );
+                setReader(undefined);
                 select(display);
               }}
             >
-              <span id={displayId + display}>
-                {labels[display]}
-                {stale &&
-                  ['reviews', 'activity', 'running'].includes(display) && (
-                    <b aria-label="Updates delayed">!</b>
-                  )}
+              <span
+                data-surface=""
+                className={styles.surface}
+                aria-hidden="true"
+              >
+                {board && <Readout board={board} display={display} />}
+                {display === 'activity' && (
+                  <>
+                    {peakVolume > 0 && (
+                      <span className={styles.bars}>
+                        {volumes.map((v, i) => (
+                          <i
+                            key={i}
+                            style={{
+                              height: (100 * v) / peakVolume + '%',
+                            }}
+                          />
+                        ))}
+                      </span>
+                    )}
+                    <span className={styles.volume}>
+                      {stale ? '!' : activity}
+                    </span>
+                  </>
+                )}
+                {display === 'handoffs' && (
+                  <span className={styles.handoffs}>
+                    {handoffCount} <span>Handoffs</span>
+                  </span>
+                )}
               </span>
+              {fixture.nameplateOffset !== undefined && (
+                <span className={styles.nameplate} aria-hidden="true">
+                  {label}
+                </span>
+              )}
+              {summary && (
+                <span hidden id={displayId + display}>
+                  {summary}
+                </span>
+              )}
+              {display === 'reviews' &&
+                signals?.pinned !== undefined &&
+                approvals.length > 0 && (
+                  <span
+                    className={styles.note}
+                    key={signals.pinned}
+                    data-reaction="pin"
+                    aria-hidden="true"
+                  />
+                )}
+              {display === 'phone' && ringing && (
+                <span
+                  className={styles.ring}
+                  data-reaction="ring"
+                  aria-hidden="true"
+                />
+              )}
+              <Glint />
             </button>
           );
         })}
       </div>
+      {/* Desk lamps share the camera bounds but need to receive clicks above the desk. */}
+      {lamps && <div {...layerProps}>{lamps}</div>}
       {!available?.some((a) => a.display === 'directory') && (
         <Button className={styles.recover} onClick={() => select('directory')}>
-          Office directory
+          {titles.directory}
         </Button>
       )}
+      {/* Keep the idle voice launcher docked when the handset is closed.
+          Active calls retain the shell's independent stop control. */}
+      {panel !== 'phone' && <div ref={phone} hidden />}
       {panel && (
         <section
           key={panel}
           ref={surface}
           role="region"
           aria-label={detail ?? titles[panel]}
+          aria-describedby={welcome ? displayId + '-welcome' : undefined}
+          data-receptionist={welcome ? true : undefined}
           className={`${styles.pop} ${frames.frame}`}
           data-inspector={detail ? true : undefined}
           style={position}
           data-station={panel}
+          data-reader={reader?.display === panel ? reader.side : undefined}
           data-large={large || undefined}
           data-side={anchor && anchor.top > 53 ? 'above' : 'below'}
         >
@@ -374,6 +565,15 @@ export function OfficeDisplays({
             </div>
           )}
           <div className={`${styles.scroll} ${frames.body}`}>
+            {welcome && (
+              <div className={styles.welcome} id={displayId + '-welcome'}>
+                <Portrait asset={welcome} />
+                <p>
+                  <strong>Welcome to Open Agency!</strong>
+                  Where would you like to go?
+                </p>
+              </div>
+            )}
             {stale && (
               <div className={styles.warning} role="status">
                 {issues.length
@@ -419,16 +619,18 @@ export function OfficeDisplays({
                     <Scan />
                     Fit whole floor
                   </Button>
-                  <Button
-                    variant="outline"
-                    onClick={() => {
-                      select();
-                      garden();
-                    }}
-                  >
-                    <MapIcon />
-                    Campus
-                  </Button>
+                  {garden && (
+                    <Button
+                      variant="outline"
+                      onClick={() => {
+                        select();
+                        garden();
+                      }}
+                    >
+                      <MapIcon />
+                      Campus
+                    </Button>
+                  )}
                   <Button variant="outline" asChild>
                     <Link href="/observatory/builder">
                       <PanelsTopLeft />
@@ -437,7 +639,7 @@ export function OfficeDisplays({
                   </Button>
                   {tools}
                 </div>
-                <nav className={styles.rows} aria-label="Office directory">
+                <nav className={styles.rows} aria-label={titles.directory}>
                   <Button variant="ghost" onClick={() => select('phone')}>
                     Main Agent
                   </Button>
@@ -457,7 +659,7 @@ export function OfficeDisplays({
                         {k === 'activity'
                           ? 'Last 6h'
                           : k === 'handoffs'
-                            ? work.filter((w) => w.handoff).length
+                            ? handoffCount
                             : k === 'breaks'
                               ? breaks.length
                               : labels[k]}
@@ -472,6 +674,7 @@ export function OfficeDisplays({
             )}
             {panel === 'phone' && (
               <div className={styles.rows}>
+                <div ref={phone} className={styles.mic} />
                 <Button
                   variant="ghost"
                   onClick={() => {
@@ -518,9 +721,9 @@ export function OfficeDisplays({
                         </small>
                       </Button>
                       {href && (
-                        <Link href={href}>
+                        <WorkLink href={href}>
                           {w.approval ? 'Review' : 'Record'} <ArrowUpRight />
-                        </Link>
+                        </WorkLink>
                       )}
                     </div>
                   );
@@ -528,14 +731,14 @@ export function OfficeDisplays({
                 {panel === 'reviews' && (
                   <>
                     {failure && (
-                      <Link href={runPath(failure.id)}>
+                      <WorkLink href={runPath(failure.id)}>
                         Failed · {workflowName(failure.workflowId!)}
                         <ArrowUpRight />
-                      </Link>
+                      </WorkLink>
                     )}
-                    <Link href={reviewPath()}>
+                    <WorkLink href={reviewPath()}>
                       Open monitor <ArrowUpRight />
-                    </Link>
+                    </WorkLink>
                   </>
                 )}
                 {panel === 'running' && (
@@ -562,10 +765,10 @@ export function OfficeDisplays({
                   {recent.slice(0, 5).map(
                     (w) =>
                       w.runId && (
-                        <Link href={runPath(w.runId)} key={w.key}>
+                        <WorkLink href={runPath(w.runId)} key={w.key}>
                           {w.title}
                           <small>{w.status}</small>
-                        </Link>
+                        </WorkLink>
                       )
                   )}
                   <Link href="/runs">
@@ -594,8 +797,7 @@ export function OfficeDisplays({
                         : '/workflows'
                     }
                   >
-                    {s.name ||
-                      workflowName(s.workflow_id || 'Scheduled workflow')}
+                    {scheduleName(s)}
                     <time dateTime={s.next_fire_at!}>
                       {when(s.next_fire_at!)}
                     </time>
@@ -608,26 +810,33 @@ export function OfficeDisplays({
             )}
             {panel === 'breaks' && (
               <div className={styles.rows}>
-                <p>
-                  {loading
-                    ? 'Checking activity…'
-                    : breaks.length
-                      ? breaks.join(', ') + ' · on a simulated break'
-                      : 'No shared breaks right now'}
-                </p>
+                {loading ? (
+                  <p>Checking activity…</p>
+                ) : breaks.length ? (
+                  <>
+                    <p>Simulated breaks</p>
+                    {breaks.map((line, i) => (
+                      <p key={i}>{line}</p>
+                    ))}
+                  </>
+                ) : (
+                  <p>No breaks right now</p>
+                )}
                 <Button variant="ghost" onClick={() => select('browse')}>
                   Browse agents
                 </Button>
-                <Button
-                  variant="ghost"
-                  onClick={() => {
-                    select();
-                    garden();
-                  }}
-                >
-                  <Building />
-                  Visit campus
-                </Button>
+                {garden && (
+                  <Button
+                    variant="ghost"
+                    onClick={() => {
+                      select();
+                      garden();
+                    }}
+                  >
+                    <Building />
+                    Visit campus
+                  </Button>
+                )}
               </div>
             )}
             {(panel === 'browse' || panel === 'agent') && (

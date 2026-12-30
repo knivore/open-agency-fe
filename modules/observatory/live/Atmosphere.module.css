@@ -18,129 +18,180 @@
   pointer-events: none;
   z-index: 1;
 }
+.lamps {
+  z-index: 2;
+}
+.lamps button {
+  padding: 0;
+  border: none;
+  background: transparent;
+  position: absolute;
+  transform: translate(-50%, -50%);
+  aspect-ratio: 1;
+  line-height: 0;
+  cursor: pointer;
+  pointer-events: auto;
+  touch-action: manipulation;
+}
+.lamps button::before {
+  content: '';
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  /* At whole-floor zoom, stop the invisible tap area covering adjacent signs. */
+  --tap-size: min(24px, 1.6 * var(--tile-width, 24px));
+  width: max(100%, var(--tap-size));
+  height: max(100%, var(--tap-size));
+  transform: translate(-50%, -50%);
+}
+/* Expand the right-hand lamp's touch area away from the Main Agent
+   shortcut so tapping the middle of the desk still works at floor zoom. */
+.lamps button[data-lamp='object:level-1-executive-primary-lamp']::before {
+  left: max(50%, calc(var(--tap-size) / 2 - 0.35 * var(--tile-width)));
+}
+.lamps button:focus-visible {
+  outline: 2px solid #fff6bd;
+  box-shadow: 0 0 0 4px #2c3856;
+}
+.lamps svg {
+  position: absolute;
+  width: 400%;
+  height: 400%;
+  left: -150%;
+  top: -150%;
+  pointer-events: none;
+}
+.glow {
+  pointer-events: none;
+  opacity: 1;
+}
+.glow[data-lit='false'] {
+  opacity: 0;
+}
+@media (hover: hover) {
+  .lamps button:hover {
+    outline: 2px dotted #ffdc82;
+    outline-offset: 2px;
+  }
+}
 .sky {
   isolation: isolate;
 }
 .twilight {
-  background:
-    radial-gradient(ellipse at 50% 40%, #24347a21 20%, #0c1a55a6 120%),
-    #101b5722;
+  background: #14205663;
 }
 .sun {
-  background:
-    linear-gradient(110deg, transparent 5%, #ffb17a24 54%, #ff996655),
-    linear-gradient(#e7947733, transparent 55%);
-  mix-blend-mode: screen;
-}
-.lamps {
-  z-index: 2;
-  mix-blend-mode: screen;
-}
-.lamps span {
-  position: absolute;
-  aspect-ratio: 1;
-  transform: translate(-50%, -50%);
-  background: radial-gradient(
-    closest-side,
-    #ffe8aa91,
-    #ffb84c3b 40%,
-    transparent
-  );
+  background: linear-gradient(110deg, transparent, #ffa95744);
 }
 .sky[data-weather='rain'] {
-  background: #20325822;
+  background: #20325824;
 }
 .sky[data-weather='snow'] {
-  background: #b7ddff2b;
+  background: #b7ddff26;
 }
 .sky[data-weather='clouds'] {
-  background: #3e557a1c;
-}
-.front {
-  mask-image:
-    linear-gradient(to bottom, black, transparent 21%, transparent 76%, #0008),
-    linear-gradient(to right, #000b, transparent 16%, transparent 84%, #000b);
-}
-.sky[data-outside] .front {
-  mask-image: none;
+  background: #3e557a20;
 }
 .front::before,
 .front::after {
   content: '';
-  inset: -50%;
   position: absolute;
-  opacity: 0.56;
+  inset: 0;
+  image-rendering: pixelated;
+  background-size: 128px 128px;
+  opacity: 0.68;
+}
+.front::after {
+  left: -41px;
+  top: -63px;
+  opacity: 0.4;
 }
 .sky[data-weather='rain'] .front::before,
 .sky[data-weather='rain'] .front::after {
-  background:
-    radial-gradient(ellipse 1px 7px at 33% 50%, #e9f8ffcc 65%, transparent 90%)
-      0 0/43px 51px,
-    radial-gradient(ellipse 1px 6px at 70% 22%, #eff8ffb0 65%, transparent 92%)
-      0 0/61px 67px;
-  transform: skew(-12deg) drop-shadow(492px 15px 0 white)
-    drop-shadow(980px -35px 0 white);
-}
-.sky[data-weather='rain'] .front::after {
-  left: 32px;
-  opacity: 0.4;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='64' height='64' shape-rendering='crispEdges'%3E%3Cpath fill='%23d1edff' d='M12 3h1v3h-1v2h-1V6h1zM45 16h1v2h-1v3h-1v-3h1zM28 42h1v3h-1v2h-1v-2h1zM55 55h1v3h-1v1h-1v-1h1zM5 28h1v2H5v2H4v-2h1z'/%3E%3C/svg%3E");
 }
 .sky[data-weather='snow'] .front::before,
 .sky[data-weather='snow'] .front::after {
-  background:
-    radial-gradient(circle, #fff 1.6px, transparent 2px) 0 0/71px 63px,
-    radial-gradient(circle, #e9faff 1px, transparent 1.7px) 0 0/47px 98px;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='64' height='64' shape-rendering='crispEdges'%3E%3Cpath fill='white' d='M8 6h2v2H8zM37 17h1v1h1v1h-1v1h-1v-1h-1v-1h1zM19 39h1v1h1v1h-1v1h-1v-1h-1v-1h1zM52 54h2v2h-2zM59 5h1v1h-1zM3 50h1v1H3z'/%3E%3C/svg%3E");
 }
-.sky[data-weather='clouds'] .front {
-  background:
-    radial-gradient(ellipse at 20% 0%, #e8f6ff7a, transparent 60%),
-    radial-gradient(ellipse at 80% 0%, #263d6845, transparent 68%);
-  background-size: 150% 100%;
+.sky[data-weather='clouds'] .front::before {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='128' height='64' shape-rendering='crispEdges'%3E%3Cpath fill='%23314a6a' fill-opacity='.14' d='M9 10h4V7h7V4h12v3h7v3h5v5H9zM72 43h8v-5h6v-3h15v3h5v5h7v5H72z'/%3E%3C/svg%3E");
+  background-size: 512px 256px;
 }
 @media (prefers-reduced-motion: no-preference) {
+  .glow {
+    transition: opacity 0.18s steps(3, end);
+  }
   .sky[data-weather='rain'] .front::before {
-    animation: rain 1.2s linear infinite;
+    animation: fall 1s steps(32) infinite;
   }
   .sky[data-weather='rain'] .front::after {
-    animation: rain 1.8s linear infinite;
-    animation-delay: -0.4s;
+    animation: fall 1.6s steps(32) infinite;
   }
   .sky[data-weather='snow'] .front::before {
-    animation: snow 9s linear infinite;
+    animation: drift 12s steps(128) infinite;
   }
   .sky[data-weather='snow'] .front::after {
-    animation: snow 14s linear infinite;
-    animation-delay: -5s;
+    animation: fall 8s steps(64) infinite;
   }
-  .sky[data-weather='clouds'] .front {
-    animation: clouds 24s ease-in-out alternate infinite;
-  }
-}
-@keyframes rain {
-  to {
-    background-position:
-      0 357px,
-      0 335px;
+  .sky[data-weather='clouds'] .front::before {
+    animation: clouds 84s steps(256) infinite;
   }
 }
-@keyframes snow {
+@keyframes fall {
   to {
-    background-position:
-      71px 189px,
-      -47px 196px;
+    background-position: 0 128px;
+  }
+}
+@keyframes drift {
+  to {
+    background-position: 128px 256px;
   }
 }
 @keyframes clouds {
   to {
-    background-position: 100% 0;
+    background-position: 512px 0;
   }
 }
-@media (prefers-reduced-motion: reduce) {
-  .sky,
-  .sky *,
-  .sky *::after,
-  .sky *::before {
-    animation: none !important;
-    transition: none !important;
+
+.exit {
+  position: absolute;
+  z-index: 3;
+  padding: 0;
+  border: 0;
+  transform: translate(-50%, -50%);
+  background: transparent;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.exit::before {
+  content: '';
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: max(100%, 30px);
+  height: max(100%, 32px);
+  transform: translate(-50%, -50%);
+}
+.exit svg {
+  display: block;
+  width: 100%;
+  pointer-events: none;
+}
+.exit:focus-visible {
+  outline: 2px solid #fff6bd;
+  box-shadow: 0 0 0 4px #2c3856;
+}
+.exit:is(:hover, :focus-visible) .leaf {
+  transform: scaleX(.67);
+  transform-origin: 4px 0;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .spark {
+    animation: shine 3.5s steps(3) infinite;
   }
+}
+@keyframes shine {
+  0%, 40%, 100% { opacity: .35; }
+  55%, 70% { opacity: 1; }
 }

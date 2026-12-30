@@ -15,6 +15,17 @@
       "extraAnchors": [{ "x": 0.26, "y": 0.72 }],
       "shared": ["How’s it going?", "Good to catch up!"]
     },
+    "relax-left": {
+      "label": "Sit on the sofa",
+      "message": "Taking a breather",
+      "group": "leisure",
+      "contact": "cushion",
+      "animation": "idle",
+      "facing": "left",
+      "anchor": { "x": 0.46, "y": 0.43 },
+      "extraAnchors": [{ "x": 0.46, "y": 0.83 }],
+      "shared": ["How’s it going?", "Good to catch up!"]
+    },
     "sit": {
       "label": "Take a seat",
       "message": "Resting",
@@ -219,6 +230,7 @@
   },
   "assets": {
     "decor:reading-sofa": ["relax"],
+    "decor:reading-sofa-left": ["relax-left"],
     "decor:pantry-fridge": ["fridge"],
     "decor:pantry-kitchenette": ["coffee"],
     "decor:tea-service": ["tea"],

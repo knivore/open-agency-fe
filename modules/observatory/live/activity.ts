@@ -1,4 +1,5 @@
-import { milestone, mergeHistory, type Milestone } from './history';
+import { deskTaskTitle } from '@/lib/runs/runPresentation';
+import { milestone, mergeHistory, officeRunTitle, type Milestone } from './history';
 import type { Agent, AgentDefinition } from '@/types/agents';
 import { departmentFor, type Department } from './departments';
 import type { ApprovalRequest } from '@/types/conversations';
@@ -84,6 +85,9 @@ export function advance(
   if (type === 'execution.completed') next.terminal = 'completed';
   if (type === 'execution.failed') next.terminal = 'failed';
   if (type === 'execution.cancelled') next.terminal = 'cancelled';
+  // Completion can be emitted by the runner without an actor. The previous
+  // step timestamp would make a freshly completed long run look historical.
+  if (next.terminal && !previous?.terminal) next.timestamp = event.timestamp;
   return next;
 }
 
@@ -110,7 +114,7 @@ export interface Work {
 
 export type Person = Pick<Agent, 'id' | 'name' | 'role' | 'description'> &
   Pick<AgentDefinition, 'objective' | 'metadata'> & { config?: Agent['config']; enabled?: boolean };
-export type Resident = { id: string; department: Department };
+export type Resident = { id: string; department: Department; main?: true };
 export interface OfficeActivity {
   people: Person[];
   residents: Resident[];
@@ -173,7 +177,12 @@ function assignment(run: AgentRun, workflow?: Workflow | null, progress?: Progre
     ? snapshotTask
     : workflow?.task_definitions?.find((t) => t.id === live?.taskId);
   const owner = (sameTask ? node?.agent_id : undefined) || task?.agent_id;
-  const agentId = live?.agentId || owner || undefined;
+  // Only server-created desk tasks have a single guaranteed assignee before
+  // the first task.started event. General workflow membership is ambiguous.
+  const ids = run.metadata?.agent_ids;
+  const deskOwner = deskTaskTitle(run) && Array.isArray(ids) && ids.length === 1 &&
+    typeof ids[0] === 'string' ? ids[0] : undefined;
+  const agentId = live?.agentId || owner || deskOwner;
   // A handoff event can change the owner without identifying the recipient's task.
   const differentOwner = live?.agentId && owner !== live.agentId;
   const step =
@@ -231,11 +240,24 @@ export function assignedAgent(run: AgentRun, workflow?: Workflow | null, progres
   return assignment(run, workflow, progress).agentId;
 }
 
+const deskOrigin = 'Assigned at desk';
+
+// Keep the full title on run links, but avoid repeating the assignee on the wall.
+export function workDetail(work: Work, assignee: string) {
+  if (work.step) return work.step;
+  const prefix = assignee + ' · ';
+  return assignee && work.origin === deskOrigin && work.title.startsWith(prefix)
+    ? work.title.slice(prefix.length) || work.title
+    : work.title;
+}
+
 function runOrigin(trigger: AgentRun['triggerType']) {
   switch (trigger) {
     case 'scheduled':
     case 'schedule':
       return 'Scheduled run';
+    case 'desk_task':
+      return deskOrigin;
     case 'manual':
       return 'Started manually';
     case 'webhook':
@@ -249,6 +271,7 @@ function runOrigin(trigger: AgentRun['triggerType']) {
 
 export function residentRoster(agents: Person[], profile?: Record<string, unknown> | null) {
   const people = new Map(agents.filter((a) => a.enabled !== false).map((a) => [a.id, a]));
+  const mainId = profile?.enabled === false ? undefined : profile?.agent_id;
   // The monitor can identify the main agent even when the catalog omits that profile.
   if (
     profile?.enabled !== false &&
@@ -264,7 +287,8 @@ export function residentRoster(agents: Person[], profile?: Record<string, unknow
   const residents = [...people.values()]
     .map((person) => ({
       id: person.id,
-      department: departmentFor(person, person.id === profile?.agent_id),
+      department: departmentFor(person, person.id === mainId),
+      ...(person.id === mainId && { main: true as const }),
     }))
     .sort((a, b) => a.id.localeCompare(b.id));
   return { people, residents };
@@ -307,7 +331,7 @@ export function officeActivity(
       step,
       origin: runOrigin(run.triggerType),
       workflowId: run.workflowId ?? undefined,
-      title: workflow?.name || run.workflowId || 'Run ' + run.id,
+      title: officeRunTitle(run, workflow?.name),
       status: approval ? 'Awaiting approval' : run.status.replaceAll('_', ' '),
       agentId,
       runId: run.id,

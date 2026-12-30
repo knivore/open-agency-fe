@@ -1,8 +1,8 @@
 import { memo, type ReactNode } from 'react';
-import Link from 'next/link';
 import { Armchair, ArrowUpRight, LocateFixed, MapPin, Pause } from 'lucide-react';
 import { Button } from '@/components/library/shadcn/button';
 import { NativeSelect } from '@/components/library/shadcn/select';
+import { WorkLink } from './WorkLink';
 import { workPath } from './workPath';
 import type { ObservatoryAgent, ObservatoryMap } from '../engine/world/layoutTypes';
 import type { AgentBrief } from './agentBrief';
@@ -206,9 +206,9 @@ export function AgentDetails({
       <div className={styles.actions}>
         {href && (
           <Button asChild size="sm">
-            <Link href={href}>
+            <WorkLink href={href}>
               {review ? 'Review request' : 'View run'} <ArrowUpRight aria-hidden />
-            </Link>
+            </WorkLink>
           </Button>
         )}
         {context && person && agent && (

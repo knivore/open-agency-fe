@@ -8,14 +8,14 @@ Use the same furniture definitions in the builder, live office and a future game
 | --- | --- | --- |
 | 1. Inventory and actions | Complete | 339 raster assets, 176 with default actions before placement overrides, 22 action definitions. Palette queries can match action labels. |
 | 2. Agent behavior | Complete | Both office floors exercised over 100 break cycles each. Tests cover reachable seats, shared props, work recall, concurrent trips, stairs, handoffs, reviews and reduced motion. |
-| 3. Reusable combinations | Complete | 44 named setups from both published floors, 201 parts and 37 explicit seat directions. Source comparisons verify links, crops, offsets, depth and action IDs. |
-| 4. Builder | Complete | Five configurable presets remain. All 44 captured setups passed placement, movement, duplication, group separation, removal and seat route checks. |
+| 3. Reusable combinations | Complete | 45 named setups, 204 parts and 38 explicit seat directions. Source comparisons verify links, crops, offsets, depth and action IDs. |
+| 4. Builder | Complete | Five configurable presets remain. Setup tests cover placement, movement, duplication, group separation, removal and seat routes. |
 | 5. Validation and reuse | Complete | 397 tests in 49 files in the suites below. TypeScript, lint, tracked art and generation checks passed. Browser checks are described below. |
 | 6. Named setups | Complete | Select independent groups in one room, preserve all parent links and save a named copy in this browser. |
 | 7. Visual library | Complete | Filter by collection, search by activity or name and inspect each interaction target before placing. |
 | 8. Shared activities | Complete | Separate sofa cushions and table seats, synchronized replies, visual effects and immediate work priority. |
 | 9. Room furnishing | Complete | Preview up to three additions and apply the whole proposal to a draft as one undoable edit. |
-| 10. Game packs | Complete | Export one setup or the filtered collection. A full built-in export contains 44 setups and 65 asset records. |
+| 10. Game packs | Complete | Export one setup or the filtered collection. A full built-in export contains 45 setups and 66 asset records. |
 | 15. Guided doorway corrections | Complete | Seven office templates, 49 ordered pairs and two-way agent routes. |
 | 16. Intelligent room furnishing | Complete | Rank missing facilities and preview routes from entrances to new furniture. |
 | 17. Whole-room redesign | Complete | Compare grouped moves, missing facilities and matching decor while preserving agent access. |
@@ -54,7 +54,7 @@ Paths here are relative to `modules/observatory`.
 
 - [Furniture manifest](../assets/furnitures/furniture-manifest.generated.json) indexes PNGs. Its `interactions` and `combinations` fields reference sibling JSON files. Regeneration keeps rules separate from file scanning.
 - [Interaction definitions](../assets/furnitures/furniture-interactions.json) own stable action IDs, messages, animation names, contacts, effects and bindings. [The lookup](../engine/assets/furnitureInteractions.ts) checks placed role, exact asset ID, then semantic role. An empty array disables a fallback. Unmapped decor stays passive.
-- [Combination sources](../assets/furnitures/combination-sources.json) own stable IDs, display labels, groups, purpose, level and root names. The [published layout](../layouts/publishedLayout.json) owns placement. Each root name omits the prefix `object:level-<level>-`. Use independent roots in one room. The generator follows their descendants in paint order, including desk trim and equipment.
+- [Combination sources](../assets/furnitures/combination-sources.json) own stable IDs, display labels, groups, purpose, level and root names. The [published layout](../layouts/publishedLayout.json) owns placement for setups in the office. Presets removed from the floor keep their original linked pieces in the source entry’s `objects` list so the builder can still place them. Each root name omits the prefix `object:level-<level>-`. Use independent roots in one room. The generator follows their descendants in paint order, including desk trim and equipment.
 - [Generated combinations](../assets/furnitures/furniture-combinations.generated.json) contain relative positions, footprints, source crops, pixel offsets, draw order, movement flags, action IDs and chair facing. The [factory](../engine/world/furnitureCombinations.ts) uses `combination:<id>`. On placement and copy, [assembly operations](../engine/world/officeAssemblies.ts) assign new IDs. The shared `runtime.setupId` groups independent fixtures for edits. A separate `runtime.targetObjectId` links each chair or prop to its own surface.
 - [Furniture contacts](../engine/rendering/furnitureContacts.ts) resolve a cushion, adjacent tile, front approach, surface or attached prop. The [floor simulation](../live/simulation.ts) reserves feet and shared props, rejects blocked routes and puts actual work first. The [idle scheduler](../live/idleVisits.ts) and [floor travel](../live/floorTravel.ts) handle guests and companions. Visiting agents return via the stairs. Work at the home desk takes precedence.
 - Ambient actions are visual. Steam, paper, water and indicator lights never operate devices, send messages or start jobs. Seated front and back poses use the available facing frames and cropping. Side seats use the sitting animation. Each sofa visitor has a separate approach. A seated visitor frees the aisle for passing agents.
@@ -120,7 +120,7 @@ Open **Setup library** in the manual layout editor. Filter a collection or searc
 - **Connect rooms** adds one door and opens the opposite face. **This side only** keeps the original manual behavior. Click the warning in **Layout checks** to review a one-sided door, even if another panel is usable. **Open opposite wall** keeps the original panel. **Cancel** leaves the draft unchanged. One **Undo** reverses the entire correction. Selecting an existing panel directly still removes it.
 - [Doorway tests](../engine/world/doorGuide.test.ts) cover all four wall directions, outer edges, corners, blocked approaches, stale previews, two-panel repairs and 49 ordered pairs of office templates. Each pair uses the agent pathfinder in both directions with seat reservations enabled. These checks cover the doorway and nearby approaches. The layout inspector checks the rest of the floor.
 
-- The [browser tests](../../../e2e/observatory.spec.ts) connect Reception to Common Work Area and exercise cancellation, manual single-side editing, correction and undo. Try the east wall at (6, 6). The chair and sofa obstruct the approach, so the guide proposes (6, 4) and (7, 4). The correction clears both the closed wall and the isolated tile. Only the browser draft changes.
+- The [browser tests](../../../e2e/observatory.spec.ts) connect Reception to Common Work Area and exercise cancellation, manual single-side editing, correction and undo. Try the east wall at (6, 7). Furniture blocks the approach, so the guide proposes (6, 5) and (7, 5). The correction clears both the closed wall and the isolated tile. Only the browser draft changes.
 - Local verification passed 448 tests and six Chromium checks. Repeated the doorway click scenarios three times with scrolling. The canvas refreshes its pointer coordinates when the workspace moves. Tests use a local account and isolated browser drafts. The production build retains the layout storage tracing warning.
 
 ## Phase 16 intelligent room furnishing
@@ -217,11 +217,11 @@ Open **Setup library → Generate building**. Choose the team workstation count 
 
 ## Phase 28 living environments
 
-[Local sky](../live/environment.ts) grades light through dawn and dusk or uses a fixed period. [Atmosphere](../live/Atmosphere.tsx) positions lamp glows from the camera and draws weather at the perimeter. Motion honors reduced-motion preferences. [Tests](../live/environment.test.ts) cover settings compatibility, invalid choices, automated sky changes and manual overrides.
+[Local sky](../live/environment.ts) follows the browser clock outdoors. [Garden weather](../live/GardenWeather.tsx) adds current conditions on request. [Atmosphere](../live/Atmosphere.tsx) anchors pixel lights to the existing lamp sprites. [Tests](../live/environment.test.ts) cover legacy settings, daylight and weather codes.
 
 ## Phase 29 campus and outdoor paths
 
-[Campus planning](../generation/campus.ts) groups consecutive maps into buildings. Existing map order, geometry and permanent stations stay intact. A building boundary converts reciprocal stair landings into a pair of gates. [Travel](../live/floorTravel.ts) uses the original collision checks and reserves a five-second outdoor leg between gates. The [campus map](../live/Campus.tsx) shows actual crossings, the selected building and simulated weather. Agents resume indoors at the receiving gate. [Tests](../live/floorTravel.test.ts) include return trips and interruption by work. [Browser checks](../../../e2e/observatory.spec.ts) cover draft undo, cross-building visits and camera follow.
+[Campus planning](../generation/campus.ts) groups consecutive maps into buildings. Existing map order, geometry and permanent stations stay intact. A building boundary converts reciprocal stair landings into a pair of gates. [Travel](../live/floorTravel.ts) uses the original collision checks and reserves a five-second outdoor leg between gates. The [campus map](../live/Campus.tsx) shows actual crossings, the selected building and local weather. Agents resume indoors at the receiving gate. [Tests](../live/floorTravel.test.ts) include return trips and interruption by work. [Browser checks](../../../e2e/observatory.spec.ts) cover draft undo, cross-building visits and camera follow.
 
 ## Phase 30 interactive grounds
 
@@ -241,7 +241,7 @@ The [facility chooser](../live/FacilityVisit.tsx) offers a cafeteria, exercise s
 
 ## Phase 34 interactive objects
 
-[Object switches](../world-sim/objects.ts) let a viewer override automatic lamp lighting or close and reopen a facility. The map animates water, gym weights, cafeteria steam and table tennis with reduced motion support. Saves are local to this browser, account and world. An in-use object stays available until its party returns.
+[Object switches](../world-sim/objects.ts) let a viewer override automatic lamp lighting or close and reopen a facility. The map animates water, gym weights, cafeteria steam and table tennis with reduced motion support. Facility settings are local to this browser, account and world. An in-use object stays available until its party returns.
 
 ## Phase 35 workplace optimization
 
@@ -283,7 +283,7 @@ The [agent index](../live/agentIndex.ts) resolves the mini-map marker and priori
 
 ## Phase 43 placement and walking paths
 
-[Placement guidance](../engine/world/placementGuide.ts) checks collision footprints against connected walkable tiles, stairs, doors and agent positions. Preview and drop use the same candidate. [Tests](../engine/world/placementGuide.test.ts) cover disconnected aisles and room boundaries. The browser test rejects a blocked reception aisle, aligns a plant nearby, moves it and undoes the move.
+[Placement guidance](../engine/world/placementGuide.ts) checks collision footprints against connected walkable tiles, stairs, doors and agent positions. Preview and drop use the same candidate. [Tests](../engine/world/placementGuide.test.ts) cover disconnected aisles and room boundaries. The browser test rejects a blocked reception aisle, aligns a plant in the Common Work Area, moves it and undoes the move.
 
 ## Phase 44 activity replay
 

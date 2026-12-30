@@ -5,11 +5,28 @@ import {
   type FurnitureAction,
 } from '../assets/furnitureInteractions';
 import type { ObservatoryMap, ObservatoryObject } from '../world/layoutTypes';
+import type { ObservatoryGridPoint, ObservatoryGridRect } from '../world/grid';
 import { observatoryObjectVisibleBounds } from '../world/objectGeometry';
 import type { ObservatoryObjectInteraction as Slot } from './agentBehaviorTargets';
 
 type Option = { action: FurnitureAction; prop?: ObservatoryObject };
 type Assets = Map<string, ObservatoryAssetDefinition>;
+
+// A side sofa has a row per cushion instead of a column. Use the same
+// aisle contacts for live visits, builder checks and furnishing proposals.
+export function cushionApproaches(object: ObservatoryObject, action?: FurnitureAction) {
+  const side = action?.facing === 'left' || action?.facing === 'right';
+  const span = side ? object.size?.height : object.size?.width;
+  if (!action?.anchor || !action.extraAnchors || (span ?? 1) < 2) return [undefined];
+  return [action.anchor, ...action.extraAnchors].map((anchor) => ({
+    ...anchor,
+    accepts(point: ObservatoryGridPoint, bounds: ObservatoryGridRect) {
+      if (!side) return point.x === bounds.x + Math.floor(anchor.x * bounds.width);
+      const aisle = action.facing === 'left' ? bounds.x - 1 : bounds.x + bounds.width;
+      return point.x === aisle && point.y === bounds.y + Math.floor(anchor.y * bounds.height);
+    },
+  }));
+}
 
 // Compile once per floor. A mug on a table borrows that table's approach and
 // chairs. Assigning the table as someone's desk reserves the mug as well.

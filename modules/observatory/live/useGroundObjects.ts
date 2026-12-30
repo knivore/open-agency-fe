@@ -12,5 +12,19 @@ export function useGroundObjects(scope: string, grounds: Grounds) {
     remember(scope, JSON.stringify(values));
     update({ scope, values });
   };
-  return { closed, change, available: (item: Item) => !closed.has(switchId(item)) };
+  // An explicit lamp override holds its value across dawn or dusk. Preserve
+  // older saved switches until the user returns that lamp to automatic.
+  const [lamps, setLamps] = useState(() => new Map<string, boolean>());
+  function setLamp(item: Item, on?: boolean) {
+    if (item.kind !== 'lamp') return;
+    const id = switchId(item);
+    if (closed.has(id)) change(item);
+    setLamps((previous) => {
+      const next = new Map(previous);
+      if (on === undefined) next.delete(id);
+      else next.set(id, on);
+      return next;
+    });
+  }
+  return { lamps, setLamp, closed, change, available: (item: Item) => !closed.has(switchId(item)) };
 }

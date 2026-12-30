@@ -1,3 +1,4 @@
+import { hashString } from '@/lib/hashString';
 import { pointInRoom } from '../world/roomShape';
 import { getRoomPerimeterSides } from '../world/roomWalls';
 import type { ObservatoryAssetDefinition } from '@/modules/observatory/engine/assets/assetRegistry';
@@ -786,14 +787,4 @@ function parseGridPointKey(key: string) {
 
 function isSameGridPoint(left: { x: number; y: number }, right: { x: number; y: number }) {
   return left.x === right.x && left.y === right.y;
-}
-
-function hashString(value: string) {
-  let hash = 0;
-
-  for (let index = 0; index < value.length; index += 1) {
-    hash = (hash * 31 + value.charCodeAt(index)) >>> 0;
-  }
-
-  return hash;
 }

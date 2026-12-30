@@ -2,13 +2,13 @@
   "metadata": {
     "id": "layout:observatory-default",
     "name": "Default Observatory Agency Office",
-    "notes": "Two floors with 20 workstations, a reception lounge, engineering and incident response bays, planning and presentation spaces, stocked pantries and marked circulation routes.",
-    "publishedAt": "2026-12-24T01:35:35.280Z",
+    "notes": "Two floors with 19 workstations, a reception lounge, engineering and incident response bays, planning and presentation spaces, stocked pantries and marked circulation routes.",
+    "publishedAt": "2026-12-30T03:46:40.481Z",
     "publishedBy": "local-builder",
     "status": "published",
-    "version": 13,
+    "version": 16,
     "createdAt": "2026-05-11T15:52:31.880Z",
-    "updatedAt": "2026-12-24T01:35:35.280Z"
+    "updatedAt": "2026-12-30T03:46:40.481Z"
   },
   "schemaVersion": 1,
   "world": {
@@ -45,7 +45,7 @@
             "wallAssetId": "wall:walls-1:variant-03",
             "runtime": {
               "behavior": "ambient",
-              "description": "Visitor sign-in, staffed phone desk and a waiting area with a sofa and a reading table."
+              "description": "A receptionist greets arrivals at the oak counter. The sofa faces left toward the entrance aisle."
             },
             "wallOpenings": [
               {
@@ -704,7 +704,7 @@
             "runtime": {
               "behavior": "executing",
               "workflowId": "workflow:main-agent",
-              "description": "Two desks for the main agent and reviewer with a private place to compare decisions."
+              "description": "The main agent faces the entrance from a central desk, with a consultation table to the side."
             },
             "wallOpenings": [
               {
@@ -1126,8 +1126,8 @@
             "assetId": "decor:woven-rug",
             "roomId": "room:level-1-executive",
             "position": {
-              "x": 14,
-              "y": 18
+              "x": 16,
+              "y": 19
             },
             "size": {
               "width": 4,
@@ -1136,12 +1136,12 @@
             "blocksMovement": false,
             "render": {
               "sizePx": {
-                "width": 168.96,
-                "height": 126.72
+                "width": 158.4,
+                "height": 118.8
               },
               "offsetPx": {
-                "x": 36,
-                "y": 45
+                "x": 7,
+                "y": 9
               },
               "depth": 2
             },
@@ -1266,22 +1266,22 @@
             "assetId": "decor:woven-rug",
             "roomId": "room:level-1-reception",
             "position": {
-              "x": 2,
-              "y": 5
+              "x": 3,
+              "y": 6
             },
             "size": {
-              "width": 4,
-              "height": 3
+              "width": 3,
+              "height": 2
             },
             "blocksMovement": false,
             "render": {
               "sizePx": {
-                "width": 192,
-                "height": 144
+                "width": 134.4,
+                "height": 100.8
               },
               "offsetPx": {
                 "x": 24,
-                "y": -12
+                "y": 6
               },
               "depth": 2
             },
@@ -1291,79 +1291,39 @@
           },
           {
             "id": "object:level-1-reception-counter",
-            "assetId": "furniture:1-modern-office-singles-48x48:modern-office-low-wood-service-counter",
+            "assetId": "decor:reception-counter",
             "roomId": "room:level-1-reception",
             "position": {
-              "x": 3,
+              "x": 1,
               "y": 4
             },
             "size": {
-              "width": 2,
+              "width": 4,
               "height": 1
             },
             "blocksMovement": true,
             "render": {
               "depth": 18,
-              "offsetPx": {
-                "x": -21,
-                "y": -84
-              },
               "sizePx": {
-                "width": 96,
-                "height": 144
+                "width": 192,
+                "height": 78
               },
-              "sourceCrop": {
-                "height": 36,
-                "width": 66,
-                "x": 30,
-                "y": 96
+              "offsetPx": {
+                "x": 0,
+                "y": 0
               }
             },
             "runtime": {
               "role": "workstation",
-              "description": "Reception intake and workflow handoff station."
-            }
-          },
-          {
-            "id": "object:level-1-reception-phone",
-            "assetId": "furniture:1-modern-office-singles-48x48:modern-office-desk-phone-handset",
-            "roomId": "room:level-1-reception",
-            "position": {
-              "x": 3,
-              "y": 4
-            },
-            "size": {
-              "width": 1,
-              "height": 1
-            },
-            "blocksMovement": false,
-            "render": {
-              "depth": 26,
-              "offsetPx": {
-                "x": 18,
-                "y": -114
-              },
-              "sizePx": {
-                "width": 96,
-                "height": 144
-              },
-              "sourceCrop": {
-                "height": 15,
-                "width": 48,
-                "x": 0,
-                "y": 123
-              }
-            },
-            "runtime": {
-              "targetObjectId": "object:level-1-reception-counter"
+              "description": "A receptionist welcomes visitors at the oak counter facing the entrance."
             }
           },
           {
             "id": "object:level-1-reception-chair",
-            "assetId": "furniture:1-modern-office-singles-48x48:modern-office-gray-office-chair-back",
+            "assetId": "furniture:1-modern-office-singles-48x48:modern-office-dark-gray-office-chair-front",
             "roomId": "room:level-1-reception",
             "position": {
-              "x": 3,
+              "x": 2,
               "y": 3
             },
             "size": {
@@ -1374,7 +1334,7 @@
             "render": {
               "depth": 17,
               "offsetPx": {
-                "x": 18,
+                "x": 24,
                 "y": -75
               },
               "sizePx": {
@@ -1395,82 +1355,12 @@
             }
           },
           {
-            "id": "object:level-1-reception-waiting-table",
-            "assetId": "furniture:1-modern-office-singles-48x48:modern-office-small-tan-desk-front",
-            "roomId": "room:level-1-reception",
-            "position": {
-              "x": 1,
-              "y": 4
-            },
-            "size": {
-              "width": 1,
-              "height": 1
-            },
-            "blocksMovement": true,
-            "render": {
-              "depth": 18,
-              "offsetPx": {
-                "x": 0,
-                "y": -96
-              },
-              "sizePx": {
-                "width": 96,
-                "height": 144
-              },
-              "sourceCrop": {
-                "height": 48,
-                "width": 48,
-                "x": 0,
-                "y": 96
-              }
-            },
-            "runtime": {
-              "role": "visitor-desk"
-            }
-          },
-          {
-            "id": "object:level-1-reception-visitor-chair",
-            "assetId": "furniture:1-modern-office-singles-48x48:modern-office-orange-office-chair-back",
-            "roomId": "room:level-1-reception",
-            "position": {
-              "x": 1,
-              "y": 3
-            },
-            "size": {
-              "width": 1,
-              "height": 1
-            },
-            "blocksMovement": false,
-            "render": {
-              "depth": 17,
-              "sizePx": {
-                "width": 96,
-                "height": 144
-              },
-              "sourceCrop": {
-                "height": 69,
-                "width": 48,
-                "x": 0,
-                "y": 69
-              },
-              "offsetPx": {
-                "x": 0,
-                "y": -75
-              },
-              "seatInsetPx": 15
-            },
-            "runtime": {
-              "targetObjectId": "object:level-1-reception-waiting-table",
-              "role": "visitor-seat"
-            }
-          },
-          {
             "id": "object:level-1-reception-plant",
             "assetId": "furniture:1-modern-office-singles-48x48:modern-office-tall-office-plant",
             "roomId": "room:level-1-reception",
             "position": {
               "x": 1,
-              "y": 6
+              "y": 7
             },
             "size": {
               "width": 1,
@@ -1500,7 +1390,7 @@
             "assetId": "furniture:1-modern-office-singles-48x48:modern-office-wall-chart-orange-plan",
             "roomId": "room:level-1-reception",
             "position": {
-              "x": 3,
+              "x": 4,
               "y": 0
             },
             "size": {
@@ -1524,6 +1414,10 @@
                 "x": 6,
                 "y": -54
               }
+            },
+            "runtime": {
+              "role": "project-board",
+              "description": "Review arrivals and handoffs from behind the counter."
             }
           },
           {
@@ -2759,11 +2653,11 @@
           },
           {
             "id": "object:level-1-executive-primary-desk",
-            "assetId": "furniture:1-modern-office-singles-48x48:modern-office-wide-white-desk-front",
+            "assetId": "furniture:1-modern-office-singles-48x48:modern-office-wide-tan-desk-front",
             "roomId": "room:level-1-executive",
             "position": {
-              "x": 12,
-              "y": 17
+              "x": 14,
+              "y": 18
             },
             "size": {
               "width": 2,
@@ -2794,11 +2688,11 @@
           },
           {
             "id": "object:level-1-executive-primary-computer",
-            "assetId": "decor:monitor-rear",
+            "assetId": "furniture:1-modern-office-singles-48x48:blue-screen-monitor-front",
             "roomId": "room:level-1-executive",
             "position": {
-              "x": 12,
-              "y": 17
+              "x": 14,
+              "y": 18
             },
             "size": {
               "width": 1,
@@ -2808,12 +2702,18 @@
             "render": {
               "depth": 25,
               "sizePx": {
-                "width": 40,
-                "height": 22.5
+                "width": 80,
+                "height": 120
               },
               "offsetPx": {
                 "x": 28,
-                "y": 15
+                "y": -95
+              },
+              "sourceCrop": {
+                "height": 42,
+                "width": 48,
+                "x": 0,
+                "y": 102
               }
             },
             "runtime": {
@@ -2822,116 +2722,11 @@
           },
           {
             "id": "object:level-1-executive-primary-chair",
-            "assetId": "furniture:1-modern-office-singles-48x48:modern-office-dark-gray-office-chair-front",
-            "roomId": "room:level-1-executive",
-            "position": {
-              "x": 12,
-              "y": 16
-            },
-            "size": {
-              "width": 1,
-              "height": 1
-            },
-            "blocksMovement": false,
-            "render": {
-              "depth": 17,
-              "offsetPx": {
-                "x": 24,
-                "y": -75
-              },
-              "sizePx": {
-                "width": 96,
-                "height": 144
-              },
-              "sourceCrop": {
-                "height": 69,
-                "width": 48,
-                "x": 0,
-                "y": 69
-              },
-              "seatInsetPx": 15
-            },
-            "runtime": {
-              "targetObjectId": "object:level-1-executive-primary-desk",
-              "role": "workstation-seat"
-            }
-          },
-          {
-            "id": "object:level-1-executive-review-desk",
-            "assetId": "furniture:1-modern-office-singles-48x48:modern-office-wide-white-desk-front",
-            "roomId": "room:level-1-executive",
-            "position": {
-              "x": 16,
-              "y": 16
-            },
-            "size": {
-              "width": 2,
-              "height": 2
-            },
-            "blocksMovement": true,
-            "render": {
-              "depth": 18,
-              "offsetPx": {
-                "x": 0,
-                "y": -48
-              },
-              "sizePx": {
-                "width": 96,
-                "height": 144
-              },
-              "sourceCrop": {
-                "height": 57,
-                "width": 96,
-                "x": 0,
-                "y": 48
-              }
-            },
-            "runtime": {
-              "role": "workstation",
-              "description": "Companion review workstation for approvals and pairing."
-            }
-          },
-          {
-            "id": "object:level-1-executive-review-computer",
-            "assetId": "furniture:1-modern-office-singles-48x48:tower-terminal-front",
-            "roomId": "room:level-1-executive",
-            "position": {
-              "x": 16,
-              "y": 16
-            },
-            "size": {
-              "width": 1,
-              "height": 1
-            },
-            "blocksMovement": false,
-            "render": {
-              "depth": 25,
-              "sizePx": {
-                "width": 84,
-                "height": 126
-              },
-              "offsetPx": {
-                "x": 25.75,
-                "y": -68
-              },
-              "sourceCrop": {
-                "height": 48,
-                "width": 39,
-                "x": 6,
-                "y": 72
-              }
-            },
-            "runtime": {
-              "targetObjectId": "object:level-1-executive-review-desk"
-            }
-          },
-          {
-            "id": "object:level-1-executive-review-chair",
             "assetId": "decor:chair-rear",
             "roomId": "room:level-1-executive",
             "position": {
-              "x": 16,
-              "y": 18
+              "x": 14,
+              "y": 20
             },
             "size": {
               "width": 1,
@@ -2950,7 +2745,7 @@
               }
             },
             "runtime": {
-              "targetObjectId": "object:level-1-executive-review-desk",
+              "targetObjectId": "object:level-1-executive-primary-desk",
               "role": "workstation-seat"
             }
           },
@@ -3285,41 +3080,6 @@
             }
           },
           {
-            "id": "object:level-1-reception-reading-stack",
-            "assetId": "furniture:1-modern-office-singles-48x48:paper-stack-large-angled",
-            "roomId": "room:level-1-reception",
-            "position": {
-              "x": 1,
-              "y": 4
-            },
-            "size": {
-              "width": 1,
-              "height": 1
-            },
-            "blocksMovement": false,
-            "render": {
-              "depth": 27,
-              "sizePx": {
-                "width": 45.12,
-                "height": 67.68
-              },
-              "sourceCrop": {
-                "height": 33,
-                "width": 84,
-                "x": 6,
-                "y": 111
-              },
-              "offsetPx": {
-                "x": 1.18,
-                "y": -44.17
-              }
-            },
-            "runtime": {
-              "targetObjectId": "object:level-1-reception-waiting-table",
-              "description": "Surface detail kept with its parent furniture assembly."
-            }
-          },
-          {
             "id": "object:level-1-common-a-lamp",
             "assetId": "furniture:1-modern-office-singles-48x48:anglepoise-desk-lamp-left-dark",
             "roomId": "room:level-1-common-work",
@@ -3565,8 +3325,8 @@
             "assetId": "furniture:1-modern-office-singles-48x48:low-keyboard-dark",
             "roomId": "room:level-1-executive",
             "position": {
-              "x": 12,
-              "y": 17
+              "x": 14,
+              "y": 18
             },
             "size": {
               "width": 1,
@@ -3574,7 +3334,11 @@
             },
             "blocksMovement": false,
             "render": {
-              "depth": 27,
+              "depth": 26,
+              "offsetPx": {
+                "x": 32,
+                "y": -55
+              },
               "sizePx": {
                 "width": 64,
                 "height": 96
@@ -3584,10 +3348,6 @@
                 "width": 48,
                 "x": 0,
                 "y": 123
-              },
-              "offsetPx": {
-                "x": 32,
-                "y": -79
               }
             },
             "runtime": {
@@ -3600,8 +3360,8 @@
             "assetId": "furniture:1-modern-office-singles-48x48:anglepoise-desk-lamp-right-light",
             "roomId": "room:level-1-executive",
             "position": {
-              "x": 12,
-              "y": 17
+              "x": 14,
+              "y": 18
             },
             "size": {
               "width": 1,
@@ -3631,12 +3391,12 @@
             }
           },
           {
-            "id": "object:level-1-executive-primary-notes",
-            "assetId": "furniture:1-modern-office-singles-48x48:paper-stack-angled",
+            "id": "object:level-1-executive-primary-phone",
+            "assetId": "furniture:1-modern-office-singles-48x48:modern-office-desk-phone-handset",
             "roomId": "room:level-1-executive",
             "position": {
-              "x": 12,
-              "y": 17
+              "x": 14,
+              "y": 18
             },
             "size": {
               "width": 1,
@@ -3646,57 +3406,22 @@
             "render": {
               "depth": 27,
               "sizePx": {
-                "width": 34.56,
-                "height": 51.84
+                "width": 44.16,
+                "height": 66.24
               },
               "sourceCrop": {
-                "height": 45,
+                "height": 15,
                 "width": 48,
                 "x": 0,
-                "y": 99
+                "y": 123
               },
               "offsetPx": {
                 "x": 5,
-                "y": -17.64
+                "y": -39.58
               }
             },
             "runtime": {
               "targetObjectId": "object:level-1-executive-primary-desk",
-              "description": "Surface detail kept with its parent furniture assembly."
-            }
-          },
-          {
-            "id": "object:level-1-executive-review-lamp",
-            "assetId": "furniture:1-modern-office-singles-48x48:anglepoise-desk-lamp-left-light",
-            "roomId": "room:level-1-executive",
-            "position": {
-              "x": 16,
-              "y": 16
-            },
-            "size": {
-              "width": 1,
-              "height": 1
-            },
-            "blocksMovement": false,
-            "render": {
-              "depth": 27,
-              "sizePx": {
-                "width": 41.28,
-                "height": 61.92
-              },
-              "sourceCrop": {
-                "height": 51,
-                "width": 45,
-                "x": 0,
-                "y": 51
-              },
-              "offsetPx": {
-                "x": 5,
-                "y": -20.93
-              }
-            },
-            "runtime": {
-              "targetObjectId": "object:level-1-executive-review-desk",
               "description": "Surface detail kept with its parent furniture assembly."
             }
           },
@@ -4270,66 +3995,31 @@
             }
           },
           {
-            "id": "object:level-1-executive-review-desk:front-finish",
-            "assetId": "furniture:1-modern-office-singles-48x48:modern-office-wide-white-platform-front",
-            "roomId": "room:level-1-executive",
-            "position": {
-              "x": 16,
-              "y": 16
-            },
-            "size": {
-              "width": 1,
-              "height": 1
-            },
-            "blocksMovement": false,
-            "render": {
-              "sourceCrop": {
-                "x": 48,
-                "y": 48,
-                "width": 48,
-                "height": 57
-              },
-              "sizePx": {
-                "width": 96,
-                "height": 144
-              },
-              "offsetPx": {
-                "x": 0,
-                "y": -48
-              },
-              "depth": 18.01
-            },
-            "runtime": {
-              "role": "surface-trim",
-              "targetObjectId": "object:level-1-executive-review-desk"
-            }
-          },
-          {
             "id": "object:level-1-reception-sofa",
-            "assetId": "decor:reading-sofa",
+            "assetId": "decor:reading-sofa-left",
             "roomId": "room:level-1-reception",
             "position": {
-              "x": 4,
+              "x": 5,
               "y": 6
             },
             "size": {
-              "width": 2,
-              "height": 1
+              "width": 1,
+              "height": 2
             },
             "blocksMovement": true,
             "render": {
               "sizePx": {
-                "width": 96,
-                "height": 72
+                "width": 60,
+                "height": 108
               },
               "offsetPx": {
-                "x": 0,
-                "y": -24
+                "x": -9,
+                "y": -9
               },
               "depth": 18
             },
             "runtime": {
-              "role": "sofa"
+              "role": "sofa-left"
             }
           },
           {
@@ -4361,68 +4051,6 @@
                 "x": 0,
                 "y": 60
               }
-            }
-          },
-          {
-            "id": "object:level-1-reception-side-table",
-            "assetId": "furniture:1-modern-office-singles-48x48:modern-office-small-tan-desk-front",
-            "roomId": "room:level-1-reception",
-            "position": {
-              "x": 3,
-              "y": 6
-            },
-            "size": {
-              "width": 1,
-              "height": 1
-            },
-            "blocksMovement": true,
-            "render": {
-              "depth": 18,
-              "offsetPx": {
-                "x": 0,
-                "y": -96
-              },
-              "sizePx": {
-                "width": 96,
-                "height": 144
-              },
-              "sourceCrop": {
-                "height": 48,
-                "width": 48,
-                "x": 0,
-                "y": 96
-              }
-            },
-            "runtime": {
-              "role": "reading-table"
-            }
-          },
-          {
-            "id": "object:level-1-reception-mags",
-            "assetId": "decor:daisies",
-            "roomId": "room:level-1-reception",
-            "position": {
-              "x": 3,
-              "y": 6
-            },
-            "size": {
-              "width": 1,
-              "height": 1
-            },
-            "blocksMovement": false,
-            "render": {
-              "depth": 27,
-              "sizePx": {
-                "width": 28.08,
-                "height": 32.76
-              },
-              "offsetPx": {
-                "x": 10,
-                "y": -11
-              }
-            },
-            "runtime": {
-              "targetObjectId": "object:level-1-reception-side-table"
             }
           },
           {
@@ -4648,11 +4276,11 @@
           },
           {
             "id": "object:level-1-executive-primary-desk:front-finish",
-            "assetId": "furniture:1-modern-office-singles-48x48:modern-office-wide-white-platform-front",
+            "assetId": "furniture:1-modern-office-singles-48x48:modern-office-wide-tan-platform-front",
             "roomId": "room:level-1-executive",
             "position": {
-              "x": 12,
-              "y": 17
+              "x": 14,
+              "y": 18
             },
             "size": {
               "width": 1,
@@ -4687,7 +4315,7 @@
             "roomId": "room:level-1-executive",
             "position": {
               "x": 11,
-              "y": 20
+              "y": 17
             },
             "size": {
               "width": 2,
@@ -4714,7 +4342,7 @@
             "assetId": "furniture:1-modern-office-singles-48x48:modern-office-small-beige-desk-front",
             "roomId": "room:level-1-executive",
             "position": {
-              "x": 16,
+              "x": 17,
               "y": 20
             },
             "size": {
@@ -4748,7 +4376,7 @@
             "assetId": "furniture:1-modern-office-singles-48x48:modern-office-orange-office-chair-side-right",
             "roomId": "room:level-1-executive",
             "position": {
-              "x": 15,
+              "x": 16,
               "y": 20
             },
             "size": {
@@ -4783,7 +4411,7 @@
             "assetId": "furniture:1-modern-office-singles-48x48:modern-office-orange-office-chair-side-left",
             "roomId": "room:level-1-executive",
             "position": {
-              "x": 17,
+              "x": 18,
               "y": 20
             },
             "size": {
@@ -4818,7 +4446,7 @@
             "assetId": "furniture:1-modern-office-singles-48x48:paper-stack-large-angled",
             "roomId": "room:level-1-executive",
             "position": {
-              "x": 16,
+              "x": 17,
               "y": 20
             },
             "size": {
@@ -4932,76 +4560,6 @@
             }
           },
           {
-            "id": "object:level-1-reception-counter:top-finish",
-            "assetId": "furniture:1-modern-office-singles-48x48:modern-office-wood-drawer-cabinet-wide",
-            "roomId": "room:level-1-reception",
-            "position": {
-              "x": 3,
-              "y": 4
-            },
-            "size": {
-              "width": 2,
-              "height": 1
-            },
-            "blocksMovement": false,
-            "render": {
-              "depth": 18.01,
-              "sourceCrop": {
-                "height": 27,
-                "width": 66,
-                "x": 30,
-                "y": 102
-              },
-              "sizePx": {
-                "width": 96,
-                "height": 144
-              },
-              "offsetPx": {
-                "x": -21,
-                "y": -102
-              }
-            },
-            "runtime": {
-              "role": "surface-trim",
-              "targetObjectId": "object:level-1-reception-counter"
-            }
-          },
-          {
-            "id": "object:level-1-reception-waiting-table:top-finish",
-            "assetId": "furniture:1-modern-office-singles-48x48:modern-office-small-tan-platform",
-            "roomId": "room:level-1-reception",
-            "position": {
-              "x": 1,
-              "y": 4
-            },
-            "size": {
-              "width": 1,
-              "height": 1
-            },
-            "blocksMovement": false,
-            "render": {
-              "depth": 18.01,
-              "sourceCrop": {
-                "height": 24,
-                "width": 48,
-                "x": 0,
-                "y": 120
-              },
-              "sizePx": {
-                "width": 96,
-                "height": 144
-              },
-              "offsetPx": {
-                "x": 0,
-                "y": -120
-              }
-            },
-            "runtime": {
-              "role": "surface-trim",
-              "targetObjectId": "object:level-1-reception-waiting-table"
-            }
-          },
-          {
             "id": "object:level-1-lounge-sideboard:top-finish",
             "assetId": "furniture:1-modern-office-singles-48x48:modern-office-wood-drawer-cabinet-wide",
             "roomId": "room:level-1-planning-lounge",
@@ -5072,46 +4630,11 @@
             }
           },
           {
-            "id": "object:level-1-reception-side-table:top-finish",
-            "assetId": "furniture:1-modern-office-singles-48x48:modern-office-small-tan-platform",
-            "roomId": "room:level-1-reception",
-            "position": {
-              "x": 3,
-              "y": 6
-            },
-            "size": {
-              "width": 1,
-              "height": 1
-            },
-            "blocksMovement": false,
-            "render": {
-              "depth": 18.01,
-              "sourceCrop": {
-                "height": 24,
-                "width": 48,
-                "x": 0,
-                "y": 120
-              },
-              "sizePx": {
-                "width": 96,
-                "height": 144
-              },
-              "offsetPx": {
-                "x": 0,
-                "y": -120
-              }
-            },
-            "runtime": {
-              "role": "surface-trim",
-              "targetObjectId": "object:level-1-reception-side-table"
-            }
-          },
-          {
             "id": "object:level-1-executive-consult-table:top-finish",
             "assetId": "furniture:1-modern-office-singles-48x48:modern-office-small-beige-tabletop",
             "roomId": "room:level-1-executive",
             "position": {
-              "x": 16,
+              "x": 17,
               "y": 20
             },
             "size": {
@@ -5494,7 +5017,7 @@
             "assetId": "decor:reading-lamp",
             "roomId": "room:level-1-executive",
             "position": {
-              "x": 13,
+              "x": 12,
               "y": 20
             },
             "size": {
@@ -5519,7 +5042,7 @@
             "assetId": "furniture:1-modern-office-singles-48x48:modern-office-tall-office-plant",
             "roomId": "room:level-1-executive",
             "position": {
-              "x": 18,
+              "x": 11,
               "y": 20
             },
             "size": {
@@ -5847,40 +5370,6 @@
             }
           },
           {
-            "id": "object:level-1-executive-review-call",
-            "assetId": "furniture:1-modern-office-singles-48x48:modern-office-desk-phone-handset",
-            "roomId": "room:level-1-executive",
-            "position": {
-              "x": 16,
-              "y": 16
-            },
-            "size": {
-              "width": 1,
-              "height": 1
-            },
-            "blocksMovement": false,
-            "render": {
-              "depth": 26,
-              "sourceCrop": {
-                "height": 15,
-                "width": 48,
-                "x": 0,
-                "y": 123
-              },
-              "sizePx": {
-                "width": 44.16,
-                "height": 66.24
-              },
-              "offsetPx": {
-                "x": 70,
-                "y": -35.58
-              }
-            },
-            "runtime": {
-              "targetObjectId": "object:level-1-executive-review-desk"
-            }
-          },
-          {
             "id": "object:level-1-common-c-flowers",
             "assetId": "decor:daisies",
             "roomId": "room:level-1-common-work",
@@ -5974,8 +5463,8 @@
             "assetId": "human:delta",
             "roomId": "room:level-1-executive",
             "position": {
-              "x": 13,
-              "y": 16
+              "x": 15,
+              "y": 20
             },
             "status": "working",
             "runtime": {

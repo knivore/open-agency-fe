@@ -3,6 +3,18 @@ import { draft, assets } from './fixtures';
 import { inspectBuilding } from './inspect';
 import { repair } from './repair';
 import { toggleObservatoryRoomWallCellKind } from '../engine/world/layoutEditing';
+
+it('approaches both left-facing Reception cushions from the aisle without blocking the door', () => {
+  const floor = inspectBuilding(draft(), assets).floors[0];
+  const stops = floor.stops.filter((s) => s.object.id === 'object:level-1-reception-sofa');
+  expect(stops).toHaveLength(2);
+  for (const stop of stops) {
+    expect(stop.slot).toMatchObject({ direction: 'left', action: 'sit', point: { x: 4 } });
+    expect(stop.back.length).toBeGreaterThan(0);
+  }
+  expect(stops.map((s) => s.slot!.point.y).sort()).toEqual([6, 7]);
+  expect(stops[0].slot!.cushionPx!.y).not.toBe(stops[1].slot!.cushionPx!.y);
+});
 it('identifies the changed doorway in the comparison without changing the original rooms', () => {
   const layout = draft(),
     map = layout.world.maps[0];
@@ -16,8 +28,8 @@ it('identifies the changed doorway in the comparison without changing the origin
   const report = inspectBuilding(edit.layout, assets);
   const issue = report.floors[0].issues.find((i) => i.doorTarget)!;
   const fix = repair(report, 0, issue, assets)!;
-  expect(fix.door?.entrance).toEqual({ x: 6, y: 4 });
-  expect(fix.layout.world.maps[0].rooms[0].wallDoors).toContainEqual({ x: 6, y: 4 });
+  expect(fix.door?.entrance).toEqual({ x: 6, y: 5 });
+  expect(fix.layout.world.maps[0].rooms[0].wallDoors).toContainEqual({ x: 6, y: 5 });
   expect(edit.layout.world.maps[0].rooms[0].wallDoors).toContainEqual({ x: 6, y: 6 });
 });
 it('rehearses guided repairs in sequence on the office without moving a workstation or agent', () => {
@@ -57,9 +69,12 @@ it('exercises seats, prop contacts, stairs and home routes without mutating the 
     original = JSON.stringify(layout);
   const report = inspectBuilding(layout, assets);
   expect(report.floors).toHaveLength(2);
-  expect(report.floors.flatMap((f) => f.stops).filter((s) => s.work && s.back.length)).toHaveLength(
-    20
-  );
+  // Check every workstation by ID, including layouts with a single executive desk.
+  for (const floor of report.floors) {
+    const desks = floor.map.objects.filter((o) => o.runtime?.role === 'workstation');
+    const reachable = floor.stops.filter((s) => s.work && s.back.length);
+    expect(reachable.map((s) => s.object.id).sort()).toEqual(desks.map((o) => o.id).sort());
+  }
   expect(report.floors.flatMap((f) => f.flights).filter((s) => s.ok)).toHaveLength(2);
   expect(report.floors[0].stops.some((s) => s.slot?.seatId)).toBe(true);
   expect(JSON.stringify(layout)).toBe(original);

@@ -7,6 +7,7 @@ import {
   isObservatoryGridWalkable,
   pickObservatoryObjectAdjacentWalkablePoint,
   resolveObservatoryGridPath,
+  resolveObservatoryObjectInteraction,
   observatoryRoomInteriorBounds,
 } from '@/modules/observatory/engine/rendering/agentBehaviorTargets';
 import { validateObservatoryLayout } from '@/modules/observatory/engine/world/layoutValidation';
@@ -256,14 +257,15 @@ describe('observatory pixel repo published layout', () => {
         furniture('tall-control-server-rack'),
       ])
     );
-    expect(assetsIn('room:level-1-reception')).toEqual(
-      expect.arrayContaining([
-        furniture('modern-office-low-wood-service-counter'),
-        furniture('modern-office-desk-phone-handset'),
-        furniture('modern-office-small-tan-desk-front'),
-        furniture('modern-office-orange-office-chair-back'),
-      ])
-    );
+    const reception = getObjectsByRoom(map, 'room:level-1-reception');
+    expect(reception.filter((o) => o.runtime?.role === 'workstation')).toMatchObject([
+      { assetId: 'decor:reception-counter', size: { width: 4 } },
+    ]);
+    expect(reception.some((o) => /desk-front|phone-handset|platform/.test(o.assetId))).toBe(false);
+    const executive = getObjectsByRoom(map, 'room:level-1-executive');
+    expect(executive.some((o) => o.assetId.endsWith('wide-white-desk-front'))).toBe(false);
+    expect(executive.filter((o) => o.runtime?.role === 'workstation').map((o) => o.id))
+      .toEqual(['object:level-1-executive-primary-desk']);
     // Complementary table pieces are valid only as linked trim, never as stray floor props.
     expect(
       map.objects.some(
@@ -274,6 +276,32 @@ describe('observatory pixel repo published layout', () => {
     ).toBe(false);
   });
 
+  it.each([
+    ['reception', 'down'],
+    ['executive', 'up'],
+  ])('faces the %s workstation toward a clear approach from its doorway', (roomName, facing) => {
+    const map = getPublishedLevel1Map();
+    const assets = new Map(getObservatoryFullModuleAssetRegistry().assets.map((a) => [a.id, a]));
+    const room = map.rooms.find((r) => r.id === 'room:level-1-' + roomName)!;
+    const desk = getObjectsByRoom(map, room.id).find((o) => o.runtime?.role === 'workstation')!;
+    const seat = resolveObservatoryObjectInteraction(map, desk, { assetsById: assets })!;
+    expect(seat.direction).toBe(facing);
+    const doors = room.wallOpenings!;
+    const center = doors.reduce((sum, door) => sum + door.x + 0.5, 0) / doors.length;
+    expect(desk.position.x + desk.size!.width / 2).toBe(center);
+    for (const door of doors) {
+      const start = facing === 'up' ? door.y : desk.position.y + desk.size!.height;
+      const end = facing === 'up' ? desk.position.y : door.y + 1;
+      for (let y = start; y < end; y++) {
+        expect(isObservatoryGridWalkable(map, { x: door.x, y }, assets)).toBe(true);
+      }
+    }
+    if (roomName === 'executive') {
+      const lead = map.agents.find((agent) => agent.runtime?.targetObjectId === desk.id);
+      expect(lead?.position).toEqual(seat.point);
+    }
+  });
+
   it('pairs every desk with a centered chair and equipment facing its occupant', () => {
     const assets = new Map(getObservatoryFullModuleAssetRegistry().assets.map((a) => [a.id, a]));
     const maps = validateObservatoryLayout(publishedLayout).layout!.world.maps;
@@ -281,7 +309,7 @@ describe('observatory pixel repo published layout', () => {
       maps.map(
         (map) => map.objects.filter((object) => object.runtime?.role === 'workstation').length
       )
-    ).toEqual([11, 9]);
+    ).toEqual([10, 9]);
     expect(
       getObjectsByRoom(maps[0]!, 'room:level-1-common-work').filter(
         (object) => object.runtime?.role === 'workstation'
@@ -345,7 +373,7 @@ describe('observatory pixel repo published layout', () => {
       .filter((object) =>
         /small-(beige|tan)-desk-front$|low-wood-service-counter$/.test(object.assetId)
       );
-    expect(tables).toHaveLength(12);
+    expect(tables).toHaveLength(9);
     for (const table of tables) {
       const top = maps
         .flatMap((map) => map.objects)

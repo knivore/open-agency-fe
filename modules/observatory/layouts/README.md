@@ -1,6 +1,6 @@
 # Observatory Layouts
 
-`publishedLayout.json` is the portable bundled office. `/runs` and `/observatory/embed` load the server's
+`publishedLayout.json` is the portable bundled office. `/workspace` and `/observatory/embed` load the server's
 deployment and use this layout when no deployment exists.
 
 Workflow:
@@ -20,9 +20,9 @@ complete objects or their orientation, and a collision check alone does not esta
 
 | Room | Furniture grouping | Work points and chairs |
 | --- | --- | --- |
-| Reception | Phone counter, sign-in desk and a waiting area with flowers and a sofa | 1 workstation and 1 visitor chair |
+| Reception | Staffed oak counter facing the entrance, with a service bell, sign-in book and left-facing waiting sofa | 1 workstation |
 | Common Work Area | Two computer bays with shared files, a reference shelf, printer and accessible project board | 6 workstations |
-| Executive Work Room | Paired desks, framed landscape, reading light, storage and a consultation table | 2 workstations and 2 meeting chairs |
+| Executive Work Room | Main Agent desk facing the entrance, with a phone, framed landscape, reading light, storage and a consultation table | 1 workstation and 2 meeting chairs |
 | Runtime Lab | Monitoring consoles and racks, a diagnostic stand, repair bench and print station | 2 workstations |
 | Both pantries | Cupboards over a fitted sink, microwave and coffee machine, fridge, water cooler, snacks and tea table | 2 dining chairs per room |
 | Planning Lounge | Task light, sideboard, boards, review table, bookcase and sofa | 4 meeting chairs |
@@ -32,8 +32,8 @@ complete objects or their orientation, and a collision check alone does not esta
 | Runtime War Room | Telemetry displays, incident review desk group, printer, server rack and handoff table | 5 workstations and 2 meeting chairs |
 | West Connector and both corridors | Flat runners and doorway mats mark routes without reserving any walking tiles | Clear for through traffic |
 
-Variety follows room purpose and desk groups. All 20 work points remain available. Small surface details reference
-their parent through `runtime.targetObjectId`. Ten workstations have chairs above the desk and ten have chairs below it.
+The active main agent gets the executive workstation unless a manual seat assignment takes priority. Small surface details reference
+their parent through `runtime.targetObjectId`. Nine workstations have chairs above the desk and ten have chairs below it.
 Floor choices were checked on the rendered canvas: some legacy palette labels do not accurately describe the tile color.
 
 ### Sprite pairing and placement
@@ -62,8 +62,10 @@ Floor choices were checked on the rendered canvas: some legacy palette labels do
 - Runtime screens, coffee, kitchen and server SVGs use Phaser's SVG loader with explicit dimensions before WebGL upload.
   Keep scaled display sizes proportional to avoid distorted fixtures.
 
-The bundled layout (v12) has 20 workstations and 41 chairs across both floors. The office pack (v7)
-adds wall cupboards, clocks, flowers and corridor runners. The reading lamp and mountain print use original SVGs.
+The bundled layout (v16) has 19 workstations and 39 chairs across both floors. The office pack (v9)
+adds the left-facing waiting sofa. Both cushions have separate approaches from the aisle.
+The receptionist uses the linked chair when it is empty. This visual role leaves the live roster
+and seating plan unchanged. A seated agent replaces the receptionist until the chair is free.
 The layout tests check blocking footprints, visible bounds, chair facing and the saved library copy.
 Movement tests visit every walkthrough stop, approach each floor fixture from the corridor and
 check that the remaining aisles stay connected with every chair occupied.

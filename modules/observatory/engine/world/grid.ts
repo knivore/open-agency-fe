@@ -88,6 +88,18 @@ export function rectsOverlap(first: ObservatoryGridRect, second: ObservatoryGrid
   );
 }
 
+// Match the renderer's horizontal tie-break when planning a walking route.
+export function directionFromGridDelta(from: ObservatoryGridPoint, to: ObservatoryGridPoint) {
+  const deltaX = to.x - from.x;
+  const deltaY = to.y - from.y;
+
+  if (Math.abs(deltaX) >= Math.abs(deltaY)) {
+    return deltaX >= 0 ? 'right' : 'left';
+  }
+
+  return deltaY >= 0 ? 'down' : 'up';
+}
+
 export function clamp(value: number, min: number, max: number) {
   return Math.min(max, Math.max(min, value));
 }

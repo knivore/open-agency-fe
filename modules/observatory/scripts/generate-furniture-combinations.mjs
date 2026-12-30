@@ -28,23 +28,26 @@ function seatFacing(seat, parent) {
 // Never use the screenshot or the untrimmed sprite canvas as a placement
 // reference. Capture the complete linked graph and its original paint order.
 const combinations = sources.map(
-  ({ id, label, group, purpose, level, roots }) => {
+  ({ id, label, group, purpose, level, roots, objects: standalone }) => {
     const map = world.maps.find((m) => m.id === 'map:level-' + level);
     if (!map || ids.has(id))
       throw Error('Unknown source level or duplicate combination ' + id);
     ids.add(id);
+    // A builder preset can outlive its placement in the bundled office. Keep its
+    // linked pieces together instead of mixing them with newer furniture by ID.
+    const inventory = standalone ?? map.objects;
     const prefix = 'object:level-' + level + '-';
     const anchors = new Set(roots.map((name) => prefix + name));
     const selected = new Set(anchors);
     // Set iteration also visits inserted descendants, including trim on linked parts.
     for (const key of selected) {
-      const part = map.objects.find((o) => o.id === key);
+      const part = inventory.find((o) => o.id === key);
       if (!part || (anchors.has(key) && part.runtime?.targetObjectId))
         throw Error('Missing or dependent root ' + key);
-      for (const child of map.objects)
+      for (const child of inventory)
         if (child.runtime?.targetObjectId === key) selected.add(child.id);
     }
-    const objects = map.objects.filter((o) => selected.has(o.id));
+    const objects = inventory.filter((o) => selected.has(o.id));
     if (new Set(objects.map((o) => o.roomId)).size !== 1)
       throw Error('Setup spans rooms ' + id);
     const x = Math.min(...objects.map((o) => o.position.x)),

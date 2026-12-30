@@ -183,19 +183,45 @@ describe('camera input', () => {
     element.getBoundingClientRect = () => new DOMRect(0, 0, 600, 400);
     const commands = {
       tap: vi.fn(),
+      doubleTap: vi.fn(),
       gesture: vi.fn(),
       save: vi.fn(),
       home: vi.fn(),
       changeFloor: vi.fn(),
     };
     const detach = cameraInput(element, commands, true);
-    function pointer(type: string, id: number, x: number) {
+    function pointer(type: string, id: number, x: number, pointerType = 'mouse') {
       const event = new MouseEvent(type, { clientX: x, clientY: 200 });
+      Object.defineProperty(event, 'pointerType', { value: pointerType });
       Object.defineProperty(event, 'pointerId', { value: id });
       element.dispatchEvent(event);
     }
     return { commands, element, detach, pointer };
   }
+  it('resolves touch doubles once and cancels pending taps on pinch and detach', () => {
+    vi.useFakeTimers();
+    const {commands,pointer,detach}=setup();
+    const tap=()=>{pointer('pointerdown',1,300,'touch');pointer('pointerup',1,300,'touch');};
+    try {
+      tap();
+      tap();
+      expect(commands.doubleTap).toHaveBeenCalledWith({x:0,y:0});
+      expect(commands.tap).not.toHaveBeenCalled();
+      tap();
+      vi.advanceTimersByTime(360);
+      expect(commands.tap).toHaveBeenCalledOnce();
+      tap();
+      pointer('pointerdown',1,300,'touch');
+      pointer('pointerdown',2,500,'touch');
+      pointer('pointerup',1,300,'touch');
+      pointer('pointerup',2,500,'touch');
+      vi.advanceTimersByTime(360);
+      tap();
+      detach();
+      vi.advanceTimersByTime(360);
+      expect(commands.tap).toHaveBeenCalledOnce();
+    } finally { detach(); vi.useRealTimers(); }
+  });
   it('leaves page scrolling available until focus and detaches on a floor change', () => {
     const { commands, element, detach } = setup();
     const wheel = () =>

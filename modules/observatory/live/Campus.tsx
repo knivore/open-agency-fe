@@ -5,7 +5,6 @@ import type {
 import { buildingLabel } from './Pavilion';
 import { interactive, switchId } from '../world-sim/objects';
 import type { useGroundObjects } from './useGroundObjects';
-import { NativeSelect } from '@/components/library/shadcn/select';
 import { useMemo, useState } from 'react';
 import { GroundView, type Outside } from './GroundView';
 import { resolveGrounds, type Grounds, type Point } from '../world-sim/grounds';
@@ -14,6 +13,7 @@ import { sites } from '../generation/campus';
 import { createCrossings, visitFrame } from '../world-sim/journey';
 import type { Trip } from './floorTravel';
 import { Weather } from './Atmosphere';
+import { WeatherCredit, type useGardenWeather } from './GardenWeather';
 import type { skyAt } from './environment';
 import styles from './Campus.module.css';
 import { Button } from '@/components/library/shadcn/button';
@@ -33,12 +33,14 @@ type Props = {
   current?: string;
   onEnter?: (id: string) => void;
   sky?: ReturnType<typeof skyAt>;
+  weather?: ReturnType<typeof useGardenWeather>;
   trips?: Trip[];
   elapsed?: number;
   grounds?: Grounds;
   onTile?: (p: Point) => void;
   onExplore?: () => void;
   full?: boolean;
+  power?: boolean;
   selected?: string;
   name?: (id: string) => string;
   onFollow?: (id: string) => void;
@@ -50,6 +52,7 @@ export function Campus({
   current,
   onEnter,
   sky,
+  weather,
   trips = [],
   elapsed = 0,
   grounds: saved,
@@ -57,6 +60,7 @@ export function Campus({
   onTile,
   onExplore,
   full,
+  power,
   selected,
   name,
   onFollow,
@@ -78,6 +82,14 @@ export function Campus({
     trips.flatMap((t) => (t.route.garden ? [switchId(t.route.garden.item)] : []))
   );
   const closed = !!chosen && objects?.closed.has(switchId(chosen));
+  const toggleLamp = (id: string) => {
+    const lamp = options.find((i) => i.kind === 'lamp' && switchId(i) === id);
+    if (!lamp || !objects) return;
+    // A second tap releases the override so the lamp follows dusk again.
+    const automatic = power ?? !!sky?.lights;
+    const current = objects.lamps.get(id) ?? (objects.closed.has(id) ? !automatic : automatic);
+    objects.setLamp(lamp, current === automatic ? !current : undefined);
+  };
   const active = places.findIndex((s) => s.floors.some((f) => f.id === current));
   const walkers = trips.flatMap<Outside & { activity?: string }>((trip) => {
     if (trip.outsideSince === undefined) return [];
@@ -88,7 +100,11 @@ export function Campus({
       to = grounds.lots[from + leg.depart.step];
     const { id, garden } = trip.route,
       ms = elapsed - trip.outsideSince;
-    const identity = { id, name: name?.(id) ?? id, asset: assets?.get(trip.route.guest.assetId) };
+    const identity = {
+      id,
+      name: name?.(id) ?? id,
+      asset: assets?.get(trip.route.guest.assetId),
+    };
     if (garden) {
       const frame = visitFrame(garden, ms);
       return [
@@ -116,9 +132,35 @@ export function Campus({
       aria-label={full ? 'Outdoor view' : onEnter ? 'Campus grounds' : 'Campus preview'}
     >
       <GroundView
+        full={full}
+        power={power}
+        onReturn={full ? onExplore : undefined}
+        action={
+          full &&
+          objects &&
+          chosen &&
+          chosen.kind !== 'lamp' && (
+            <>
+              <span role="status">
+                {chosen.kind}
+                {booked.has(selection) ? ' · Reserved' : ''}
+              </span>
+              {!booked.has(selection) && (
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  onClick={() => objects.change(chosen)}
+                >
+                  {closed ? 'Reopen' : 'Close facility'}
+                </Button>
+              )}
+            </>
+          )
+        }
         header={
           <>
-            <strong>{full ? 'Garden' : onEnter ? 'Campus' : 'Campus preview'}</strong>
+            <strong>{onEnter ? 'Campus' : 'Campus preview'}</strong>
             <span>
               {places.length} {places.length === 1 ? 'building' : 'buildings'} · {maps.length}{' '}
               levels
@@ -126,7 +168,7 @@ export function Campus({
             </span>
             {onExplore && (
               <Button type="button" size="sm" variant="outline" onClick={onExplore}>
-                {full ? 'Back inside' : 'Explore grounds'}
+                Explore grounds
               </Button>
             )}
           </>
@@ -136,86 +178,57 @@ export function Campus({
         target={chosen}
         snow={sky?.weather === 'snow'}
         disabled={objects?.closed}
+        lamps={objects?.lamps}
+        onLamp={full && objects ? toggleLamp : undefined}
         onItem={full ? select : undefined}
         walkers={walkers}
-        night={sky?.period === 'night' || sky?.period === 'dusk'}
+        night={!!sky?.lights}
         interactive={!!(full || onTile)}
         selected={selected}
         onTile={onTile}
         onEnter={onEnter ? follow : undefined}
         onFollow={onFollow}
       >
-        {sky && (full || places.length > 1) && <Weather sky={sky} outside />}
+        {sky && <Weather sky={sky} />}
       </GroundView>
-      {full &&
-        walkers
-          .filter((w) => w.atStop)
-          .map((w) => (
-            <span key={w.id} className={styles.activity}>
-              {w.name} · {w.activity}
-            </span>
-          ))}
-      {full && objects && options.length > 0 && (
-        <div className={styles.controls}>
-          <NativeSelect
-            aria-label="Outdoor object"
-            value={chosen ? selection : ''}
-            onChange={(e) => select(e.target.value)}
-          >
-            <option value="">Find a facility or lamp</option>
-            {options.map((i) => (
-              <option key={switchId(i)} value={switchId(i)}>
-                {i.kind[0].toUpperCase() + i.kind.slice(1)} · {i.x + 1}, {i.y + 1}
-                {booked.has(switchId(i))
-                  ? ' · Reserved'
-                  : i.kind !== 'lamp' && objects.closed.has(switchId(i))
-                    ? ' · Closed'
-                    : ''}
-              </option>
+      {full && weather && <WeatherCredit weather={weather} />}
+      {full && (
+        <div className={styles.visits}>
+          <span className="sr-only">{walkers.length} outside</span>
+          {walkers
+            .filter((w) => w.atStop)
+            .map((w) => (
+              <span key={w.id} className={styles.activity}>
+                {w.name} · {w.activity}
+              </span>
             ))}
-          </NativeSelect>
-          {chosen && (
-            <Button
-              type="button"
-              size="sm"
-              variant="outline"
-              disabled={booked.has(selection)}
-              onClick={() => objects.change(chosen)}
-            >
-              {chosen.kind === 'lamp'
-                ? closed
-                  ? 'Auto light'
-                  : 'Switch light'
-                : closed
-                  ? 'Reopen'
-                  : 'Close facility'}
-            </Button>
-          )}
         </div>
       )}
-      <div className={styles.list}>
-        {places.map(({ name, floors }, i) => {
-          const label = (
-            <>
-              {buildingLabel(i)} · {name}
-            </>
-          );
-          return onEnter ? (
-            <Button
-              key={floors[0].id}
-              variant="outline"
-              size="sm"
-              aria-label={(full ? 'Open ' : 'Enter ') + name}
-              aria-pressed={active === i}
-              onClick={() => follow(i)}
-            >
-              {label}
-            </Button>
-          ) : (
-            <span key={floors[0].id}>{label}</span>
-          );
-        })}
-      </div>
+      {!full && (
+        <div className={styles.list}>
+          {places.map(({ name, floors }, i) => {
+            const label = (
+              <>
+                {buildingLabel(i)} · {name}
+              </>
+            );
+            return onEnter ? (
+              <Button
+                key={floors[0].id}
+                variant="outline"
+                size="sm"
+                aria-label={'Enter ' + name}
+                aria-pressed={active === i}
+                onClick={() => follow(i)}
+              >
+                {label}
+              </Button>
+            ) : (
+              <span key={floors[0].id}>{label}</span>
+            );
+          })}
+        </div>
+      )}
     </section>
   );
 }

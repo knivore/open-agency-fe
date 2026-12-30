@@ -18,12 +18,27 @@ import {
 } from './agentBehaviorTargets';
 import { createOfficeWalkthroughStops, resolveOfficeWalkthroughStop } from './officeWalkthrough';
 import { officeSeatPose } from './seatPose';
+import { collectObservatoryMapAssetIds, receptionSeat } from '../assets/assetUsage';
 
 const assets = new Map(
   getObservatoryFullModuleAssetRegistry().assets.map((asset) => [asset.id, asset])
 );
 const maps = (published as ObservatoryLayoutDocument).world.maps;
 describe('furnished office movement', () => {
+  it('loads a greeter at the reception chair even when the live roster is empty', () => {
+    const lobby = { ...maps[0], agents: [] };
+    const chair = receptionSeat(lobby);
+    expect(chair?.id).toBe('object:level-1-reception-chair');
+    expect(collectObservatoryMapAssetIds(lobby)).toContain('human:clio');
+    expect(resolveObservatoryObjectInteraction(lobby, chair!, { assetsById: assets })).toMatchObject({
+      direction: 'down',
+      seatId: chair!.id,
+    });
+    const missing = { ...lobby, objects: lobby.objects.filter((o) => o !== chair) };
+    expect(receptionSeat(missing)).toBeUndefined();
+    expect(collectObservatoryMapAssetIds(missing)).not.toContain('human:clio');
+    expect(receptionSeat(maps[1])).toBeUndefined();
+  });
   it('pulls the chair toward the desk without changing the reserved tile', () => {
     for (const direction of ['up', 'down'] as const) {
       const pose = officeSeatPose(direction, 48);
@@ -285,7 +300,7 @@ describe('furnished office movement', () => {
   it('keeps adjacent destinations clear of an avatar shifted by its chair offset', () => {
     const map = maps[0];
     const desk = map.objects.find(
-      (object) => object.id === 'object:level-1-executive-review-desk'
+      (object) => object.id === 'object:level-1-common-a-desk'
     )!;
     const preferred = resolveObservatoryObjectInteraction(map, desk, { assetsById: assets })!;
     const feet = {

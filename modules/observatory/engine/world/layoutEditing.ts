@@ -1,15 +1,17 @@
-import { normalizeSize, rectsOverlap } from './grid';
 import { assemblyPlacementIssue } from './placementRules';
-import type {
-  ObservatoryGridPoint,
-  ObservatoryGridRect,
-  ObservatoryGridSize,
+import {
+  normalizeSize,
+  rectsOverlap,
+  type ObservatoryGridPoint,
+  type ObservatoryGridRect,
+  type ObservatoryGridSize,
 } from '@/modules/observatory/engine/world/grid';
 import { getRoomPerimeterSides, getRoomWallCellKind } from './roomWalls';
 import { pointInRoom, rectInRoom as rectIsInsideRoom } from './roomShape';
 import { validateObservatoryLayout } from '@/modules/observatory/engine/world/layoutValidation';
 import { generateObservatoryCorridorRoom } from '@/modules/observatory/generation/corridorGeneration';
 import {
+  createNextId,
   findObservatoryCollisionSafePlacement,
   generateObservatoryDoorObjects,
   validateObservatoryGeneratedLayout,
@@ -1405,19 +1407,6 @@ function reassignRoomScopedObjects(map: ObservatoryMap) {
     const bounds = { ...object.position, ...normalizeSize(object.size) };
     object.roomId = findRoomContainingRect(map, bounds)?.id;
   }
-}
-
-function createNextId(prefix: string, existingIds: string[]) {
-  const existing = new Set(existingIds);
-  let index = existing.size + 1;
-  let candidate = `${prefix}-${index}`;
-
-  while (existing.has(candidate)) {
-    index += 1;
-    candidate = `${prefix}-${index}`;
-  }
-
-  return candidate;
 }
 
 function findNextTemplateOrigin(

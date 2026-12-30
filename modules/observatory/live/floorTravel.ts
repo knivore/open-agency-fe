@@ -1,3 +1,4 @@
+import type { Habits } from './officeHabits';
 import { indexAgents } from './agentIndex';
 import { resolveGrounds } from '../world-sim/grounds';
 import { sites } from '../engine/world/sites';
@@ -469,9 +470,13 @@ export function floorStates(
   simulate: ReturnType<typeof createFloorSimulation>,
   work: Work[],
   clock: Pulse,
-  trips: Trip[]
+  trips: Trip[],
+  habits?: Habits
 ) {
-  const states = simulate(work, clock.now, clock.elapsed, clock.reduced, reservations(map, trips));
+  const states = simulate(work, clock.now, clock.elapsed, clock.reduced, {
+    ...reservations(map, trips),
+    habits,
+  });
   const tasks = trips.length ? indexAgents(work) : undefined;
   const present = new Map(states.map((s) => [s.agentId, s]));
   const occupied = new Set<string>();

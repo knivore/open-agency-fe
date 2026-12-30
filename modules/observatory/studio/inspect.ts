@@ -14,7 +14,7 @@ import {
   resolveObservatoryGridPath,
   type ObservatoryObjectInteraction as Slot,
 } from '../engine/rendering/agentBehaviorTargets';
-import { furnitureOnFloor, furnitureContact } from '../engine/rendering/furnitureContacts';
+import { cushionApproaches, furnitureOnFloor, furnitureContact } from '../engine/rendering/furnitureContacts';
 
 import type {
   ObservatoryLayoutDocument as Layout,
@@ -61,10 +61,7 @@ export function contacts(
     const choices = [...(work || seat ? [undefined] : []), ...actions];
     for (const option of choices) {
       const action = option?.action;
-      const cushions =
-        action?.anchor && action.extraAnchors && (object.size?.width ?? 1) >= 2
-          ? [action.anchor, ...action.extraAnchors]
-          : [undefined];
+      const cushions = cushionApproaches(object, action);
       for (const [index, cushion] of cushions.entries()) {
         const requests = option?.prop
           ? [
@@ -84,7 +81,7 @@ export function contacts(
               canStand(p) &&
               !reserved.has(key(p)) &&
               (!room || (pointInRoom(p, room) && !isObservatoryRoomTransitionPoint(room, p))) &&
-              (!cushion || p.x === b.x + Math.floor(cushion.x * b.width)) &&
+              (!cushion || cushion.accepts(p, b)) &&
               (action?.contact !== 'front' || p.y === b.y + b.height),
           });
           // A neighbouring chair or a standing fallback would hide a broken seat.

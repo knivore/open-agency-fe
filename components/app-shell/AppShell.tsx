@@ -59,7 +59,6 @@ import {
   WorkspaceNavigation,
   workspaceSections,
 } from '@/components/workspace/WorkspaceChrome';
-import CommandPalette from './CommandPalette';
 import workspaceStyles from '@/components/workspace/workspace.module.css';
 import { InterfaceModeMenu } from './InterfaceModeMenu';
 import { useVoicePreferences } from '@/lib/voicePreferences';
@@ -378,12 +377,12 @@ function AppShellChrome({ children }: ShellProps) {
     // Match the navigation breakpoint so a hidden drawer cannot retain the modal lock.
     const desktop = window.matchMedia('(min-width: 1024px)');
     const closeOnDesktop = () => {
-      if (desktop.matches && !assistantHome && !workspaceHome) setMobileOpen(false);
+      if (desktop.matches && !assistantHome) setMobileOpen(false);
     };
     desktop.addEventListener('change', closeOnDesktop);
     closeOnDesktop();
     return () => desktop.removeEventListener('change', closeOnDesktop);
-  }, [assistantHome, workspaceHome]);
+  }, [assistantHome]);
 
   useEffect(() => {
     if (!destination || assistantHome) return;
@@ -422,11 +421,7 @@ function AppShellChrome({ children }: ShellProps) {
           className="flex w-[min(90vw,21rem)] flex-col gap-0 bg-background p-0"
           onCloseAutoFocus={(event) => {
             event.preventDefault();
-            if (
-              !assistantHome &&
-              !workspaceHome &&
-              window.matchMedia('(min-width: 1024px)').matches
-            ) {
+            if (!assistantHome && window.matchMedia('(min-width: 1024px)').matches) {
               document.getElementById('main-content')?.focus();
             } else {
               mobileMenuRef.current?.focus();
@@ -448,16 +443,6 @@ function AppShellChrome({ children }: ShellProps) {
             </Button>
           </div>
           <SheetDescription className="sr-only">Workspace pages and preferences</SheetDescription>
-          {workspaceHome && (
-            <div
-              className="flex flex-wrap items-center gap-3 px-4"
-              onClick={(event) => {
-                if ((event.target as Element).closest('a')) setMobileOpen(false);
-              }}
-            >
-              <CommandPalette workspace routes={commandPaletteRoutes} showRecent={showRecent} />
-            </div>
-          )}
           <WorkspaceNavigation
             mode={interfaceMode}
             groups={groups}
@@ -481,10 +466,7 @@ function AppShellChrome({ children }: ShellProps) {
       </Sheet>
 
       <div
-        className={cn(
-          'flex h-full min-w-0 flex-col',
-          !assistantHome && !workspaceHome && workspaceStyles.shell
-        )}
+        className={cn('flex h-full min-w-0 flex-col', !assistantHome && workspaceStyles.shell)}
         data-compact={sidebarCollapsed || undefined}
       >
         {assistantHome ? (
@@ -513,15 +495,6 @@ function AppShellChrome({ children }: ShellProps) {
               </div>
             </div>
           </header>
-        ) : workspaceHome ? (
-          <div className="sr-only focus-within:not-sr-only focus-within:absolute focus-within:z-40 focus-within:bg-background">
-            <button type="button" ref={mobileMenuRef} onClick={() => setMobileOpen(true)}>
-              Open navigation menu
-            </button>
-            {!mobileOpen && (
-              <CommandPalette workspace routes={commandPaletteRoutes} showRecent={showRecent} />
-            )}
-          </div>
         ) : (
           <WorkspaceChrome
             current={current}
@@ -538,7 +511,7 @@ function AppShellChrome({ children }: ShellProps) {
           tabIndex={-1}
           className={cn(
             'min-h-0 min-w-0 flex-1 overflow-y-auto outline-none',
-            !assistantHome && !workspaceHome && workspaceStyles.canvas
+            !assistantHome && workspaceStyles.canvas
           )}
         >
           <div

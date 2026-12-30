@@ -1,7 +1,7 @@
 import { AgencyWordmark } from '@/components/app-shell/PublicBrand';
 import { createContext, useEffect, useRef, useState, type Ref } from 'react';
 import Link from 'next/link';
-import { AudioLines, Bell, House, Menu, PanelLeftClose, PanelLeftOpen } from 'lucide-react';
+import { AudioLines, Bell, Menu, PanelLeftClose, PanelLeftOpen, Telescope } from 'lucide-react';
 import CommandPalette, { type CommandPaletteRoute } from '@/components/app-shell/CommandPalette';
 import { InterfaceModeMenu } from '@/components/app-shell/InterfaceModeMenu';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/library/shadcn/popover';
@@ -24,10 +24,10 @@ export const OpenWorkspaceMenu = createContext<() => void>(() => {});
 export type WorkspaceSection = { title: string; items: CommandPaletteRoute[] };
 
 const workspaceHome = {
-  name: 'Workspace home',
+  name: 'Observatory',
   path: '/workspace',
-  icon: House,
-  description: 'Overview, runs and reviews',
+  icon: Telescope,
+  description: 'Live workspace, agents, runs and approvals',
 };
 const voiceHome = {
   name: 'Voice',

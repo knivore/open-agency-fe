@@ -1,3 +1,4 @@
+import { LightPixels } from './Atmosphere';
 import styles from './Campus.module.css';
 import type {
   ObservatoryAssetDefinition,
@@ -98,12 +99,12 @@ export function Amenity({
         style={{ imageRendering: 'pixelated' }}
       />
       {kind === 'lamp' &&
-        lit &&
         (sprite === 'lanterns' ? [-0.3, 0.3] : [0]).map((offset) => (
-          <g key={offset} transform={`translate(${width * offset} ${top + height * 0.27})`}>
-            <circle r="6.6" fill="#ffde6c48" />
-            <circle r="3.7" fill="#ffde6c70" />
-            <circle r="1.6" fill="#fff7bc" />
+          <g
+            key={offset}
+            transform={`translate(${width * offset} ${top + height * 0.27}) scale(${sprite === 'lanterns' ? 0.32 : 0.43})`}
+          >
+            <LightPixels lit={lit} />
           </g>
         ))}
       {kind === 'fountain' && y > 0 && (

@@ -47,7 +47,7 @@ type Props = FurnitureContext & {
   children?: ReactNode;
 };
 
-function Portrait({ asset }: { asset?: ObservatoryAssetDefinition }) {
+export function Portrait({ asset }: { asset?: ObservatoryAssetDefinition }) {
   const columns = asset?.characterSheet?.columns;
   const width = asset?.source.frameWidth;
   const height = asset?.source.frameHeight;

@@ -62,5 +62,15 @@ export function useDashboard(live = false) {
     queryFn: async () => (await schedulesApi.listSchedules()).items,
     ...refresh,
   });
-  return { ...activity, schedules };
+  const { runs, active, executions } = activity;
+  // The boards and open desks must agree when two polls straddle completion.
+  const snapshots = useMemo(() => {
+    const merged = active.dataUpdatedAt > runs.dataUpdatedAt
+      ? [...(runs.data ?? []), ...(executions ?? [])]
+      : [...(executions ?? []), ...(runs.data ?? [])];
+    return new Map(merged.map((run) => [run.id, run]));
+  }, [runs.data, runs.dataUpdatedAt, active.dataUpdatedAt, executions]);
+  return { ...activity, schedules, snapshots };
 }
+
+export type Dashboard = ReturnType<typeof useDashboard>;

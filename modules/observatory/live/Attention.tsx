@@ -1,7 +1,7 @@
-import Link from 'next/link';
 import { ArrowUpRight, CircleAlert, Pause, ShieldCheck } from 'lucide-react';
 import { Button } from '@/components/library/shadcn/button';
 import type { Work } from './activity';
+import { WorkLink } from './WorkLink';
 import { workPath } from './workPath';
 import styles from './Attention.module.css';
 
@@ -61,10 +61,10 @@ export function Attention({ work, recent, delayed, inspect, name }: Props) {
                 </span>
               </Button>
               {!delayed && href && (
-                <Link href={href} aria-label={label + ' · ' + w.title}>
+                <WorkLink href={href} aria-label={label + ' · ' + w.title}>
                   {label}
                   <ArrowUpRight aria-hidden />
-                </Link>
+                </WorkLink>
               )}
             </li>
           );

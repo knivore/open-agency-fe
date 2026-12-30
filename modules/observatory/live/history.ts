@@ -1,3 +1,4 @@
+import { deskTaskTitle } from '@/lib/runs/runPresentation';
 import type { ExecutionEventRecord, AgentRun } from '@/types/runtime';
 import type { Workflow } from '@/types/workflows';
 import type { Progress, Work } from './activity';
@@ -59,6 +60,10 @@ export function mergeHistory(previous: Milestone[] = [], fresh: Milestone[] = []
   return [...unique.values()].sort((a, b) => b.sequence - a.sequence).slice(0, limit);
 }
 
+export function officeRunTitle(run: AgentRun, workflowName?: string) {
+  return deskTaskTitle(run) || workflowName || run.workflowId || 'Run ' + run.id;
+}
+
 export function recentWork(
   runs: AgentRun[],
   workflows: Workflow[],
@@ -74,7 +79,7 @@ export function recentWork(
         {
           key: 'run:' + run.id,
           runId: run.id,
-          title: names.get(run.workflowId ?? '') || run.workflowId || 'Run ' + run.id,
+          title: officeRunTitle(run, names.get(run.workflowId ?? '')),
           status,
           approval: false,
           endedAt: run.completedAt || stream?.timestamp || run.updatedAt || undefined,

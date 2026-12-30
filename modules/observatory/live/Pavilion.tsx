@@ -102,6 +102,7 @@ function Roof({ facade, roof, snow }: { facade: Facade; roof: string; snow: bool
 // Geometry stays inside the seven-by-five lot, even at the north or side boundaries.
 // Only the ground floor changes its window spacing around the actual entrance.
 export function Pavilion({
+  name,
   index,
   levels,
   lit,
@@ -109,6 +110,7 @@ export function Pavilion({
   facade,
   snow,
 }: {
+  name?: string;
   index: number;
   levels: number;
   lit: boolean;
@@ -148,9 +150,9 @@ export function Pavilion({
       ))}
       <g transform={`translate(0 ${top - 13})`}>
         <Roof facade={facade} roof={roof} snow={snow} />
-        <rect x="-14" y="4" width="28" height="9" fill={ink} />
+        <rect x={name ? -24 : -14} y="4" width={name ? 48 : 28} height="9" fill={ink} />
         <text x="0" y="10.8" fontWeight="bold" textAnchor="middle" fontSize="6" fill="#fff7e4">
-          {buildingLabel(index)} · {levels}F
+          {name ? (name.length <= 8 ? name : name.slice(0, 7) + '…') : buildingLabel(index)} · {levels}F
         </text>
       </g>
       <g transform={`translate(${door * 10} 0)`}>

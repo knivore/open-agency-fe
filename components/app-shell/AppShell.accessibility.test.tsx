@@ -230,7 +230,7 @@ describe('AppShell accessibility', () => {
     rerender(<AppShell>{null}</AppShell>);
     const nav = screen.getByRole('navigation', { name: 'Workspace navigation' });
     expect(within(nav).getByRole('link', { name: 'Voice' })).toHaveAttribute('href', '/assistant');
-    expect(within(nav).queryByRole('link', { name: /Workspace home/ })).toBeNull();
+    expect(within(nav).queryByRole('link', { name: 'Observatory' })).toBeNull();
     expect(within(nav).queryByRole('link', { name: 'Agents' }) !== null).toBe(
       mode === 'intermediate'
     );
@@ -251,7 +251,14 @@ describe('AppShell accessibility', () => {
       </AppShell>
     );
     expect(document.cookie).toContain('agency.home=workspace');
-    expect(screen.queryByRole('banner')).toBeNull();
+    const header = screen.getByRole('banner');
+    expect(within(header).getByRole('button', { name: 'Notifications' })).toBeVisible();
+    expect(within(header).getByRole('button', { name: /Search/ })).toBeVisible();
+    const sidebar = screen.getByRole('complementary', { name: 'Workspace sidebar' });
+    expect(within(sidebar).getByRole('link', { name: 'Observatory' })).toHaveAttribute(
+      'aria-current',
+      'page'
+    );
     fireEvent.click(screen.getByRole('button', { name: 'Open navigation menu' }));
     expect(within(screen.getByRole('dialog')).queryByRole('link', { name: 'Voice' })).toBeNull();
     expect(screen.getByRole('link', { name: 'Agency Graph' })).toBeVisible();

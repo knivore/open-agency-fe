@@ -1,6 +1,10 @@
 # Live office
 
-In Advanced mode, open **Workspace** for the live office. The `/observatory` link opens the same workspace. Choose **Office directory → Browse** for agent details, workflow connections, pending decisions, replay and the mini-map. If the directory is out of view, pan back, pinch to zoom out or press **Home** with the camera focused. Keyboard users can also tab to **Office directory**.
+In Advanced mode, open **Observatory** for the live office at `/workspace`. The `/observatory` link opens the same workspace. **On this floor** follows agents as they change floors. Choose a name to open that agent’s desk.
+
+Select **Receptionist** on Level 1 or the **Office directory** sign in the meeting room on Level 2. Choose **Browse** for agent details, workflow connections, pending decisions, replay and the mini-map. If the shortcut is out of view, pan back, pinch to zoom out or press **Home** with the camera focused. Keyboard users can also tab to either shortcut.
+
+The workspace summary and wall boards use the same live work, review and schedule data. Selecting a summary opens its board on the current floor or takes you indoors from the garden. If the fixture is missing, the office checks the other floors and falls back to opening the queue directly. Selecting a summary never submits an approval or starts a run.
 
 See the [furniture roadmap](furniture-roadmap.md) for setup editing, idle interactions,
 placement rules and verification steps.
@@ -71,7 +75,9 @@ Choose **Setup library → Furnish room → Plan → Decorate only**. Select a r
 
 ## Lighting and weather
 
-In **My views**, choose **Local time** for gradual dawn and dusk or select a fixed lighting period. **Weather** can be clear, cloudy, rainy, snowy or changing. The changing setting uses a simulated half-hour cycle. No location lookup is required. Preferences use the signed-in account’s existing view settings. Reduced motion keeps weather still.
+The office keeps a constant light level. In **Builder → Setup library → Campus**, set **Lamp defaults** to **Auto**, **On** or **Off**. Auto lights occupied desks during work and garden lamps at dusk. Tap a bulb to override its setting. **Directory → Browse → Reset indoor lamps to automatic** clears indoor overrides.
+
+The garden follows your device clock. **Local weather** in the same builder section is off by default. If you enable it, opening the garden asks your browser for permission to use your location. The garden sends coordinates rounded to one decimal place to [Open-Meteo](https://open-meteo.com/) and refreshes conditions every 15 minutes while visible. Turning it off clears the location and reading. Only the preferences are saved for your account on this browser. If weather is unavailable, the garden uses the clock alone. Reduced motion keeps the weather still.
 
 ## Create and visit a campus
 
@@ -79,9 +85,9 @@ Choose **Setup library → Campus**. Name each floor’s building, keeping the f
 
 Use **Generate grounds** for a **Central courtyard** or **Woodland walk**. Buildings with more workstations get first choice of positions near the commons. Choose a landscape tool and select a tile, or use arrow keys and Enter. Moving a building clears paving under it. Move other obstructions first. Keep each entrance connected and leave space beside amenities. **Reset grounds** removes pending outdoor edits. **Apply campus to draft** is undoable.
 
-In **Directory → Browse** choose **Explore grounds**, including for a single building. Drag to pan and use the zoom controls or the plus and minus keys. Select a building to enter its first level. Stairs connect levels in a building and gates connect neighboring buildings. Agents walk the actual length of each route at the indoor pace. Guests wait for the last arrival before starting their shared break. Choose **Back inside** to leave the garden. Returning indoors restores the office camera.
+The garden exit is on Level 1. Take the stairs down and use the green **EXIT** door or **Directory → Campus**. Tap a building to enter its first level. Stairs connect levels in a building and gates connect neighboring buildings. Agents walk each route at the indoor pace. Guests wait for the last arrival before starting their shared break.
 
-Use **Find a facility or lamp** to zoom to an object and highlight it, even on a distant part of the map. The list marks reserved and closed facilities. Drag to inspect the area. **Fit grounds** or the **0** key clears the highlight and returns to the overview. Tall campuses scroll vertically.
+Drag to move and pinch or scroll to zoom. Select a facility to inspect it. Tap clear ground to dismiss the selection. With the keyboard, use arrows to pan, plus and minus to zoom and **Home** or **0** to fit the garden. Use **Tab** and **Enter** to activate buildings and objects. **Escape** returns to the previous indoor view.
 
 New default grounds connect the shared facilities with a paved terrace. An unpaired building gets a courtyard with a pergola and seating. Saved landscaping stays in place.
 
@@ -91,7 +97,7 @@ Select an idle agent, choose **Garden activity**, optionally choose a **Garden c
 
 In **My views → Garden routine**, choose **Manual visits only** (default), **Daily variety**, **Exercise and games** or **Shared activities**. Automatic outings require an online view, motion enabled and at least 30 seconds of idle time. They run between 07:00 and 21:00 local time with lunch between noon and 14:00. Rain or snow favors shelter. Shared activities require at least two available visitors. Garden activity is a local simulation. It creates no chat, work items or approval decisions.
 
-Select a lamp to override its automatic lighting or a free facility to close or reopen it. A booked facility stays open until its visitors return. Object overrides are saved in the current browser for this account and world. Routines use the signed-in account’s saved views.
+Tap a garden lamp to switch it. Tap it again to return to the default setting. Select a free facility to close or reopen it. A booked facility stays open until its visitors return. The browser remembers facility closures for this account and world. Routines use the signed-in account’s saved views.
 
 See the [simulation package](../world-sim/README.md) for the standalone two-person lunch example.
 
@@ -109,7 +115,7 @@ In Browse, select a run with two or more milestones. Under Recent activity, sele
 
 Automatic framing includes both visible participants in a handoff and moves closer for approvals. Longer camera moves take up to 950 ms. Choose a room, pan or zoom to take over. Automatic shots are temporary and never replace your saved view.
 
-- Choose **Office directory → Browse** for selection details and **My views**. Close the panel to return to the canvas.
+- Choose **Browse** from **Receptionist** or **Office directory** for selection details and **My views**. Close the panel to return to the canvas.
 - Tap a room or agent to focus. Drag to pan. Pinch to zoom around your fingers. On a dashboard, click inside the office before using the wheel to zoom.
 - With the office focused, use the arrow keys to pan, plus and minus to zoom, Home to fit the floor, and Page Up or Page Down to switch levels.
 - Choose **Auto · Follow activity** on the Observatory or press **D** with the camera focused. Priority goes to approvals and handoffs. Pan, zoom or make a selection to take over. Reduced motion disables automatic direction, walking and ambient animation.
@@ -117,9 +123,9 @@ Automatic framing includes both visible participants in a handoff and moves clos
 
 ## Personal views
 
-In **My views**, favourite a room or agent, or name the current framing and save it. A named view remembers a location and zoom. An agent favourite follows the person. Lighting defaults to Day. Local time switches to Night from 19:00 to 07:00 in the browser's time zone. Ambient light is optional.
+In **My views**, favourite a room or agent, or name the current framing and save it. A named view remembers a location and zoom. An agent favourite follows the person.
 
-The last camera position stays in browser storage separately for each account, page and level. Favourites, views and lighting use the signed-in account on the server. This app supports only the published office. Set `AGENCY_OBSERVATORY_DATA_DIR` to a persistent volume for deployments. The default directory under `.next` can be cleared by a rebuild. Concurrent updates to the same settings use the last successful save.
+The last camera position stays in browser storage separately for each account, page and level. Favourites and views use the signed-in account on the server. This app supports only the published office. Set `AGENCY_OBSERVATORY_DATA_DIR` to a persistent volume for deployments. The default directory under `.next` can be cleared by a rebuild. Concurrent updates to the same settings use the last successful save.
 
 ## Simulation and testing
 

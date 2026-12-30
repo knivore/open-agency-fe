@@ -40,6 +40,11 @@ describe('workflow inspection', () => {
     expect(items[0].sequence).toBe(34);
     expect(advance('foreign', undefined, event)).toBeUndefined();
   });
+  it('uses the terminal event time even when the completion has no actor', () => {
+    const before = advance('r', undefined, {...event, timestamp:'2026-08-01T01:00:00Z'});
+    const end = advance('r',before,{...event,event_type:'execution.completed',agent_id:undefined,sequence:3,timestamp:'2026-08-01T02:00:00Z'})!;
+    expect(recentWork([{id:'r',status:'running'}],[],new Map([['r',end]]))[0].endedAt).toBe('2026-08-01T02:00:00Z');
+  });
   it('keeps linked approvals on the matching run and routes to explicit review surfaces', () => {
     const events = new Map([['r', advance('r', undefined, event)!]]);
     const runs = [{ id: 'r', status: 'waiting_for_approval' as const }];

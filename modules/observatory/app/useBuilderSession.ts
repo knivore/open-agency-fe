@@ -11,6 +11,8 @@ import type {
 import { type ObservatoryLayoutEditResult } from '@/modules/observatory/engine/world/layoutEditing';
 import type { ObservatoryLayoutDocument } from '@/modules/observatory/engine/world/layoutTypes';
 
+export type BuilderSession = ReturnType<typeof useBuilderSession>;
+
 export function useBuilderSession(
   isBuilderMode: boolean,
   initialLayout: () => ObservatoryLayoutDocument

@@ -1,3 +1,4 @@
+import type { Habits } from './officeHabits';
 import { indexAgents } from './agentIndex';
 import type { ObservatoryAssetDefinition } from '../engine/assets/assetRegistry';
 import type { ObservatoryAgentVisualState as State } from '../engine/rendering/agentVisualState';
@@ -14,7 +15,7 @@ import {
 } from '../engine/rendering/agentBehaviorTargets';
 import type { Work } from './activity';
 
-import { furnitureOnFloor, furnitureContact } from '../engine/rendering/furnitureContacts';
+import { cushionApproaches, furnitureOnFloor, furnitureContact } from '../engine/rendering/furnitureContacts';
 type Station = { object: ObservatoryObject; slot: Slot; idle: Slot[] };
 type Intention = NonNullable<State['visit']>['purpose'];
 const same = (a: Point, b: Point) => a.x === b.x && a.y === b.y;
@@ -134,11 +135,8 @@ export function createFloorSimulation(
     // Each cushion needs a separate approach. Never reserve two visitors
     // against one aisle tile or project a second seat onto a narrow chair.
     const sofa = interactions.find((o) => o.action.extraAnchors)?.action;
-    const cushions =
-      sofa?.anchor && (object.size?.width ?? 1) >= 2
-        ? [sofa.anchor, ...(sofa.extraAnchors ?? [])]
-        : [];
-    const targets = seats.length ? seats : cushions.length ? cushions.map(() => object) : [object];
+    const cushions = cushionApproaches(object, sofa);
+    const targets = seats.length ? seats : cushions.map(() => object);
     for (const [index, target] of targets.entries()) {
       const cushion = cushions[index];
       const slot = resolveObservatoryObjectInteraction(map, target, {
@@ -147,7 +145,7 @@ export function createFloorSimulation(
         occupiedPoints: homes,
         occupiedFootPositions: homeFeet,
         acceptStandingPoint: (p, bounds) => {
-          if (cushion && p.x !== bounds.x + Math.floor(cushion.x * bounds.width)) return false;
+          if (cushion && !cushion.accepts(p, bounds)) return false;
           // Don't pick a door, another chair or the back of a fridge just
           // because the front contact is taken. Other objects may use a side.
           if (interactions[0]?.action.contact === 'front' && p.y !== bounds.y + bounds.height)
@@ -193,11 +191,13 @@ export function createFloorSimulation(
       visitor,
       outing,
       travellers,
+      habits,
       reserved,
     }: {
       visitor?: string;
       outing?: IdleVisit;
       travellers?: ReadonlySet<string>;
+      habits?: Habits;
       reserved?: Slot[];
     } = {}
   ) => {
@@ -234,11 +234,21 @@ export function createFloorSimulation(
         )
         .sort((a, b) => distance(homes[i], a.slot.point) - distance(homes[i], b.slot.point));
     }
-    function idleOptions(i: number, turn: number, limit: number) {
+    function idleOptions(i: number, turn: number, limit: number, favorites?: readonly string[]) {
       const result: Station[] = [];
       for (const station of stations) {
         if (distance(homes[i], station.slot.point) > limit) continue;
         const slots = station.idle;
+        // Some counters support several gestures at the same contact.
+        let preferred: Slot | undefined;
+        for (const action of favorites ?? []) {
+          preferred = slots.find((slot) => slot.furniture?.id === action && free(slot));
+          if (preferred) break;
+        }
+        if (preferred) {
+          result.push({ ...station, slot: preferred });
+          continue;
+        }
         // Rotate gestures without changing the contact midway through a visit.
         for (let j = 0; j < slots.length; j++) {
           const slot = slots[(turn + j) % slots.length];
@@ -253,16 +263,16 @@ export function createFloorSimulation(
     }
     const inProject = (task: Work, s: Station) =>
       task.project?.floor === map.id && task.project.room === s.object.roomId;
-    function tablePair(from: number, to: number, tables: Station[]) {
+    function tablePair(from: number, to: number, tables: Station[], limit = meetingRange) {
       let best: { first: Station; second: Station; cost: number } | undefined;
       for (const first of tables) {
-        if (steps(from, first) > meetingRange) continue;
+        if (steps(from, first) > limit) continue;
         taken.push(first.slot);
         for (const second of tables) {
           if (second.object !== first.object || !free(second.slot)) continue;
           const a = steps(from, first),
             b = steps(to, second);
-          if (b > meetingRange) continue;
+          if (b > limit) continue;
           const cost = Math.max(a, b) + (a + b) * 0.2;
           if (!best || cost < best.cost) best = { first, second, cost };
         }
@@ -407,6 +417,7 @@ export function createFloorSimulation(
     if (!reducedMotion && elapsed >= 6000) {
       const { turn, phase, active } = breakSchedule(people.length, elapsed);
       const bookings = new Map<number, Slot>();
+      const paired = new Set<number>();
       const prioritySlots = taken.length;
       function reserveBreak(i: number, slot: Slot) {
         bookings.set(i, slot);
@@ -422,11 +433,18 @@ export function createFloorSimulation(
         for (const [j, slot] of bookings) {
           if ((i - j) * stagger <= duration) taken.push(slot);
         }
-        const candidates = idleOptions(i, turn, breakRange);
+        const habit = habits?.get(id);
+        const interests = turn % 3 !== 2 ? habit?.interests : undefined;
+        const candidates = idleOptions(i, turn, breakRange, interests);
+        // Only pair guests whose breaks overlap long enough for a conversation.
+        // A familiar face can be a seat or two away in the departure order.
+        const peer = habit?.partner && turn % 4 === 0 ? people.indexOf(habit.partner) : -1;
+        const familiar = peer >= 0 && Math.abs(peer - i) <= 2;
+        const buddy = familiar && peer < i ? peer : turn % 4 === 1 && i % 2 === 1 ? i - 1 : -1;
         // Occasionally join a colleague. Reconstruct from departure-time
         // bookings so a partner finishing early never moves the second guest.
-        if (turn % 4 === 1 && i % 2 === 1) {
-          const first = bookings.get(i - 1);
+        if (buddy >= 0 && !paired.has(buddy)) {
+          const first = bookings.get(buddy);
           const partner =
             first?.furniture?.shared &&
             first.seatId &&
@@ -439,7 +457,9 @@ export function createFloorSimulation(
             );
           if (partner) {
             reserveBreak(i, partner.slot);
-            const host = visits.get(i - 1),
+            paired.add(buddy);
+            paired.add(i);
+            const host = visits.get(buddy),
               guest = visits.get(i);
             if (host && guest) {
               const group = 'shared:' + turn + ':' + i;
@@ -457,15 +477,40 @@ export function createFloorSimulation(
             continue;
           }
         }
+        // Aim for two reachable seats before the first guest sets off.
+        // Only claim their own seat. Real work may still call the other away.
+        const guest =
+          familiar && peer > i ? peer : habits && turn % 4 === 1 && i % 2 === 0 ? i + 1 : -1;
+        if (guest > i && guest < people.length && !tasks[guest]) {
+          const together = tablePair(
+            i,
+            guest,
+            candidates.filter((s) => s.slot.seatId && s.slot.furniture?.shared),
+            breakRange
+          );
+          if (together) {
+            reserveBreak(i, together.first.slot);
+            continue;
+          }
+        }
         const start =
           (turn + Array.from(id).reduce((sum, c) => sum + c.charCodeAt(0), 0)) %
           Math.max(1, candidates.length);
+        const choices = [...candidates.slice(start), ...candidates.slice(0, start)];
+        if (habit) {
+          // Keep occasional exploratory rounds and always respect free contacts,
+          // existing reservations and the normal path length limit.
+          const score = ({ slot }: Station) => {
+            if (turn % 3 === 1 && habit.seat && habit.seat === slot.seatId) return 1;
+            const rank = interests?.indexOf(slot.furniture?.id ?? '') ?? -1;
+            return rank < 0 ? 0 : 1 / (rank + 2);
+          };
+          choices.sort((a, b) => score(b) - score(a));
+        }
         // In the smaller meeting rooms the only other fixture within reach
         // can already be taken. Use a spare table seat before an empty tile.
         const place =
-          [...candidates.slice(start), ...candidates.slice(0, start)].find(
-            (s) => steps(i, s) <= breakRange
-          ) ??
+          choices.find((s) => steps(i, s) <= breakRange) ??
           options(i, reviewRoles, 23).find(
             (s) => role(s.object) === 'planning-surface' && s.slot.seatId && steps(i, s) <= 23
           );

@@ -466,7 +466,7 @@ function officeDecor(
 
 export const observatoryModuleAssetRegistry: ObservatoryAssetRegistry = {
   registryVersion: OBSERVATORY_ASSET_REGISTRY_VERSION,
-  assetPackVersion: 'observatory-office-pack-v7',
+  assetPackVersion: 'observatory-office-pack-v9',
   assets: buildRuntimeCuratedAssets([
     ...observatoryRuntimeFurnitureAssets,
     officeDecor(
@@ -482,7 +482,9 @@ export const observatoryModuleAssetRegistry: ObservatoryAssetRegistry = {
     officeDecor('daisies', 'Daisies in a blue vase', 36, 42, 'plant', 'tabletop'),
     officeDecor('reading-lamp', 'Brass reading lamp', 42, 99, 'lighting', 'low-fixture'),
     officeDecor('hall-runner', 'Teal corridor runner', 192, 48, 'floor-covering'),
+    officeDecor('reception-counter', 'Oak reception counter', 192, 78, 'desk', 'low-fixture'),
     officeDecor('reading-sofa', 'Two-seat reading sofa', 96, 72, 'seating', 'low-fixture'),
+    officeDecor('reading-sofa-left', 'Left-facing reading sofa', 60, 108, 'seating', 'low-fixture'),
     officeDecor('reference-bookcase', 'Reference bookcase', 96, 96, 'storage', 'low-fixture'),
     officeDecor('project-board', 'Project board', 144, 78, 'planning', 'wall-display'),
     officeDecor('briefing-display', 'Video conference display', 144, 78, 'screen', 'wall-display'),

@@ -179,12 +179,18 @@ it('brings a distant facility into view and clears its selection when returning 
       maps={maps}
       grounds={grounds}
       full
-      objects={{ closed: new Set(), available: () => true, change: () => {} }}
+      objects={{
+        closed: new Set(), available: () => true, change: () => {},
+        lamps: new Map(), setLamp: () => {},
+      }}
     />
   );
   const grid = getByLabelText('Outdoor grid');
   const initial = grid.getAttribute('viewBox');
-  fireEvent.change(getByLabelText('Outdoor object'), { target: { value: 'games@20,31' } });
+  expect(container.querySelector('select')).toBeNull();
+  expect(container.querySelector('[aria-label="Fit grounds"]')).toBeNull();
+  const games = container.querySelector('[data-outdoor-item="games@20,31"]')!;
+  fireEvent.keyDown(games, { key: 'Enter' });
   const [x, y, w, h] = grid.getAttribute('viewBox')!.split(' ').map(Number);
   expect(x).toBeLessThan(205);
   expect(x + w).toBeGreaterThan(205);
@@ -193,7 +199,7 @@ it('brings a distant facility into view and clears its selection when returning 
   expect(container.querySelector('[data-selected] image')?.getAttribute('href')).toContain(
     '/games.png'
   );
-  fireEvent.click(getByLabelText('Fit grounds'));
+  fireEvent.keyDown(grid, { key: '0' });
   expect(grid.getAttribute('viewBox')).toBe(initial);
   expect(container.querySelector('[data-selected]')).toBeNull();
 });
@@ -213,4 +219,17 @@ it('can fit the grounds while an agent remains selected', () => {
   expect(grid.getAttribute('viewBox')).not.toBe('0 0 240 140');
   fireEvent.click(getByLabelText('Fit grounds'));
   expect(grid.getAttribute('viewBox')).toBe('0 0 240 140');
+});
+
+it('enters a building from the world and keeps tools out of the full garden', () => {
+  const maps = (bundled as ObservatoryLayoutDocument).world.maps;
+  const entered: string[] = [];
+  const { getByRole, queryByRole } = render(
+    <Campus full maps={maps} onEnter={(id) => entered.push(id)} />
+  );
+  expect(queryByRole('button', { name: 'Back inside' })).toBeNull();
+  expect(queryByRole('button', { name: 'Zoom grounds in' })).toBeNull();
+  const building = getByRole('button', { name: 'Enter Main' });
+  fireEvent.keyDown(building, { key: ' ' });
+  expect(entered).toEqual([maps[0].id]);
 });

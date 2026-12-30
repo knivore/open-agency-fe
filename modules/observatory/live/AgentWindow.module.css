@@ -1,0 +1,196 @@
+.portrait {
+  display: block;
+  width: 100%;
+  height: 100%;
+  image-rendering: pixelated;
+  overflow: hidden;
+  border-radius: inherit;
+  background: var(--agency-active-bg);
+}
+.content {
+  color: var(--agency-shell-text);
+  overflow-wrap: anywhere;
+}
+.content section + section {
+  margin-top: 1.1rem;
+  border-top: 1px solid var(--agency-shell-border);
+  padding-top: 1rem;
+}
+.content h3 {
+  font-weight: 600;
+  font-size: 0.94rem;
+  display: flex;
+  gap: 0.5rem;
+  align-items: center;
+  margin-bottom: 0.45rem;
+}
+.content h3 svg {
+  color: var(--agency-shell-muted);
+  flex: none;
+}
+.content section > p,
+.composer small {
+  font-size: 0.83rem;
+  color: var(--agency-shell-muted);
+}
+.row {
+  display: flex;
+  gap: 0.55rem;
+  align-items: center;
+  min-height: 44px;
+  font-size: 0.875rem;
+  padding: 0.35rem 0.25rem;
+  border-radius: 6px;
+}
+a.row:hover,
+a.row:focus-visible {
+  background: var(--agency-row-hover);
+}
+.detail,
+.state {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+.detail strong {
+  font-weight: 500;
+}
+.row svg {
+  flex: none;
+}
+.state {
+  /* Let the task title wrap first while keeping room for it on small screens. */
+  flex: none;
+  max-width: 40%;
+  margin-left: auto;
+  text-align: right;
+  font-size: 0.8rem;
+}
+.state time,
+.detail span {
+  font-size: 0.78rem;
+  color: var(--agency-shell-muted);
+}
+.log {
+  max-height: 32dvh;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  font-size: 0.9rem;
+  line-height: 1.55;
+}
+.log p {
+  white-space: pre-wrap;
+  margin: 0.35rem 0;
+  padding: 0.55rem 0.8rem;
+  border-radius: 12px 12px 12px 2px;
+  width: fit-content;
+  max-width: 93%;
+  background: var(--agency-row-hover);
+}
+.log .question {
+  margin-left: auto;
+  background: var(--agency-active-bg);
+  border-radius: 12px 12px 2px 12px;
+}
+.composer {
+  width: 100%;
+  display: grid;
+  gap: 0.5rem;
+}
+.historyError,
+.composer > div {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+}
+.composer textarea {
+  min-height: 48px;
+  max-height: 120px;
+  resize: vertical;
+  font-size: 1rem;
+}
+.composer button[type="submit"] {
+  min-width: 44px;
+  height: 44px;
+  flex: none;
+}
+.composer p {
+  font-size: 0.875rem;
+  color: var(--agency-warning-text);
+}
+.composer small {
+  font-size: 0.75rem;
+}
+
+.composer .modes {
+  gap: 0.2rem;
+}
+.modes button[aria-pressed='true'] {
+  background: var(--agency-active-bg);
+}
+.runLink {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  margin-top: 0.2rem;
+}
+.tools {
+  font-size: 0.8125rem;
+  text-align: left;
+}
+.tools summary {
+  cursor: pointer;
+}
+.tools ul {
+  max-height: 12dvh;
+  overflow: auto;
+  padding-left: 1rem;
+  list-style: disc;
+  margin-top: 0.25rem;
+}
+
+.blocked {
+  width: 100%;
+  display: grid;
+  gap: 0.35rem;
+  text-align: left;
+  font-size: 0.875rem;
+  overflow-wrap: anywhere;
+}
+.blocked a {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.2rem;
+  width: fit-content;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.model {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  font-size: 0.8125rem;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+.model span::before {
+  content: '';
+  display: inline-block;
+  width: 0.48rem;
+  height: 0.48rem;
+  margin-right: 0.45rem;
+  background: var(--agency-shell-muted);
+}
+.model[data-state='available'] span::before {
+  background: var(--agency-success-text, #15845f);
+}
+.model[data-state='unavailable'] span::before {
+  background: var(--agency-warning-text);
+}
+.model button {
+  flex: none;
+}

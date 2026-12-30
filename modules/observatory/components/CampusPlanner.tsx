@@ -1,3 +1,5 @@
+import { useSession } from 'next-auth/react';
+import { useCampusPreferences } from '../live/useCampusPreferences';
 import { generate, type Pattern } from '../world-sim/generate';
 import { NativeSelect } from '@/components/library/shadcn/select';
 import {
@@ -17,6 +19,46 @@ import { Campus } from '../live/Campus';
 import { campusPlan } from '../generation/campus';
 import type { RedesignProps } from './FloorRedesign';
 import styles from './SetupLibrary.module.css';
+
+function CampusPreferences() {
+  const id = useId();
+  const owner = useSession().data?.user?.id;
+  const { weather, power, save } = useCampusPreferences(owner);
+  const [failed, setFailed] = useState(false);
+  const group = (name: 'lamps' | 'weather', label: string, selected: string, options: string[]) => (
+    <fieldset disabled={!owner} aria-describedby={id + '-help'}>
+      <legend>{label}</legend>
+      {options.map((option) => {
+        const value = option.toLowerCase();
+        const control = id + name + value;
+        return (
+          <label key={option} htmlFor={control}>
+            <Input
+              type="radio"
+              id={control}
+              name={id + name}
+              value={value}
+              checked={selected === value}
+              onChange={() => setFailed(!save(name, value))}
+            />
+            {option}
+          </label>
+        );
+      })}
+    </fieldset>
+  );
+  return (
+    <div className={styles.preferences}>
+      {group('weather', 'Local weather', weather ? 'on' : 'off', ['Off', 'On'])}
+      {group('lamps', 'Lamp defaults', power === undefined ? 'auto' : power ? 'on' : 'off', ['Auto', 'On', 'Off'])}
+      <p id={id + '-help'}>
+        Saved on this browser. Local weather shares your approximate location with Open-Meteo
+        while viewing the garden. Auto lights desks during work and garden lamps at dusk.
+      </p>
+      {failed && <p role="alert">Could not save this preference. Check browser storage.</p>}
+    </div>
+  );
+}
 
 export function CampusPlanner({ layout, assets, disabled, onEdit, close }: RedesignProps) {
   const id = useId();
@@ -93,6 +135,7 @@ export function CampusPlanner({ layout, assets, disabled, onEdit, close }: Redes
         Use the same building name for adjacent levels to connect them with stairs. Different
         buildings share an outdoor path. Furniture and home desks stay in place.
       </p>
+      <CampusPreferences />
       <div className={styles.campusFields}>
         {levels.map((map, i) => {
           const label = 'Building for Level ' + (i + 1);

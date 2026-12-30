@@ -1,0 +1,429 @@
+.viewport.viewport {
+  height: 100%;
+  container: workspace / size;
+  overflow: auto;
+  overscroll-behavior: contain;
+  background: var(--agency-shell-bg);
+}
+.layout {
+  --floor-height: max(350px, 100cqh - 148px);
+  --floor-width: calc(var(--floor-height) * var(--floor-ratio));
+  --available-width: calc(100cqw - 44px);
+  --gutter: clamp(14px, 1.8cqw, 24px);
+  /* Give the roster spare width only after fitting the full floor by height. */
+  --roster-width: clamp(
+    clamp(148px, 16cqw, 184px),
+    var(--available-width) - var(--floor-width) - var(--gutter),
+    min(26rem, var(--floor-width) * 0.32)
+  );
+  width: var(--available-width);
+  min-height: 100%;
+  margin-inline: auto;
+  padding-block: clamp(10px, 1.75cqh, 16px);
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-content: center;
+  align-items: center;
+  column-gap: 16px;
+  font-size: 14px;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+.layout[data-outdoors='true'] {
+  --available-width: min(100cqw - 44px, var(--floor-width));
+  --roster-width: 0px;
+  --gutter: 0px;
+}
+.brief {
+  display: contents;
+}
+.heading,
+.feed,
+.footer,
+.jump,
+.explain {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.heading {
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.title.title h1 {
+  font-family: var(--agency-display);
+  font-weight: var(--agency-display-weight);
+  font-size: 32px;
+  line-height: 1.15;
+  letter-spacing: -0.035em;
+}
+.feed {
+  gap: 6px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--agency-warning-text);
+}
+.feed[data-live='true'] {
+  color: var(--agency-success-text);
+}
+.feed::before {
+  content: '';
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: currentColor;
+}
+.stage {
+  grid-area: 2 / 1 / auto / -1;
+  margin-block: 12px 6px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) var(--roster-width);
+  gap: var(--gutter);
+  align-items: center;
+}
+.layout .frame.frame {
+  /* Board framing reads the expanded bounds on the first layout pass. */
+  transition-property: none;
+  height: auto;
+  aspect-ratio: var(--floor-ratio);
+  max-height: var(--floor-height);
+  border-radius: 14px;
+  outline: 1px solid var(--agency-shell-border);
+}
+.roster {
+  --name-size: clamp(13px, var(--roster-width) * 0.05, 16px);
+  --row-padding: clamp(9px, var(--roster-width) * 0.04, 16px);
+  /* A long list can scroll up to the fitted camera height, even on tall windows. */
+  max-height: min(
+    var(--floor-height),
+    (var(--available-width) - var(--roster-width) - var(--gutter)) /
+      var(--floor-ratio)
+  );
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  background: var(--agency-shell-panel);
+  border: 1px solid var(--agency-shell-border);
+  border-radius: 14px;
+  font-size: clamp(12px, var(--roster-width) * 0.045, 14px);
+  color: var(--agency-shell-muted);
+}
+.roster .toggle {
+  width: 100%;
+  min-height: clamp(36px, var(--roster-width) * 0.15, 54px);
+  padding-inline: calc(var(--row-padding) + 4px);
+  gap: 6px;
+  font-size: var(--name-size);
+  color: var(--agency-shell-text);
+}
+.count {
+  margin-left: auto;
+  color: var(--agency-shell-muted);
+  font-variant-numeric: tabular-nums;
+}
+.rows {
+  overflow-y: auto;
+  scrollbar-width: thin;
+  padding: 0 5px 5px;
+}
+.rows p {
+  padding: 8px;
+}
+.rows button {
+  cursor: pointer;
+  width: 100%;
+  display: grid;
+  gap: 2px;
+  padding: var(--row-padding) calc(var(--row-padding) - 1px);
+  text-align: left;
+  min-height: 44px;
+}
+.rows button + button {
+  border-top: 1px solid var(--agency-shell-border);
+}
+.rows strong {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--agency-shell-text);
+  font-size: var(--name-size);
+  font-weight: 620;
+}
+.rows svg,
+.jump svg {
+  flex: none;
+}
+.rows svg {
+  color: hsl(var(--primary));
+}
+.rows span {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+}
+.rows button:is(:hover, :focus-visible) {
+  background: var(--agency-active-bg);
+  border-radius: var(--agency-radius-control);
+}
+.roster .rows button:focus-visible,
+.roster .toggle:focus-visible {
+  outline-offset: -2px;
+}
+.footer {
+  grid-area: 3 / 1 / auto / -1;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0 16px;
+}
+.jump {
+  cursor: pointer;
+  min-height: 38px;
+  text-align: left;
+  color: hsl(var(--primary));
+}
+.jump[data-summary='running'] {
+  grid-area: 1 / 2;
+  justify-self: end;
+  text-align: right;
+  color: var(--agency-shell-text);
+}
+.jump[data-summary='running'] span span {
+  font-weight: 600;
+  color: hsl(var(--primary));
+}
+.jump:is(:hover, :focus-visible, [aria-expanded='true']) > span {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.jump[data-urgent='true'],
+.jump small,
+.rows [data-urgent='true'] :is(strong, svg) {
+  color: var(--agency-warning-text);
+}
+.explain {
+  width: 100%;
+  font-size: 13px;
+  color: var(--agency-shell-muted);
+}
+.sparkle {
+  width: 15px;
+  height: 15px;
+  flex: none;
+}
+/* Use the right margin for the dock without taking width from the camera. */
+.layout[data-collapsed='true'] .stage {
+  position: relative;
+  grid-template-columns: minmax(0, 1fr);
+}
+.layout[data-collapsed='true'] .roster {
+  --dock-y: 50%;
+  position: absolute;
+  top: var(--dock-y);
+  right: max(-22px, (100% - 100cqw) / 2);
+  transform: translateY(-50%);
+  overflow: visible;
+  border-radius: 12px 0 0 12px;
+  border-right: none;
+  box-shadow: 0 2px 8px #142a4226;
+  max-height: none;
+}
+/* Anchor the list to the tab so the pointer can cross directly into it.
+   Neither the list nor its animation participates in the canvas grid. */
+[data-collapsed='true'] .roster h2 {
+  position: relative;
+  z-index: 1;
+  border-radius: inherit;
+  background: inherit;
+}
+[data-collapsed='true'] .rows {
+  --name-size: 15px;
+  --row-padding: 11px;
+  position: absolute;
+  right: 100%;
+  top: 50%;
+  translate: 0 calc(-1 * var(--dock-y));
+  width: min(100cqw - 68px, clamp(280px, 22cqw, 340px));
+  max-height: min(
+    var(--floor-height) - 24px,
+    (100cqw - 44px) / var(--floor-ratio) - 24px
+  );
+  overscroll-behavior: contain;
+  padding: 5px;
+  border: 1px solid var(--agency-shell-border);
+  border-radius: 14px;
+  background: var(--agency-shell-panel);
+  box-shadow: 0 4px 20px #142a4233;
+  font-size: 14px;
+}
+@media (prefers-reduced-motion: no-preference) {
+  [data-collapsed='true'] .rows {
+    transition:
+      opacity var(--agency-motion-fast) ease-out,
+      transform var(--agency-motion-fast) ease-out,
+      display var(--agency-motion-fast) allow-discrete;
+  }
+  [data-collapsed='true'] .rows[hidden] {
+    opacity: 0;
+    transform: translateX(24px);
+    pointer-events: none;
+  }
+  @starting-style {
+    [data-collapsed='true'] .rows:not([hidden]) {
+      opacity: 0;
+      transform: translateX(24px);
+    }
+  }
+}
+[data-collapsed='true'] .toggle {
+  width: 44px;
+  height: auto;
+  padding: 12px 0;
+  flex-direction: column;
+  gap: 10px;
+  border-radius: inherit;
+}
+[data-collapsed='true'] .toggle .rosterLabel {
+  writing-mode: vertical-rl;
+}
+[data-collapsed='true'] .toggle .count {
+  margin: 0;
+  font-size: 12px;
+  color: hsl(var(--primary));
+}
+[data-collapsed='true'] .toggle svg {
+  order: -1;
+}
+@container workspace (max-width: 1024px) or (max-height: 529px) {
+  /* Keep the tab below the Up next board when the floor is scaled down. */
+  .layout[data-collapsed='true'] .roster {
+    --dock-y: 75%;
+  }
+}
+@container workspace (max-width: 820px) or (max-height: 529px) {
+  [data-collapsed='true'] .toggle {
+    gap: 4px;
+    padding-block: 8px;
+  }
+  [data-collapsed='true'] .toggle .rosterLabel {
+    position: absolute;
+    clip-path: inset(50%);
+  }
+}
+@container workspace (width > 820px) or ((width > 540px) and (height < 530px)) {
+  .layout[data-collapsed='true'] {
+    --floor-height: max(208px, 100cqh - 116px);
+    padding-block: 5px;
+  }
+  .layout[data-collapsed='true'] .stage {
+    margin-block: 6px 3px;
+  }
+}
+/* Share the footer row on wide screens so the fitted floor grows vertically too. */
+@container workspace (min-width: 1350px) and (min-height: 530px) {
+  .layout[data-outdoors='false'] {
+    --floor-height: calc(100cqh - 112px);
+    padding-block: 8px;
+  }
+  .layout[data-collapsed='true'] {
+    --floor-height: calc(100cqh - 96px);
+    padding-block: 5px;
+  }
+  .layout[data-outdoors='false'] .footer {
+    display: grid;
+    grid-template-columns: 1fr auto 1fr;
+  }
+  .footer .jump[data-summary='next'] {
+    justify-self: end;
+  }
+  .explain {
+    grid-area: 1 / 2;
+  }
+}
+@container workspace ((max-width:820px) and (min-height:530px)) or (max-width:540px) {
+  .layout {
+    grid-template-columns: minmax(0, 1fr);
+    align-content: start;
+    padding: 20px 0;
+    width: min(100% - 32px, 680px);
+    font-size: 15px;
+  }
+  .title.title h1 {
+    font-size: 27px;
+  }
+  .layout[data-collapsed='true'] {
+    width: min(100% - 24px, max(680px, (100cqh - 120px) * var(--floor-ratio)));
+  }
+  .jump[data-summary='running'] {
+    grid-area: 2 / 1;
+    text-align: left;
+    justify-self: start;
+  }
+  .stage {
+    grid-area: 3 / 1;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 12px;
+    margin-top: 6px;
+  }
+  .layout .frame.frame {
+    max-height: none;
+    min-height: 235px;
+  }
+  /* Allow space for the board and its reader on portrait screens. */
+  .layout .frame.frame[data-open] {
+    min-height: clamp(390px, 100cqh - 147px, 570px);
+  }
+  .roster {
+    max-height: 190px;
+  }
+  .roster .toggle {
+    min-height: 44px;
+  }
+  .rows button {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr);
+    align-items: center;
+    gap: 10px;
+    font-size: 13px;
+  }
+  .rows span {
+    text-align: right;
+  }
+  .rows strong:only-child {
+    grid-column: 1 / -1;
+  }
+  .footer {
+    grid-area: 4 / 1;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0;
+  }
+  .jump {
+    min-height: 44px;
+    padding-block: 6px;
+  }
+  .footer .jump + .jump {
+    border-top: 1px solid var(--agency-shell-border);
+  }
+  .explain {
+    margin-top: 8px;
+    align-items: baseline;
+  }
+}
+@container workspace (max-height:529px) and (min-width:541px) {
+  .layout,
+  .layout[data-collapsed='true'] {
+    width: calc(100% - 28px);
+    --floor-height: max(208px, 100cqh - 100px);
+    font-size: 13px;
+    padding-block: 6px;
+  }
+  .stage {
+    margin-block: 6px 3px;
+  }
+  .title.title h1 {
+    font-size: 20px;
+  }
+  .jump {
+    min-height: 28px;
+  }
+}

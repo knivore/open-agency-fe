@@ -1,3 +1,5 @@
+import { hashString } from '@/lib/hashString';
+import { officeEquipment } from './officeEquipment';
 import {
   createOfficeWalkthroughStops,
   resolveOfficeWalkthroughStop,
@@ -7,6 +9,7 @@ import type Phaser from 'phaser';
 import { roomOutline, pointInRoom } from '../world/roomShape';
 import { strideMs, seatApproach } from './stride';
 import { officeSeatPose } from './seatPose';
+import { receptionistAsset, receptionSeat } from '../assets/assetUsage';
 import { showFurnitureEffect } from './furnitureEffects';
 import { arrangeNameplates } from './liveCameraGeometry';
 import {
@@ -27,6 +30,7 @@ import {
   type ObservatoryValidatedAssetRegistry,
 } from '@/modules/observatory/engine/assets/assetRegistry';
 import {
+  directionFromGridDelta,
   gridRectToWorldRect,
   gridToWorld,
   gridToWorldCenter,
@@ -303,11 +307,12 @@ export function renderObservatoryOfficeMap(
   }
 
   if (options.renderObjects !== false) {
+    const welcome = options.renderAgents === false ? undefined : receptionSeat(map);
     for (const object of map.objects) {
       const objectHandle = renderObject(scene, object, grid, assetsById, () => {
         selectObject(object.id);
         options.onObjectSelected?.(object);
-      });
+      }, object === welcome);
       objectHandles.set(object.id, objectHandle);
     }
   }
@@ -1089,7 +1094,13 @@ export function renderObservatoryOfficeMap(
           state.attention
         );
     }
-    if (handle.attention !== state.attention)
+    // Live visits bypass the walkthrough's task effects.
+    if (!visit.reducedMotion && state.taskOutcome && state.taskEffectKey &&
+        handle.taskEffectKey !== state.taskEffectKey) {
+      handle.taskEffectKey = state.taskEffectKey;
+      showAgentTaskOutcomeEffect(scene, handle, grid, state.taskOutcome);
+    }
+    if (handle.attention !== state.attention || previous?.visit?.reducedMotion !== visit.reducedMotion)
       updateAgentAttention(scene, handle, state.attention);
     if (visit.reducedMotion && handle.movementTween) {
       handle.movementTween.stop();
@@ -1115,11 +1126,18 @@ export function renderObservatoryOfficeMap(
         state.speechMessage &&
         state.speechKey !== handle.speechKey
       ) {
-        const effect = interaction?.furniture?.effect;
+        // A casual visit to the rack or printer must never look like a live
+        // workload change or a completed run. The guest still uses the prop.
+        const action = interaction?.furniture;
+        const effect = action?.id === 'server' || action?.id === 'print' ? undefined : action?.effect;
         const object = state.targetObjectId && objectHandles.get(state.targetObjectId)?.object;
         if (effect && object && !visit.reducedMotion) {
           const bounds = observatoryObjectVisibleBounds(object, assetsById.get(object.assetId), grid.tileSize);
-          handle.clearFurnitureEffect = showFurnitureEffect(scene, effect, bounds, grid.tileSize);
+          // The brewer is the left appliance in the shared kitchenette image.
+          const source = object.assetId === 'decor:pantry-kitchenette' && effect === 'steam'
+            ? { ...bounds, width: bounds.width / 3, height: bounds.height / 2 }
+            : bounds;
+          handle.clearFurnitureEffect = showFurnitureEffect(scene, effect, source, grid.tileSize);
         }
         showAgentSpeechBubble(
           scene,
@@ -1152,11 +1170,19 @@ export function renderObservatoryOfficeMap(
     );
   }
 
+  let equipment: ReturnType<typeof officeEquipment> | undefined;
   function applyAgentVisualStates(agentStates: ObservatoryAgentVisualState[]) {
     if (!isSceneWritable(scene)) {
       return;
     }
 
+    if (!equipment && agentStates.some((s) => s.visit))
+      equipment = officeEquipment(scene, map, assetsById, grid.tileSize);
+    equipment?.(agentStates, (state) => {
+      const actor = agentHandles.get(state.agentId);
+      return !!actor && !actor.movementTween && !!state.targetPoint &&
+        isSameGridPoint(actor.agent.position, state.targetPoint);
+    });
     const speechGroupReadiness = createSpeechGroupReadiness(agentStates, agentHandles);
 
     for (const incomingState of agentStates) {
@@ -2000,16 +2026,6 @@ function pickFallbackMovementRooms(
     );
 }
 
-function hashString(value: string) {
-  let hash = 0;
-
-  for (let index = 0; index < value.length; index += 1) {
-    hash = (hash * 31 + value.charCodeAt(index)) >>> 0;
-  }
-
-  return hash;
-}
-
 interface NormalizedOfficeMapViewFilter {
   layer: 'agents' | 'all' | 'objects';
   roomKind: 'all' | ObservatoryRoomKind;
@@ -2707,7 +2723,8 @@ function renderObject(
   object: ObservatoryObject,
   grid: ObservatoryGridConfig,
   assetsById: Map<string, ObservatoryAssetDefinition>,
-  onSelect: () => void
+  onSelect: () => void,
+  staffed: boolean
 ): RenderedObjectHandle {
   const asset = assetsById.get(object.assetId);
   const bounds = objectBoundsToWorldRect(object, grid, asset);
@@ -2766,11 +2783,16 @@ function renderObject(
   const emptyY = chair?.y ?? 0;
   nodes.push(hitZone);
   if (!chair) return { hitZone, nodes, object };
+  // Reuse the seated idle pose without creating a second person in chat,
+  // work queues or seat assignments. An actual occupant takes precedence.
+  const greeter = staffed && renderReceptionist(scene, object, grid, assetsById, depth);
+  if (greeter) nodes.push(greeter);
   return {
     hitZone,
     nodes,
     object,
     setSeatShift(shiftY, animate) {
+      if (greeter) greeter.setVisible(shiftY === 0);
       scene.tweens.killTweensOf(chair);
       const y = emptyY + shiftY;
       if (animate && y !== chair.y) {
@@ -2778,6 +2800,33 @@ function renderObject(
       } else chair.setY(y);
     },
   };
+}
+
+function renderReceptionist(
+  scene: Phaser.Scene,
+  chair: ObservatoryObject,
+  grid: ObservatoryGridConfig,
+  assets: Map<string, ObservatoryAssetDefinition>,
+  depth: number
+) {
+  const { point, offsetPx } = observatorySeatContact(chair, assets, grid.tileSize);
+  const center = gridToWorldCenter(point, grid);
+  const pose = officeSeatPose('down', grid.tileSize);
+  const width = grid.tileSize * pose.scale;
+  const sprite = scene.add
+    .sprite(
+      center.x + offsetPx.x,
+      center.y + offsetPx.y + pose.spriteY,
+      receptionistAsset,
+      resolveAgentInitialFrame(assets.get(receptionistAsset))
+    )
+    .setOrigin(0.5, 1)
+    .setDisplaySize(width, width * 2)
+    .setDepth(depth + 0.5);
+  // The counter masks the lower body. The chair stays in its resting position.
+  const idle = createObservatoryCharacterActionAnimationKey(receptionistAsset, 'idle', 'down');
+  if (scene.anims.exists(idle)) sprite.play(idle);
+  return sprite;
 }
 
 function renderStaticObjectImages(
@@ -3236,6 +3285,29 @@ function showAgentTaskOutcomeEffect(
   outcome: 'complete' | 'error'
 ) {
   const center = gridToWorldCenter(handle.agent.position, grid);
+  if (outcome === 'complete' && handle.liveIntent) {
+    const check = scene.add.graphics().setDepth(58).setScale(grid.tileSize / 48)
+      .setPosition(handle.sprite.x, handle.sprite.y - handle.sprite.displayHeight);
+    check.fillStyle(0x20434e).fillRect(-12, -11, 24, 20);
+    check.fillStyle(0x79efc2);
+    for (const [x, y] of [[-8, -2], [-5, 1], [-2, -2], [1, -5], [4, -8]])
+      check.fillRect(x, y, 4, 4);
+    check.fillStyle(0xffd072).fillRect(-18, -6, 4, 4).fillRect(15, -10, 4, 4);
+    // A handoff can finish on the walk home. Keep the check with its owner.
+    const rise = { offset: 0 };
+    scene.tweens.add({
+      targets: rise,
+      offset: grid.tileSize * 0.42,
+      duration: 1050,
+      ease: 'Sine.easeOut',
+      onUpdate: () => {
+        if (!handle.sprite.scene) return check.destroy();
+        check.setPosition(handle.sprite.x, handle.sprite.y - handle.sprite.displayHeight - rise.offset);
+      },
+      onComplete: () => check.destroy(),
+    });
+    return;
+  }
   const color = outcome === 'complete' ? 0x22c55e : 0xef4444;
   const ring = scene.add
     .circle(center.x, center.y, grid.tileSize * 0.6, color, 0.16)
@@ -3376,6 +3448,10 @@ function updateAgentAttention(
   handle.attentionSprite.clearTint().setVisible(true);
 
   const animationKey = attentionEmoteAnimationKeys[attention];
+  if (handle.liveIntent?.visit?.reducedMotion) {
+    handle.attentionSprite.stop().setFrame(0);
+    return;
+  }
   if (scene.anims.exists(animationKey)) {
     handle.attentionSprite.play(animationKey, true);
   } else {
@@ -3583,18 +3659,4 @@ function canMoveAgentToGrid(
   assetsById: Map<string, ObservatoryAssetDefinition>
 ) {
   return isObservatoryGridWalkable(map, point, assetsById);
-}
-
-function directionFromGridDelta(
-  from: { x: number; y: number },
-  to: { x: number; y: number }
-): ObservatoryCharacterDirection {
-  const deltaX = to.x - from.x;
-  const deltaY = to.y - from.y;
-
-  if (Math.abs(deltaX) >= Math.abs(deltaY)) {
-    return deltaX >= 0 ? 'right' : 'left';
-  }
-
-  return deltaY >= 0 ? 'down' : 'up';
 }

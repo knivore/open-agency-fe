@@ -1,9 +1,11 @@
+import { GardenBanks, GroundPatterns } from './GardenBanks';
+import { useGroundInput } from './useGroundInput';
 import type {
   ObservatoryAssetDefinition,
   ObservatoryCharacterDirection,
 } from '../engine/assets/assetRegistry';
 import { switchId, interactive as switchable } from '../world-sim/objects';
-import { useId, useMemo, useRef, useState, type PointerEvent, type ReactNode } from 'react';
+import { useId, useMemo, useState, type ReactNode } from 'react';
 import { size, key, type Grounds, type Item, type Point } from '../world-sim/grounds';
 import { spaceWalkers } from './walkerSpacing';
 import { Amenity, Walker } from './GardenArt';
@@ -26,6 +28,8 @@ type Props = {
   grounds: Grounds;
   disabled?: Set<string>;
   onItem?: (id: string) => void;
+  onLamp?: (id: string) => void;
+  lamps?: ReadonlyMap<string, boolean>;
   buildings: { name: string; floors: { id?: string; name?: string }[] }[];
   snow?: boolean;
   target?: Item;
@@ -36,6 +40,10 @@ type Props = {
   onEnter?: (index: number) => void;
   onFollow?: (id: string) => void;
   interactive?: boolean;
+  full?: boolean;
+  power?: boolean;
+  onReturn?: () => void;
+  action?: ReactNode;
   header?: ReactNode;
   children?: ReactNode;
 };
@@ -45,6 +53,8 @@ export function GroundView({
   grounds,
   disabled,
   onItem,
+  onLamp,
+  lamps,
   buildings,
   snow = false,
   target,
@@ -55,6 +65,10 @@ export function GroundView({
   onEnter,
   onFollow,
   interactive,
+  full = false,
+  power,
+  onReturn,
+  action,
   header,
   children,
 }: Props) {
@@ -92,7 +106,7 @@ export function GroundView({
   type View = Point & { zoom: number };
   const [manual, setManual] = useState<{ view: View; object?: string; agent?: string }>();
   const objectId = target && switchId(target);
-  const viewport = Math.min(height, 18);
+  const viewport = full ? height : Math.min(height, 18);
   const setPose = (view?: View) =>
     setManual(view ? { view, object: objectId, agent: selected } : undefined);
   const reset = () => {
@@ -101,28 +115,78 @@ export function GroundView({
   };
   const pose = manual?.object === objectId && manual?.agent === selected ? manual?.view : undefined;
   if (manual && !pose) setManual(undefined);
-  const drag = useRef<{ start: Point; origin: Point; moved: boolean } | undefined>(undefined);
+  const { grid, aspect } = useGroundInput(!!interactive, full, { gesture, tap });
   const walkers = spaceWalkers(rawWalkers);
   const follow = walkers.find((w) => w.id === selected);
   const focusPoint = target ?? follow?.point;
-  const zoom = pose?.zoom ?? (focusPoint && interactive ? 1.7 : 1);
-  const w = width / zoom,
-    h = viewport / zoom;
-  const left = limit((pose?.x ?? (focusPoint ? focusPoint.x + 0.5 : width / 2)) - w / 2, width - w);
-  const top = limit(
-    (pose?.y ?? (focusPoint ? focusPoint.y + 0.5 : viewport / 2)) - h / 2,
-    height - h
-  );
+  // Extend the grass on the short axis, keeping the actual map square-tiled
+  // even when the workspace changes from landscape to portrait.
+  const ratio = aspect ?? width / viewport;
+  const baseWidth = Math.max(width, viewport * ratio);
+  const baseHeight = Math.max(viewport, width / ratio);
+  const zoom = pose?.zoom ?? (focusPoint && interactive ? Math.max(1.7, baseWidth / 14) : 1);
+  const w = baseWidth / zoom,
+    h = baseHeight / zoom;
+  const origin = (n: number, span: number, extent: number) =>
+    span > extent ? (extent - span) / 2 : limit(n - span / 2, extent - span);
+  const left = origin(pose?.x ?? (focusPoint ? focusPoint.x + 0.5 : width / 2), w, width);
+  const top = origin(pose?.y ?? (focusPoint ? focusPoint.y + 0.5 : viewport / 2), h, height);
   const center = { x: left + w / 2, y: top + h / 2 };
-  const change = (amount: number) =>
-    setPose({ ...center, zoom: Math.min(4, Math.max(1, zoom * amount)) });
-  const touch = (event: PointerEvent<SVGSVGElement>) => {
-    const rect = event.currentTarget.getBoundingClientRect();
-    return {
-      x: ((event.clientX - rect.left) * w) / rect.width,
-      y: ((event.clientY - rect.top) * h) / rect.height,
-    };
-  };
+  const change = (amount: number) => gesture({ x: 0, y: 0 }, { x: 0, y: 0 }, amount);
+  function gesture(from: Point, to: Point, factor: number) {
+    if (full && factor < 1 && zoom * factor <= 1) {
+      reset();
+      return;
+    }
+    // Two touches dispatch separate moves in one frame. Accumulate both
+    // deltas against the latest view so zoom tracks the fingers exactly.
+    setManual((previous) => {
+      const before =
+        previous?.object === objectId && previous?.agent === selected ? previous?.view : undefined;
+      const current = before?.zoom ?? zoom;
+      const next = Math.min(Math.max(5, baseWidth / 5), Math.max(1, current * factor));
+      const anchor = (point: number, base: number, extent: number, start: number, end: number) => {
+        const span = base / current;
+        const mid = origin(point, span, extent) + span / 2;
+        return mid + start * span - (end * base) / next;
+      };
+      return {
+        object: objectId,
+        agent: selected,
+        view: {
+          zoom: next,
+          x: anchor(before?.x ?? center.x, baseWidth, width, from.x, to.x),
+          y: anchor(before?.y ?? center.y, baseHeight, height, from.y, to.y),
+        },
+      };
+    });
+  }
+  function activate(sprite?: Element) {
+    const building = sprite?.closest('[data-entrance]')?.getAttribute('data-entrance');
+    const item = sprite?.closest('[data-outdoor-item]')?.getAttribute('data-outdoor-item');
+    if (building != null) onEnter?.(Number(building));
+    else if (item && onLamp && item.startsWith('lamp@')) onLamp(item);
+    else if (item && onItem) {
+      setPose();
+      onItem(item === objectId ? '' : item);
+    } else return false;
+    return true;
+  }
+  function tap(at: Point, sprite?: Element) {
+    const x = center.x + at.x * w,
+      y = center.y + at.y * h;
+    const tile = { x: Math.floor(x), y: Math.floor(y) };
+    if (!onTile && activate(sprite)) return;
+    const walker = walkers
+      .map((w) => ({ id: w.id, d: Math.hypot(w.point.x + 0.5 - x, w.point.y - y) }))
+      .filter((w) => w.d < 0.95)
+      .sort((a, b) => a.d - b.d)[0];
+    if (walker && onFollow) {
+      setPose();
+      onItem?.('');
+      onFollow(walker.id);
+    } else focus(tile);
+  }
   const visible = (p: Point) => p.y >= top - 1 && p.y <= top + h + 2;
   const focus = (point: Point) => {
     if (onTile) {
@@ -131,6 +195,10 @@ export function GroundView({
       return;
     }
     const match = grounds.items.find((i) => key(i) === key(point) && switchable(i));
+    if (match?.kind === 'lamp' && onLamp) {
+      onLamp(switchId(match));
+      return;
+    }
     if (match && onItem) {
       setPose();
       onItem(switchId(match));
@@ -139,94 +207,83 @@ export function GroundView({
     const i = grounds.lots.findIndex(
       (l) => Math.abs(l.x - point.x) <= 3 && point.y <= l.y && point.y >= l.y - 4
     );
-    if (i >= 0) onEnter?.(i);
+    if (i >= 0 && !full) onEnter?.(i);
+    else if (target) reset();
   };
   return (
     <>
-      <div className={styles.title}>
-        {header}
-        {interactive && (
-          <div className={styles.tools}>
-            <Button
-              size="icon"
-              type="button"
-              variant="ghost"
-              aria-label="Zoom grounds out"
-              onClick={() => change(0.75)}
-            >
-              <Minus />
-            </Button>
-            <Button
-              size="icon"
-              type="button"
-              variant="ghost"
-              aria-label="Fit grounds"
-              onClick={reset}
-            >
-              <Scan />
-            </Button>
-            <Button
-              size="icon"
-              type="button"
-              variant="ghost"
-              aria-label="Zoom grounds in"
-              onClick={() => change(1.35)}
-            >
-              <Plus />
-            </Button>
-          </div>
-        )}
-      </div>
-      <div className={styles.scene}>
+      {!full && (
+        <div className={styles.title}>
+          {header}
+          {interactive && (
+            <div className={styles.tools}>
+              <Button
+                size="icon"
+                type="button"
+                variant="ghost"
+                aria-label="Zoom grounds out"
+                onClick={() => change(0.75)}
+              >
+                <Minus />
+              </Button>
+              <Button
+                size="icon"
+                type="button"
+                variant="ghost"
+                aria-label="Fit grounds"
+                onClick={reset}
+              >
+                <Scan />
+              </Button>
+              <Button
+                size="icon"
+                type="button"
+                variant="ghost"
+                aria-label="Zoom grounds in"
+                onClick={() => change(1.35)}
+              >
+                <Plus />
+              </Button>
+            </div>
+          )}
+        </div>
+      )}
+      <div
+        className={styles.scene}
+        onKeyDown={(e) => {
+          if (e.key === 'Escape' && onReturn) {
+            e.preventDefault();
+            onReturn();
+          }
+        }}
+      >
         <svg
+          ref={grid}
+          aria-description={
+            full
+              ? 'Choose a building to enter. Drag or use arrows to move, pinch or scroll to zoom. Home fits the garden. Escape returns indoors.'
+              : undefined
+          }
           aria-label={interactive ? 'Outdoor grid' : 'Buildings connected by a garden path'}
           role={interactive ? 'application' : 'img'}
           tabIndex={interactive ? 0 : undefined}
           viewBox={[10 * left, 10 * top, w * 10, h * 10].join(' ')}
           shapeRendering="crispEdges"
           style={{
-            aspectRatio: width + '/' + viewport,
+            aspectRatio: full ? undefined : width + '/' + viewport,
             touchAction: interactive ? 'none' : undefined,
             filter: night ? 'saturate(.83) brightness(.87)' : undefined,
           }}
-          onPointerDown={(e) => {
-            if (!interactive) return;
-            e.currentTarget.setPointerCapture(e.pointerId);
-            drag.current = { start: touch(e), origin: center, moved: false };
-          }}
-          onPointerMove={(e) => {
-            const d = drag.current;
-            if (!d) return;
-            const p = touch(e),
-              dx = d.start.x - p.x,
-              dy = d.start.y - p.y;
-            if (Math.abs(dx) + Math.abs(dy) > 0.22) d.moved = true;
-            if (d.moved) setPose({ zoom, x: d.origin.x + dx, y: d.origin.y + dy });
-          }}
-          onPointerCancel={() => {
-            drag.current = undefined;
-          }}
-          onPointerUp={(e) => {
-            const d = drag.current;
-            drag.current = undefined;
-            if (!d || d.moved) return;
-            const p = touch(e),
-              tile = { x: Math.floor(left + p.x), y: Math.floor(top + p.y) };
-            const walker = walkers
-              .map((w) => ({
-                id: w.id,
-                d: Math.hypot(w.point.x + 0.5 - left - p.x, w.point.y - top - p.y),
-              }))
-              .filter((w) => w.d < 0.95)
-              .sort((a, b) => a.d - b.d)[0];
-            if (walker && onFollow) {
-              setPose();
-              onItem?.('');
-              onFollow(walker.id);
-            } else focus(tile);
+          onClick={(event) => {
+            // Assistive technology can activate an SVG button without pointer events.
+            if (full && event.detail === 0) activate(event.target as Element);
           }}
           onKeyDown={(e) => {
-            if (!interactive) return;
+            if (!interactive || e.altKey || e.ctrlKey || e.metaKey) return;
+            if ((e.key === 'Enter' || e.key === ' ') && activate(e.target as Element)) {
+              e.preventDefault();
+              return;
+            }
             const dx = Number(e.key === 'ArrowRight') - Number(e.key === 'ArrowLeft'),
               dy = Number(e.key === 'ArrowDown') - Number(e.key === 'ArrowUp');
             if (dx || dy) {
@@ -241,49 +298,29 @@ export function GroundView({
             } else if (e.key === 'Enter' && onTile) focus(cursor);
             else if (e.key === '+' || e.key === '=') change(1.35);
             else if (e.key === '-') change(0.75);
-            else if (e.key === '0') reset();
+            else if (e.key === '0' || e.key === 'Home') reset();
             else return;
             e.preventDefault();
           }}
         >
           <defs>
-            <pattern id={id + 'grass'} width="48" height="40" patternUnits="userSpaceOnUse">
-              <rect width="48" height="40" fill={winter ? '#e1f0f3' : '#9ecf85'} />
-              <path
-                d="M3 8h1v1h1v-2h1v3H4V9H3ZM27 25h.9v1H29v-2h1v3h-2v-1h-1ZM39 5h1v1h2v1h-3ZM7 29h2v.8H7ZM19 15h1v1h-1ZM43 19h2v1h-2ZM36 36h1v1h-1Z"
-                fill={winter ? '#b8d7e9' : '#7eb774'}
-              />
-              <path
-                d="M6 8h1v1H6ZM17 26h1v1h-1ZM25 6h2v1h-2ZM41 5h1V4h1v2h-2ZM9 28h1v1H9ZM30 24h1v1h-1ZM42 18h1v1h-1Z"
-                fill={winter ? '#fcffff' : '#c3df87'}
-              />
-              <path d="M14 34h3v1h-3ZM34 13h2v1h-2Z" fill={winter ? '#d1e2ea' : '#77af66'} />
-              <path
-                d="M14 33h1v1h-1ZM16 32h1v1h-1ZM35 12h1v1h-1Z"
-                fill={winter ? 'white' : '#fff2b5'}
-              />
-            </pattern>
-            <pattern id={id + 'stones'} width="20" height="10" patternUnits="userSpaceOnUse">
-              <rect width="20" height="10" fill="#dfbd91" />
-              <path
-                d="M.2 .2h9.5v4.5H.2ZM10.2 .2h9.5v4.5h-9.5ZM0 5.2h4.7v4.5H0ZM15.2 5.2H20v4.5h-4.8Z"
-                fill="#efd4a4"
-              />
-              <rect x="5.2" y="5.2" width="9.5" height="4.5" fill="#f1d9ab" />
-              <path
-                d="M.5 .6H9M10.5 .6H19M5.5 5.6H14M0 5.6H4M15.5 5.6H20"
-                stroke="#ffe9bf"
-                strokeWidth=".45"
-              />
-              <path d="M2 3h1M12 7h1.3M16 1.8h.8M18 8h.7" stroke="#e7c798" strokeWidth=".6" />
-            </pattern>
+            <GroundPatterns id={id} winter={winter} />
             {onTile && (
               <pattern id={id + 'grid'} width="10" height="10" patternUnits="userSpaceOnUse">
                 <path d="M0 0H10V10H0Z" fill="none" stroke="#4578546b" strokeWidth=".45" />
               </pattern>
             )}
           </defs>
-          <rect width={width * 10} height={height * 10} fill={'url(#' + id + 'grass)'} />
+          <rect
+            x={left * 10 - 1}
+            y={top * 10 - 1}
+            width={w * 10 + 2}
+            height={h * 10 + 2}
+            fill={'url(#' + id + 'grass)'}
+          />
+          {full && baseHeight - height > 8 && facades[0] && (
+            <GardenBanks snow={winter} facade={facades[0]} height={height} />
+          )}
           {grounds.items
             .filter((i) => visible(i) && i.kind === 'path')
             .map((item) => (
@@ -303,14 +340,19 @@ export function GroundView({
               lot.y < top + h + 6 && (
                 <g
                   key={lot.id}
+                  data-entrance={full && onEnter ? i : undefined}
+                  role={full && onEnter ? 'button' : undefined}
+                  tabIndex={full && onEnter ? 0 : undefined}
+                  aria-label={full && onEnter ? 'Enter ' + buildings[i].name : undefined}
                   transform={'translate(' + pos(lot.x) + ' ' + (pos(lot.y) - 52) + ')'}
                   className={onEnter ? styles.enter : undefined}
                   onClick={() => {
                     if (!interactive) onEnter?.(i);
                   }}
                 >
-                  <title>{buildings[i].name}</title>
+                  <title>{full ? 'Enter ' + buildings[i].name : buildings[i].name}</title>
                   <Pavilion
+                    name={full ? buildings[i].name : undefined}
                     facade={facades[i]}
                     snow={snow}
                     levels={buildings[i].floors.length}
@@ -318,6 +360,15 @@ export function GroundView({
                     lit={night}
                     door={lot.door}
                   />
+                  {full && (
+                    <g
+                      transform={'translate(' + lot.door * 10 + ' 43)'}
+                      className={styles.entryMark}
+                    >
+                      <path d="M-4 5V3H-3V2H-2V1H-1V0H1V1H2V2H3V3H4V5H2V8H-2V5Z" fill="#20344a" />
+                      <path d="M-3 4H3V3H2V2H1V1H-1V2H-2V3H-3ZM-1 4V7H1V4Z" fill="#ffef9e" />
+                    </g>
+                  )}
                   <rect x={lot.door * 10 - 4} y="58" width="8" height="4" fill="#debf8f" />
                 </g>
               )
@@ -328,11 +379,25 @@ export function GroundView({
               const object = switchId(item);
               const inUse = walkers.some((w) => w.atStop && w.object === object);
               const toggled = disabled?.has(object);
+              const actionable =
+                full && switchable(item) && (item.kind === 'lamp' ? !!onLamp : !!onItem);
+              const lit = lamps?.get(object) ?? (toggled ? !(power ?? night) : (power ?? night));
               const closed = item.kind !== 'lamp' && toggled;
               return (
                 <g
                   key={key(item)}
                   transform={'translate(' + pos(item.x) + ' ' + pos(item.y) + ')'}
+                  data-outdoor-lamp={item.kind === 'lamp' ? object : undefined}
+                  data-outdoor-item={actionable ? object : undefined}
+                  className={actionable ? styles.enter : undefined}
+                  tabIndex={actionable ? 0 : undefined}
+                  role={actionable ? 'button' : undefined}
+                  aria-pressed={
+                    actionable ? (item.kind === 'lamp' ? lit : object === objectId) : undefined
+                  }
+                  aria-label={
+                    actionable ? item.kind + ' at ' + (item.x + 1) + ', ' + (item.y + 1) : undefined
+                  }
                   data-selected={object === objectId || undefined}
                   data-in-use={inUse || undefined}
                   data-disabled={closed || undefined}
@@ -350,7 +415,7 @@ export function GroundView({
                     item={item}
                     compact={compact}
                     inUse={inUse}
-                    lit={toggled ? !night : night}
+                    lit={lit}
                   />
                   {closed && <path d="M-4 -4L4 3" stroke="#993638" strokeWidth="2" />}
                 </g>
@@ -392,6 +457,22 @@ export function GroundView({
           )}
         </svg>
         {children}
+        {action && target && (
+          <div
+            className={styles.controls}
+            style={{
+              left:
+                'clamp(min(125px, 50%), ' +
+                ((target.x + 0.5 - left) / w) * 100 +
+                '%, max(50%, 100% - 125px))',
+              ...((target.y + 1 - top) / h < 0.7
+                ? { top: 'calc(' + ((target.y + 1 - top) / h) * 100 + '% + 12px)' }
+                : { bottom: 'calc(' + ((top + h - target.y + 1) / h) * 100 + '% + 10px)' }),
+            }}
+          >
+            {action}
+          </div>
+        )}
       </div>
     </>
   );

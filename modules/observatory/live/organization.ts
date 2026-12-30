@@ -1,6 +1,6 @@
 import type { Resident } from './activity';
 import { suitableRoom, type Department } from './departments';
-import { stationKey, type Station } from './stations';
+import { executiveDeskId, stationKey, type Station } from './stations';
 
 export type Home = Pick<Station, 'floor' | 'room' | 'desk'>;
 export type Assignment = Resident & { home?: Home; pinned?: true; override?: Department };
@@ -89,6 +89,30 @@ export function organize(
     available.delete(stationKey(station));
   }
 
+  // Apply manual pins before reserving the main desk. A profile change can then
+  // move an automatic occupant without invalidating a user's seating choices.
+  for (const person of staff) {
+    const old = previous.get(person.id);
+    if (!old?.pinned || !old.home || change?.id === person.id) continue;
+    const station = available.get(stationKey(old.home));
+    if (station?.room === old.home.room) assign(person, station, true);
+  }
+  const mainId = residents.find((r) => r.main)?.id;
+  const lead = staff.find((a) => a.id === mainId);
+  const executive = available.get(
+    stationKey({ floor: 'map:level-1', desk: executiveDeskId })
+  );
+  if (
+    lead &&
+    !lead.home &&
+    !(change?.id === lead.id && change.station) &&
+    executive?.room === 'room:level-1-executive' &&
+    (!executive.department || executive.department === lead.department) &&
+    change?.station !== stationKey(executive)
+  ) {
+    assign(lead, executive);
+  }
+
   // A regenerated level can reuse an old object ID. Automatic homes may
   // carry over only if they still belong to the right department.
   const shared: [Assignment, Station][] = [];
@@ -97,19 +121,19 @@ export function organize(
   for (const person of staff) {
     const old = previous.get(person.id);
     if (
+      person.home ||
       change?.id === person.id ||
       !old?.home ||
-      (!old.pinned && old.department !== person.department)
+      old.department !== person.department
     )
       continue;
     const station = available.get(stationKey(old.home));
     if (!station || station.room !== old.home.room) continue;
     if (
-      old.pinned ||
       station.department === person.department ||
       (preserveHomes && !station.department)
     )
-      assign(person, station, old.pinned);
+      assign(person, station);
     else if (!station.department) shared.push([person, station]);
   }
   // A shared overflow desk stays permanent until a team desk actually

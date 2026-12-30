@@ -8,6 +8,8 @@ import {
 } from '../engine/rendering/agentBehaviorTargets';
 import { createFloorSimulation, activeHandoff, directorTargets } from './simulation';
 import { placeRoster } from './placement';
+import { workstations } from './stations';
+import { organize } from './organization';
 import { advance, assignedAgent, officeActivity, type Work } from './activity';
 
 const assets = new Map(getObservatoryFullModuleAssetRegistry().assets.map((a) => [a.id, a]));
@@ -99,6 +101,19 @@ describe('floor simulation', () => {
     expect(directorTargets([work, transfer, review], now).get('a_2')).toBe(review);
   });
 
+  it('prioritizes coffee over other refreshments when the brewer is reachable', () => {
+    // Use the workspace's general desk. The fallback reception desk is
+    // outside the brewer's walking range and should keep its nearer choices.
+    const stations = workstations(layout, assets);
+    const assignments = organize([{ id: people[0].id, department: 'General' }], stations, []);
+    const solo = placeRoster(layout, [people[0]], assets, { stations, assignments });
+    const plan = createFloorSimulation(solo.maps[0], solo.ids, assets, tile);
+    const habits = new Map([[people[0].id, { interests: ['coffee', 'tea'] }]]);
+    const coffee = plan([], now, 7000, false, { habits })[0].visit?.interaction?.furniture;
+    expect(coffee?.id).toBe('coffee');
+    expect(coffee?.effect).toBe('steam');
+  });
+
   for (const map of maps) {
     const plan = createFloorSimulation(map, ids, assets, tile);
     const first = ids.get(map.agents[0].id)!;
@@ -144,6 +159,20 @@ describe('floor simulation', () => {
       expect(fallback[0].visit?.purpose).toBe('handoff');
       const matched = map.objects.find((o) => o.id === pair[0].targetObjectId);
       if (map === maps[0]) expect(matched?.roomId).toBe(allocated.id);
+    });
+    it('brings familiar colleagues together without moving a working agent on ' + map.id, () => {
+      const habits = new Map([
+        [first, { interests: ['table'], partner: second }],
+        [second, { interests: ['read'], partner: first }],
+      ]);
+      const pair = plan([], now, 13000, false, { habits }).slice(0, 2);
+      expect(pair[0].speechGroupKey).toMatch(/^shared:/);
+      expect(pair[1].speechGroupKey).toEqual(pair[0].speechGroupKey);
+      expect(pair[1].targetPoint).not.toEqual(pair[0].targetPoint);
+      const working = plan([{ ...work, agentId: first }], now, 14000, false, { habits })[0];
+      expect(working.visit?.purpose).toBe('desk');
+      expect(working.targetPoint).toEqual(map.agents[0].position);
+      expect(plan([], now, 13000, true, { habits })[0].visit?.purpose).toBe('desk');
     });
     it('uses review furniture, then returns to the assigned desk on ' + map.id, () => {
       const review = plan([{ ...work, approval: true, agentId: first }], now, 7000, false)[0];

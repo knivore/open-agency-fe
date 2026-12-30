@@ -171,23 +171,6 @@ export function SavedViews({ children, views, camera, floor, favourite, label, o
           Save
         </Button>
       </form>
-      <FormField htmlFor={id + '-lighting'} label="Lighting">
-        <NativeSelect
-          className={styles.rooms}
-          id={id + '-lighting'}
-          disabled={disabled}
-          value={settings.lighting}
-          onChange={(e) =>
-            save({ ...settings, lighting: e.target.value as ViewPreferences['lighting'] })
-          }
-        >
-          <option value="dawn">Dawn</option>
-          <option value="day">Day</option>
-          <option value="dusk">Dusk</option>
-          <option value="night">Night</option>
-          <option value="local">Local time</option>
-        </NativeSelect>
-      </FormField>
       <FormField htmlFor={id + '-routine'} label="Garden routine">
         <NativeSelect
           id={id + '-routine'}
@@ -204,33 +187,6 @@ export function SavedViews({ children, views, camera, floor, favourite, label, o
           <option value="social">Shared activities</option>
         </NativeSelect>
       </FormField>
-      <FormField htmlFor={id + '-weather'} label="Weather">
-        <NativeSelect
-          id={id + '-weather'}
-          className={styles.rooms}
-          value={settings.weather ?? 'clear'}
-          disabled={disabled}
-          onChange={(e) =>
-            save({ ...settings, weather: e.target.value as ViewPreferences['weather'] })
-          }
-        >
-          <option value="clear">Clear</option>
-          <option value="clouds">Cloudy</option>
-          <option value="rain">Rain</option>
-          <option value="snow">Snow</option>
-          <option value="changing">Changing · simulated</option>
-        </NativeSelect>
-      </FormField>
-      <Button
-        type="button"
-        variant="ghost"
-        size="sm"
-        aria-pressed={settings.ambient}
-        disabled={disabled}
-        onClick={() => save({ ...settings, ambient: !settings.ambient })}
-      >
-        Ambient light · {settings.ambient ? 'On' : 'Off'}
-      </Button>
     </details>
   );
 }

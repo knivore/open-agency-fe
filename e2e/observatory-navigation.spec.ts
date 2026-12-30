@@ -91,6 +91,11 @@ for (const width of [1440, 390]) {
     const agent = agents.items.find(
       (a: { id: string; name: string; enabled?: boolean }) => a.enabled !== false && a.id && a.name
     );
+    // The active main profile may have a different display name from its catalog entry.
+    const profile = monitor.active_profile;
+    const displayName = profile?.enabled !== false && profile?.agent_id === agent.id
+      ? profile.name ?? agent.name
+      : agent.name;
     const details = page.getByRole('region', { name: 'Selection details' });
     const button = (name: string) => page.getByRole('button', { name, exact: true });
     if (!active.items.length) {
@@ -115,9 +120,9 @@ for (const width of [1440, 390]) {
         url.searchParams.get('focus') === focus &&
         !url.searchParams.has('status')
     );
-    await expect(details.getByRole('heading').first()).toHaveText(agent.name);
+    await expect(details.getByRole('heading').first()).toHaveText(displayName);
     await expect(camera).toHaveAttribute('data-camera-mode', 'agent');
-    await button('Show staff record for ' + agent.name).click();
+    await button('Show staff record for ' + displayName).click();
     await expect(details.getByText(/Movement history/)).toBeVisible();
     await button('Back to activity').click();
     await expect(button('Pause follow')).toBeVisible();
@@ -134,7 +139,7 @@ for (const width of [1440, 390]) {
       await expect(details).toContainText('Visiting', { timeout: 50000 });
       await expect(camera).not.toHaveAttribute('data-floor', floor!);
       await expect(camera).toHaveAttribute('data-camera-mode', 'agent');
-      await expect(details.getByRole('heading').first()).toHaveText(agent.name);
+      await expect(details.getByRole('heading').first()).toHaveText(displayName);
       await capture(page, 'visitor-' + width);
       await expect(camera).toHaveAttribute('data-floor', floor!, { timeout: 65000 });
       await expect(button('Visit Level 2')).toBeVisible({ timeout: 45000 });
@@ -148,7 +153,7 @@ for (const width of [1440, 390]) {
     await expect(page).toHaveURL(/\/runs$/);
     await page.goto('/workspace');
     await canvas(page);
-    await expect(details.getByRole('heading').first()).toHaveText(agent.name);
+    await expect(details.getByRole('heading').first()).toHaveText(displayName);
     await expect(camera).toHaveAttribute('data-floor', floor!);
     await expect(camera).toHaveAttribute('data-camera-mode', 'free');
     await expect(camera).toHaveAttribute('data-camera-zoom', zoom!);
@@ -157,7 +162,7 @@ for (const width of [1440, 390]) {
     await capture(page, 'follow-' + width);
     await page.goto('/observatory');
     await canvas(page);
-    await expect(details.getByRole('heading').first()).toHaveText(agent.name);
+    await expect(details.getByRole('heading').first()).toHaveText(displayName);
     await expect(camera).toHaveAttribute('data-camera-mode', 'agent');
     await button('Close selection').click();
     await expect(details).toBeHidden();

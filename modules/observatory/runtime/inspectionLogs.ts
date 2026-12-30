@@ -1,3 +1,4 @@
+import { hashString } from '@/lib/hashString';
 import type { ObservatoryLayoutDocument } from '@/modules/observatory/engine/world/layoutTypes';
 import type { ObservatoryRuntimeLevel } from '@/modules/observatory/runtime/events';
 import type { RunSessionSummary } from '@/types/runtime';
@@ -344,15 +345,5 @@ function createInspectionLogId(
   index: number,
   message: string
 ) {
-  return `${kind}:${entityId}:${source}:${index}:${hashMessage(message)}`;
-}
-
-function hashMessage(message: string) {
-  let hash = 0;
-
-  for (let index = 0; index < message.length; index += 1) {
-    hash = (hash * 31 + message.charCodeAt(index)) >>> 0;
-  }
-
-  return hash.toString(36);
+  return `${kind}:${entityId}:${source}:${index}:${hashString(message).toString(36)}`;
 }

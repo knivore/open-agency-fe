@@ -132,7 +132,7 @@
 .tools > select {
   max-width: 185px;
 }
-.shell input,
+.shell input:not([type='radio']),
 .shell select {
   border-radius: 9px;
   border: 1px solid var(--line);
@@ -845,4 +845,32 @@
   .roomReport small {
     max-width: 49%;
   }
+}
+
+.preferences {
+  display: flex;
+  gap: 8px 32px;
+  flex-wrap: wrap;
+  padding: 12px 0;
+  border-block: 1px solid var(--line);
+}
+.preferences fieldset {
+  min-width: 0;
+}
+.preferences legend {
+  font-weight: 600;
+}
+.preferences fieldset label {
+  display: inline-flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 6px;
+  min-height: 36px;
+  margin-right: 16px;
+  cursor: pointer;
+}
+.preferences p {
+  flex-basis: 100%;
+  margin: 0;
+  font-size: 13px;
 }

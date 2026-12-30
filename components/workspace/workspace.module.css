@@ -873,10 +873,6 @@
   .shell {
     padding: 0;
   }
-  /* Leave a scroll boundary above the floating controls on narrow touch screens. */
-  .shell:has([data-voice-companion]) {
-    padding-bottom: calc(76px + env(safe-area-inset-bottom));
-  }
   .content.feature {
     padding-block: 18px 24px;
   }
@@ -1033,7 +1029,9 @@
   .search button {
     min-height: 44px;
   }
-  .shell:has([data-voice-companion]) {
+  /* Only scrolling features need space below the last row. Keep the office
+     fitted to the same area when the companion moves between desk and garden. */
+  .shell:has(.feature [data-voice-companion]) {
     padding-bottom: calc(92px + env(safe-area-inset-bottom));
   }
 }
