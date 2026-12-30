@@ -1,3 +1,4 @@
+import { renderToStaticMarkup } from 'react-dom/server';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -33,6 +34,18 @@ describe('Open Agency login', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     authEnabled.mockReturnValue(true);
+  });
+
+  it('prevents native credential submission while the page is hydrating', () => {
+    const markup = new DOMParser().parseFromString(renderToStaticMarkup(<Login />), 'text/html');
+    expect(markup.querySelector('form')?.method).toBe('post');
+    for (const selector of ['#email', '#password', 'button[type="submit"]']) {
+      expect(markup.querySelector(selector)?.hasAttribute('disabled')).toBe(true);
+    }
+
+    render(<Login />);
+    expect(screen.getByLabelText('Password')).toBeEnabled();
+    expect(screen.getByRole('button', { name: 'Sign in' })).toBeEnabled();
   });
 
   it('reveals and hides the password without changing the value or submitting', () => {

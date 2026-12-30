@@ -1,3 +1,4 @@
+import {credentialIdentitySummary} from './credentialLabels';
 import {credentialsApi} from '@/lib/api/backend/credentials';
 import {toolDisplayName} from '@/lib/tools/displayName';
 import type {
@@ -27,56 +28,6 @@ function createCredentialStatus(
       ? 'Credential values are expected to be managed by the backend or deployment environment.'
       : credentialsApi.getUnsupportedStatus().message,
   };
-}
-
-const CREDENTIAL_IDENTITY_KEYS = [
-  'workspace_id',
-  'workspace_name',
-  'tenant_id',
-  'team_id',
-  'channel_id',
-  'default_channel_id',
-  'guild_id',
-  'default_guild_id',
-  'bot_user_id',
-  'bot_username',
-  'phone_number_id',
-  'business_account_id',
-  'display_phone_number',
-  'mailbox',
-  'site_id',
-  'project_key',
-  'space_key',
-  'base_id',
-  'owner',
-  'repo',
-  'installation_id',
-  'namespace',
-  'project_id',
-  'organization_slug',
-  'project_slug',
-  'service_id',
-  'bucket',
-  'region',
-  'prefix',
-  'drive_id',
-  'folder_id',
-] as const;
-
-function credentialIdentitySummary(credential: CredentialDefinition) {
-  const metadata = credential.metadata ?? {};
-  const parts = CREDENTIAL_IDENTITY_KEYS.flatMap((key) => {
-    const value = metadata[key];
-    if (typeof value === 'string' && value.trim()) {
-      return [`${key}: ${value.trim()}`];
-    }
-    if (typeof value === 'number' || typeof value === 'boolean') {
-      return [`${key}: ${String(value)}`];
-    }
-    return [];
-  });
-
-  return parts.slice(0, 4).join(' | ');
 }
 
 function createPlannedCredentialStatus(

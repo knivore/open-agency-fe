@@ -1,4 +1,6 @@
 'use client';
+import { deliveryThreadLabel, deliveryUserLabel } from '@/lib/integrations/deliveryLabels';
+
 import { FormField } from '@/components/app-shell/FormSection';
 
 import DiffViewer from '@/components/tools/DiffViewer';
@@ -187,29 +189,6 @@ function credentialMatchesDeliveryProvider(credential: CredentialDefinition, pro
     return credentialProvider === 'whatsapp-cloud-api' || credentialProvider === 'whatsapp';
   }
   return false;
-}
-
-function deliveryThreadLabel(provider: string) {
-  if (provider === 'discord') {
-    return 'Discord channel ID';
-  }
-  if (provider === 'telegram') {
-    return 'Telegram chat ID';
-  }
-  return 'Thread ID';
-}
-
-function deliveryUserLabel(provider: string) {
-  if (provider === 'whatsapp') {
-    return 'Recipient phone / wa_id';
-  }
-  if (provider === 'telegram') {
-    return 'Telegram user ID';
-  }
-  if (provider === 'discord') {
-    return 'Discord user ID';
-  }
-  return 'Channel user ID';
 }
 
 function deliveryThreadRequired(provider: string) {

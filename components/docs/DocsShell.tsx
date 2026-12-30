@@ -1,9 +1,10 @@
 'use client';
 
 import Link from 'next/link';
+import { useHydrated } from '@/hooks/useHydrated';
 import { useRouter } from 'next/navigation';
 import { useSession } from 'next-auth/react';
-import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { ArrowUpRight, BookOpen, ChevronDown, Menu, Search, X } from 'lucide-react';
 import { FaGithub } from 'react-icons/fa';
 import { AgencyWordmark, PublicThemeToggle } from '@/components/app-shell/PublicBrand';
@@ -13,11 +14,6 @@ import { Button } from '@/components/library/shadcn/button';
 import styles from './docs.module.css';
 
 type Entry = { title: string; href: string; section: string; terms: string };
-
-// Render the handbook immediately, but enable client-only controls after hydration.
-const subscribe = () => () => {};
-const clientReady = () => true;
-const serverReady = () => false;
 
 // Each article mounts a new shell. Reveal deep links inside the guide list
 // without scrolling the article or moving keyboard focus out of it.
@@ -43,7 +39,7 @@ export default function DocsShell({
   const [guidesOpen, setGuidesOpen] = useState(false);
   const [query, setQuery] = useState('');
   const [focus, setFocus] = useState(0);
-  const ready = useSyncExternalStore(subscribe, clientReady, serverReady);
+  const ready = useHydrated();
   const router = useRouter();
   const workspace = !!useSession().data?.user;
   const ArticleContainer = workspace ? 'div' : 'main';

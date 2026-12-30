@@ -2,6 +2,7 @@
 
 import { FormEvent, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
+import { useHydrated } from '@/hooks/useHydrated';
 import { signIn, useSession } from 'next-auth/react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import {
@@ -41,6 +42,7 @@ function getSafeCallbackUrl(value: string | null) {
 }
 
 export default function Login() {
+  const ready = useHydrated();
   const router = useRouter();
   const searchParams = useSearchParams();
   const { status } = useSession();
@@ -103,7 +105,9 @@ export default function Login() {
           {status === 'loading' ? 'Checking your session…' : 'Opening your workspace…'}
         </p>
       ) : isDevAuthEnabled ? (
+        // Before hydration a native GET submission would put credentials in the URL.
         <form
+          method="post"
           className="mt-5 flex flex-col gap-4 sm:mt-8 sm:gap-5"
           onSubmit={handleSubmit}
           onChange={() => setErrorMessage(null)}
@@ -113,6 +117,7 @@ export default function Login() {
               <Mail className={styles.fieldIcon} aria-hidden="true" />
               <Input
                 id="email"
+                disabled={!ready}
                 name="email"
                 type="email"
                 autoComplete="username"
@@ -130,6 +135,7 @@ export default function Login() {
               <LockKeyhole className={styles.fieldIcon} aria-hidden="true" />
               <Input
                 id="password"
+                disabled={!ready}
                 name="password"
                 type={showPassword ? 'text' : 'password'}
                 autoComplete="current-password"
@@ -144,6 +150,7 @@ export default function Login() {
                 size="icon"
                 type="button"
                 className="absolute right-0.5 top-0.5 size-11 text-muted-foreground hover:bg-primary/10 hover:text-primary"
+                disabled={!ready}
                 aria-controls="password"
                 onClick={() => setShowPassword((visible) => !visible)}
               >
@@ -164,7 +171,7 @@ export default function Login() {
             className="mt-1 h-12 w-full text-base font-semibold"
             size="lg"
             type="submit"
-            disabled={isSubmitting}
+            disabled={!ready || isSubmitting}
           >
             {isSubmitting ? (
               <>
