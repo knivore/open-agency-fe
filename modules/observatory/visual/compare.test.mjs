@@ -103,3 +103,56 @@ test('motion review pairs the same stop with the reference and changed frames', 
     assert.ok(html.includes(label), label);
   assert.doesNotMatch(html, /<Desk>/);
 });
+test('workday report distinguishes planned visits, rendered waits and returns', () => {
+  const html = reviewPage({
+    reports: [],
+    captures: [
+      {
+        name: 'office-1',
+        file: 'office.webp',
+        stages: ['Home'],
+        rows: [{ label: 'Shift' }],
+        metrics: {
+          peak: { walking: 3, returned: 24, ticks: 12 },
+          mode: '<Coffee>',
+          waitPulses: 2,
+          detours: 1,
+          steps: 30,
+          elapsedMs: 104.3,
+          pressure: [
+            {
+              requested: 24,
+              placed: 24,
+              movers: 18,
+              peak: 6,
+              home: 24,
+              overflow: 5,
+              medianMs: 1.236,
+              maxMs: 4.567,
+              totalMs: 45,
+            },
+          ],
+        },
+      },
+    ],
+    catalogue: [],
+    failures: [],
+    warnings: [],
+    errors: [],
+    motion: true,
+    workday: true,
+  });
+  for (const label of [
+    'Observatory workday',
+    '&lt;Coffee&gt;',
+    '24/24',
+    '1.24',
+    '4.57',
+    '2 wait',
+    '1 detour',
+    '30 step',
+    '24 returned in 12 ticks',
+  ])
+    assert.ok(html.includes(label), label);
+  assert.doesNotMatch(html, /<Coffee>/);
+});

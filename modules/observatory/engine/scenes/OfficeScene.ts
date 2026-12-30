@@ -1,3 +1,4 @@
+import { createFloorTraffic } from '../rendering/floorTraffic';
 import { clamp } from '../world/grid';
 import type { OfficeWalkthroughProgress } from '../rendering/officeWalkthrough';
 import { drawFlight } from '../rendering/stairArtwork';
@@ -67,11 +68,15 @@ export function createOfficeScene(
   options: ObservatoryOfficeSceneOptions = {}
 ) {
   return class OfficeScene extends PhaserRuntime.Scene {
+    private traffic?: ReturnType<typeof createFloorTraffic>;
     private renderedMapHandle: ReturnType<typeof renderObservatoryOfficeMap> | null = null;
     private cameraAction: ((action: 'in' | 'out' | 'fit' | 'selection') => void) | null = null;
 
     updateLiveStates(states: ObservatoryAgentVisualState[]) {
-      if (options.liveCamera) this.renderedMapHandle?.syncTravellers(states);
+      if (this.traffic) {
+        this.traffic.apply(states);
+        return;
+      }
       this.renderedMapHandle?.applyAgentVisualStates(states);
     }
 
@@ -409,6 +414,7 @@ export function createOfficeScene(
 
       // Live gestures inspect the office. Builder drag, placement and selection stay isolated.
       if (options.liveCamera) {
+        this.traffic = createFloorTraffic(map, grid.tileSize, renderedMap);
         const detach = options.liveCamera.attach(this, map, grid.tileSize, renderedMap);
         this.events.once('shutdown', detach);
         this.events.once('destroy', detach);
@@ -433,9 +439,11 @@ export function createOfficeScene(
       }
 
       this.events.once('shutdown', () => {
+        this.traffic = undefined;
         this.renderedMapHandle = null;
       });
       this.events.once('destroy', () => {
+        this.traffic = undefined;
         this.renderedMapHandle = null;
       });
 

@@ -61,12 +61,16 @@ export async function rehearse(floor: ObservatoryMap, tile: number, agents: Obse
     return { ...p };
   }
   // Retry at simulation pulses so a temporarily reserved corridor can clear.
-  function walk(states: State[], onStep?: (positions: Point[], tick: number) => void) {
+  function walk(
+    states: State[],
+    onStep?: (positions: Point[], tick: number) => void,
+    apply: (states: State[]) => void = office.applyAgentVisualStates
+  ) {
     const positions = () => states.map((s) => ground(s.agentId));
     let last = positions();
     let stalled = 0;
     for (let k = 0; k < 1400; k++) {
-      if (k % 4 === 0) office.applyAgentVisualStates(states);
+      if (k % 4 === 0) apply(states);
       tick();
       const current = positions();
       checkStride(last, current, tile);

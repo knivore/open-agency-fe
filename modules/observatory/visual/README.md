@@ -62,6 +62,29 @@ contact IDs, animation names, chair travel, frame regions and validation errors.
   priority if the renderer for an older office changes a preset too.
   Re-run without `--preview` to check repeatability.
 
+## Workday replay
+
+Run `node modules/observatory/visual/run.mjs --workday` and open
+`tmp/observatory-workday/index.html`. Use `--workday --preview` to inspect
+new sheets before copying reviewed images to `visual/workday-references/`.
+Scores and timing stay in the local report. Only the pixels are compared.
+
+- The synthetic event stream exercises work recall, handoff (shared or remote),
+  an approval and completion. The existing stair scheduler also has to recall
+  a guest and release the trip. See `review.json` for the phase sequence.
+- Separate strips race two requests for one real contact, then interrupt a
+  three-person aisle crossing. The trajectory checks run between frames.
+  Steps count grid changes during these strips. Waits count agent-pulses.
+  Detours count additional waypoints after stalls, excluding ordinary pathfinding.
+- The planner runs 11 pulses for each roster, then assigns work to everyone.
+  Standing counts agents without a dedicated desk. Visitors are distinct break
+  participants. Pulse timings exclude setup and the final recall. Total time
+  includes both. These timings depend on the machine and concurrent processes.
+- The largest roster is also rendered. Interrupt its staggered break wave after
+  16 fixed steps, verify each stride and require every resident back at their
+  assigned home. The report separates actual walkers from planned visits.
+  The test does not require all 24 agents to leave their desks at once.
+
 ## Reviewing a deliberate change
 
 1. Run the comparison first. Inspect both poses, the affected room or fixture,

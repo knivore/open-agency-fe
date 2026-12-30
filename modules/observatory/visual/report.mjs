@@ -29,6 +29,13 @@ function roomTable(rooms) {
  <tbody>${rooms.map((r) => `<tr><th>${escape(r.name)}</th><td>${r.open}</td><td>${r.filled}</td><td>${r.central ?? 0}</td></tr>`).join('')}</tbody></table>`;
 }
 
+function workdayTable(m) {
+  return `<p>${escape(m.mode)} · ${m.steps} steps · ${m.waitPulses} waiting pulses · ${m.detours} detours · ${m.elapsedMs.toFixed(1)} ms replay</p>
+ <p>${m.peak.walking} moving at recall · ${m.peak.returned} returned in ${m.peak.ticks} ticks (60 ms each)</p>
+ <div class="roster"><table><thead><tr><th>Roster</th><th>Standing</th><th>Visitors</th><th>Peak simultaneous</th><th>Recall targets</th><th>Median pulse</th><th>Slowest pulse</th><th>Total</th></tr></thead>
+ <tbody>${m.pressure.map((r) => `<tr><th>${r.placed}/${r.requested}</th><td>${r.overflow}</td><td>${r.movers}</td><td>${r.peak}</td><td>${r.home}/${r.placed}</td><td>${r.medianMs.toFixed(2)} ms</td><td>${r.maxMs.toFixed(2)} ms</td><td>${r.totalMs.toFixed(1)} ms</td></tr>`).join('')}</tbody></table></div>`;
+}
+
 // Reuse the lossless sheet at full resolution. Each row crops exactly one
 // stop, keeping corresponding poses aligned across the comparison.
 function sequence(c, index) {
@@ -46,7 +53,7 @@ function sequence(c, index) {
   };
   const body = rows
     .map((item, i) => {
-      const captions = stages
+      const captions = (item.stages ?? stages)
         .map(
           (stage, k) =>
             `<span>${escape(item.home && k === stages.length - 1 ? 'Home' : stage)}</span>`
@@ -62,7 +69,7 @@ function sequence(c, index) {
     c.baseline && !c.diff
       ? `<a href="${escape(c.baseline)}">Reviewed sheet before resize</a>`
       : '';
-  return `<section id="${escape(c.name)}"><details ${!index || c.baseline ? 'open' : ''}><summary>${summary}</summary>${resized}${body}</details></section>`;
+  return `<section id="${escape(c.name)}"><details ${!index || c.baseline ? 'open' : ''}><summary>${summary}</summary>${resized}${c.metrics ? workdayTable(c.metrics) : ''}${body}</details></section>`;
 }
 
 export function reviewPage({
@@ -74,6 +81,7 @@ export function reviewPage({
   warnings,
   preview,
   motion,
+  workday,
 }) {
   const byName = new Map(captures.map((c) => [c.name, c]));
   const problems = errors.concat(failures);
@@ -93,9 +101,11 @@ export function reviewPage({
     sections.push(`<section id="${escape(c.name)}"><h2>${escape(c.name)}</h2><div>${frame('Catalogue', c)}</div>
    <details><summary>Items in reading order</summary><ol>${c.regions.map((r) => '<li>' + escape(r.name) + '</li>').join('')}</ol></details></section>`);
   }
-  const title = motion
-    ? 'Observatory motion review'
-    : 'Observatory visual review';
+  const title = workday
+    ? 'Observatory workday review'
+    : motion
+      ? 'Observatory motion review'
+      : 'Observatory visual review';
   if (motion) sections.push(...captures.map(sequence));
   const stats = motion
     ? captures.length +
@@ -111,7 +121,7 @@ export function reviewPage({
  div{display:grid;gap:1em;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr))}figcaption,summary{font-weight:600}
  img{width:100%;height:auto}table{width:100%;font-size:.9em;border-collapse:collapse}td,th{padding:.4em;text-align:right;border-bottom:1px solid #dbe3e9}th:first-child{text-align:left}
  ol{columns:18em;overflow-wrap:anywhere}ul{color:#893410}section:target{outline:2px solid #075c81}
- .strip{display:block;aspect-ratio:6;overflow:hidden;background:#eaf4f8}.strip img{display:block;image-rendering:pixelated}
+ .roster{display:block;overflow:auto} .strip{display:block;aspect-ratio:6;overflow:hidden;background:#eaf4f8}.strip img{display:block;image-rendering:pixelated}
  article{overflow:auto;content-visibility:auto;contain-intrinsic-size:auto 300px}article figure,.stages{min-width:630px}
  .stages{display:grid;grid-template-columns:repeat(6,1fr);gap:0;text-align:center;font-weight:600;color:#415369}
  article figcaption{font-size:.85em}summary{cursor:pointer}h3{font-size:1em}

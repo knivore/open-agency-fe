@@ -9,15 +9,19 @@ import { compare } from './compare.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const root = resolve(here, '../../..');
-const motion = process.argv.includes('--motion');
-const output = join(
-  root,
-  motion ? 'tmp/observatory-motion' : 'tmp/observatory-visual'
-);
-const refs = join(here, motion ? 'motion-references' : 'references');
 const args = process.argv.slice(2);
-if (args.some((a) => a !== '--preview' && a !== '--motion'))
-  throw Error('Use --motion for journeys and --preview to skip comparisons.');
+const workday = args.includes('--workday');
+const motion = workday || args.includes('--motion');
+if (
+  args.some((a) => !['--motion', '--workday', '--preview'].includes(a)) ||
+  (workday && args.includes('--motion'))
+)
+  throw Error(
+    'Choose either --motion or --workday. Add --preview to skip comparisons.'
+  );
+const mode = workday ? 'workday' : motion ? 'motion' : 'visual';
+const output = join(root, 'tmp/observatory-' + mode);
+const refs = join(here, motion ? mode + '-references' : 'references');
 const preview = args.includes('--preview');
 await mkdir(output, { recursive: true });
 
@@ -26,7 +30,9 @@ await mkdir(output, { recursive: true });
 const images = new Map();
 const bundle = await build({
   absWorkingDir: root,
-  entryPoints: [join(here, motion ? 'motion.ts' : 'scene.ts')],
+  entryPoints: [
+    join(here, workday ? 'workdayScene.ts' : motion ? 'motion.ts' : 'scene.ts'),
+  ],
   bundle: true,
   write: false,
   globalName: 'review',
@@ -133,7 +139,7 @@ try {
       console.error(name, error.message);
       continue;
     }
-    const { png, regions, hidden, rows, stages } = sample;
+    const { png, regions, hidden, rows, stages, metrics } = sample;
     for (const issue of hidden) failures.push(name + ' ' + issue);
     const bytes = Buffer.from(png.split(',')[1], 'base64');
     // Most presets share one sheet. Keep a version-specific override only
@@ -152,7 +158,7 @@ try {
     await sharp(bytes)
       .webp({ lossless: true, effort: 2 })
       .toFile(join(output, file));
-    const capture = { name, file, regions, hidden, rows, stages };
+    const capture = { name, file, regions, hidden, rows, stages, metrics };
     captures.push(capture);
     if (preview) {
       console.log('Rendered', name);
@@ -202,6 +208,7 @@ try {
     warnings,
     preview,
     motion,
+    workday,
   };
   await writeFile(join(output, 'review.json'), JSON.stringify(result, null, 2));
   await writeFile(join(output, 'index.html'), reviewPage(result));
