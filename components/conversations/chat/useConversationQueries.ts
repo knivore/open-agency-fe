@@ -261,7 +261,7 @@ export function useConversationQueries(
     lastContextUsageAlertRef.current = alertKey;
     const message = `Conversation context is ${usage.usage_percent.toFixed(1)}% full for ${
       usage.model_profile?.model ?? 'the selected model'
-    }. Compact this conversation before continuing.`;
+    }. If you need more room, use Compact to summarize older messages.`;
     if (usage.status === 'critical' || usage.status === 'overflow') {
       toast.error(message);
     } else {

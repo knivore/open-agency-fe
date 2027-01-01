@@ -65,6 +65,7 @@ export const backendRoutes = {
   },
   mainAgentMonitor: {
     commandCenter: () => '/main-agent/monitor',
+    agents: () => '/main-agent/monitor/agents',
     routes: () => '/main-agent/monitor/routes',
   },
   goals: {

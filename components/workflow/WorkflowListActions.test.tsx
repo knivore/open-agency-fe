@@ -41,13 +41,13 @@ const workflow = {
   description: 'Reviews a change.',
 } as WorkflowDefinition;
 
-function renderActions() {
+function renderActions(item = workflow) {
   const queryClient = new QueryClient({
     defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
   });
   return render(
     <QueryClientProvider client={queryClient}>
-      <WorkflowListActions workflow={workflow} runtimeAdapters={[]} />
+      <WorkflowListActions workflow={item} runtimeAdapters={[]} />
     </QueryClientProvider>
   );
 }
@@ -79,6 +79,14 @@ describe('WorkflowListActions', () => {
     expect(screen.getByRole('menuitem', { name: 'Quick run' })).toBeInTheDocument();
     expect(screen.getByRole('menuitem', { name: 'Export workflow' })).toBeInTheDocument();
     expect(screen.getByRole('menuitem', { name: 'Delete workflow' })).toBeInTheDocument();
+  });
+
+  it('keeps run and export available but hides deletion for an assigned Main Agent workflow', () => {
+    renderActions({ ...workflow, monitoring: { deletion_protected: true } } as WorkflowDefinition);
+    fireEvent.pointerDown(screen.getByRole('button', { name: 'Actions for Review workflow' }));
+    expect(screen.getByRole('menuitem', { name: 'Quick run' })).toBeInTheDocument();
+    expect(screen.getByRole('menuitem', { name: 'Export workflow' })).toBeInTheDocument();
+    expect(screen.queryByRole('menuitem', { name: 'Delete workflow' })).toBeNull();
   });
 
   it('downloads the workflow export from the row menu', () => {

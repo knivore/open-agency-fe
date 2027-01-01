@@ -55,7 +55,7 @@ export function useWorkflowSave(draft: WorkflowDraftStateModel, resources: Workf
       const assignedToolDefinitions = toolDefinitionsForAssignedAgents(
         normalizedAgentDefinitions,
         workflowPreview?.tool_definitions ?? workflow?.tool_definitions ?? [],
-        toolsQuery.data ?? []
+        toolsQuery.data?.items ?? []
       );
       const rebuiltWorkflow = rebuildWorkflowGraph({
         ...workflow,

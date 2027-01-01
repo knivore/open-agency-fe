@@ -8,7 +8,8 @@ import { cn } from '@/lib/utils';
 import type { WorkflowGraphDensity } from './graphPreferences';
 import type { WorkflowGraphNodeRuntimeControl, WorkflowGraphRuntimeControls } from './types';
 import { nodeTone, runtimeStatusClassName } from './runtimeStatus';
-import { readDataNumber, readDataString, readDataBoolean } from './graphData';
+import { readDataNumber, readDataString, readDataBoolean, readDataStringArray } from './graphData';
+import { useCapabilitySummary } from './WorkflowCapabilities';
 import {
   nodeFacts,
   nodeToolSummary,
@@ -50,6 +51,13 @@ export function WorkflowGraphNodeCard({
   const failureDependencyCount = readDataNumber(node, 'failureDependencyCount');
   const downstreamCount = readDataNumber(node, 'downstreamCount');
   const facts = nodeFacts(node);
+  const isTool = node.type === workflowGraphNodeTypes.tool;
+  const capabilities = useCapabilitySummary({
+    agentId:
+      isTool || node.type === workflowGraphNodeTypes.agent ? readDataString(node, 'agentId') : null,
+    toolIds: isTool ? readDataStringArray(node, 'toolIds') : undefined,
+  });
+  if (capabilities) facts.unshift(capabilities);
   const toolSummary = nodeToolSummary(node);
   const hasValidationErrors = validationIssues.some((issue) => issue.severity === 'error');
   const hasValidationWarnings = validationIssues.some((issue) => issue.severity === 'warning');

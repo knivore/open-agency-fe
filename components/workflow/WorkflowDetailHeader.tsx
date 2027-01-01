@@ -25,6 +25,7 @@ import WorkflowDeleteAction from '@/components/workflow/WorkflowDeleteAction';
 import { cn } from '@/lib/utils';
 
 interface WorkflowDetailHeaderProps {
+  protectedWorkflow?: boolean;
   workflowId: string;
   savedRevision?: number;
   savedVersion?: string;
@@ -41,6 +42,7 @@ interface WorkflowDetailHeaderProps {
 }
 
 export default function WorkflowDetailHeader({
+  protectedWorkflow = false,
   workflowId,
   workflowName,
   savedRevision,
@@ -70,6 +72,7 @@ export default function WorkflowDetailHeader({
         breadcrumbs={[{ label: 'Workflows', href: '/workflows' }, { label: workflowName }]}
         meta={
           <>
+            {protectedWorkflow && <Badge variant="outline">Protected workflow</Badge>}
             {savedRevision !== undefined ? (
               <Badge variant="outline">
                 Saved revision {savedRevision}
@@ -175,28 +178,32 @@ export default function WorkflowDetailHeader({
                     Export workflow
                   </DropdownMenuItem>
                 </DropdownMenuGroup>
-                <DropdownMenuSeparator />
-                <DropdownMenuGroup>
-                  <DropdownMenuItem
-                    className="text-destructive focus:bg-destructive/10 focus:text-destructive"
-                    onSelect={() => setIsDeleteDialogOpen(true)}
-                  >
-                    <Trash2 />
-                    Delete workflow
-                  </DropdownMenuItem>
-                </DropdownMenuGroup>
+                {!protectedWorkflow && (
+                  <>
+                    <DropdownMenuSeparator />
+                    <DropdownMenuItem
+                      className="text-destructive focus:bg-destructive/10 focus:text-destructive"
+                      onSelect={() => setIsDeleteDialogOpen(true)}
+                    >
+                      <Trash2 />
+                      Delete workflow
+                    </DropdownMenuItem>
+                  </>
+                )}
               </DropdownMenuContent>
             </DropdownMenu>
 
-            <WorkflowDeleteAction
-              workflowId={workflowId}
-              workflowName={workflowName}
-              redirectTo="/workflows"
-              label="Delete Workflow"
-              open={isDeleteDialogOpen}
-              onOpenChange={setIsDeleteDialogOpen}
-              trigger={null}
-            />
+            {!protectedWorkflow && (
+              <WorkflowDeleteAction
+                workflowId={workflowId}
+                workflowName={workflowName}
+                redirectTo="/workflows"
+                label="Delete Workflow"
+                open={isDeleteDialogOpen}
+                onOpenChange={setIsDeleteDialogOpen}
+                trigger={null}
+              />
+            )}
           </div>
         }
       />

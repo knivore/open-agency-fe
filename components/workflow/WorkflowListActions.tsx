@@ -13,6 +13,7 @@ import {
   DropdownMenuTrigger,
 } from '@/components/library/shadcn/dropdown-menu';
 import WorkflowDeleteAction from '@/components/workflow/WorkflowDeleteAction';
+import { isProtectedWorkflow } from '@/lib/workflows/protection';
 import { downloadWorkflowExportPackage } from '@/lib/workflows/workflowExport';
 import { useWorkflowRunLauncher } from '@/lib/workflows/useWorkflowRunLauncher';
 import type { BehaviorTuningProfile } from '@/types/agents';
@@ -83,14 +84,18 @@ export default function WorkflowListActions({
             <Download aria-hidden="true" />
             Export workflow
           </DropdownMenuItem>
-          <DropdownMenuSeparator />
-          <DropdownMenuItem
-            className="text-destructive focus:bg-destructive/10 focus:text-destructive"
-            onSelect={() => setDeleteDialogOpen(true)}
-          >
-            <Trash2 aria-hidden="true" />
-            Delete workflow
-          </DropdownMenuItem>
+          {!isProtectedWorkflow(workflow) && (
+            <>
+              <DropdownMenuSeparator />
+              <DropdownMenuItem
+                className="text-destructive focus:bg-destructive/10 focus:text-destructive"
+                onSelect={() => setDeleteDialogOpen(true)}
+              >
+                <Trash2 aria-hidden="true" />
+                Delete workflow
+              </DropdownMenuItem>
+            </>
+          )}
         </DropdownMenuContent>
       </DropdownMenu>
       <ConfirmActionDialog
@@ -106,13 +111,15 @@ export default function WorkflowListActions({
         pending={launchMutation.isPending}
         onConfirm={runWorkflow}
       />
-      <WorkflowDeleteAction
-        workflowId={workflow.id}
-        workflowName={workflow.name}
-        trigger={null}
-        open={deleteDialogOpen}
-        onOpenChange={setDeleteDialogOpen}
-      />
+      {!isProtectedWorkflow(workflow) && (
+        <WorkflowDeleteAction
+          workflowId={workflow.id}
+          workflowName={workflow.name}
+          trigger={null}
+          open={deleteDialogOpen}
+          onOpenChange={setDeleteDialogOpen}
+        />
+      )}
     </div>
   );
 }

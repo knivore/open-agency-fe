@@ -44,11 +44,15 @@ function ConversationContextUsageMeter({
   const contextWindow = usage?.context_window;
   const hasWindow = typeof contextWindow === 'number' && contextWindow > 0;
   const shouldPrompt = Boolean(usage?.compact_recommended);
-  const tooltipMessage = hasWindow
+  const summarized = usage?.summarized_message_count ?? 0;
+  const estimate = hasWindow
     ? `${tone.label} for ${modelLabel}. ${formatTokenCount(usage?.estimated_context_tokens)} of ${formatTokenCount(
         contextWindow
       )} context tokens are currently estimated in the next prompt.`
     : `Set a context window on ${modelLabel} to enable threshold alerts.`;
+  const tooltipMessage = summarized
+    ? `${estimate} ${summarized} earlier ${summarized === 1 ? 'message is' : 'messages are'} summarized. Your full chat is saved.`
+    : estimate;
 
   return (
     <TooltipProvider delayDuration={150}>

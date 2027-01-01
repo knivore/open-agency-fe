@@ -6,14 +6,19 @@ vi.mock('@/components/workflow/WorkflowDeleteAction', () => ({
   default: () => null,
 }));
 
-function renderHeader({ hasUnsavedChanges = true }: { hasUnsavedChanges?: boolean } = {}) {
+function renderHeader({
+  hasUnsavedChanges = true,
+  isEditing = true,
+  protectedWorkflow = false,
+} = {}) {
   const onCancelEditing = vi.fn();
   render(
     <WorkflowDetailHeader
       workflowId="workflow-1"
       workflowName="Review workflow"
       workflowDescription="A workflow under review."
-      isEditing
+      isEditing={isEditing}
+      protectedWorkflow={protectedWorkflow}
       hasUnsavedChanges={hasUnsavedChanges}
       isExecuting={false}
       onRefresh={vi.fn()}
@@ -27,6 +32,17 @@ function renderHeader({ hasUnsavedChanges = true }: { hasUnsavedChanges?: boolea
 }
 
 describe('WorkflowDetailHeader', () => {
+  it('keeps editing and export available for a protected workflow but removes deletion', async () => {
+    renderHeader({ isEditing: false, hasUnsavedChanges: false, protectedWorkflow: true });
+    expect(screen.getByText('Protected workflow')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Edit Workflow' })).toBeEnabled();
+    fireEvent.keyDown(screen.getByRole('button', { name: 'More workflow actions' }), {
+      key: 'Enter',
+    });
+    expect(await screen.findByRole('menuitem', { name: 'Export workflow' })).toBeInTheDocument();
+    expect(screen.queryByRole('menuitem', { name: 'Delete workflow' })).toBeNull();
+  });
+
   it('uses the accessible confirmation dialog before discarding an editor draft', () => {
     const { onCancelEditing } = renderHeader();
 

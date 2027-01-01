@@ -13,9 +13,19 @@ import type {
   ToolValidationPayload,
 } from '@/types/tools';
 
+export type WorkflowToolCatalog = CrudListResponse<ToolDefinition> & {
+  workflow_capabilities?: Array<{
+    id: string;
+    group: string | null;
+    skills: string[];
+    code_mode: boolean;
+  }>;
+};
+
 export const toolsApi = {
-  listTools() {
-    return agencyApiClient.get<CrudListResponse<ToolDefinition>>(backendRoutes.tools.list());
+  listTools(view?: 'workflow') {
+    const suffix = view === 'workflow' ? '?view=workflow' : '';
+    return agencyApiClient.get<WorkflowToolCatalog>(backendRoutes.tools.list() + suffix);
   },
   getTool(toolId: string) {
     return agencyApiClient.get<ToolDefinition>(backendRoutes.tools.byId(toolId));

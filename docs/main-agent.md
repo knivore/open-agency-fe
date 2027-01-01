@@ -16,6 +16,39 @@ For frontend code changes made by Codex or coding agents, follow the repository 
 comments, docstrings, or function-level notes where implementation reasoning is not obvious, especially around adapter
 boundaries, guardrails, async flows, caching, retries, and workarounds.
 
+## Main Workflow
+
+Open **Workflows** and look for **Main Agent · Protected**. Its graph opens in **Capabilities**.
+Select a node or use the selector on a smaller screen. **Main Agent** shows the configured model,
+context window, handoffs and guardrails. **Voice and chat** explains how follow-ups and summaries work.
+
+- **Tools and approvals** searches visible operations by name, ID or description. Filter for read-only
+  tools or required approvals. Per-request restrictions still apply.
+- **Skills** lists built-in guidance, the pinned local library and approved personal procedures.
+  Filter by origin. Each local file is verified when loaded.
+- **Code Mode** shows whether sandboxed composition is available and which record reads qualify.
+  This inventory describes what can be used. Open **Run** to inspect recorded execution evidence.
+- **Workflow monitoring** shows eligible workflows, supervision and the latest check.
+  **Agent health** covers workflow steps and agents working independently. Idle means no recent
+  activity is visible. Desk, camera and embedding status resets on a service restart.
+- **Self-review** shows the Main Agent's own signals. Admins can change health reporting for the
+  Main Agent and other agents separately. Full supervision of the Main Workflow is a separate setting.
+- **Daily learning** shows the schedule, review progress and how to review suggestions.
+  A user correction can flag an answer that was wrong even when a tool succeeded.
+
+**How the Main Agent works** summarizes coverage above the graph. The graph refreshes agent data
+every 30 seconds while visible. Capability nodes stay separate from the executable steps in
+**Design**, **Run** and **Live**. Editing the workflow opens the executable graph.
+
+Assigned workflows keep their edit, export and run controls. The list and detail views hide
+Delete when the server reports a protected assignment. Renaming a workflow leaves that
+assignment intact. Editing the graph does not reschedule the background services.
+
+For an ongoing task, continue in the same chat by voice or text. The context meter shows
+when a summary represents older messages. The original transcript stays in chat history.
+Start another chat when you want a separate conversation. A new chat can still use authorized
+saved memories.
+
 ## Surfaces
 
 The frontend exposes the main agent in two ways:

@@ -1,5 +1,6 @@
 'use client';
 
+import { CapabilityDetails } from './graph/WorkflowCapabilities';
 import { NativeSelect } from '@/components/library/shadcn/select';
 import { type ReactNode, useMemo, useState } from 'react';
 import { createGraphEdgeId } from '@/modules/react-flow-graph/ids';
@@ -679,6 +680,13 @@ export default function WorkflowGraphInspector(props: GraphInspectorRendererProp
           Close
         </Button>
       </div>
+
+      {(canEditAgent || node?.type === workflowGraphNodeTypes.tool) && (
+        <CapabilityDetails
+          agentId={agentIdForNode(node)}
+          toolIds={canEditAgent ? undefined : readDataStringArray(node?.data, 'toolIds')}
+        />
+      )}
 
       {canEditTask && node ? (
         <TaskInspector {...props} node={node} />

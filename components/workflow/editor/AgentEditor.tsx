@@ -1,3 +1,4 @@
+import { CapabilityDetails } from '../graph/WorkflowCapabilities';
 import {
   findPersonaSourceAgent,
   personaAgentSnapshotFields,
@@ -172,6 +173,8 @@ export function AgentEditor({
             'No role configured for this agent.'}
         </p>
       </div>
+
+      <CapabilityDetails agentId={selectedGraphAgent.id} />
 
       {selectedPersonaSlug ? (
         <div

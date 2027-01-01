@@ -3118,6 +3118,9 @@ describe('WorkflowDetailWorkspace', () => {
       },
     });
     toolsApi.listTools.mockResolvedValue({
+      workflow_capabilities: [
+        {id: 'tool-1', group: null, skills: ['delivery-guide'], code_mode: false},
+      ],
       items: [
         {
           id: 'tool-1',
@@ -3132,7 +3135,15 @@ describe('WorkflowDetailWorkspace', () => {
     renderWorkspace();
 
     await screen.findByText('Graph Canvas: Workflow One');
+    expect(toolsApi.listTools).toHaveBeenCalledWith('workflow');
+    fireEvent.click(screen.getByRole('button', {name: 'Select Graph Agent'}));
+    expect(await screen.findByRole('region', {name: 'Agent capabilities'})).toHaveTextContent(
+      'delivery-guide'
+    );
     fireEvent.click(screen.getByRole('button', {name: 'Open Graph Tool List'}));
+    expect(screen.getByRole('region', {name: 'Agent capabilities'})).toHaveTextContent(
+      'delivery-guide'
+    );
 
     expect(
       screen.getByRole('button', {name: 'Remove access from Agent One'})
@@ -3140,6 +3151,7 @@ describe('WorkflowDetailWorkspace', () => {
     fireEvent.click(screen.getByRole('button', {name: 'Remove access from Agent One'}));
 
     expect(screen.getByRole('button', {name: 'Add to Agent One'})).toBeInTheDocument();
+    expect(screen.queryByRole('region', {name: 'Agent capabilities'})).toBeNull();
     fireEvent.click(screen.getByRole('button', {name: 'Graph Save Workflow'}));
 
     await waitFor(() => {
@@ -4178,6 +4190,12 @@ describe('WorkflowDetailWorkspace', () => {
         })
       );
     });
+  });
+
+  it('exposes Main Agent activity beside its workflow graph', async () => {
+    currentSearch = '';
+    renderWorkspace();
+    expect((await screen.findByText('How the Main Agent works')).closest('summary')).toBeInTheDocument();
   });
 
   it('updates the main-agent self-monitoring control', async () => {

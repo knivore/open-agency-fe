@@ -78,7 +78,75 @@ export interface WorkflowMonitoringControls extends JsonObject {
   approval_conversation_id?: string | null;
 }
 
+export type AgentHealthRow = {
+  id: string;
+  name: string;
+  main: boolean;
+  monitored: boolean;
+  status: string;
+  source: string | null;
+  last_seen: string | null;
+  issues: number;
+  last_issue: { source: string; status: string; at: string } | null;
+};
+
+export type AgentHealthOverview = {
+  workflow_id: string;
+  agent_id: string;
+  can_edit: boolean;
+  enabled: boolean;
+  monitor_self: boolean;
+  monitor_agents: boolean;
+  checked_at: string | null;
+  lookback_seconds: number;
+  agents: AgentHealthRow[];
+  model: {
+    name: string;
+    provider: string;
+    model: string;
+    context_window: number | null;
+    supports_tools: boolean;
+    supports_vision: boolean;
+  } | null;
+  handoff_agent_ids: string[];
+  guardrail_count: number;
+  tools: {
+    id: string;
+    name: string;
+    description: string;
+    requires_approval: boolean;
+    read_only: boolean;
+  }[];
+  skills: { name: string; source: 'bundled' | 'reviewed' | 'local'; description: string }[];
+  code_mode: { available: boolean; tool_ids: string[] };
+};
+
+export type AgentHealthPatch = {
+  workflow_id: string;
+  monitor_agents?: boolean;
+  monitor_self?: boolean;
+};
+
+export interface MainAgentRuntime extends JsonObject {
+  last_monitor_check?: { at: string; ok: boolean } | null;
+  monitor_enabled: boolean;
+  monitor_interval_seconds: number;
+  workflow_review_enabled: boolean;
+  daily_summary_enabled: boolean;
+  daily_learning_enabled: boolean;
+  review_time: string;
+  timezone: string;
+  lookback_days: number;
+  automatic_context: boolean;
+  recent_messages: number;
+  history_message_threshold: number;
+  history_token_threshold: number;
+}
+
 export interface WorkflowMonitoringOperatorPayload extends JsonObject {
+  deletion_protected?: boolean;
+  monitor_eligible?: boolean;
+  main_agent_runtime?: MainAgentRuntime;
   enabled: boolean;
   level: string;
   exempted: boolean;

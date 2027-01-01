@@ -256,7 +256,7 @@ export function useWorkflowPreview(
     workflowPreview?.tool_definitions ?? workflow?.tool_definitions ?? [];
   const assignableToolDefinitions = mergeToolDefinitions(
     workflowToolDefinitions,
-    toolsQuery.data ?? []
+    toolsQuery.data?.items ?? []
   );
   const toolMap = new Map(assignableToolDefinitions.map((tool) => [tool.id, tool]));
   return {

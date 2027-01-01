@@ -8,9 +8,10 @@ import { eventTask, safeRecordId, timelineHref } from '@/lib/executionLinks';
 import type { WorkflowRun } from '@/types/runtime';
 import type { WorkflowGraphCanvasProps } from './types';
 import WorkflowGraphCanvas from '../WorkflowGraphCanvas';
+import MainAgentGraph from './MainAgentGraph';
 import { graphEvents, ReplayStrip, useRecording, useTraceQuery } from './RecordedRun';
 
-type Mode = 'Design' | 'Run' | 'Live';
+type Mode = 'Design' | 'Run' | 'Live' | 'Capabilities';
 type Props = WorkflowGraphCanvasProps & {
   runs: WorkflowRun[];
   parameters: Pick<URLSearchParams, 'get'>;
@@ -23,10 +24,19 @@ export default function WorkflowInvestigation({ runs, parameters, ...canvas }: P
   const requested = parameters.get('run');
   const focus = parameters.get('event');
   const task = parameters.get('task');
-  const scope = JSON.stringify([workflow.id, requested, focus, !!readOnly]);
+  const runtime = workflow.monitoring?.is_main_agent_default_workflow
+    ? workflow.monitoring.main_agent_runtime
+    : undefined;
+  const modes: Mode[] = ['Design', 'Run', 'Live'];
+  if (runtime) modes.unshift('Capabilities');
+  const scope = JSON.stringify([workflow.id, requested, focus, task, !!readOnly, !!runtime]);
   const initial = {
     scope,
-    mode: (requested && readOnly ? 'Run' : 'Live') as Mode,
+    mode: (requested && readOnly
+      ? 'Run'
+      : runtime && readOnly && !task
+        ? 'Capabilities'
+        : 'Live') as Mode,
     run: requested ?? '',
   };
   const [view, setView] = useState(initial);
@@ -43,7 +53,7 @@ export default function WorkflowInvestigation({ runs, parameters, ...canvas }: P
   );
   const selected = active.run || available[0]?.id || '';
   const history = readOnly && active.mode === 'Run';
-  const runId = readOnly && active.mode !== 'Live' ? active.run : '';
+  const runId = readOnly && (history || active.mode === 'Design') ? active.run : '';
   const query = useTraceQuery(runId);
   const record = useRecording(
     runId,
@@ -91,11 +101,11 @@ export default function WorkflowInvestigation({ runs, parameters, ...canvas }: P
       {readOnly && (
         <div className="mb-2 flex flex-wrap items-center gap-2">
           <div
-            className="inline-flex gap-0.5 rounded-lg border border-(--agency-shell-border) p-1"
+            className="inline-flex flex-wrap gap-0.5 rounded-lg border border-(--agency-shell-border) p-1"
             role="group"
             aria-label="Workflow view"
           >
-            {(['Design', 'Run', 'Live'] as const).map((mode) => (
+            {modes.map((mode) => (
               <Button
                 key={mode}
                 type="button"
@@ -130,7 +140,11 @@ export default function WorkflowInvestigation({ runs, parameters, ...canvas }: P
             </NativeSelect>
           ) : (
             <span className="text-xs text-muted-foreground">
-              {active.mode === 'Live' ? 'Current monitoring' : 'Current definition · preview only'}
+              {active.mode === 'Capabilities'
+                ? 'Select a node to inspect or change its settings.'
+                : active.mode === 'Live'
+                  ? 'Current monitoring'
+                  : 'Current definition · preview only'}
             </span>
           )}
         </div>
@@ -170,7 +184,17 @@ export default function WorkflowInvestigation({ runs, parameters, ...canvas }: P
           )}
         </div>
       )}
-      {overlay && <WorkflowGraphCanvas {...overlay} />}
+      {/* Capability nodes never enter the executable draft, autosave, replay or export. */}
+      {readOnly && runtime && active.mode === 'Capabilities' ? (
+        <MainAgentGraph
+          key={workflow.id}
+          workflowId={workflow.id}
+          runtime={runtime}
+          onEditWorkflow={canvas.onStartEditing}
+        />
+      ) : (
+        overlay && <WorkflowGraphCanvas {...overlay} />
+      )}
     </>
   );
 }
