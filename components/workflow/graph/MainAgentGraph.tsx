@@ -34,6 +34,7 @@ import {
 } from './AgentFlow';
 import { AgentAutonomy, levels } from './AgentAutonomy';
 import { modes, reviewers } from './ReviewConnectivity';
+import { ModelManagement, inventoryLabel } from './ModelManagement';
 import { AgentNodePolicy, AgentRevisions, policyLabel, Recommendation } from './AgentNodePolicy';
 import type { Mode } from './WorkflowInvestigation';
 
@@ -385,6 +386,11 @@ export default function MainAgentGraph({
       : waiting,
     coder: member('coder'),
     reviewer: member('reviewer'),
+    models: data?.model_management
+      ? inventoryLabel(data.model_management)
+      : data
+        ? 'Admin managed'
+        : waiting,
     chat: settings?.chat === 'focused' ? 'Focused screen context' : 'Screen context · standard',
     context: runtime.automatic_context
       ? 'After ' +
@@ -711,6 +717,26 @@ export default function MainAgentGraph({
             )}
             {!history && mode !== 'Improve' && (
               <>
+                {selected === 'models' &&
+                  data &&
+                  (data.can_edit && data.model_management ? (
+                    <ModelManagement
+                      key={data.model_management.profile_id + ':' + data.model_management.version}
+                      inventory={data.model_management}
+                      editable={design}
+                      monitored={data.enabled}
+                      busy={save.isPending}
+                      error={save.isError}
+                      completed={
+                        save.isSuccess ? save.variables?.model_management?.action : undefined
+                      }
+                      submit={(model_management) =>
+                        save.mutate({ workflow_id: workflowId, model_management })
+                      }
+                    />
+                  ) : (
+                    <p>Model management requires administrator access and a compatible backend.</p>
+                  ))}
                 {['autonomy', 'coder', 'reviewer'].includes(selected) &&
                   data &&
                   owner &&

@@ -31,7 +31,7 @@ vi.mock('@/modules/react-flow-graph/GraphCanvas', () => ({
     expect(readOnly).toBe(true);
     expect(onGraphChange).toBeUndefined();
     expect(document?.edges.length).toBeGreaterThanOrEqual(11);
-    expect(document?.nodes.length).toBe(15);
+    expect(document?.nodes.length).toBe(16);
     const extent = Math.max(
       ...(document?.nodes ?? []).map((n) => (n.position?.x ?? 0) + (n.size?.width ?? 0))
     );
@@ -127,6 +127,78 @@ describe('Main Workflow capabilities', () => {
     daily.mockResolvedValue({ target_date: '2027-01-01', items: [] });
     listWorkflows.mockResolvedValue({ items: [] });
     getHealth.mockResolvedValue(data);
+  });
+  it('shows backend resources separately from endpoints and requires a saved catalog grant', async () => {
+    const model_management = {
+      version: 3,
+      profile_id: 'profile',
+      nightly: true,
+      deployment: 'auto',
+      local_only: false,
+      schedule: '00:15 UTC',
+      remote: [],
+      host: {
+        os: 'Linux',
+        architecture: 'arm64',
+        container: true,
+        memory_mib: 8192,
+        accelerators: [],
+        launcher: {
+          os: 'macOS',
+          architecture: 'arm64',
+          accelerators: [{ name: 'Apple M2 Ultra', total_mib: 65536, memory_type: 'unified' }],
+        },
+      },
+      assignments: [{ role: 'main', model: 'server-model', kind: 'endpoint', permitted: true }],
+      connections: [
+        {
+          grant: 'approved-id',
+          name: 'Dedicated inference',
+          kind: 'endpoint',
+          status: 'paused',
+          count: 0,
+        },
+        {
+          grant: 'local-id',
+          name: 'Ollama',
+          kind: 'local',
+          status: 'stale',
+          count: 2,
+          changed: ['qwen:8b'],
+        },
+      ],
+    };
+    getHealth.mockResolvedValue({ ...data, model_management });
+    updateHealth.mockResolvedValue({
+      ...data,
+      model_management: { ...model_management, version: 4 },
+    });
+    show();
+    fireEvent.click(await screen.findByRole('button', { name: 'Model management' }));
+    expect(await screen.findByText(/Linux · arm64/)).toBeVisible();
+    expect(screen.getByText(/Apple M2 Ultra/)).toHaveTextContent('64.0 GiB unified memory');
+    expect(screen.getByText(/server-model/)).toBeVisible();
+    expect(screen.getByText(/qwen:8b/)).toBeVisible();
+    const consent = screen.getByLabelText('Check Dedicated inference');
+    expect(consent).not.toBeChecked();
+    fireEvent.click(consent);
+    fireEvent.change(screen.getByLabelText('Deployment'), { target: { value: 'cloud' } });
+    expect(screen.getByRole('button', { name: 'Check now' })).toBeDisabled();
+    expect(updateHealth).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: 'Save discovery settings' }));
+    await waitFor(() =>
+      expect(updateHealth).toHaveBeenCalledWith({
+        workflow_id: 'default',
+        model_management: {
+          action: 'configure',
+          version: 3,
+          profile_id: 'profile',
+          nightly: true,
+          deployment: 'cloud',
+          remote: ['approved-id'],
+        },
+      })
+    );
   });
   it('requires separate NVIDIA consent and clears cloud access on local selection', async () => {
     const improvements = {

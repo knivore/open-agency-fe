@@ -242,7 +242,64 @@ export type ImprovementCommand =
   | { action: 'accept' | 'dismiss'; digest: string }
   | { action: 'rollback'; target: string; digest: string };
 
+export type InferenceKind = 'local' | 'endpoint' | 'api' | 'unknown';
+
+export type DiscoverySettings = {
+  profile_id: string;
+  version: number;
+  deployment: 'auto' | 'workstation' | 'server' | 'cloud';
+  nightly: boolean;
+  remote: string[];
+};
+
+type MachineResources = {
+  os: string;
+  architecture: string;
+  accelerators: {
+    name: string;
+    memory_type: 'unified' | 'dedicated';
+    total_mib: number | null;
+    free_mib: number | null;
+  }[];
+};
+
+export type ModelInventory = DiscoverySettings & {
+  host: MachineResources & {
+    container: boolean;
+    memory_mib: number | null;
+    launcher?: MachineResources | null;
+  };
+  local_only: boolean;
+  last_check: string | null;
+  schedule: string;
+  assignments: {
+    role: 'main' | 'coder' | 'reviewer';
+    model: string;
+    kind: InferenceKind;
+    permitted: boolean;
+  }[];
+  connections: {
+    grant: string;
+    name: string;
+    kind: InferenceKind;
+    count: number;
+    checked: string | null;
+    status: 'paused' | 'live' | 'stale' | 'pending' | 'unverified';
+    changes: number;
+    added: string[];
+    changed: string[];
+    missing: string[];
+    installed: {
+      id: string;
+      size: number;
+      quantization: string | null;
+      fit: 'exceeds' | 'busy' | 'test' | null;
+    }[];
+  }[];
+};
+
 export type AgentHealthOverview = {
+  model_management?: ModelInventory;
   improvements?: ImprovementState | Pick<ImprovementState, 'level'>;
   graph?:AgentGraphState;
   decisions?: AgentDecision[];
@@ -282,6 +339,9 @@ export type AgentHealthOverview = {
 };
 
 export type AgentHealthPatch = {
+  model_management?:
+    | ({ action: 'configure' } & DiscoverySettings)
+    | { action: 'refresh'; profile_id: string; version: number };
   improvement?: ImprovementCommand & { profile_id: string; version: number };
   graph?:{action:'apply'|'test'|'rollback';profile_id:string;revision:number; nodes:Partial<AgentPolicy>};
   workflow_id: string;

@@ -358,6 +358,16 @@ export function ModelCatalog({
                   >
                     <div className="min-w-0 flex-1 [overflow-wrap:anywhere]">
                       <p className="font-medium">{model.name || model.id}</p>
+                      {(model.version || model.size || model.digest) && (
+                        <p className="text-xs text-(--agency-shell-muted)">
+                          {[
+                            model.version && 'Version ' + model.version,
+                            model.size && (model.size / 1024 ** 3).toFixed(1) + ' GiB',
+                            model.quantization,
+                            model.digest && 'Digest ' + model.digest.replace(/^sha256:/, '').slice(0, 12),
+                          ].filter(Boolean).join(' · ')}
+                        </p>
+                      )}
                       {model.name && model.name !== model.id && (
                         <p className="text-xs text-(--agency-shell-muted)">
                           {model.id}
