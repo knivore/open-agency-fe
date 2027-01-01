@@ -513,27 +513,3 @@
     animation: none;
   }
 }
-
-.replay {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(15rem, 28%);
-  gap: 6px 14px;
-}
-.replay .detail {
-  grid-area: 1/2;
-  overflow: auto;
-  max-height: clamp(14rem, 28vh, 19rem);
-}
-.controls {
-  grid-column: 1/-1;
-  min-width: 0;
-}
-@container (max-width:760px) {
-  .replay {
-    display: flex;
-    flex-direction: column;
-  }
-  .replay .detail {
-    max-height: none;
-  }
-}

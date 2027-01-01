@@ -49,6 +49,16 @@ describe('recorded evidence', () => {
     try {
       const page = render(view('past'));
       expect(await screen.findByText('Launch email · Overlay')).toBeVisible();
+      fireEvent.click(screen.getByRole('button', { name: 'Sequence' }));
+      expect(screen.getByRole('group', { name: 'Recorded sequence' })).toBeVisible();
+      fireEvent.click(screen.getByRole('button', { name: /^2 · .*task completed/ }));
+      expect(screen.getByRole('link', { name: 'Run details' })).toHaveAttribute(
+        'href',
+        '/runs/past?evidence=timeline&event=e2'
+      );
+      fireEvent.click(screen.getByRole('button', { name: 'Back to workflow graph' }));
+      expect(screen.getByText('Launch email · Overlay')).toBeVisible();
+      fireEvent.click(screen.getByRole('button', { name: 'Previous event' }));
       fireEvent.click(screen.getByRole('button', { name: 'Next event' }));
       fireEvent.click(screen.getByRole('button', { name: 'Design' }));
       fireEvent.click(screen.getByRole('button', { name: 'Run' }));

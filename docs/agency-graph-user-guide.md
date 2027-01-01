@@ -74,6 +74,17 @@ Agency Graph opens on a tilted 3D overview. New browsers start in dark mode. A s
 - Refresh reloads the active graph/root data.
 - Fullscreen expands the graph surface for dense investigations.
 
+## Inspect a recorded run
+
+Choose `Replay run` or pin a specific event and choose `Replay from here`. Replay opens paused. The original graph stays in place while you inspect the recording.
+
+- **Layers** groups prerequisites below dependent steps. Drag to orbit, zoom with the controls and reset the run camera independently of the overview. The stars in the background are decorative.
+- **Star map** shows direct neighbors of the selected step. Follow an input, output or gate without moving the replay cursor. The list and step picker remain available when the diagram is crowded.
+- **Workflow** shows configured paths in the recorded revision. Dashed paths are configured, solid paths have a recorded receipt by the current event. A requirement for approval does not show that approval was granted.
+- **Sequence** orders the available events by the recording. Select a row to seek. An arrow needs evidence of a transfer between known steps. Local events and unmatched records stay visible without an inferred connection.
+
+Play, pause, step, speed and seek apply to the same recording. With reduced motion, the trace stays still. A missing revision or a dense workflow can leave only the sequence and evidence list. Use `Open workflow step` when available for the full workflow, or `Run details` for the original timeline. In the workflow's Run view, `Sequence` opens the same investigation tools alongside the normal graph. Replay never submits a decision or operates on a live run.
+
 ## Reading The Graph
 
 Colors and line styles are summarized by the compact legend:

@@ -184,6 +184,70 @@ it('drops an isolated link when filtering removes its source and never revives a
   expect(button('Pin p3 in r-2')).toHaveAttribute('aria-pressed', 'false');
 });
 
+it('uses the same paused receipt across layers, neighbors, workflow and sequence', async () => {
+  const definition = {
+    id: 'launch',
+    name: 'Launch',
+    task_definitions: [
+      { id: 'draft', name: 'Email draft', description: 'Prepare' },
+      {
+        id: 'report',
+        name: 'Final check',
+        description: 'Review',
+        depends_on_task_ids: ['draft'],
+        human_approval_required: true,
+      },
+    ],
+  };
+  const receipt = {
+    ...events[1],
+    event_type: 'task.input.received',
+    payload: { source_task_id: 'draft', target_task_id: 'report' },
+  };
+  const fetch = vi.spyOn(logsApi, 'getRunTimeline').mockResolvedValue({
+    execution: { id: 'r-2', workflow_id: 'launch', metadata: { workflow_snapshot: definition } },
+    events: [
+      events[0],
+      receipt,
+      receipt,
+      { ...receipt, id: 'foreign', execution_id: 'other' },
+      { ...receipt, id: 'gate', sequence: 2, event_type: 'approval.requested' },
+    ],
+  });
+  const client = new QueryClient();
+  try {
+    render(
+      <QueryClientProvider client={client}>
+        <Harness graph={projection} />
+      </QueryClientProvider>
+    );
+    fireEvent.click(button('Pin report in r-2'));
+    fireEvent.click(button('Replay from here'));
+    const seek = await screen.findByRole('slider', { name: 'Seek recorded event' });
+    expect(screen.getByRole('group', { name: 'Run dependencies' })).toBeVisible();
+    fireEvent.click(button('Star map'));
+    fireEvent.click(button('Inspect input Email draft'));
+    expect(seek).toHaveValue('2');
+    fireEvent.click(button('Workflow'));
+    expect(button('Inspect Email draft')).toHaveAttribute('aria-pressed', 'true');
+    fireEvent.change(screen.getByRole('combobox', { name: 'Replay speed' }), {
+      target: { value: '2' },
+    });
+    fireEvent.click(button('Sequence'));
+    expect(button(/Email draft → Final check/)).toHaveAttribute('aria-current', 'step');
+    expect(screen.queryByText('foreign')).toBeNull();
+    fireEvent.click(button(/approval requested/i));
+    expect(seek).toHaveValue('3');
+    expect(screen.getByRole('combobox', { name: 'Replay speed' })).toHaveValue('2');
+    expect(screen.getByText(/Waiting for a recorded decision/)).toBeVisible();
+    fireEvent.click(button('Back to map'));
+    expect(button('Replay from here')).toHaveFocus();
+  } finally {
+    client.clear();
+    fetch.mockRestore();
+  }
+});
+
 it('shows a single recorded arrival on play, never on seek, pause, stale data or a hold', async () => {
   const definition = {
     id: 'launch',

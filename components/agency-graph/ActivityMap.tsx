@@ -6,15 +6,8 @@ import { Button } from '@/components/library/shadcn/button';
 import { activityGroups, type ActivityRun } from '@/lib/agency-graph/activity';
 import { timelineHref, safeRecordId, eventTask } from '@/lib/executionLinks';
 import type { SigmaGraphDocument } from '@/modules/sigma-graph/types';
-import { workflowDefinitionToGraphDocument } from '@/lib/workflows/workflowGraphAdapter';
-import { isFlow, recordedTransfer } from '@/components/workflow/graph/flowTrace';
-import { useGraphMotion } from '@/lib/useGraphMotion';
-import {
-  graphEvents,
-  ReplayStrip,
-  useRecording,
-  useTraceQuery,
-} from '@/components/workflow/graph/RecordedRun';
+import { RunExplorer } from '@/components/workflow/graph/RunExplorer';
+import { ReplayStrip, useRecording, useTraceQuery } from '@/components/workflow/graph/RecordedRun';
 import { ActivitySky, Cluster, FocusScene } from './ActivityScene';
 import { activityLinks, clusterLinks, isGate, pointName } from './activityLinks';
 import styles from './activity.module.css';
@@ -39,77 +32,6 @@ type Props = {
 };
 const stamp = (time?: string) =>
   time && Number.isFinite(Date.parse(time)) ? new Date(time).toLocaleString() : 'Time unavailable';
-function ReplayScene({
-  record,
-}: {
-  record: ReturnType<typeof useRecording>;
-}) {
-  const { definition, player, event } = record;
-  const motion = useGraphMotion();
-  const diagram = useMemo(
-    () =>
-      definition
-        ? workflowDefinitionToGraphDocument(definition, {
-            includeAgents: false,
-            includeTools: false,
-            includeMemories: false,
-          })
-        : undefined,
-    [definition]
-  );
-  // Accept only a receipt matched to a real flow in the recorded revision.
-  // Event order, parenthood and the current editor's definitions are insufficient.
-  const projected = event && definition ? graphEvents([event], definition)[0] : undefined;
-  const receipt =
-    projected && recordedTransfer({ ...projected, status: event?.status ?? projected.status });
-  const edge = receipt ? diagram?.edges.find((e) => e.id === receipt && isFlow(e)) : undefined;
-  const source = edge && diagram?.nodes.find((n) => n.id === edge.source);
-  const target = edge && diagram?.nodes.find((n) => n.id === edge.target);
-  const transfer = source && target && edge ? { source, target, edge } : undefined;
-  const gate =
-    !!event && /approval.*(?:requested|pending|required)|waiting.*approval/i.test(event.event_type);
-  const task = definition?.task_definitions?.find((t) => t.id === eventTask(event));
-  const center =
-    transfer?.target.label ??
-    (gate
-      ? 'Approval'
-      : (task?.name ?? eventTask(event) ?? event?.event_type ?? 'Before first event'));
-  const label = transfer
-    ? 'Recorded transfer from ' + transfer.source.label + ' to ' + center
-    : gate
-      ? 'Approval requested'
-      : (event?.event_type ?? 'Before first event');
-  // A late definition, refresh or motion preference change cannot replay a past tick.
-  const token =
-    player.arrival && event ? JSON.stringify([event.execution_id, event.id, player.arrival]) : '';
-  const [tick, setTick] = useState({ token: '', edge: '', speed: 1 });
-  if (tick.token !== token)
-    setTick({ token, edge: motion && transfer ? transfer.edge.id : '', speed: player.speed });
-  else if (tick.edge && (!motion || tick.edge !== transfer?.edge.id))
-    setTick({ ...tick, edge: '' });
-  return (
-    <div role="group" aria-label={label}>
-      <FocusScene
-        center={center}
-        gate={gate}
-        links={
-          transfer
-            ? [
-                {
-                  event: transfer.edge.id,
-                  name: transfer.source.label,
-                  direction: 'Incoming',
-                  kind: 'input',
-                },
-              ]
-            : []
-        }
-        arrival={token && token === tick.token && motion && tick.edge ? tick : undefined}
-      />
-    </div>
-  );
-}
-
 function EmbeddedReplay({
   run,
   event,
@@ -127,23 +49,23 @@ function EmbeddedReplay({
     [record.definition]
   );
   return (
-    <div className="space-y-4 p-4">
-      <Button type="button" size="sm" variant="outline" onClick={back}>
-        <ArrowLeft size={14} /> Back to map
-      </Button>
-      {record.run ? (
-        <>
-          <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+    <div className="space-y-2 p-3">
+      <div className="flex flex-wrap items-center gap-3">
+        <Button type="button" size="sm" variant="outline" onClick={back}>
+          <ArrowLeft size={14} /> Back to map
+        </Button>
+        {record.run && (
+          <>
             <strong className="text-base">{record.definition?.name ?? 'Run replay'}</strong>
-            <span>
+            <span className="ml-auto text-xs">
               {record.label} · {record.run.status}
             </span>
-          </div>
-          <div className={styles.replay}>
-            <ReplayScene record={record} />
-            <div className={styles.controls}>
-              <ReplayStrip {...record} focus={event} run={record.run} />
-            </div>
+          </>
+        )}
+      </div>
+      {record.run ? (
+        <>
+          <RunExplorer record={record} embedded>
             <div className={styles.detail}>
               <strong>Event evidence</strong>
               {current ? (
@@ -180,7 +102,8 @@ function EmbeddedReplay({
                 <p>Select an event to inspect its source.</p>
               )}
             </div>
-          </div>
+          </RunExplorer>
+          <ReplayStrip {...record} focus={event} run={record.run} />
           <div>
             <div
               className="relative max-h-72 overflow-auto rounded-xl border border-(--agency-shell-border)"
@@ -225,14 +148,27 @@ function EmbeddedReplay({
   );
 }
 
-export function ActivityMap({ graph, names, summaries, state, set, coverage, refreshing, onClose }: Props) {
+export function ActivityMap({
+  graph,
+  names,
+  summaries,
+  state,
+  set,
+  coverage,
+  refreshing,
+  onClose,
+}: Props) {
   const panel = useRef<HTMLElement>(null);
   const field = useRef<HTMLDivElement>(null);
   const side = useRef<HTMLElement>(null);
+  const replayButton = useRef<HTMLButtonElement>(null);
+  const wasReplaying = useRef(state.replay);
   useEffect(() => {
     if (panel.current) panel.current.scrollTop = 0;
     if (field.current) field.current.scrollTop = 0;
     if (side.current) side.current.scrollTop = 0;
+    if (wasReplaying.current && !state.replay) replayButton.current?.focus();
+    wasReplaying.current = state.replay;
   }, [state.run, state.event, state.group, state.replay]);
   const groups = useMemo(() => {
     const visible = activityGroups(graph, summaries);
@@ -272,8 +208,7 @@ export function ActivityMap({ graph, names, summaries, state, set, coverage, ref
   };
   useEffect(() => {
     if (refreshing) return;
-    if ((state.run && !run) || (state.event && !pin) || (state.group && !selected))
-      set({});
+    if ((state.run && !run) || (state.event && !pin) || (state.group && !selected)) set({});
     else if (state.isolate && !isolate) set({ ...state, isolate: undefined });
   }, [run, pin, state, selected, set, refreshing, isolate]);
   const displayed = selected ? [selected] : groups;
@@ -294,11 +229,7 @@ export function ActivityMap({ graph, names, summaries, state, set, coverage, ref
       data-assistant-private=""
     >
       {state.replay && run && (!state.event || pin) ? (
-        <EmbeddedReplay
-          run={run}
-          event={pin?.id}
-          back={() => set({ ...state, replay: false })}
-        />
+        <EmbeddedReplay run={run} event={pin?.id} back={() => set({ ...state, replay: false })} />
       ) : (
         <>
           <div className={styles.bar}>
@@ -308,7 +239,13 @@ export function ActivityMap({ graph, names, summaries, state, set, coverage, ref
               {eventCount} {eventCount === 1 ? 'event' : 'events'}
             </span>
             {onClose && (
-              <Button type="button" size="icon" variant="ghost" aria-label="Close activity" onClick={onClose}>
+              <Button
+                type="button"
+                size="icon"
+                variant="ghost"
+                aria-label="Close activity"
+                onClick={onClose}
+              >
                 <X size={16} />
               </Button>
             )}
@@ -442,7 +379,12 @@ export function ActivityMap({ graph, names, summaries, state, set, coverage, ref
                       )}
                     </>
                   )}
-                  <Button size="sm" type="button" onClick={() => set({ ...state, replay: true })}>
+                  <Button
+                    ref={replayButton}
+                    size="sm"
+                    type="button"
+                    onClick={() => set({ ...state, replay: true })}
+                  >
                     <Play size={12} />
                     {pin ? 'Replay from here' : 'Replay run'}
                   </Button>

@@ -68,7 +68,11 @@ export function WorkflowGraphLaneBackdrop({
         return (
           <div
             key={lane.id}
-            className={cn('absolute rounded-[28px] border border-dashed', lane.className)}
+            className={cn(
+              'absolute border',
+              density === 'clean' ? 'rounded-2xl' : 'rounded-[28px] border-dashed',
+              lane.className
+            )}
             style={{
               left: minX,
               top: minY,
@@ -77,7 +81,15 @@ export function WorkflowGraphLaneBackdrop({
             }}
           >
             <div className="absolute left-5 top-4 flex items-baseline gap-2">
-              <span className="text-sm font-bold tracking-tight">{lane.label}</span>
+              <span
+                className={
+                  density === 'clean'
+                    ? 'text-xs font-bold uppercase tracking-wider'
+                    : 'text-sm font-bold tracking-tight'
+                }
+              >
+                {lane.label}
+              </span>
               <span className="text-[11px] font-medium opacity-65">{lane.hint}</span>
             </div>
           </div>

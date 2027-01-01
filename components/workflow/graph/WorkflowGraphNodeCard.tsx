@@ -66,8 +66,12 @@ export function WorkflowGraphNodeCard({
   const taskBadges =
     node.type === workflowGraphNodeTypes.task
       ? [
-          dependencyCount > 0 ? `${dependencyCount} dep${dependencyCount === 1 ? '' : 's'}` : null,
-          downstreamCount > 0 ? `${downstreamCount} next` : null,
+          dependencyCount > 0
+            ? `${dependencyCount} ${isCompact ? 'prerequisite' : 'dep'}${dependencyCount === 1 ? '' : 's'}`
+            : null,
+          downstreamCount > 0
+            ? `${downstreamCount} next${isCompact ? (downstreamCount === 1 ? ' step' : ' steps') : ''}`
+            : null,
           conditionalDependencyCount > 0 ? `${conditionalDependencyCount} conditional` : null,
           successDependencyCount > 0 ? `${successDependencyCount} success` : null,
           failureDependencyCount > 0 ? `${failureDependencyCount} failure` : null,
@@ -466,7 +470,7 @@ export function WorkflowGraphNodeCard({
       className={cn(
         'workflow-graph-node-card relative cursor-grab select-none overflow-visible border bg-white text-sm shadow-sm active:cursor-grabbing dark:bg-slate-950 dark:shadow-[0_22px_52px_rgba(2,8,23,0.58)]',
         isCompact
-          ? 'w-[20rem] max-w-[calc(100vw-4rem)] rounded-xl px-4 py-3.5'
+          ? 'w-[20rem] max-w-[calc(100vw-4rem)] rounded-xl px-3.5 py-3 shadow-sm dark:bg-(--agency-surface-raised) dark:shadow-md'
           : cn(
               density === 'detailed' ? 'w-[28rem]' : 'w-[24rem]',
               'max-w-[calc(100vw-4rem)] rounded-2xl px-4 py-4'
@@ -486,7 +490,15 @@ export function WorkflowGraphNodeCard({
       )}
       data-relationship-highlighted={relationshipHighlighted ? 'approval' : undefined}
     >
-      <div className={cn('absolute inset-y-0 left-0 w-1.5 rounded-l-xl', tone.accentClassName)} />
+      <div
+        className={cn(
+          'absolute',
+          isCompact
+            ? 'inset-x-1 top-0 h-[3px] rounded-t-xl'
+            : 'inset-y-0 left-0 w-1.5 rounded-l-xl',
+          tone.accentClassName
+        )}
+      />
       {!readOnly && onRemove ? (
         <button
           type="button"
@@ -523,11 +535,11 @@ export function WorkflowGraphNodeCard({
           onDoubleClick={stopHandleClickPropagation}
         />
       ) : null}
-      <div className={cn('flex items-start', isCompact ? 'gap-2.5' : 'gap-2.5')}>
+      <div className="flex items-start gap-2.5">
         <div
           className={cn(
             'mt-0.5 flex shrink-0 items-center justify-center border border-white/70 bg-white/90 shadow-sm dark:border-white/10 dark:bg-slate-900',
-            isCompact ? 'h-9 w-9 rounded-lg' : 'h-10 w-10 rounded-xl'
+            isCompact ? 'h-8 w-8 rounded-lg' : 'h-10 w-10 rounded-xl'
           )}
         >
           {tone.icon}
@@ -537,7 +549,7 @@ export function WorkflowGraphNodeCard({
             <p
               className={cn(
                 'min-w-0 font-semibold text-neutral-900 dark:text-slate-100',
-                isCompact ? 'line-clamp-2 text-base leading-6' : 'truncate text-base leading-6'
+                isCompact ? 'line-clamp-2 text-[15px] leading-5' : 'truncate text-base leading-6'
               )}
             >
               {node.label}

@@ -10,6 +10,7 @@ import type { WorkflowGraphCanvasProps } from './types';
 import WorkflowGraphCanvas from '../WorkflowGraphCanvas';
 import MainAgentGraph from './MainAgentGraph';
 import { graphEvents, ReplayStrip, useRecording, useTraceQuery } from './RecordedRun';
+import { RunExplorer } from './RunExplorer';
 
 export type Mode = 'Design' | 'Run' | 'Live' | 'Improve';
 type Props = WorkflowGraphCanvasProps & {
@@ -38,6 +39,7 @@ export default function WorkflowInvestigation({ runs, parameters, ...canvas }: P
         ? 'Design'
         : 'Live') as Mode,
     run: requested ?? '',
+    sequence: false,
   };
   const [view, setView] = useState(initial);
   if (view.scope !== scope) setView(initial);
@@ -94,7 +96,7 @@ export default function WorkflowInvestigation({ runs, parameters, ...canvas }: P
       : canvas;
   function chooseMode(mode: Mode) {
     if (history && mode !== 'Run') player.pause();
-    setView({ ...active, mode, run: mode === 'Run' ? selected : active.run });
+    setView({ ...active, mode, sequence: false, run: mode === 'Run' ? selected : active.run });
   }
   return (
     <>
@@ -124,7 +126,7 @@ export default function WorkflowInvestigation({ runs, parameters, ...canvas }: P
               className="min-w-0 max-w-full flex-1 sm:max-w-sm"
               aria-label="Recorded run"
               value={selected}
-              onChange={(e) => setView({ ...active, run: e.target.value })}
+              onChange={(e) => setView({ ...active, sequence: false, run: e.target.value })}
             >
               {runtime && <option value="">Agent turns</option>}
               {selected && !available.some((r) => r.id === selected) && (
@@ -169,6 +171,20 @@ export default function WorkflowInvestigation({ runs, parameters, ...canvas }: P
                 focus={requested === runId ? focus : null}
                 showWorkflow={false}
               />
+              {events.length > 0 && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  aria-expanded={active.sequence}
+                  onClick={() => setView({ ...active, sequence: !active.sequence })}
+                >
+                  {active.sequence ? 'Back to workflow graph' : 'Sequence'}
+                </Button>
+              )}
+              {active.sequence && events.length > 0 && (
+                <RunExplorer record={record} mapped={mapped} />
+              )}
               {!definition && (
                 <Link className="underline" href={timelineHref(run.id, record.event?.id)}>
                   Inspect the recorded timeline
