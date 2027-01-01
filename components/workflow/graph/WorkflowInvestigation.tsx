@@ -11,7 +11,7 @@ import WorkflowGraphCanvas from '../WorkflowGraphCanvas';
 import MainAgentGraph from './MainAgentGraph';
 import { graphEvents, ReplayStrip, useRecording, useTraceQuery } from './RecordedRun';
 
-type Mode = 'Design' | 'Run' | 'Live' | 'Capabilities';
+export type Mode = 'Design' | 'Run' | 'Live' | 'Improve';
 type Props = WorkflowGraphCanvasProps & {
   runs: WorkflowRun[];
   parameters: Pick<URLSearchParams, 'get'>;
@@ -28,31 +28,27 @@ export default function WorkflowInvestigation({ runs, parameters, ...canvas }: P
     ? workflow.monitoring.main_agent_runtime
     : undefined;
   const modes: Mode[] = ['Design', 'Run', 'Live'];
-  if (runtime) modes.unshift('Capabilities');
+  if (runtime) modes.push('Improve');
   const scope = JSON.stringify([workflow.id, requested, focus, task, !!readOnly, !!runtime]);
   const initial = {
     scope,
     mode: (requested && readOnly
       ? 'Run'
       : runtime && readOnly && !task
-        ? 'Capabilities'
+        ? 'Design'
         : 'Live') as Mode,
     run: requested ?? '',
   };
   const [view, setView] = useState(initial);
   if (view.scope !== scope) setView(initial);
   const active = view.scope === scope ? view : initial;
-  const available = useMemo(
-    () =>
-      runs
-        .filter((r) => r.workflowId === workflow.id && safeRecordId(r.id))
-        .sort((a, b) =>
-          (b.startedAt ?? b.createdAt ?? '').localeCompare(a.startedAt ?? a.createdAt ?? '')
-        ),
-    [runs, workflow.id]
-  );
-  const selected = active.run || available[0]?.id || '';
-  const history = readOnly && active.mode === 'Run';
+  const available = runs
+    .filter((r) => r.workflowId === workflow.id && safeRecordId(r.id))
+    .sort((a, b) =>
+      (b.startedAt ?? b.createdAt ?? '').localeCompare(a.startedAt ?? a.createdAt ?? '')
+    );
+  const selected = active.run || (runtime ? '' : available[0]?.id || '');
+  const history = readOnly && active.mode === 'Run' && !!selected;
   const runId = readOnly && (history || active.mode === 'Design') ? active.run : '';
   const query = useTraceQuery(runId);
   const record = useRecording(
@@ -96,6 +92,10 @@ export default function WorkflowInvestigation({ runs, parameters, ...canvas }: P
     : active.mode === 'Design'
       ? { ...canvas, simulation: true, runtimeEvents: undefined, runtimeControls: undefined }
       : canvas;
+  function chooseMode(mode: Mode) {
+    if (history && mode !== 'Run') player.pause();
+    setView({ ...active, mode, run: mode === 'Run' ? selected : active.run });
+  }
   return (
     <>
       {readOnly && (
@@ -110,26 +110,24 @@ export default function WorkflowInvestigation({ runs, parameters, ...canvas }: P
                 key={mode}
                 type="button"
                 size="sm"
-                variant={active.mode === mode ? 'secondary' : 'ghost'}
+                variant={active.mode === mode ? (runtime ? 'default' : 'secondary') : 'ghost'}
                 aria-pressed={active.mode === mode}
-                disabled={mode === 'Run' && !selected}
-                onClick={() => {
-                  if (history && mode !== 'Run') player.pause();
-                  setView({ ...active, mode, run: mode === 'Run' ? selected : active.run });
-                }}
+                disabled={mode === 'Run' && !selected && !runtime}
+                onClick={() => chooseMode(mode)}
               >
                 {mode}
               </Button>
             ))}
           </div>
-          {history ? (
+          {active.mode === 'Run' ? (
             <NativeSelect
               className="min-w-0 max-w-full flex-1 sm:max-w-sm"
               aria-label="Recorded run"
               value={selected}
               onChange={(e) => setView({ ...active, run: e.target.value })}
             >
-              {!available.some((r) => r.id === selected) && (
+              {runtime && <option value="">Agent turns</option>}
+              {selected && !available.some((r) => r.id === selected) && (
                 <option value={selected}>Linked run · {selected}</option>
               )}
               {available.map((r) => (
@@ -140,11 +138,13 @@ export default function WorkflowInvestigation({ runs, parameters, ...canvas }: P
             </NativeSelect>
           ) : (
             <span className="text-xs text-muted-foreground">
-              {active.mode === 'Capabilities'
-                ? 'Select a node to inspect or change its settings.'
+              {active.mode === 'Improve'
+                ? 'Tests and review'
                 : active.mode === 'Live'
                   ? 'Current monitoring'
-                  : 'Current definition · preview only'}
+                  : runtime
+                    ? 'Select a node to inspect or test its behavior.'
+                    : 'Current definition · preview only'}
             </span>
           )}
         </div>
@@ -184,12 +184,27 @@ export default function WorkflowInvestigation({ runs, parameters, ...canvas }: P
           )}
         </div>
       )}
-      {/* Capability nodes never enter the executable draft, autosave, replay or export. */}
-      {readOnly && runtime && active.mode === 'Capabilities' ? (
+      {/* One stable operating graph owns selection across modes. Native task
+          editing and exact historical replay stay in its workflow branch. */}
+      {readOnly && runtime ? (
         <MainAgentGraph
           key={workflow.id}
           workflowId={workflow.id}
           runtime={runtime}
+          mode={active.mode}
+          onMode={chooseMode}
+          workflowRun={!!history}
+          focusSteps={!!(requested || task)}
+          stepSummary={
+            history
+              ? (record.event?.event_type ?? record.label)
+              : active.mode === 'Live'
+                ? (canvas.runtimeControls?.status ??
+                  canvas.runtimeEvents?.at(-1)?.type ??
+                  'No recent events')
+                : (workflow.task_definitions?.length ?? 0) + ' configured tasks'
+          }
+          stepCanvas={overlay && <WorkflowGraphCanvas {...overlay} />}
           onEditWorkflow={canvas.onStartEditing}
         />
       ) : (

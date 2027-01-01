@@ -30,7 +30,8 @@ vi.mock('@/modules/react-flow-graph/GraphCanvas', () => ({
   default: ({ document, readOnly, renderNode, onGraphChange }: GraphCanvasProps) => {
     expect(readOnly).toBe(true);
     expect(onGraphChange).toBeUndefined();
-    expect(document?.edges).toHaveLength(8);
+    expect(document?.edges.length).toBeGreaterThanOrEqual(11);
+    expect(document?.nodes.length).toBe(12);
     const extent = Math.max(
       ...(document?.nodes ?? []).map((n) => (n.position?.x ?? 0) + (n.size?.width ?? 0))
     );
@@ -129,7 +130,7 @@ describe('Main Workflow capabilities', () => {
   });
   it('opens on capability nodes, shows the evidence and returns to the executable design', async () => {
     show();
-    expect(await screen.findByRole('button', { name: 'Capabilities' })).toHaveAttribute(
+    expect(await screen.findByRole('button', { name: 'Design' })).toHaveAttribute(
       'aria-pressed',
       'true'
     );
@@ -139,9 +140,14 @@ describe('Main Workflow capabilities', () => {
     expect(await screen.findByText('Read files')).toBeVisible();
     fireEvent.click(screen.getByRole('button', { name: 'Daily learning' }));
     expect(await screen.findByText(/No review recorded for 2027-01-01/)).toBeVisible();
-    fireEvent.click(screen.getByRole('button', { name: 'Design' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Workflow steps' }));
     expect(screen.getByText('Executable graph')).toBeVisible();
-    expect(screen.queryByRole('button', { name: 'Self-review' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Live' }));
+    expect(screen.getByRole('button', { name: 'Workflow steps' })).toHaveAttribute(
+      'aria-pressed',
+      'true'
+    );
+    expect(screen.getByRole('button', { name: 'Self-review' })).toBeVisible();
   });
   it('saves a single setting on the active profile and never mutates the executable graph', async () => {
     updateHealth.mockResolvedValue({ ...data, monitor_agents: false });
@@ -237,7 +243,7 @@ describe('Main Workflow capabilities', () => {
       ],
     });
     show();
-    fireEvent.click(await screen.findByRole('button', { name: 'Decisions' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Run' }));
     expect(await screen.findByText(/Shadow prediction/)).toBeVisible();
     fireEvent.click(screen.getByRole('button', { name: 'Inspect Read files' }));
     expect(screen.getByLabelText('Filter tools')).toHaveValue('first');
@@ -372,6 +378,85 @@ describe('Main Workflow capabilities', () => {
         message: expect.objectContaining({ metadata: { coding_mode: 'work' } }),
       })
     );
+  });
+  it('tests an edit before activation, pins it to the reviewed revision and offers undo', async () => {
+    const graph = {
+      revision: 3,
+      profile_id: 'profile',
+      nodes: { chat: 'standard', code: true, learning: 'review' },
+      history: [],
+    };
+    getHealth.mockResolvedValue({ ...data, graph });
+    const trial = {
+      passed: true,
+      cases: [{ title: 'Independent task', before: false, after: true }],
+      before: 0,
+      after: 1,
+      checks: [],
+    };
+    updateHealth
+      .mockResolvedValueOnce({ ...data, graph: { ...graph, trial } })
+      .mockResolvedValueOnce({
+        ...data,
+        graph: {
+          ...graph,
+          revision: 4,
+          nodes: { ...graph.nodes, chat: 'focused' },
+          history: [{ revision: 4, changed: ['chat'], source: 'apply', at: data.checked_at }],
+        },
+      });
+    show();
+    fireEvent.click(await screen.findByRole('button', { name: 'Voice and chat' }));
+    const select = await screen.findByLabelText('Screen context');
+    fireEvent.change(select, { target: { value: 'focused' } });
+    expect(screen.queryByRole('button', { name: 'Apply revision' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Test change' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Apply revision' }));
+    await waitFor(() =>
+      expect(updateHealth).toHaveBeenNthCalledWith(2, {
+        workflow_id: 'default',
+        graph: { action: 'apply', profile_id: 'profile', revision: 3, nodes: { chat: 'focused' } },
+      })
+    );
+    expect(await screen.findByText('Revision 4')).toBeVisible();
+    expect(screen.getByLabelText('Screen context')).toHaveValue('focused');
+    fireEvent.click(screen.getByRole('button', { name: 'Run' }));
+    expect(screen.getByRole('button', { name: 'Voice and chat' })).toHaveAttribute(
+      'aria-pressed',
+      'true'
+    );
+    expect(screen.queryByLabelText('Screen context')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Design' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Revision 4' }));
+    expect(screen.getByRole('button', { name: 'Undo last revision' })).toBeVisible();
+  });
+  it('keeps recorded policy and current policy separate and never allows replay edits', async () => {
+    getHealth.mockResolvedValue({
+      ...data,
+      graph: { profile_id: 'p', revision: 2, nodes: { chat: 'focused' } },
+      decisions: [
+        {
+          id: 'receipt',
+          at: data.checked_at,
+          route: null,
+          events: [],
+          count: 0,
+          plan: { revision: 1, nodes: { chat: 'standard' }, page: true },
+        },
+      ],
+    });
+    show();
+    fireEvent.click(await screen.findByRole('button', { name: 'Voice and chat' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Run' }));
+    expect(await screen.findByText(/Recorded revision 1/)).toBeVisible();
+    expect(await screen.findByText('Screen attached')).toBeVisible();
+    expect(screen.queryByLabelText('Screen context')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Live' }));
+    expect(screen.getByRole('button', { name: 'Voice and chat' })).toHaveAttribute(
+      'aria-pressed',
+      'true'
+    );
+    expect(screen.queryByLabelText('Screen context')).toBeNull();
   });
   it('hides admin controls for read-only viewers', async () => {
     getHealth.mockResolvedValue({ ...data, can_edit: false });

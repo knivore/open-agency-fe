@@ -90,7 +90,37 @@ export type AgentHealthRow = {
   last_issue: { source: string; status: string; at: string } | null;
 };
 
+export type AgentPolicy = {
+  chat:'standard'|'focused';
+  context:number;
+  main:'balanced'|'brief'|'detailed';
+  clarify:'adaptive'|'confirm'|'ask';
+  tools:number;
+  skills:boolean;
+  code:boolean;
+  workflows:boolean;
+  agents:boolean;
+  learning:'off'|'review'|'automatic';
+};
+export type AgentGraphTrial = {
+  before:number; after:number; passed:boolean;
+  checks:AgentCheck[];
+  cases:{title:string; before:boolean; after:boolean}[];
+};
+export type AgentGraphState = {
+  profile_id:string;
+  revision:number;
+  nodes:AgentPolicy;
+  trial?:AgentGraphTrial|null;
+  suggestion?:{nodes:Partial<AgentPolicy>;reason:string;trial:AgentGraphTrial}|null;
+  history?:{revision:number;at:string;source:string;changed:(keyof AgentPolicy)[];previous:AgentPolicy}[];
+};
 export type AgentDecision = {
+  plan?:{
+    revision:number;
+    nodes:AgentPolicy|null;
+    page:boolean; passive:boolean; clarification:boolean; specialist:boolean; procedure:boolean; compacted:boolean;
+  };
   id: string;
   at: string;
   route: {
@@ -127,6 +157,7 @@ export type AgentCheck = {
 };
 
 export type AgentHealthOverview = {
+  graph?:AgentGraphState;
   decisions?: AgentDecision[];
   scheduled_checks?: AgentCheck[];
   checks?: AgentCheck[];
@@ -164,6 +195,7 @@ export type AgentHealthOverview = {
 };
 
 export type AgentHealthPatch = {
+  graph?:{action:'apply'|'test'|'rollback';profile_id:string;revision:number; nodes:Partial<AgentPolicy>};
   workflow_id: string;
   monitor_agents?: boolean;
   monitor_self?: boolean;

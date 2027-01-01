@@ -1,28 +1,11 @@
 'use client';
 
-import { useState, useSyncExternalStore } from 'react';
+import { useState, useSyncExternalStore, type ReactNode } from 'react';
 import { useSession } from 'next-auth/react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import Link from 'next/link';
 import { Handle, Position } from '@xyflow/react';
-import {
-  Bot,
-  MessagesSquare,
-  Workflow,
-  Moon,
-  Wrench,
-  BookOpen,
-  CodeXml,
-  ScanEye,
-  Users,
-  ArrowUpRight,
-  GitBranch,
-  Network,
-  Sparkles,
-  ArrowRight,
-  ChevronRight,
-  Activity,
-} from 'lucide-react';
+import { ArrowUpRight, Sparkles, ArrowRight, ChevronRight, Activity } from 'lucide-react';
 import GraphCanvas from '@/modules/react-flow-graph/GraphCanvas';
 import type { GraphDocument } from '@/modules/react-flow-graph/types';
 import { Button } from '@/components/library/shadcn/button';
@@ -40,65 +23,13 @@ import type {
 } from '@/types/workflows';
 import { DailyReviewStatus, MonitoringCoverage } from '../MainAgentOperations';
 import AgentChangeRequest, { type ChangeTarget, type Propose } from './AgentChangeRequest';
-import { Decisions, Improvements } from './AgentInvestigation';
+import { Decisions, DecisionPicker, Improvements } from './AgentInvestigation';
+import { capabilities, keys, operatingGraph, recordedSignals, type Capability } from './AgentFlow';
+import { AgentNodePolicy, AgentRevisions, policyLabel, Recommendation } from './AgentNodePolicy';
+import type { Mode } from './WorkflowInvestigation';
 
-const views = [
-  { name: 'Map', icon: Network },
-  { name: 'Decisions', icon: GitBranch },
-  { name: 'Improve', icon: Sparkles },
-] as const;
-
-const capabilities = {
-  chat: { title: 'Voice and chat', icon: MessagesSquare, x: 0, y: 0 },
-  tools: { title: 'Tools and approvals', icon: Wrench, x: 0, y: 112 },
-  skills: { title: 'Skills', icon: BookOpen, x: 0, y: 224 },
-  code: { title: 'Code Mode', icon: CodeXml, x: 0, y: 336 },
-  main: { title: 'Main Agent', icon: Bot, x: 274, y: 168 },
-  workflows: { title: 'Workflow monitoring', icon: Workflow, x: 548, y: 0 },
-  agents: { title: 'Agent health', icon: Users, x: 548, y: 112 },
-  self: { title: 'Self-review', icon: ScanEye, x: 548, y: 224 },
-  learning: { title: 'Daily learning', icon: Moon, x: 548, y: 336 },
-};
-type Capability = keyof typeof capabilities;
-const keys = Object.keys(capabilities) as Capability[];
-// These are relationships, never task dependencies. Keep the layout stable as
-// activity refreshes so selecting a node does not move the user's viewport.
-const graph: GraphDocument = {
-  id: 'main-agent-capabilities',
-  schemaVersion: 'graph.document.v1',
-  nodes: keys.map((id) => ({
-    id,
-    label: capabilities[id].title,
-    type: 'capability',
-    position: { x: capabilities[id].x, y: capabilities[id].y },
-    size: { width: 216, height: 92 },
-  })),
-  edges: keys
-    .filter((id) => id !== 'main')
-    .map((id) => ({
-      id: 'capability-' + id,
-      type: 'relationship',
-      source: capabilities[id].x === 0 ? id : 'main',
-      target: capabilities[id].x === 0 ? 'main' : id,
-    })),
-};
-
-// A desktop layout scaled to a phone makes labels unreadable. Keep the same
-// edges but put the two groups above and below the Main Agent on narrow screens.
-const compactGraph: GraphDocument = {
-  ...graph,
-  nodes: graph.nodes.map((node, i) => {
-    const row = i > 4 ? i - 5 : i;
-    return {
-      ...node,
-      position:
-        i === 4
-          ? { x: 99, y: 190 }
-          : { x: (row % 2) * 198, y: Math.floor(row / 2) * 90 + (i > 4 ? 290 : 0) },
-      size: { width: 166, height: 76 },
-    };
-  }),
-};
+const graph: GraphDocument = operatingGraph(false);
+const compactGraph: GraphDocument = operatingGraph(true);
 const narrow = '(max-width: 729px)';
 function subscribeToWidth(change: () => void) {
   const media = window.matchMedia?.(narrow);
@@ -357,13 +288,28 @@ export default function MainAgentGraph({
   workflowId,
   runtime,
   onEditWorkflow,
+  mode,
+  onMode,
+  stepCanvas,
+  workflowRun,
+  stepSummary,
+  focusSteps,
 }: {
+  mode: Mode;
+  onMode: (mode: Mode) => void;
+  stepCanvas: ReactNode;
+  stepSummary: string;
+  workflowRun: boolean;
+  focusSteps: boolean;
   workflowId: string;
   runtime: MainAgentRuntime;
   onEditWorkflow?: () => void;
 }) {
-  const [selected, select] = useState<Capability>('main');
-  const [view, setView] = useState<(typeof views)[number]['name']>('Map');
+  const [selected, select] = useState<Capability>(focusSteps ? 'steps' : 'main');
+  const [decision, setDecision] = useState('');
+  const design = mode === 'Design';
+  const history = mode === 'Run';
+
   const [term, setTerm] = useState('');
   const [change, setChange] = useState<{ target: ChangeTarget; owner: string } | null>(null);
   const SelectedIcon = capabilities[selected].icon;
@@ -372,6 +318,7 @@ export default function MainAgentGraph({
     () => window.matchMedia?.(narrow)?.matches ?? false,
     () => false
   );
+  const document = compact ? compactGraph : graph;
   const { data: session } = useSession();
   const owner = session?.user?.id;
   const propose: Propose = (target) => {
@@ -383,7 +330,7 @@ export default function MainAgentGraph({
     queryKey,
     enabled: Boolean(owner),
     queryFn: () => mainAgentMonitorApi.getHealth(),
-    refetchInterval: 30_000,
+    refetchInterval: mode === 'Live' ? 10_000 : 30_000,
     retry: false,
   });
   const save = useMutation({
@@ -399,8 +346,25 @@ export default function MainAgentGraph({
   const handoffs = others.filter((a) => data?.handoff_agent_ids.includes(a.id)).map((a) => a.name);
   const waiting = health.isError || !owner || (health.data && !data) ? 'Unavailable' : 'Checking…';
   const codeTools = data?.tools.filter((tool) => data.code_mode.tool_ids.includes(tool.id)) ?? [];
+  const config = data?.graph;
+  const traces = data?.decisions ?? [];
+  const trace = workflowRun
+    ? undefined
+    : history && decision
+      ? traces.find((item) => item.id === decision)
+      : traces[0];
+  const signals = recordedSignals(trace);
+  const settings = history ? trace?.plan?.nodes : config?.nodes;
+  const recorded = trace?.plan?.revision;
   const summary: Record<Capability, string> = {
-    chat: runtime.automatic_context ? 'Automatic summaries' : 'Summaries off',
+    chat: settings?.chat === 'focused' ? 'Focused screen context' : 'Screen context · standard',
+    context: runtime.automatic_context
+      ? 'After ' +
+        Math.min(settings?.context || Infinity, runtime.history_message_threshold) +
+        ' messages'
+      : 'Summaries off',
+    clarify: settings?.clarify ? policyLabel('clarify', settings.clarify) : 'Use judgment',
+    steps: stepSummary,
     tools: data ? data.tools.length + ' visible' : waiting,
     skills: data ? data.skills.length + ' in library' : waiting,
     code: data
@@ -431,37 +395,60 @@ export default function MainAgentGraph({
             : 'Awaiting first scan',
     learning: runtime.daily_learning_enabled ? 'Nightly · ' + runtime.review_time : 'Learning off',
   };
+  if (settings?.tools) summary.tools = settings.tools + ' rounds max';
+  if (settings?.code === false) summary.code = 'Disabled in graph';
+  if (settings?.skills === false) summary.skills = 'Manual selection';
+  if (settings?.agents === false) summary.agents = 'Auto-routing off';
+  if (settings?.workflows === false) summary.workflows = 'Launch tool off';
+  if (settings?.learning === 'automatic') summary.learning = 'Auto-tuning enabled';
+  if (settings?.main && settings.main !== 'balanced')
+    summary.main = policyLabel('main', settings.main) + ' replies';
+  if (history) {
+    for (const key of keys) {
+      summary[key] =
+        key === 'steps' && workflowRun
+          ? stepSummary
+          : (signals[key] ??
+            (key !== 'steps' && key !== 'self' && settings?.[key] != null
+              ? policyLabel(key, settings[key])
+              : 'No record'));
+    }
+  } else if (mode === 'Live') Object.assign(summary, signals);
   const self = selected === 'self';
   const setting = self ? 'monitor_self' : 'monitor_agents';
   const controlLabel = self ? 'Monitor the Main Agent' : 'Monitor independent agents';
   function choose(id: Capability, search = '') {
     select(id);
     setTerm(search);
-    setView('Map');
+    if (search && !design) onMode('Design');
     if (!save.isPending) save.reset();
   }
   return (
     <div className="min-w-0 space-y-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <div
-          role="group"
-          aria-label="Capability views"
-          className="flex min-w-0 items-center gap-1 rounded-xl border bg-muted/60 p-1"
-        >
-          {views.map(({ name, icon: Icon }) => (
-            <Button
-              key={name}
-              type="button"
-              size="sm"
-              variant={view === name ? 'default' : 'ghost'}
-              aria-pressed={view === name}
-              onClick={() => setView(name)}
-              className="gap-1.5 rounded-lg px-2 text-xs sm:px-3 sm:text-sm"
-            >
-              <Icon className="hidden size-4 min-[410px]:block" aria-hidden="true" />
-              {name}
-            </Button>
-          ))}
+        <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+          {history ? (
+            <span>
+              {workflowRun
+                ? 'Workflow recording'
+                : recorded != null
+                  ? 'Recorded revision ' + recorded
+                  : 'No recorded settings'}
+            </span>
+          ) : config && owner && data ? (
+            <AgentRevisions
+              key={config.profile_id + ':' + config.revision}
+              data={data}
+              graph={config}
+              owner={owner}
+            />
+          ) : null}
+          {design && <span>Changes apply after testing</span>}
+          {mode === 'Live' && (
+            <span>
+              Latest observed turn · {trace ? formatRunDateTime(trace.at) : 'None recorded'}
+            </span>
+          )}
         </div>
         {data && (
           <span className="flex items-center gap-1.5 text-xs text-muted-foreground">
@@ -474,11 +461,13 @@ export default function MainAgentGraph({
           </span>
         )}
       </div>
-      {view !== 'Map' && (!data || !owner) && <p role="status">{waiting}</p>}
-      {view === 'Decisions' && data && (
-        <Decisions data={data} propose={propose} inspect={(id) => choose('tools', id)} />
+      {history && !workflowRun && data && (
+        <DecisionPicker data={data} selected={decision} select={setDecision} />
       )}
-      {view === 'Improve' && data && owner && (
+      {mode === 'Improve' && data && owner && config && (
+        <Recommendation data={data} owner={owner} graph={config} />
+      )}
+      {mode === 'Improve' && data && owner && (
         <Improvements
           data={data}
           runtime={runtime}
@@ -497,28 +486,43 @@ export default function MainAgentGraph({
           onClose={() => setChange(null)}
         />
       )}
-      {view === 'Map' && (
+      <>
         <div className="grid min-w-0 gap-3 xl:grid-cols-[minmax(0,1fr)_22rem]">
           <GraphCanvas
             key={compact ? 'compact' : 'wide'}
-            document={compact ? compactGraph : graph}
+            document={document}
             readOnly
             readOnlyContent={false}
             showControls={!compact}
             showRuntimePanel={false}
-            className="h-[32rem] min-w-0 overflow-hidden rounded-2xl border bg-background"
+            className="h-[36rem] min-w-0 overflow-hidden rounded-2xl border bg-background"
             builtInToolbarActions={false}
             fitViewOptions={{ padding: compact ? 0.04 : 0.16, maxZoom: 1.08 }}
             renderNode={({ node }) => {
               const id = node.id as Capability;
-              const { title, icon: Icon, x } = capabilities[id];
+              const { title, icon: Icon } = capabilities[id];
               const active = id === selected;
-              const inner = node.position?.x === 0 ? Position.Right : Position.Left;
-              const target = compact ? (id === 'main' ? Position.Top : inner) : Position.Left;
-              const source = compact ? (id === 'main' ? Position.Bottom : inner) : Position.Right;
+              const observed =
+                (mode === 'Live' || history) && !!(signals[id] || (id === 'steps' && workflowRun));
+              const ports = (type: 'source' | 'target') =>
+                [
+                  ...new Set(
+                    document.edges
+                      .filter((edge) => edge[type] === id)
+                      .map((edge) => (type === 'source' ? edge.sourceHandle : edge.targetHandle))
+                  ),
+                ].map((side) => (
+                  <Handle
+                    key={type + side}
+                    type={type}
+                    id={side}
+                    position={Position[side as keyof typeof Position]}
+                    isConnectable={false}
+                  />
+                ));
               return (
                 <div className="relative">
-                  {x > 0 && <Handle type="target" position={target} isConnectable={false} />}
+                  {ports('target')}
                   <Button
                     type="button"
                     variant="outline"
@@ -534,7 +538,8 @@ export default function MainAgentGraph({
                         'border-primary bg-primary text-primary-foreground shadow-md hover:bg-primary',
                       active &&
                         'border-primary ring-2 ring-primary/30 ring-offset-2 ring-offset-background',
-                      active && id !== 'main' && 'bg-primary/5'
+                      active && id !== 'main' && 'bg-primary/5',
+                      observed && id !== 'main' && 'border-teal-600 bg-teal-500/10'
                     )}
                   >
                     <span
@@ -549,7 +554,7 @@ export default function MainAgentGraph({
                           compact ? 'size-6' : 'size-8',
                           id === 'main'
                             ? 'bg-primary-foreground/20'
-                            : x === 548
+                            : ['workflows', 'learning', 'agents', 'self', 'steps'].includes(id)
                               ? 'bg-teal-500/15 text-teal-800 dark:text-teal-300'
                               : 'bg-indigo-500/10 text-indigo-700 dark:text-indigo-300'
                         )}
@@ -573,15 +578,15 @@ export default function MainAgentGraph({
                       />
                     )}
                   </Button>
-                  {x < 548 && <Handle type="source" position={source} isConnectable={false} />}
+                  {ports('source')}
                 </div>
               );
             }}
           />
           <section
-            key={selected + term}
+            key={mode + selected + term}
             aria-label="Capability details"
-            className="max-h-[32rem] min-w-0 space-y-3 overflow-auto rounded-2xl border bg-background p-4 text-sm leading-6 text-muted-foreground xl:h-[32rem]"
+            className="max-h-[36rem] min-w-0 space-y-3 overflow-auto rounded-2xl border bg-background p-4 text-sm leading-6 text-muted-foreground xl:h-[36rem]"
           >
             <div className="xl:hidden">
               <NativeSelect
@@ -604,7 +609,7 @@ export default function MainAgentGraph({
                 <h3 className="text-base font-semibold text-foreground">
                   {capabilities[selected].title}
                 </h3>
-                <p className="truncate text-xs">{summary[selected]}</p>
+                {!history && <p className="truncate text-xs">{summary[selected]}</p>}
               </div>
             </div>
             {health.isError && (
@@ -613,257 +618,373 @@ export default function MainAgentGraph({
             {health.data && health.data.workflow_id !== workflowId && (
               <p role="alert">The Main Workflow changed. Reload this page.</p>
             )}
-            {selected === 'main' && (
-              <>
-                {data && (
-                  <div className="grid grid-cols-3 gap-2">
-                    {(
-                      [
-                        ['tools', data.tools.length, 'Tools'],
-                        ['skills', data.skills.length, 'Skills'],
-                        ['agents', others.length, 'Agents'],
-                      ] as const
-                    ).map(([id, count, label]) => (
-                      <Button
-                        type="button"
-                        key={id}
-                        variant="secondary"
-                        aria-label={'Inspect ' + label.toLowerCase()}
-                        className="h-auto flex-col gap-0 rounded-xl px-2 py-2"
-                        onClick={() => choose(id)}
-                      >
-                        <span className="text-lg font-semibold tabular-nums">{count}</span>
-                        <span className="text-xs text-muted-foreground">{label}</span>
-                      </Button>
-                    ))}
-                  </div>
-                )}
+            {history && (
+              <div className="space-y-3">
+                {settings &&
+                  selected !== 'steps' &&
+                  selected !== 'self' &&
+                  settings[selected] != null && (
+                    <p>Recorded setting · {policyLabel(selected, settings[selected])}</p>
+                  )}
                 <p>
-                  Handles requests, chooses tools and coordinates agents. Select a node to see its
-                  activity or adjust its settings.
+                  {workflowRun
+                    ? 'The step graph below follows the recorded workflow and replay cursor. Chat policy is separate from this run.'
+                    : 'Highlighted nodes have evidence from this turn. A configured option alone does not confirm that the agent used it.'}
                 </p>
-                <Button
-                  type="button"
-                  variant="outline"
-                  className="w-full justify-between"
-                  onClick={() => setView('Decisions')}
-                >
-                  Trace recent decisions <ArrowRight aria-hidden="true" />
-                </Button>
-                {data?.model && (
-                  <div className="wrap-anywhere">
-                    <p className="font-medium text-foreground">Default model · {data.model.name}</p>
-                    <p>
-                      {data.model.provider} · {data.model.model}
-                    </p>
-                    {data.model.context_window && (
-                      <p>{data.model.context_window.toLocaleString()} tokens of context</p>
-                    )}
-                    <p>
-                      Tool calls {data.model.supports_tools ? 'supported' : 'unsupported'} · Vision{' '}
-                      {data.model.supports_vision ? 'supported' : 'unsupported'}
-                    </p>
-                  </div>
-                )}
-                {data && (
-                  <div className="wrap-anywhere">
-                    <p>Handoffs · {handoffs.join(', ') || 'None configured'}</p>
-                    <p>Agent guardrails · {data.guardrail_count}</p>
-                  </div>
-                )}
-                <Button
-                  type="button"
-                  variant="outline"
-                  onClick={() =>
-                    propose({
-                      kind: 'Agent',
-                      name: main ? main.name + ' (' + main.id + ')' : 'Main Agent',
-                    })
-                  }
-                >
-                  <Sparkles aria-hidden="true" />
-                  Propose change
-                </Button>
-                <SettingsLink href="/agents">Edit instructions and model</SettingsLink>
-              </>
-            )}
-            {selected === 'chat' && (
-              <>
-                <p>
-                  Voice and text share the conversation. A short reply can answer a clarification
-                  and continue your request.
-                </p>
-                <p>
-                  {runtime.automatic_context
-                    ? 'Older messages are summarized after ' +
-                      runtime.history_message_threshold +
-                      ' messages or sooner when space runs low. The original chat stays available.'
-                    : 'Automatic summaries are off.'}
-                </p>
-                <SettingsLink href="/assistant">Open conversations</SettingsLink>
-              </>
-            )}
-            {selected === 'tools' && (
-              <>
-                <SettingsLink href="/module-manager">Manage module permissions</SettingsLink>
-                {data && (
-                  <Catalog
-                    kind="tools"
-                    data={data}
-                    term={term}
-                    inspect={choose}
-                    propose={propose}
-                  />
-                )}
-              </>
-            )}
-            {selected === 'skills' && data && (
-              <>
-                <SettingsLink href="/persona">Manage procedure packages</SettingsLink>
-                <Catalog kind="skills" data={data} term={term} inspect={choose} propose={propose} />
-              </>
-            )}
-            {selected === 'code' && data && (
-              <>
-                <p>
-                  Code Mode uses a sandbox to combine approved types of record reads in one reply.
-                  It cannot run terminal commands or change records.
-                </p>
-                {data.code_mode.available ? (
-                  <>
-                    <p className="font-medium text-foreground">Eligible after discovery</p>
-                    <ul
-                      className="divide-y divide-border"
-                      aria-label="Eligible Code Mode operations"
-                    >
-                      {codeTools.map((tool) => (
-                        <li className="py-2 wrap-anywhere" key={tool.id}>
-                          <Button
-                            type="button"
-                            variant="link"
-                            className="px-0"
-                            onClick={() => choose('tools', tool.id)}
-                          >
-                            {tool.name}
-                            <ArrowRight aria-hidden="true" />
-                          </Button>
-                          <span className="block font-mono text-xs">{tool.id}</span>
-                        </li>
-                      ))}
-                    </ul>
-                  </>
-                ) : (
+                {trace?.route && (
                   <p>
-                    Code Mode is unavailable for this configuration. It requires the sandbox, a
-                    tool-capable model and eligible reads.
+                    Route · {trace.route.mode?.replaceAll('_', ' ')}
+                    {trace.route.shadow ? ' (prediction only)' : ''}
                   </p>
                 )}
+                {trace &&
+                  trace.events.slice(-6).map((e, i) => (
+                    <p key={i} className="border-l-2 pl-2 capitalize">
+                      {e.kind.replaceAll('_', ' ')}
+                      <span className="block text-xs">{formatRunDateTime(e.at)}</span>
+                    </p>
+                  ))}
+              </div>
+            )}
+            {mode === 'Improve' && (
+              <>
+                <p>Current node · {capabilities[selected].title}</p>
+                <p>
+                  Use Design to test an edit to this node. The checks above run against the active
+                  configuration.
+                </p>
+                <Button type="button" variant="outline" onClick={() => onMode('Design')}>
+                  Inspect in Design
+                </Button>
               </>
             )}
-            {selected === 'workflows' && (
+            {!history && mode !== 'Improve' && (
               <>
-                <p>
-                  Checks active and recently finished workflows. Each workflow controls its own
-                  visibility, exclusions and review policy.
-                </p>
-                {runtime.monitor_enabled ? (
-                  <MonitoringCoverage propose={propose} />
-                ) : (
-                  <p>Workflow monitoring is off.</p>
-                )}
-                <SettingsLink href="/operations/main-agent-monitor">
-                  Findings and approvals
-                </SettingsLink>
-                {onEditWorkflow && (
-                  <Button type="button" variant="outline" onClick={onEditWorkflow}>
-                    Edit workflow settings
-                  </Button>
-                )}
-              </>
-            )}
-            {(self || selected === 'agents') && (
-              <>
-                <p>
-                  {self
-                    ? 'Checks chat, tool and Main Workflow failures. A successful call can still answer the wrong question. Your corrections help the nightly reviewer catch those cases.'
-                    : 'Includes independent tasks, supervised workflow steps, desk chats, camera connections and embedding requests. Idle means no recent activity was observed.'}
-                </p>
-                {data && (
+                {design &&
+                  config &&
+                  data &&
+                  owner &&
+                  selected !== 'self' &&
+                  selected !== 'steps' && (
+                    <AgentNodePolicy
+                      key={config.profile_id + ':' + config.revision}
+                      data={data}
+                      owner={owner}
+                      graph={config}
+                      node={selected}
+                    />
+                  )}
+                {selected === 'steps' && (
                   <>
-                    {data.can_edit ? (
-                      <label className="flex min-h-11 cursor-pointer items-center gap-2 font-medium text-foreground">
-                        <Checkbox
-                          checked={data[setting]}
-                          aria-label={controlLabel}
-                          disabled={save.isPending || !data.enabled}
-                          onCheckedChange={(checked) =>
-                            save.mutate({ workflow_id: workflowId, [setting]: checked === true })
-                          }
-                        />
-                        {controlLabel}
-                      </label>
-                    ) : (
-                      <p>Only administrators can change monitoring settings.</p>
+                    <p>
+                      The workflow graph below shows the tasks, dependencies and approvals for this
+                      workflow.
+                    </p>
+                    {design && onEditWorkflow && (
+                      <Button type="button" variant="outline" onClick={onEditWorkflow}>
+                        Edit workflow steps
+                      </Button>
                     )}
-                    {!data.enabled && <p>The background monitor is off.</p>}
-                    {save.isPending && <p role="status">Saving…</p>}
-                    {save.isSuccess && <p role="status">Monitoring settings saved.</p>}
-                    {save.isError && <p role="alert">Could not save monitoring settings.</p>}
-                    <HealthList
-                      agents={self ? data.agents.filter((a) => a.main) : others}
-                      handoffs={data.handoff_agent_ids}
+                  </>
+                )}
+                {selected === 'context' && (
+                  <p>
+                    History is compacted at a whole turn boundary when the message or token budget
+                    is reached. The active request and its receipts stay together.
+                  </p>
+                )}
+                {selected === 'clarify' && (
+                  <p>
+                    The agent keeps the original request while waiting for a reply. An ambiguous yes
+                    to multiple options still needs a choice.
+                  </p>
+                )}
+                {selected === 'main' && (
+                  <>
+                    {data && (
+                      <div className="grid grid-cols-3 gap-2">
+                        {(
+                          [
+                            ['tools', data.tools.length, 'Tools'],
+                            ['skills', data.skills.length, 'Skills'],
+                            ['agents', others.length, 'Agents'],
+                          ] as const
+                        ).map(([id, count, label]) => (
+                          <Button
+                            type="button"
+                            key={id}
+                            variant="secondary"
+                            aria-label={'Inspect ' + label.toLowerCase()}
+                            className="h-auto flex-col gap-0 rounded-xl px-2 py-2"
+                            onClick={() => choose(id)}
+                          >
+                            <span className="text-lg font-semibold tabular-nums">{count}</span>
+                            <span className="text-xs text-muted-foreground">{label}</span>
+                          </Button>
+                        ))}
+                      </div>
+                    )}
+                    <p>
+                      Handles requests, chooses tools and coordinates agents. Select a node to see
+                      its activity or adjust its settings.
+                    </p>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      className="w-full justify-between"
+                      onClick={() => onMode('Run')}
+                    >
+                      Trace recent decisions <ArrowRight aria-hidden="true" />
+                    </Button>
+                    {data?.model && (
+                      <div className="wrap-anywhere">
+                        <p className="font-medium text-foreground">
+                          Default model · {data.model.name}
+                        </p>
+                        <p>
+                          {data.model.provider} · {data.model.model}
+                        </p>
+                        {data.model.context_window && (
+                          <p>{data.model.context_window.toLocaleString()} tokens of context</p>
+                        )}
+                        <p>
+                          Tool calls {data.model.supports_tools ? 'supported' : 'unsupported'} ·
+                          Vision {data.model.supports_vision ? 'supported' : 'unsupported'}
+                        </p>
+                      </div>
+                    )}
+                    {data && (
+                      <div className="wrap-anywhere">
+                        <p>Handoffs · {handoffs.join(', ') || 'None configured'}</p>
+                        <p>Agent guardrails · {data.guardrail_count}</p>
+                      </div>
+                    )}
+                    <Button
+                      type="button"
+                      variant="outline"
+                      onClick={() =>
+                        propose({
+                          kind: 'Agent',
+                          name: main ? main.name + ' (' + main.id + ')' : 'Main Agent',
+                        })
+                      }
+                    >
+                      <Sparkles aria-hidden="true" />
+                      Propose change
+                    </Button>
+                    <SettingsLink href="/agents">Edit instructions and model</SettingsLink>
+                  </>
+                )}
+                {selected === 'chat' && (
+                  <>
+                    <p>
+                      Voice and text share the conversation. A short reply can answer a
+                      clarification and continue your request.
+                    </p>
+                    <p>
+                      {runtime.automatic_context
+                        ? 'Older messages are summarized after ' +
+                          Math.min(
+                            settings?.context || Infinity,
+                            runtime.history_message_threshold
+                          ) +
+                          ' messages or sooner when space runs low. The original chat stays available.'
+                        : 'Automatic summaries are off.'}
+                    </p>
+                    <SettingsLink href="/assistant">Open conversations</SettingsLink>
+                  </>
+                )}
+                {selected === 'tools' && (
+                  <>
+                    <SettingsLink href="/module-manager">Manage module permissions</SettingsLink>
+                    {data && (
+                      <Catalog
+                        kind="tools"
+                        data={data}
+                        term={term}
+                        inspect={choose}
+                        propose={propose}
+                      />
+                    )}
+                  </>
+                )}
+                {selected === 'skills' && data && (
+                  <>
+                    <SettingsLink href="/persona">Manage procedure packages</SettingsLink>
+                    <Catalog
+                      kind="skills"
+                      data={data}
+                      term={term}
+                      inspect={choose}
                       propose={propose}
                     />
-                    <p>
-                      Latest activity and issues over {Math.round(data.lookback_seconds / 3600)}{' '}
-                      hours. Desk, camera and embedding signals reset on restart.
-                    </p>
                   </>
                 )}
-                {self ? (
-                  <SettingsLink href="/operations/memory">
-                    Review suggested improvements
-                  </SettingsLink>
-                ) : (
-                  <SettingsLink href="/agents">Manage agents</SettingsLink>
-                )}
-              </>
-            )}
-            {selected === 'learning' && (
-              <>
-                {runtime.daily_learning_enabled ? (
+                {selected === 'code' && data && (
                   <>
                     <p>
-                      Starts at {runtime.review_time} ({runtime.timezone}) when idle. Reviews your
-                      corrections and recorded outcomes. You decide which proposed changes to adopt.
+                      Code Mode uses a sandbox to combine approved types of record reads in one
+                      reply. It cannot run terminal commands or change records.
                     </p>
-                    {owner && <DailyReviewStatus ownerId={owner} />}
+                    {data.code_mode.available ? (
+                      <>
+                        <p className="font-medium text-foreground">Eligible after discovery</p>
+                        <ul
+                          className="divide-y divide-border"
+                          aria-label="Eligible Code Mode operations"
+                        >
+                          {codeTools.map((tool) => (
+                            <li className="py-2 wrap-anywhere" key={tool.id}>
+                              <Button
+                                type="button"
+                                variant="link"
+                                className="px-0"
+                                onClick={() => choose('tools', tool.id)}
+                              >
+                                {tool.name}
+                                <ArrowRight aria-hidden="true" />
+                              </Button>
+                              <span className="block font-mono text-xs">{tool.id}</span>
+                            </li>
+                          ))}
+                        </ul>
+                      </>
+                    ) : (
+                      <p>
+                        Code Mode is unavailable for this configuration. It requires the sandbox, a
+                        tool-capable model and eligible reads.
+                      </p>
+                    )}
                   </>
-                ) : (
-                  <p>Daily learning is off.</p>
                 )}
-                <SettingsLink href="/operations/memory">
-                  Review suggestions and daily activity
-                </SettingsLink>
+                {selected === 'workflows' && (
+                  <>
+                    <p>
+                      Checks active and recently finished workflows. Each workflow controls its own
+                      visibility, exclusions and review policy.
+                    </p>
+                    {runtime.monitor_enabled ? (
+                      <MonitoringCoverage propose={propose} />
+                    ) : (
+                      <p>Workflow monitoring is off.</p>
+                    )}
+                    <SettingsLink href="/operations/main-agent-monitor">
+                      Findings and approvals
+                    </SettingsLink>
+                    {onEditWorkflow && (
+                      <Button type="button" variant="outline" onClick={onEditWorkflow}>
+                        Edit workflow settings
+                      </Button>
+                    )}
+                  </>
+                )}
+                {(self || selected === 'agents') && (
+                  <>
+                    <p>
+                      {self
+                        ? 'Checks chat, tool and Main Workflow failures. A successful call can still answer the wrong question. Your corrections help the nightly reviewer catch those cases.'
+                        : 'Includes independent tasks, supervised workflow steps, desk chats, camera connections and embedding requests. Idle means no recent activity was observed.'}
+                    </p>
+                    {data && (
+                      <>
+                        {data.can_edit && design ? (
+                          <label className="flex min-h-11 cursor-pointer items-center gap-2 font-medium text-foreground">
+                            <Checkbox
+                              checked={data[setting]}
+                              aria-label={controlLabel}
+                              disabled={save.isPending || !data.enabled}
+                              onCheckedChange={(checked) =>
+                                save.mutate({
+                                  workflow_id: workflowId,
+                                  [setting]: checked === true,
+                                })
+                              }
+                            />
+                            {controlLabel}
+                          </label>
+                        ) : (
+                          <p>
+                            {design
+                              ? 'Only administrators can change monitoring settings.'
+                              : 'Use Design to change monitoring settings.'}
+                          </p>
+                        )}
+                        {!data.enabled && <p>The background monitor is off.</p>}
+                        {save.isPending && <p role="status">Saving…</p>}
+                        {save.isSuccess && <p role="status">Monitoring settings saved.</p>}
+                        {save.isError && <p role="alert">Could not save monitoring settings.</p>}
+                        <HealthList
+                          agents={self ? data.agents.filter((a) => a.main) : others}
+                          handoffs={data.handoff_agent_ids}
+                          propose={propose}
+                        />
+                        <p>
+                          Latest activity and issues over {Math.round(data.lookback_seconds / 3600)}{' '}
+                          hours. Desk, camera and embedding signals reset on restart.
+                        </p>
+                      </>
+                    )}
+                    {self ? (
+                      <SettingsLink href="/operations/memory">
+                        Review suggested improvements
+                      </SettingsLink>
+                    ) : (
+                      <SettingsLink href="/agents">Manage agents</SettingsLink>
+                    )}
+                  </>
+                )}
+                {selected === 'learning' && (
+                  <>
+                    {runtime.daily_learning_enabled ? (
+                      <>
+                        <p>
+                          Starts at {runtime.review_time} ({runtime.timezone}) when idle. Reviews
+                          your corrections and recorded outcomes. You decide which proposed changes
+                          to adopt.
+                        </p>
+                        {owner && <DailyReviewStatus ownerId={owner} />}
+                      </>
+                    ) : (
+                      <p>Daily learning is off.</p>
+                    )}
+                    <SettingsLink href="/operations/memory">
+                      Review suggestions and daily activity
+                    </SettingsLink>
+                  </>
+                )}
+                {['chat', 'code', 'self', 'learning'].includes(selected) && (
+                  <div className="flex flex-wrap gap-2">
+                    <Button type="button" variant="outline" onClick={() => onMode('Improve')}>
+                      Review checks
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      onClick={() => propose({ kind: 'Code', name: capabilities[selected].title })}
+                    >
+                      Propose change
+                    </Button>
+                  </div>
+                )}
               </>
-            )}
-            {['chat', 'code', 'self', 'learning'].includes(selected) && (
-              <div className="flex flex-wrap gap-2">
-                <Button type="button" variant="outline" onClick={() => setView('Improve')}>
-                  Review checks
-                </Button>
-                <Button
-                  type="button"
-                  variant="outline"
-                  onClick={() => propose({ kind: 'Code', name: capabilities[selected].title })}
-                >
-                  Propose change
-                </Button>
-              </div>
             )}
           </section>
         </div>
-      )}
+        {history && !workflowRun && data && (
+          <Decisions
+            data={data}
+            selected={decision}
+            propose={propose}
+            inspect={(id) => choose('tools', id)}
+          />
+        )}
+        {(workflowRun || (!history && selected === 'steps')) && (
+          <section className="min-w-0 space-y-2" aria-label="Executable workflow steps">
+            <h3 className="text-base font-semibold">Workflow steps</h3>
+            {stepCanvas}
+          </section>
+        )}
+      </>
     </div>
   );
 }

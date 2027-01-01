@@ -102,8 +102,53 @@ function Facts({ rows }: { rows: [string, ReactNode][] }) {
 }
 const readable = (s?: string | null) => s?.replaceAll('_', ' ');
 type Props = { data: AgentHealthOverview; propose: Propose };
-export function Decisions({ data, inspect, propose }: Props & { inspect: (id: string) => void }) {
-  const [selected, select] = useState('');
+export function DecisionPicker({
+  data,
+  selected,
+  select,
+}: {
+  data: AgentHealthOverview;
+  selected: string;
+  select: (id: string) => void;
+}) {
+  const traces = data.decisions ?? [];
+  const current = selected ? traces.find((item) => item.id === selected) : traces[0];
+  if (!traces.length) return null;
+  return (
+    <div className="flex flex-wrap items-center justify-between gap-3">
+      <div>
+        <h3 className="font-semibold">Your recent decisions</h3>
+        <p className="text-xs text-muted-foreground">
+          Up to 24 records · {Math.round(data.lookback_seconds / 3600)} hours · No message text or
+          tool inputs
+        </p>
+      </div>
+      <div className="min-w-0 max-w-full">
+        <NativeSelect
+          aria-label="Choose decision"
+          value={selected}
+          onChange={(e) => select(e.target.value)}
+        >
+          <option value="">Follow latest</option>
+          {!current && <option value={selected}>Record expired</option>}
+          {traces.map((trace, i) => (
+            <option key={trace.id} value={trace.id}>
+              {i + 1} · {formatRunDateTime(trace.at)} ·{' '}
+              {readable(trace.route?.mode) ?? readable(trace.events.at(-1)?.kind) ?? 'Activity'}
+            </option>
+          ))}
+        </NativeSelect>
+      </div>
+    </div>
+  );
+}
+
+export function Decisions({
+  data,
+  inspect,
+  propose,
+  selected,
+}: Props & { inspect: (id: string) => void; selected: string }) {
   const traces = data.decisions ?? [];
   const current = selected ? traces.find((item) => item.id === selected) : traces[0];
   if (!data.enabled || !data.monitor_self)
@@ -133,31 +178,7 @@ export function Decisions({ data, inspect, propose }: Props & { inspect: (id: st
   const issues = events.filter((e) => e.kind.endsWith('_failed')).length;
   return (
     <div className="space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h3 className="font-semibold">Your recent decisions</h3>
-          <p className="text-xs text-muted-foreground">
-            Up to 24 records · {Math.round(data.lookback_seconds / 3600)} hours · No message text or
-            tool inputs
-          </p>
-        </div>
-        <div className="min-w-0 max-w-full">
-          <NativeSelect
-            aria-label="Choose decision"
-            value={selected}
-            onChange={(e) => select(e.target.value)}
-          >
-            <option value="">Follow latest</option>
-            {!current && <option value={selected}>Record expired</option>}
-            {traces.map((trace, i) => (
-              <option key={trace.id} value={trace.id}>
-                {i + 1} · {formatRunDateTime(trace.at)} ·{' '}
-                {readable(trace.route?.mode) ?? readable(trace.events.at(-1)?.kind) ?? 'Activity'}
-              </option>
-            ))}
-          </NativeSelect>
-        </div>
-      </div>
+      <h3 className="text-base font-semibold">Decision details</h3>
       {!current ? (
         <p>This record has left the monitoring window. Choose another decision.</p>
       ) : (
