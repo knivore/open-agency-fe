@@ -8,6 +8,7 @@ import { Button } from '@/components/library/shadcn/button';
 import { Checkbox } from '@/components/library/shadcn/checkbox';
 import { NativeSelect } from '@/components/library/shadcn/select';
 import { formatRunDateTime } from '@/lib/workflows/runFormatting';
+import { UpgradeTrials } from './UpgradeTrials';
 import type { AgentHealthPatch, DiscoverySettings, ModelInventory } from '@/types/workflows';
 
 const kinds = {
@@ -41,6 +42,9 @@ function memory(mib: number | null) {
 }
 
 export function inventoryLabel(inventory: ModelInventory) {
+  if (inventory.trials?.status === 'comparing') return 'Benchmark running';
+  if (inventory.trials?.status === 'downloading') return 'Downloading model';
+  if (inventory.trials?.last?.verdict === 'recommend') return 'Upgrade suggested';
   const alerts = inventory.connections.filter(
     (c) => c.status === 'stale' || c.status === 'unverified'
   ).length;
@@ -76,7 +80,9 @@ export function ModelManagement({
   const [deployment, setDeployment] = useState(inventory.deployment);
   const [nightly, setNightly] = useState(inventory.nightly);
   const [remote, setRemote] = useState(inventory.remote);
+  const [trials, setTrials] = useState(inventory.trials?.policy);
   const dirty =
+    JSON.stringify(trials) !== JSON.stringify(inventory.trials?.policy) ||
     deployment !== inventory.deployment ||
     nightly !== inventory.nightly ||
     remote.length !== inventory.remote.length ||
@@ -173,6 +179,18 @@ export function ModelManagement({
           concurrent tasks.
         </p>
       </section>
+      {inventory.trials && trials && (
+        <UpgradeTrials
+          report={inventory.trials}
+          policy={trials}
+          onChange={setTrials}
+          localOnly={local_only}
+          editable={editable}
+          busy={busy}
+          monitored={monitored}
+          nightly={nightly}
+        />
+      )}
       <section className="space-y-2">
         <h4 className="font-medium">Catalog checks</h4>
         {editable && (
@@ -270,6 +288,9 @@ export function ModelManagement({
                   nightly,
                   deployment,
                   remote: local_only ? [] : remote,
+                  ...(trials
+                    ? { trials: local_only ? { ...trials, public: false, budget_gib: 0 } : trials }
+                    : {}),
                 })
               }
             >
@@ -279,7 +300,7 @@ export function ModelManagement({
               type="button"
               size="sm"
               variant="outline"
-              disabled={dirty || busy || !enabled}
+              disabled={dirty || busy || (!enabled && !trials?.enabled && !trials?.public)}
               onClick={() => submit({ action: 'refresh', version, profile_id })}
             >
               <RefreshCw className="size-4" aria-hidden="true" /> Check now

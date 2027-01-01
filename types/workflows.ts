@@ -244,12 +244,61 @@ export type ImprovementCommand =
 
 export type InferenceKind = 'local' | 'endpoint' | 'api' | 'unknown';
 
+export type TrialPolicy = {
+  enabled: boolean;
+  public: boolean;
+  start: number;
+  hours: number;
+  max_gib: number;
+  budget_gib: number;
+  candidate: string;
+};
+
+export type TrialScore = {
+  name: string;
+  digest: string;
+  scores: Record<string, number>;
+  passes: number;
+  total: number;
+  median_ms: number;
+  load_ms: number;
+  tokens: number;
+};
+
+export type TrialReport = {
+  policy: TrialPolicy;
+  timezone: string;
+  baseline: string | null;
+  capacity: number;
+  spent: number;
+  status: string;
+  checked: string | null;
+  error: string | null;
+  candidates: {
+    name: string;
+    source: 'hub' | 'installed';
+    repo?: string;
+    license?: string;
+    size: number;
+  }[];
+  last: null | {
+    verdict: 'keep' | 'recommend';
+    at: string;
+    baseline: TrialScore;
+    candidate: TrialScore;
+    suite: string;
+    ollama: string;
+    repeats: number;
+  };
+};
+
 export type DiscoverySettings = {
   profile_id: string;
   version: number;
   deployment: 'auto' | 'workstation' | 'server' | 'cloud';
   nightly: boolean;
   remote: string[];
+  trials?: TrialPolicy;
 };
 
 type MachineResources = {
@@ -263,7 +312,8 @@ type MachineResources = {
   }[];
 };
 
-export type ModelInventory = DiscoverySettings & {
+export type ModelInventory = Omit<DiscoverySettings, 'trials'> & {
+  trials?: TrialReport;
   host: MachineResources & {
     container: boolean;
     memory_mib: number | null;

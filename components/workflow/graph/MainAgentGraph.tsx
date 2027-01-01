@@ -341,6 +341,8 @@ export default function MainAgentGraph({
     enabled: Boolean(owner),
     queryFn: () => mainAgentMonitorApi.getHealth(),
     refetchInterval: (query) => {
+      const trial = query.state.data?.model_management?.trials;
+      if (trial && ['checking', 'downloading', 'comparing'].includes(trial.status)) return 5000;
       const info = query.state.data?.improvements;
       if (info && 'benchmark' in info && info.benchmark?.status === 'working') return 3000;
       if (info && 'latest' in info && info.latest?.status === 'working') return 3000;
@@ -721,7 +723,13 @@ export default function MainAgentGraph({
                   data &&
                   (data.can_edit && data.model_management ? (
                     <ModelManagement
-                      key={data.model_management.profile_id + ':' + data.model_management.version}
+                      key={
+                        data.model_management.profile_id +
+                        ':' +
+                        data.model_management.version +
+                        ':' +
+                        data.model_management.local_only
+                      }
                       inventory={data.model_management}
                       editable={design}
                       monitored={data.enabled}
