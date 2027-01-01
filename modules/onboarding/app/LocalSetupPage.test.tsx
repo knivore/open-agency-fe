@@ -307,7 +307,10 @@ describe('LocalSetupPage', () => {
     expect(
       await screen.findByRole('heading', { name: 'Step 2: Connect the runtime' })
     ).toBeInTheDocument();
-    expect(screen.getByLabelText('Provider')).toBeInTheDocument();
+    expect(screen.getByLabelText('Provider')).toHaveValue('ollama');
+    expect(screen.getByLabelText('Agent name')).toHaveValue('Atlas');
+    expect(screen.queryByLabelText('API key')).not.toBeInTheDocument();
+    expect(screen.getByText(/all agents and workflows/i)).toBeInTheDocument();
     expect(screen.getByLabelText('Model')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Finish Open Agency setup' })).toBeInTheDocument();
     expect(screen.getByText('Optional: add recommended supporting agents')).toBeInTheDocument();
@@ -372,10 +375,11 @@ describe('LocalSetupPage', () => {
 
     render(<LocalSetupPage />);
 
+    fireEvent.change(await screen.findByLabelText('Provider'), { target: { value: 'openai' } });
     fireEvent.change(await screen.findByLabelText('API key'), {
       target: { value: 'sk-test-setup' },
     });
-    fireEvent.change(screen.getByLabelText('Agent name'), { target: { value: 'Atlas' } });
+    fireEvent.change(screen.getByLabelText('Agent name'), { target: { value: 'Nova' } });
     fireEvent.click(screen.getByRole('button', { name: 'Finish Open Agency setup' }));
 
     await waitFor(() => {
@@ -390,7 +394,7 @@ describe('LocalSetupPage', () => {
     await waitFor(() => {
       expect(postMock).toHaveBeenNthCalledWith(2, '/setup/main-agent', {
         model_profile_id: 'setup-profile-openai',
-        agent_name: 'Atlas',
+        agent_name: 'Nova',
       });
     });
 
@@ -500,7 +504,7 @@ describe('LocalSetupPage', () => {
     await waitFor(() => {
       expect(postMock).toHaveBeenNthCalledWith(1, '/setup/main-agent', {
         model_profile_id: 'existing-profile',
-        agent_name: 'Main Agent',
+        agent_name: 'Atlas',
       });
     });
 

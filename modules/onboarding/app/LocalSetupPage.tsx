@@ -95,6 +95,7 @@ const STATUS_URL = `${setupBase}/setup/status`;
 const BOOTSTRAP_URL = `${setupBase}/auth/bootstrap`;
 const SETUP_MODEL_PROFILE_URL = '/setup/model-profile';
 const SETUP_MAIN_AGENT_URL = '/setup/main-agent';
+const SUGGESTED_AGENT_NAME = 'Atlas';
 const SETUP_RECOMMENDED_AGENTS_URL = '/setup/recommended-agents';
 const MODEL_PROFILES_URL = '/model-profiles';
 const TUNNEL_PREFERENCE_URL = '/setup/tunnel-preference';
@@ -134,11 +135,11 @@ export default function LocalSetupPage() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
-  const [provider, setProvider] = useState<'openai' | 'ollama'>('openai');
-  const [model, setModel] = useState('gpt-4.1-mini');
+  const [provider, setProvider] = useState<'openai' | 'ollama'>('ollama');
+  const [model, setModel] = useState('llama3.1:8b');
   const [providerApiKey, setProviderApiKey] = useState('');
   const [providerBaseUrl, setProviderBaseUrl] = useState('');
-  const [agentName, setAgentName] = useState('Main Agent');
+  const [agentName, setAgentName] = useState(SUGGESTED_AGENT_NAME);
   const [setupRecommendedAgents, setSetupRecommendedAgents] = useState(true);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [infoMessage, setInfoMessage] = useState<string | null>(null);
@@ -378,7 +379,7 @@ export default function LocalSetupPage() {
       }
       await agencyApiClient.post(SETUP_MAIN_AGENT_URL, {
         model_profile_id: modelProfileId,
-        agent_name: agentName.trim() || 'Main Agent',
+        agent_name: agentName.trim() || SUGGESTED_AGENT_NAME,
       });
       if (setupRecommendedAgents) {
         await agencyApiClient.post(SETUP_RECOMMENDED_AGENTS_URL, {
@@ -617,7 +618,7 @@ export default function LocalSetupPage() {
           <div>
             <h2 className="agency-display text-2xl text-foreground">Step 2: Connect the runtime</h2>
             <p className="mt-2 text-sm leading-6 text-muted-foreground">
-              Choose a model and enter the name you want your main agent to use.
+              Choose an installed model and name your main agent. Model access starts local only.
             </p>
           </div>
 
@@ -671,8 +672,8 @@ export default function LocalSetupPage() {
                       setModel(nextProvider === 'ollama' ? 'llama3.1:8b' : 'gpt-4.1-mini');
                     }}
                   >
-                    <option value="openai">OpenAI</option>
                     <option value="ollama">Ollama</option>
+                    <option value="openai">OpenAI</option>
                   </NativeSelect>
                 </FormField>
                 <FormField label="Model" htmlFor="model">
@@ -688,7 +689,11 @@ export default function LocalSetupPage() {
 
               <div className="grid gap-5 md:grid-cols-2">
                 {provider === 'openai' ? (
-                  <FormField label="API key" htmlFor="provider-api-key">
+                  <FormField
+                    label="API key"
+                    htmlFor="provider-api-key"
+                    description="Before chatting, allow this profile in the Main Agent workflow under Design → Autonomy and approvals → Model access."
+                  >
                     <Input
                       id="provider-api-key"
                       type="password"
@@ -717,7 +722,7 @@ export default function LocalSetupPage() {
                     id="agent-name"
                     value={agentName}
                     onChange={(event) => setAgentName(event.target.value)}
-                    placeholder="Main Agent"
+                    placeholder={SUGGESTED_AGENT_NAME}
                     required
                   />
                 </FormField>
@@ -729,7 +734,7 @@ export default function LocalSetupPage() {
                 id="agent-name"
                 value={agentName}
                 onChange={(event) => setAgentName(event.target.value)}
-                placeholder="Main Agent"
+                placeholder={SUGGESTED_AGENT_NAME}
                 required
               />
             </FormField>
@@ -740,6 +745,18 @@ export default function LocalSetupPage() {
               Loading available model profiles…
             </div>
           ) : null}
+
+          <section className="space-y-1 rounded-2xl border border-border bg-card p-4 text-sm">
+            <h3 className="font-medium">Supervised model reviews</h3>
+            <p className="leading-6 text-muted-foreground">
+              The main agent monitors itself, all agents and workflows. It compares installed models
+              when idle from 1 to 5 am in the configured time zone. You approve every switch.
+            </p>
+            <p className="leading-6 text-muted-foreground">
+              Change the schedule or pause reviews in the Main Agent workflow under Design → Model
+              management. Public searches, model downloads and paid tests start off.
+            </p>
+          </section>
 
           <label className="flex items-start gap-3 rounded-2xl border border-border bg-card px-4 py-4 text-sm text-foreground">
             <Input
@@ -753,7 +770,8 @@ export default function LocalSetupPage() {
                 Optional: add recommended supporting agents
               </span>
               <span className="mt-1 block text-muted-foreground">
-                Create the Coder, Embedding, and Evaluation agents now. You can also add them later.
+                Add Coder, Embedding and Evaluation. Coder starts with your local model. Independent
+                reviews need a separate model such as Gemma 4 12B installed in Ollama.
               </span>
             </span>
           </label>
