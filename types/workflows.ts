@@ -219,6 +219,7 @@ export type ImprovementState = {
     main_grant: string | null;
     remote: { name: string; model: string; grant: string }[];
     nvidia_ready: boolean;
+    nvidia_source?: 'missing' | 'saved' | 'environment' | 'unreadable';
     gemma: string;
     nemotron: string;
   };

@@ -8,6 +8,7 @@ import { Checkbox } from '@/components/library/shadcn/checkbox';
 import { NativeSelect } from '@/components/library/shadcn/select';
 import { formatRunDateTime } from '@/lib/workflows/runFormatting';
 import type { ImprovementPolicy, ImprovementState } from '@/types/workflows';
+import { NvidiaConnection } from './NvidiaConnection';
 
 export const modes = { local: 'Local only', hybrid: 'Hybrid', cloud: 'Cloud enabled' };
 export const reviewers = {
@@ -126,7 +127,16 @@ export function Connectivity({
           <p className="text-xs text-muted-foreground">
             Agents using these profiles can send task content to their providers.
           </p>
-          <label className="flex min-h-10 items-center gap-2 border-t pt-2 font-medium">
+        </div>
+      )}
+      <NvidiaConnection
+        state={state}
+        local={mode === 'local'}
+        busy={busy || Boolean(hosted && !state.policy.nvidia)}
+      />
+      {mode !== 'local' && (
+        <div className="space-y-2">
+          <label className="flex min-h-10 items-center gap-2 pt-2 font-medium">
             <Checkbox
               aria-label="Allow NVIDIA hosted reviews"
               checked={Boolean(hosted)}
@@ -138,20 +148,8 @@ export function Connectivity({
             Allow NVIDIA hosted reviews
           </label>
           <p className="text-xs leading-5 text-muted-foreground">
-            {access.nvidia_ready
-              ? 'Key configured. '
-              : 'Set NVIDIA_API_KEY in the backend environment and recreate the backend. '}
-            Nemotron receives built-in test cases and validated terms only. Custom drafts stay out
-            of this service.{' '}
-            <a
-              href="https://build.nvidia.com/nvidia/nemotron-3.5-super-vl-120b-a12b"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="text-primary underline"
-            >
-              NVIDIA developer access
-            </a>{' '}
-            is for prototyping.
+            Nemotron only receives built-in tests and validated terms. Leave Gemma selected to
+            compare both reviewers before switching.
           </p>
         </div>
       )}
