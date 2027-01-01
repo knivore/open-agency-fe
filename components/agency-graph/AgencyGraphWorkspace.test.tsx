@@ -60,9 +60,9 @@ vi.mock('@/lib/api/backend/graphRead', () => ({
   },
 }));
 
-vi.mock('@/modules/sigma-graph/SigmaGraphCanvas', () => ({
+vi.mock('@/modules/sigma-graph/ForceGraph3DCanvas', () => ({
   default: ({ document }: { document: { nodes: { id: string }[]; edges: { id: string }[] } }) => (
-    <div data-testid="memory-sigma-graph-canvas">
+    <div data-testid="memory-force-graph-canvas">
       {document.nodes.length} nodes / {document.edges.length} edges
     </div>
   ),
@@ -92,7 +92,7 @@ describe('AgencyGraphWorkspace', () => {
     listWorkflowsMock.mockResolvedValue({ items: [] });
   });
 
-  it('loads memory roots and renders the dedicated Sigma graph page', async () => {
+  it('loads memory roots and renders the 3D overview', async () => {
     listMemoriesMock.mockResolvedValue({
       items: [
         {
@@ -140,7 +140,7 @@ describe('AgencyGraphWorkspace', () => {
         authUser
       );
     });
-    expect(await screen.findByTestId('memory-sigma-graph-canvas')).toHaveTextContent(
+    expect(await screen.findByTestId('memory-force-graph-canvas')).toHaveTextContent(
       '1 nodes / 0 edges'
     );
   });

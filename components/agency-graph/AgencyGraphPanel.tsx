@@ -2,7 +2,7 @@
 
 import {lazy,Suspense} from 'react';
 import type {MapState} from './ActivityMap';
-import {inputEdges,identity} from '@/lib/agency-graph/activity';
+import {activityGroups, inputEdges, identity} from '@/lib/agency-graph/activity';
 import {timelineHref,safeRecordId} from '@/lib/executionLinks';
 import {useGraphMotion, useGraphVisibility} from '@/lib/useGraphMotion';
 import { useOptionalAgencyTheme } from '@/app/providers';
@@ -11,6 +11,7 @@ import { NativeSelect } from '@/components/library/shadcn/select';
 import {useCallback, useEffect, useMemo, useRef, useState} from 'react';
 import Link from 'next/link';
 import {
+  Activity,
   Compass,
   ExternalLink,
   Filter,
@@ -74,6 +75,8 @@ export interface AgencyGraphRootOption {
 }
 
 export interface AgencyGraphPanelProps {
+  /** Keep Sigma available for embedded clients without adding a renderer picker. */
+  renderer?: AgencyGraphRenderMode;
   graphStatus?: Record<string, unknown>;
   graphStatusError?: unknown;
   isGraphStatusLoading?: boolean;
@@ -96,7 +99,6 @@ type AgencyGraphRootType =
 type AgencyGraphManualRootType = 'agent' | 'entity' | 'document' | 'error';
 type AgencyGraphRunStatusFilter = 'all' | 'failed' | 'completed' | 'running' | 'cancelled';
 type AgencyGraphColorMode = 'obsidian' | 'category' | 'status' | 'cluster';
-type AgencyGraphViewMode = 'global' | 'connected' | 'neighborhood';
 type AgencyGraphCanvasTheme = 'dark' | 'light';
 type AgencyGraphRenderMode = '2d' | '3d';
 
@@ -183,9 +185,6 @@ type GraphReturn = {
   selectedNodeStatus?: string;
   selectedNodeSeverity?: string;
   selectedRelationshipType?: string;
-  graphViewMode?: AgencyGraphViewMode;
-  graphRenderMode?: AgencyGraphRenderMode;
-  graphAutoRotate?: boolean;
   graphRotationAngle?: number;
   graphSearchQuery?: string;
   rootSearchQuery?: string;
@@ -196,6 +195,7 @@ export default function AgencyGraphPanel(props: AgencyGraphPanelProps) {
 }
 
 function AccountGraph({
+  renderer: graphRenderMode = '3d',
   graphStatus,
   graphStatusError,
   isGraphStatusLoading = false,
@@ -253,20 +253,10 @@ function AccountGraph({
     origin?.selectedRelationshipType ?? 'all'
   );
   const [graphColorMode] = useState<AgencyGraphColorMode>('category');
-  const [graphViewMode, setGraphViewMode] = useState<AgencyGraphViewMode>(
-    origin?.graphViewMode ?? 'global'
-  );
   const graphCanvasTheme = useOptionalAgencyTheme()?.theme ?? 'dark';
-  const [graphRenderMode, setGraphRenderMode] = useState<AgencyGraphRenderMode>(
-    origin?.graphRenderMode ?? '2d'
-  );
-  // The WebGL wrapper destroys itself in a passive effect, so rapid remounts can leave stale
-  // animation frames. Retain one paused 3D instance after its first activation.
-  const [hasMounted3DGraph, setHasMounted3DGraph] = useState(origin?.graphRenderMode === '3d');
-  const [graphAutoRotate, setGraphAutoRotate] = useState(origin?.graphAutoRotate ?? true);
+  const [graphAutoRotate, setGraphAutoRotate] = useState(false);
   const [graphResetViewToken, setGraphResetViewToken] = useState(0);
   const [graphRotationAngle, setGraphRotationAngle] = useState(origin?.graphRotationAngle ?? 0);
-  const [autoFocusSelection] = useState(true);
   const [graphSearchQuery, setGraphSearchQuery] = useState(origin?.graphSearchQuery ?? '');
   const [rootSearchQuery, setRootSearchQuery] = useState(origin?.rootSearchQuery ?? '');
   const [filtersOpen, setFiltersOpen] = useState(false);
@@ -723,59 +713,13 @@ function AccountGraph({
     () => nodeIdsForRelationshipType(visibleDisplayDocument.edges, activeRelationshipType),
     [activeRelationshipType, visibleDisplayDocument.edges]
   );
-  const connectedNodeIds = useMemo(() => {
-    const nodeIds = new Set<string>();
-    visibleDisplayDocument.edges.forEach((edge) => {
-      nodeIds.add(edge.source);
-      nodeIds.add(edge.target);
-    });
-    return nodeIds;
-  }, [visibleDisplayDocument.edges]);
-  const selectedNeighborhoodNodeIds = useMemo(() => {
-    const nodeIds = new Set<string>(selection.nodeIds);
-    const edgeIds = new Set<string>(selection.edgeIds);
-    visibleDisplayDocument.edges.forEach((edge) => {
-      if (edgeIds.has(edge.id) || nodeIds.has(edge.source) || nodeIds.has(edge.target)) {
-        nodeIds.add(edge.source);
-        nodeIds.add(edge.target);
-      }
-    });
-    return nodeIds;
-  }, [selection.edgeIds, selection.nodeIds, visibleDisplayDocument.edges]);
   const hasSelection = selection.nodeIds.length > 0 || selection.edgeIds.length > 0;
-  const effectiveGraphViewMode =
-    autoFocusSelection && hasSelection && graphViewMode === 'global'
-      ? 'neighborhood'
-      : graphViewMode;
   const activeFilterSummaryCount = [
     activeAdvancedFilterCount > 0,
     graphSearchQuery.trim().length > 0,
   ].filter(Boolean).length;
   const {filteredDocument,activityDocument} = useMemo(() => {
     const filters: SigmaGraphFilter[] = [];
-    if (hasGraphData && effectiveGraphViewMode === 'connected') {
-      filters.push({
-        id: 'agency-graph-view-connected',
-        predicate: {
-          node: (node) => connectedNodeIds.has(node.id),
-        },
-      });
-    }
-    if (
-      hasGraphData &&
-      effectiveGraphViewMode === 'neighborhood' &&
-      selectedNeighborhoodNodeIds.size > 0
-    ) {
-      filters.push({
-        id: 'agency-graph-view-neighborhood',
-        predicate: {
-          edge: (edge) =>
-            selectedNeighborhoodNodeIds.has(edge.source) &&
-            selectedNeighborhoodNodeIds.has(edge.target),
-          node: (node) => selectedNeighborhoodNodeIds.has(node.id),
-        },
-      });
-    }
     if (hasGraphData && activeNodeStatus !== 'all') {
       filters.push({
         id: 'agency-graph-node-status',
@@ -831,20 +775,86 @@ function AccountGraph({
     return {
      filteredDocument:applySigmaGraphFilters(visibleDisplayDocument,filters),
      // The map can count individual execution events which the normal view condenses.
-     activityDocument:activity?applySigmaGraphFilters(displayDocument,filters):undefined
+     activityDocument:applySigmaGraphFilters(displayDocument,filters)
     };
   }, [
     activeNodeSeverity,
     activeNodeStatus,
     activeRelationshipType,
-    effectiveGraphViewMode,
-    connectedNodeIds,
     graphSearchQuery,
     hasGraphData,
     relationshipTypeNodeIds,
-    selectedNeighborhoodNodeIds,
-    visibleDisplayDocument,activity,displayDocument,
+    visibleDisplayDocument,displayDocument,
   ]);
+  const activityIndex = useMemo(() => {
+    const groups = activityGroups(activityDocument, executionOptions);
+    const runs = groups.flatMap((group) => group.runs);
+    const records = new Map<string, { run: string; event?: string }>();
+    const ids = new Set(runs.map((r) => r.id));
+    const anchors = new Map<string, string>();
+    for (const node of activityDocument.nodes) {
+      const {isRun, run} = identity(node);
+      if (!isRun || !run || !ids.has(run)) continue;
+      records.set(node.id, {run});
+      // A projected run and a fallback record can describe the same event stream.
+      if (!anchors.has(run) || node.id === run) anchors.set(run, node.id);
+    }
+    const markers = new Map<string, {count: number; label?: string}>();
+    const labeled = new Set<string>();
+    for (const run of runs) {
+      const anchor = anchors.get(run.id);
+      if (anchor) {
+        const name = run.workflow && workflowLookup.get(run.workflow)?.name;
+        const label = name && !labeled.has(name) && labeled.size < 6 ? name : undefined;
+        if (label) labeled.add(label);
+        markers.set(anchor, {count: run.events.length, label});
+      }
+      for (const point of run.events) records.set(point.node.id, {run: run.id, event: point.id});
+    }
+    return {records, markers, groups, runs: runs.length, events: runs.reduce((sum, r) => sum + r.events.length, 0)};
+  }, [activityDocument, executionOptions, workflowLookup]);
+  const closeActivity = useCallback(() => {
+    setMapState({});
+    showActivity(false);
+  }, []);
+  const overview = useCallback(() => {
+    closeActivity();
+    setSelection({nodeIds: [], edgeIds: []});
+    setGraphAutoRotate(false);
+    setGraphRotationAngle(0);
+    setGraphResetViewToken((token) => token + 1);
+  }, [closeActivity]);
+  const inspectCluster = (nodeIds: string[]) => {
+    const members = nodeIds.flatMap((id) => {
+      const record = activityIndex.records.get(id);
+      return record ? [record.run] : [];
+    });
+    if (!members.length) return;
+    setSelection({nodeIds: [], edgeIds: []});
+    setMapState({members});
+    showActivity(true);
+  };
+  const inspectSelection = (next: SigmaGraphSelection) => {
+    const record = activityIndex.records.get(next.nodeIds[0]);
+    if (record && graphRenderMode === '3d') {
+      setMapState(record);
+      showActivity(true);
+    } else {
+      closeActivity();
+    }
+    setSelection(next);
+  };
+  const canvasSelection = useMemo(() => {
+    if (!activity) return selection;
+    const nodeIds: string[] = [];
+    const members = new Set(mapState.members ??
+      activityIndex.groups.find((group) => group.id === mapState.group)?.runs.map((r) => r.id));
+    for (const [id, record] of activityIndex.records) {
+      if (mapState.run ? record.run === mapState.run && record.event === mapState.event
+        : !record.event && members.has(record.run)) nodeIds.push(id);
+    }
+    return {nodeIds, edgeIds: []};
+  }, [activity, activityIndex, mapState, selection]);
   const displayVisualDocument = useMemo(
     () => applyAgencyGraphVisualEncoding(filteredDocument, {colorMode: graphColorMode}),
     [filteredDocument, graphColorMode]
@@ -982,7 +992,7 @@ function AccountGraph({
         ]
         : [],
       selection: {
-        mode: graphViewMode,
+        mode: 'global',
         graphNodeId: selectedNode?.id ?? null,
         graphEdgeId: selectedEdge?.id ?? null,
         runId: rootType === 'run' ? resolvedRunId : null,
@@ -1012,7 +1022,6 @@ function AccountGraph({
       displayTimelineDocument.edges.length,
       displayTimelineDocument.nodes.length,
       graphRenderMode,
-      graphViewMode,
       hasGraphData,
       resolvedMemoryId,
       resolvedRunId,
@@ -1111,8 +1120,7 @@ function AccountGraph({
         }
         if(activity){
           if(mapState.replay)setMapState({...mapState,replay:false});
-          else if(mapState.run||mapState.group)setMapState({overhead:mapState.overhead});
-          else showActivity(false);
+          else closeActivity();
           return;
         }
         if(trace){setTrace(undefined);return}
@@ -1126,19 +1134,13 @@ function AccountGraph({
       }
       if (event.key === '0') {
         event.preventDefault();
-        setGraphViewMode('global');
-        setSelection({nodeIds: [], edgeIds: []});
-        return;
-      }
-      if (event.key.toLowerCase() === 'f' && hasSelection) {
-        event.preventDefault();
-        setGraphViewMode('neighborhood');
+        overview();
       }
     };
 
     window.addEventListener('keydown', handleGraphShortcut);
     return () => window.removeEventListener('keydown', handleGraphShortcut);
-  }, [filtersOpen, focusGraphSearch, hasSelection,activity,mapState,trace]);
+  }, [filtersOpen, focusGraphSearch, hasSelection, activity, mapState, trace, closeActivity, overview]);
   useEffect(() => {
     if (
       hasAutoSelectedRunFallbackRef.current ||
@@ -1222,9 +1224,6 @@ function AccountGraph({
           selectedNodeStatus,
           selectedNodeSeverity,
           selectedRelationshipType,
-          graphViewMode,
-          graphRenderMode,
-          graphAutoRotate,
           graphRotationAngle,
           graphSearchQuery,
           rootSearchQuery,
@@ -1686,98 +1685,41 @@ function AccountGraph({
             <TooltipContent className="max-w-xs">
               <div className="flex flex-col gap-1 text-xs">
                 <p className="font-medium">Keyboard shortcuts</p>
-                <p>/ Search · F Focus selection · 0 Overview · Esc Clear</p>
+                <p>/ Search · 0 Overview · Esc Clear</p>
               </div>
             </TooltipContent>
           </Tooltip>
 
-          <div
-            className="flex items-center rounded-full border bg-muted p-1"
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            className="gap-1.5 px-2 text-xs font-semibold"
+            onClick={overview}
           >
-            {[
-              {
-                label: 'Overview',
-                value: 'global',
-                description: 'Show the whole current graph.',
-              },
-              {
-                label: 'Links',
-                value: 'connected',
-                description: 'Emphasize only connected nodes and relationships.',
-              },
-              {
-                label: 'Focus',
-                value: 'neighborhood',
-                description: 'Focus on the neighborhood around the selected node.',
-              },
-            ].map((option) => {
-              const active = graphViewMode === option.value;
-              return (
-                <Tooltip key={option.value}>
-                  <TooltipTrigger asChild>
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="sm"
-                      aria-label={`Agency graph view ${option.label}`}
-                      aria-pressed={active}
-                      className={`h-8 rounded-full px-3 text-xs font-semibold ${
-                        active
-                          ? 'bg-primary text-primary-foreground hover:bg-primary/90 hover:text-primary-foreground'
-                          : graphThemeChrome.toolbarButton
-                      }`}
-                      onClick={() => {
-                        setGraphViewMode(option.value as AgencyGraphViewMode);
-                        setSelection({nodeIds: [], edgeIds: []});
-                      }}
-                    >
-                      {option.label}
-                    </Button>
-                  </TooltipTrigger>
-                  <TooltipContent>{option.description}</TooltipContent>
-                </Tooltip>
-              );
-            })}
-          </div>
-
-          <div
-            className="flex items-center rounded-full border bg-muted p-1"
-          >
+            <Compass className="h-4 w-4" /> Overview
+          </Button>
+          {activityIndex.runs > 0 && (
             <Button
               type="button"
               variant="ghost"
               size="sm"
-              aria-label="Switch agency graph to 2D"
-              className={`h-8 rounded-full px-3 text-xs font-semibold ${
-                !activity&&graphRenderMode === '2d'
-                  ? 'bg-primary text-primary-foreground hover:bg-primary/90 hover:text-primary-foreground'
-                  : graphThemeChrome.toolbarButton
-              }`}
-              onClick={() => {showActivity(false);setGraphRenderMode('2d')}}
-            >
-              2D
-            </Button>
-            <Button
-              type="button"
-              variant="ghost"
-              size="sm"
-              aria-label="Switch agency graph to 3D"
-              className={`h-8 rounded-full px-3 text-xs font-semibold ${
-                !activity&&graphRenderMode === '3d'
-                  ? 'bg-primary text-primary-foreground hover:bg-primary/90 hover:text-primary-foreground'
-                  : graphThemeChrome.toolbarButton
-              }`}
+              className="gap-1.5 rounded-lg bg-primary/10 px-2 text-xs tabular-nums text-primary"
+              aria-expanded={activity}
               onClick={() => {
-                showActivity(false);
-                setHasMounted3DGraph(true);
-                setGraphRenderMode('3d');
+                if (activity) closeActivity();
+                else {
+                  setMapState({});
+                  showActivity(true);
+                }
               }}
             >
-              3D
+              <Activity className="h-4 w-4" />
+              {activityIndex.runs} {activityIndex.runs === 1 ? 'run' : 'runs'} ·{' '}
+              {activityIndex.events} {activityIndex.events === 1 ? 'event' : 'events'}
             </Button>
-            <Button type="button" variant={activity?'default':'ghost'} size="sm" className="h-8 rounded-full px-3 text-xs" aria-pressed={activity} onClick={()=>showActivity(!activity)}>Activity map</Button>
-          </div>
-          {activity?null:graphRenderMode === '2d' ? (
+          )}
+          {activity ? null : graphRenderMode === '2d' ? (
             <>
               <Tooltip>
                 <TooltipTrigger asChild>
@@ -1810,8 +1752,7 @@ function AccountGraph({
                 <TooltipContent>Rotate right</TooltipContent>
               </Tooltip>
             </>
-          ) : (
-            <>
+          ) : motion && !hasSelection ? (
               <Tooltip>
                 <TooltipTrigger asChild>
                   <Button
@@ -1833,23 +1774,7 @@ function AccountGraph({
                   {graphAutoRotate ? 'Pause orbit motion' : 'Resume orbit motion'}
                 </TooltipContent>
               </Tooltip>
-              <Tooltip>
-                <TooltipTrigger asChild>
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="icon"
-                    aria-label="Reset 3D agency graph view"
-                    className={graphThemeChrome.toolbarButton}
-                    onClick={() => setGraphResetViewToken((current) => current + 1)}
-                  >
-                    <Compass className="h-4 w-4"/>
-                  </Button>
-                </TooltipTrigger>
-                <TooltipContent>Reset 3D view</TooltipContent>
-              </Tooltip>
-            </>
-          )}
+          ) : null}
           <Tooltip>
             <TooltipTrigger asChild>
               <Button
@@ -1890,7 +1815,7 @@ function AccountGraph({
         </div>
       </TooltipProvider>
 
-      {activity && activityDocument && (
+      {activity && (
         <Suspense fallback={<p className="m-auto">Loading activity…</p>}>
           <ActivityMap
             key={user?.id}
@@ -1899,6 +1824,7 @@ function AccountGraph({
             summaries={executionOptions}
             state={mapState}
             set={setMapState}
+            onClose={closeActivity}
             refreshing={
               executionsQuery.isFetching ||
               graphQuery.isFetching ||
@@ -1919,7 +1845,7 @@ function AccountGraph({
           />
         </Suspense>
       )}
-      {!activity && graphRenderMode === '2d' ? (
+      {graphRenderMode === '2d' ? (
         <SigmaGraphCanvas
           cameraMemory={camera}
           trace={paths}
@@ -1933,23 +1859,25 @@ function AccountGraph({
           selection={selection}
           settings={sigmaSettings}
           labelObstacles={labelObstacles}
-          onSelectionChange={setSelection}
+          onSelectionChange={inspectSelection}
         />
-      ) : null}
-      {hasMounted3DGraph ? (
+      ) : (
         <ForceGraph3DCanvas
-          active={visible && !activity && graphRenderMode === '3d'}
+          active={visible && !mapState.replay && !mapState.event}
+          viewKey={JSON.stringify([rootType, resolvedRootId])}
+          onClusterSelect={inspectCluster}
+          activityMarkers={activityIndex.markers}
           trace={paths}
           moving={motion&&!tracing?.paused}
-          autoRotate={graphAutoRotate && motion}
+          autoRotate={!activity && graphAutoRotate && motion}
           theme={graphCanvasTheme}
           document={displayTimelineDocument}
-          className={`min-h-0 flex-1 ${!activity&&graphRenderMode === '3d' ? '' : 'hidden'}`}
+          className="min-h-0 flex-1"
           resetViewToken={graphResetViewToken}
-          selection={selection}
-          onSelectionChange={setSelection}
+          selection={canvasSelection}
+          onSelectionChange={inspectSelection}
         />
-      ) : null}
+      )}
 
       {!activity&&hasGraphData && !hasSelection ? (
         <div

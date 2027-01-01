@@ -24,10 +24,14 @@ const manrope = localFont({
 const themeInitScript = `
 (() => {
   const storageKey = 'agency-theme';
-  const stored = window.localStorage.getItem(storageKey);
-  const prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
-  const theme = stored === 'light' || stored === 'dark' ? stored : (prefersDark ? 'dark' : 'light');
   const root = document.documentElement;
+  let theme = root.dataset.agencyTheme;
+  try {
+    const stored = window.localStorage.getItem(storageKey);
+    if (stored === 'light' || stored === 'dark') theme = stored;
+  } catch {
+    // Storage may be disabled. Keep the server's initial appearance.
+  }
   root.dataset.agencyTheme = theme;
   root.classList.toggle('dark', theme === 'dark');
 })();
@@ -47,14 +51,20 @@ export const metadata: Metadata = {
 
 export default async function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   const session = await auth();
+  const defaultTheme = process.env.AGENCY_DEFAULT_THEME === 'light' ? 'light' : 'dark';
   return (
-    <html lang="en" className={`${publicSans.variable} ${manrope.variable}`} suppressHydrationWarning>
+    <html
+      lang="en"
+      data-agency-theme={defaultTheme}
+      className={`${publicSans.variable} ${manrope.variable} ${defaultTheme === 'dark' ? 'dark' : ''}`}
+      suppressHydrationWarning
+    >
       <head>
         <InlineScript html={themeInitScript} />
         <title>Open Agency</title>
       </head>
       <body className="min-h-dvh">
-        <Providers session={session}>
+        <Providers session={session} defaultTheme={defaultTheme}>
           {children}
           <AppToaster />
         </Providers>

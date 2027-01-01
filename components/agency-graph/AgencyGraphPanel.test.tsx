@@ -77,6 +77,7 @@ vi.mock('@/modules/sigma-graph/ForceGraph3DCanvas', () => ({
     className,
     document,
     resetViewToken,
+    onClusterSelect,
     onSelectionChange,
   }: {
     active?: boolean;
@@ -87,6 +88,7 @@ vi.mock('@/modules/sigma-graph/ForceGraph3DCanvas', () => ({
       edges: { id: string }[];
     };
     resetViewToken?: number;
+    onClusterSelect?: (ids: string[]) => void;
     onSelectionChange?: (selection: { nodeIds: string[]; edgeIds: string[] }) => void;
   }) => (
     <div className={className} data-testid="memory-force-graph-canvas">
@@ -100,6 +102,9 @@ vi.mock('@/modules/sigma-graph/ForceGraph3DCanvas', () => ({
         onClick={() => onSelectionChange?.({ nodeIds: [document.nodes[0]?.id || ''], edgeIds: [] })}
       >
         Select first 3d node
+      </button>
+      <button type="button" onClick={() => onClusterSelect?.(document.nodes.filter(n => n.id.includes('run-1')).map(n => n.id))}>
+        Inspect first cluster
       </button>
     </div>
   ),
@@ -202,7 +207,7 @@ function renderPanel(
 
   render(
     <QueryClientProvider client={queryClient}>
-      <AgencyGraphPanel rootOptions={rootOptions} user={authUser} {...props} />
+      <AgencyGraphPanel renderer="2d" rootOptions={rootOptions} user={authUser} {...props} />
     </QueryClientProvider>
   );
 
@@ -251,7 +256,7 @@ describe('AgencyGraphPanel', () => {
 
     render(
       <QueryClientProvider client={queryClient}>
-        <AgencyGraphPanel rootOptions={[]} onRefreshRoots={refreshRoots} user={authUser} />
+        <AgencyGraphPanel renderer="2d" rootOptions={[]} onRefreshRoots={refreshRoots} user={authUser} />
       </QueryClientProvider>
     );
 
@@ -270,42 +275,36 @@ describe('AgencyGraphPanel', () => {
     expect(refreshRoots).toHaveBeenCalledTimes(1);
   });
 
-  it('switches between 2D and 3D graph renderers', async () => {
-    renderPanel([{ id: 'memory-1', label: 'Memory One' }]);
-
-    expect(screen.getByTestId('memory-sigma-graph-canvas')).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Switch agency graph to 3D' }));
-    const forceGraph = await screen.findByTestId('memory-force-graph-canvas');
-    expect(forceGraph).toBeInTheDocument();
-    expect(forceGraph).not.toHaveClass('hidden');
-    expect(screen.queryByTestId('memory-sigma-graph-canvas')).not.toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Switch agency graph to 2D' }));
-    expect(await screen.findByTestId('memory-sigma-graph-canvas')).toBeInTheDocument();
-    expect(screen.getByTestId('memory-force-graph-canvas')).toHaveClass('hidden');
-    expect(screen.getByTestId('memory-force-graph-controls')).toHaveTextContent('active false');
-    fireEvent.click(screen.getByRole('button', { name: 'Switch agency graph to 3D' }));
-    expect(screen.getByTestId('memory-force-graph-canvas')).not.toHaveClass('hidden');
-    expect(screen.getByTestId('memory-force-graph-controls')).toHaveTextContent('active true');
-  });
-
-  it('controls 3D orbit rotation and reset view actions', async () => {
-    renderPanel([{ id: 'memory-1', label: 'Memory One' }]);
-
-    fireEvent.click(screen.getByRole('button', { name: 'Switch agency graph to 3D' }));
-    expect(await screen.findByTestId('memory-force-graph-canvas')).toBeInTheDocument();
-    expect(screen.getByTestId('memory-force-graph-controls')).toHaveTextContent(
-      'active true / autoRotate true / reset 0'
-    );
-
-    fireEvent.click(screen.getByRole('button', { name: 'Pause agency graph orbit rotation' }));
-    expect(screen.getByTestId('memory-force-graph-controls')).toHaveTextContent(
+  it('opens one stationary 3D overview with no view or angle switchers', async () => {
+    renderPanel(undefined, { renderer: undefined });
+    expect(await screen.findByTestId('memory-force-graph-controls')).toHaveTextContent(
       'active true / autoRotate false / reset 0'
     );
+    expect(screen.queryByTestId('memory-sigma-graph-canvas')).toBeNull();
+    expect(screen.queryByRole('button', {
+      name: /Switch agency graph|Agency graph view (Links|Focus)|^Activity map$|^Tilted$|^Overhead$/,
+    })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Overview' }));
+    expect(screen.getByTestId('memory-force-graph-controls')).toHaveTextContent('reset 1');
+  });
 
-    fireEvent.click(screen.getByRole('button', { name: 'Reset 3D agency graph view' }));
-    expect(screen.getByTestId('memory-force-graph-controls')).toHaveTextContent(
-      'active true / autoRotate false / reset 1'
-    );
+  it('opens only the clicked cluster’s runs without replacing the 3D canvas', async () => {
+    listExecutionsMock.mockResolvedValue({
+      items: ['run-1', 'run-2'].map(id => ({ id, workflow_id: 'workflow-1', status: 'completed' })),
+    });
+    listWorkflowsMock.mockResolvedValue({items: [{ id: 'workflow-1', name: 'Launch' }]});
+    renderPanel(undefined, { renderer: undefined });
+    const counts = await screen.findByRole('button', { name: /2 runs · 0 events/ });
+    const canvas = screen.getByTestId('memory-force-graph-canvas');
+    fireEvent.click(screen.getByRole('button', {name: 'Inspect first cluster'}));
+    expect(await screen.findByRole('button', { name: /run-1 · completed/ })).toBeVisible();
+    expect(screen.queryByRole('button', { name: /run-2 · completed/ })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: /run-1 · completed/ }));
+    expect(screen.getByRole('button', {name: 'Replay run'})).toBeVisible();
+    fireEvent.click(screen.getByRole('button', { name: 'Close activity' }));
+    expect(screen.getByTestId('memory-force-graph-canvas')).toBe(canvas);
+    fireEvent.click(counts);
+    expect(await screen.findByRole('button', { name: /run-2 · completed/ })).toBeVisible();
   });
 
   it('distinguishes loading memory roots from empty memory roots', () => {
@@ -546,14 +545,10 @@ describe('AgencyGraphPanel', () => {
     expect(screen.getByText('1 active filter')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Clear filters' }));
 
-    fireEvent.click(screen.getByRole('button', { name: 'Agency graph view Links' }));
-    expect(screen.getByRole('button', { name: 'Agency graph view Links' })).toHaveAttribute(
-      'aria-pressed',
-      'true'
-    );
+    expect(screen.queryByRole('button', { name: 'Agency graph view Links' })).toBeNull();
   });
 
-  it('exposes keyboard search, focus, overview, and mobile graph guidance', async () => {
+  it('exposes keyboard search, overview reset and mobile graph guidance', async () => {
     getMemoryNeighborhoodMock.mockResolvedValue({
       nodes: [
         {
@@ -577,17 +572,9 @@ describe('AgencyGraphPanel', () => {
 
     fireEvent.keyDown(window, { key: 'Escape' });
     fireEvent.click(screen.getByRole('button', { name: 'Select first node' }));
-    fireEvent.keyDown(window, { key: 'f' });
-    expect(screen.getByRole('button', { name: 'Agency graph view Focus' })).toHaveAttribute(
-      'aria-pressed',
-      'true'
-    );
-
+    expect(screen.queryByLabelText('Agency graph mobile summary')).toBeNull();
     fireEvent.keyDown(window, { key: '0' });
-    expect(screen.getByRole('button', { name: 'Agency graph view Overview' })).toHaveAttribute(
-      'aria-pressed',
-      'true'
-    );
+    expect(screen.getByLabelText('Agency graph mobile summary')).toBeVisible();
   });
 
   it('shows multiple workflow runs in fallback mode for a workflow root', async () => {

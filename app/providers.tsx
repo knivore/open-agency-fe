@@ -102,38 +102,38 @@ function AuthSessionSync() {
   return null;
 }
 
-function readPreferredTheme(): AgencyTheme {
-  if (typeof window === 'undefined') {
-    return 'light';
+function readPreferredTheme(fallback: AgencyTheme): AgencyTheme {
+  try {
+    const stored = window.localStorage.getItem(themeStorageKey);
+    return stored === 'light' || stored === 'dark' ? stored : fallback;
+  } catch {
+    return fallback;
   }
-
-  const stored = window.localStorage.getItem(themeStorageKey);
-  if (stored === 'light' || stored === 'dark') {
-    return stored;
-  }
-
-  return window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
 }
 
 function applyTheme(theme: AgencyTheme) {
   const root = document.documentElement;
   root.dataset.agencyTheme = theme;
   root.classList.toggle('dark', theme === 'dark');
-  window.localStorage.setItem(themeStorageKey, theme);
+  try {
+    window.localStorage.setItem(themeStorageKey, theme);
+  } catch {
+    // The current tab can still change appearance when storage is unavailable.
+  }
 }
 
 function subscribeToHydration() {
   return () => {};
 }
 
-function ThemeProvider({ children }: { children: ReactNode }) {
+function ThemeProvider({ children, defaultTheme }: { children: ReactNode; defaultTheme: AgencyTheme }) {
   const isHydrated = useSyncExternalStore(
     subscribeToHydration,
     () => true,
     () => false
   );
   const [themeOverride, setThemeOverride] = useState<AgencyTheme | null>(null);
-  const theme = themeOverride ?? (isHydrated ? readPreferredTheme() : 'light');
+  const theme = themeOverride ?? (isHydrated ? readPreferredTheme(defaultTheme) : defaultTheme);
 
   useEffect(() => {
     // A profile change in a page window should recolor the parent and its siblings.
@@ -187,16 +187,18 @@ export function useOptionalAgencyTheme() {
 export default function Providers({
   children,
   session,
+  defaultTheme = 'dark',
 }: {
   children: ReactNode;
   session: Session | null;
+  defaultTheme?: AgencyTheme;
 }) {
   const queryClient = getQueryClient();
 
   return (
     <SessionProvider session={session}>
       <QueryClientProvider client={queryClient}>
-        <ThemeProvider>
+        <ThemeProvider defaultTheme={defaultTheme}>
           <AuthSessionSync />
           {children}
         </ThemeProvider>

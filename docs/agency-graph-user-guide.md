@@ -64,15 +64,13 @@ truncation details live in the status tooltip instead.
 
 ## Canvas Controls
 
-The toolbar above the canvas controls how the current graph is viewed:
+Agency Graph opens on a tilted 3D overview. New browsers start in dark mode. A saved appearance takes precedence.
 
-- `Overview` shows the whole current graph.
-- `Links` emphasizes connected nodes and relationships.
-- `Focus` focuses on the selected node neighborhood.
-- `2D` uses the Sigma constellation canvas with a flatter asteroid/comet atmosphere.
-- `3D` uses the force-graph constellation view with orbit motion.
-- In 2D, rotate-left and rotate-right controls adjust the canvas orientation.
-- In 3D, pause/resume orbit controls camera motion, and reset view returns the camera to a useful overview distance.
+- Drag to orbit and scroll or pinch to zoom. The camera starts still. Use the play control for optional rotation.
+- Choose `Overview` or press `0` to clear inspection and recenter the filtered graph.
+- Select a run or a run cluster to inspect its activity. The run and event counts open all visible activity.
+- Pin an event to inspect its links. Choose `Replay from here` to open the recorded timeline and `Back to map` to return to the pin.
+- Press `Esc` to back out of replay or inspection. Select a non-run node to inspect its relationships directly.
 - Refresh reloads the active graph/root data.
 - Fullscreen expands the graph surface for dense investigations.
 
@@ -89,9 +87,9 @@ Colors and line styles are summarized by the compact legend:
 Repeated execution event nodes are condensed out of the default canvas. Select the run or parent node to see grouped
 event summaries in the inspector.
 
-The 2D and 3D renderers are two views over the same filtered graph document. 3D may summarize dense workflow runs into
-visual clusters at overview distances so the scene stays navigable, while the inspector and filters remain grounded in
-the graph records.
+Small blue points around a run show a sample of its visible events, up to 32. Select the run to inspect the full visible list.
+Dense workflows can group runs at overview distances. Activity counts refer to individual visible runs and events.
+The legend counts graph nodes, which can include several records for the same run. A cluster opens only its visible members.
 
 When projected Neo4j data is available, selecting a projected node can expand its immediate neighborhood on demand. This
 keeps the first view bounded while still letting you pull nearby context into the canvas when you need it.

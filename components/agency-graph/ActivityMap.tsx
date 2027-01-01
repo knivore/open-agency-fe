@@ -1,7 +1,7 @@
 'use client';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
-import { ArrowLeft, Layers3, Play, LocateFixed } from 'lucide-react';
+import { ArrowLeft, Layers3, Play, LocateFixed, X } from 'lucide-react';
 import { Button } from '@/components/library/shadcn/button';
 import { activityGroups, type ActivityRun } from '@/lib/agency-graph/activity';
 import { timelineHref, safeRecordId, eventTask } from '@/lib/executionLinks';
@@ -23,7 +23,7 @@ export type MapState = {
   group?: string;
   run?: string;
   event?: string;
-  overhead?: boolean;
+  members?: string[];
   replay?: boolean;
   isolate?: string;
 };
@@ -35,15 +35,14 @@ type Props = {
   set: (state: MapState) => void;
   coverage: string;
   refreshing?: boolean;
+  onClose?: () => void;
 };
 const stamp = (time?: string) =>
   time && Number.isFinite(Date.parse(time)) ? new Date(time).toLocaleString() : 'Time unavailable';
 function ReplayScene({
   record,
-  overhead,
 }: {
   record: ReturnType<typeof useRecording>;
-  overhead?: boolean;
 }) {
   const { definition, player, event } = record;
   const motion = useGraphMotion();
@@ -93,7 +92,6 @@ function ReplayScene({
       <FocusScene
         center={center}
         gate={gate}
-        overhead={overhead}
         links={
           transfer
             ? [
@@ -115,12 +113,10 @@ function ReplayScene({
 function EmbeddedReplay({
   run,
   event,
-  overhead,
   back,
 }: {
   run: ActivityRun;
   event?: string;
-  overhead?: boolean;
   back: () => void;
 }) {
   const query = useTraceQuery(run.id);
@@ -144,7 +140,7 @@ function EmbeddedReplay({
             </span>
           </div>
           <div className={styles.replay}>
-            <ReplayScene record={record} overhead={overhead} />
+            <ReplayScene record={record} />
             <div className={styles.controls}>
               <ReplayStrip {...record} focus={event} run={record.run} />
             </div>
@@ -229,7 +225,7 @@ function EmbeddedReplay({
   );
 }
 
-export function ActivityMap({ graph, names, summaries, state, set, coverage, refreshing }: Props) {
+export function ActivityMap({ graph, names, summaries, state, set, coverage, refreshing, onClose }: Props) {
   const panel = useRef<HTMLElement>(null);
   const field = useRef<HTMLDivElement>(null);
   const side = useRef<HTMLElement>(null);
@@ -238,7 +234,16 @@ export function ActivityMap({ graph, names, summaries, state, set, coverage, ref
     if (field.current) field.current.scrollTop = 0;
     if (side.current) side.current.scrollTop = 0;
   }, [state.run, state.event, state.group, state.replay]);
-  const groups = useMemo(() => activityGroups(graph, summaries), [graph, summaries]);
+  const groups = useMemo(() => {
+    const visible = activityGroups(graph, summaries);
+    if (!state.members) return visible;
+    // A 3D cluster holds the IDs it represented when clicked. Recheck visibility
+    // on every refresh before offering a pin or a recorded run.
+    const members = new Set(state.members);
+    return visible
+      .map((group) => ({ ...group, runs: group.runs.filter((r) => members.has(r.id)) }))
+      .filter((group) => group.runs.length > 0);
+  }, [graph, summaries, state.members]);
   const connections = useMemo(() => clusterLinks(groups, graph.edges), [groups, graph.edges]);
   const runs = groups.flatMap((g) => g.runs);
   const eventCount = runs.reduce((sum, r) => sum + r.events.length, 0);
@@ -263,12 +268,12 @@ export function ActivityMap({ graph, names, summaries, state, set, coverage, ref
       : (names.get(id.slice(id.indexOf(':') + 1))?.name ?? id.slice(id.indexOf(':') + 1));
   const choose = (group?: string, run?: string, event?: string) => {
     preview('');
-    set({ overhead: state.overhead, group, run, event });
+    set({ members: group ? state.members : undefined, group, run, event });
   };
   useEffect(() => {
     if (refreshing) return;
     if ((state.run && !run) || (state.event && !pin) || (state.group && !selected))
-      set({ overhead: state.overhead });
+      set({});
     else if (state.isolate && !isolate) set({ ...state, isolate: undefined });
   }, [run, pin, state, selected, set, refreshing, isolate]);
   const displayed = selected ? [selected] : groups;
@@ -283,13 +288,13 @@ export function ActivityMap({ graph, names, summaries, state, set, coverage, ref
         }
       }}
       className={styles.map}
-      aria-label="Activity map"
+      data-docked={!!onClose && !pin && !state.replay}
+      aria-label="Activity"
       data-graph-overlay=""
       data-assistant-private=""
     >
       {state.replay && run && (!state.event || pin) ? (
         <EmbeddedReplay
-          overhead={state.overhead}
           run={run}
           event={pin?.id}
           back={() => set({ ...state, replay: false })}
@@ -299,28 +304,21 @@ export function ActivityMap({ graph, names, summaries, state, set, coverage, ref
           <div className={styles.bar}>
             <span className="mr-auto flex items-center gap-2">
               <Layers3 size={15} />
-              <strong>Activity map</strong> · {runs.length} {runs.length === 1 ? 'run' : 'runs'} ·{' '}
+              <strong>Activity</strong> · {runs.length} {runs.length === 1 ? 'run' : 'runs'} ·{' '}
               {eventCount} {eventCount === 1 ? 'event' : 'events'}
             </span>
-            {['Tilted', 'Overhead'].map((name, i) => (
-              <Button
-                type="button"
-                key={name}
-                size="sm"
-                variant={!!i === !!state.overhead ? 'secondary' : 'ghost'}
-                aria-pressed={!!i === !!state.overhead}
-                onClick={() => set({ ...state, overhead: !!i })}
-              >
-                {name}
+            {onClose && (
+              <Button type="button" size="icon" variant="ghost" aria-label="Close activity" onClick={onClose}>
+                <X size={16} />
               </Button>
-            ))}
+            )}
           </div>
           <div className={styles.split}>
             <div className={styles.field} ref={field}>
               <ActivitySky />
               <div className="flex flex-wrap items-center justify-between gap-2 px-3 pt-3 text-xs text-muted-foreground">
                 <span>{coverage} · Visible records only</span>
-                {selected && (
+                {(selected || state.members) && (
                   <Button type="button" size="sm" variant="ghost" onClick={() => choose()}>
                     <ArrowLeft size={13} /> All clusters
                   </Button>
@@ -338,7 +336,6 @@ export function ActivityMap({ graph, names, summaries, state, set, coverage, ref
                     gate={isGate(pin)}
                     links={links}
                     isolate={isolate}
-                    overhead={state.overhead}
                     onToggle={toggle}
                     onFollow={(id) => choose(selected?.id, run.id, id)}
                   >
@@ -351,7 +348,6 @@ export function ActivityMap({ graph, names, summaries, state, set, coverage, ref
                             key={g.id}
                             name={label(g.id)}
                             index={groups.indexOf(g)}
-                            overhead={!!state.overhead}
                             group={g}
                             compact
                             onSelect={choose}
@@ -375,7 +371,6 @@ export function ActivityMap({ graph, names, summaries, state, set, coverage, ref
                           key={g.id}
                           name={label(g.id)}
                           index={groups.indexOf(g)}
-                          overhead={!!state.overhead}
                           group={g}
                           onSelect={choose}
                           connections={connections}

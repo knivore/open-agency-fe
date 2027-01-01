@@ -8,6 +8,8 @@ import SpriteText from 'three-spritetext';
 import {
   AdditiveBlending,
   AmbientLight,
+  BufferGeometry,
+  Float32BufferAttribute,
   BackSide,
   CanvasTexture,
   Color,
@@ -17,6 +19,8 @@ import {
   Mesh,
   MeshPhongMaterial,
   NormalBlending,
+  Points,
+  PointsMaterial,
   SphereGeometry,
   Sprite,
   SpriteMaterial,
@@ -43,6 +47,9 @@ export interface ForceGraph3DCanvasProps {
   showAmbientLabels?: boolean;
   theme?: 'dark' | 'light';
   selection?: SigmaGraphSelection;
+  onClusterSelect?: (nodeIds: string[]) => void;
+  activityMarkers?: ReadonlyMap<string, { count: number; label?: string }>;
+  viewKey?: string;
   onSelectionChange?: (selection: SigmaGraphSelection) => void;
 }
 
@@ -89,7 +96,7 @@ export default function ForceGraph3DCanvas({
   moving = true,
   trace,
   active = true,
-  autoRotate = true,
+  autoRotate = false,
   document,
   className,
   resetViewToken = 0,
@@ -97,26 +104,18 @@ export default function ForceGraph3DCanvas({
   theme = 'dark',
   selection,
   onSelectionChange,
+  onClusterSelect,
+  activityMarkers,
+  viewKey,
 }: ForceGraph3DCanvasProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const graphRef = useRef<SigmaForceGraph3DMethods>();
-  const lastSelectionKeyRef = useRef('');
-  const lastFocusedNodeIdRef = useRef('');
   const lastResetViewTokenRef = useRef(resetViewToken);
-  const orbitAngleRef = useRef(0);
-  const orbitDirectionRef = useRef(normalizedCameraDirection(null));
-  const orbitInteractionPausedRef = useRef(false);
-  const orbitResumeTimerRef = useRef<number | null>(null);
-  const cameraDistanceRef = useRef(260);
   const committedCameraDistanceRef = useRef(260);
-  const pendingInitialCameraRef = useRef(true);
-  const initialCameraAppliedRef = useRef(false);
+  const fittedView = useRef<string | null>(null);
+  const currentView = viewKey ?? document.id ?? 'default';
   const graphMountedRef = useRef(false);
   const lastRendererActiveRef = useRef<boolean | null>(null);
-  const graphFrameRef = useRef({
-    center: { x: 0, y: 0, z: 0 },
-    radius: 0,
-  });
   const [dimensions, setDimensions] = useState({ height: 640, width: 960 });
   const [cameraDistance, setCameraDistance] = useState(260);
   const [graphMountToken, setGraphMountToken] = useState(0);
@@ -198,11 +197,6 @@ export default function ForceGraph3DCanvas({
 
   const selectedNodeIds = useMemo(() => new Set(selection?.nodeIds || []), [selection?.nodeIds]);
   const selectedEdgeIds = useMemo(() => new Set(selection?.edgeIds || []), [selection?.edgeIds]);
-  const primarySelectedNodeId = selection?.nodeIds?.[0] || '';
-  const selectionKey = useMemo(
-    () => `${selection?.nodeIds?.join('|') || ''}::${selection?.edgeIds?.join('|') || ''}`,
-    [selection?.edgeIds, selection?.nodeIds]
-  );
   const connectedNodeIds = useMemo(() => {
     const ids = new Set<string>(selectedNodeIds);
     graphData.links.forEach((link) => {
@@ -225,45 +219,17 @@ export default function ForceGraph3DCanvas({
     if (!Number.isFinite(distance)) {
       return;
     }
-    cameraDistanceRef.current = distance;
     if (force || Math.abs(distance - committedCameraDistanceRef.current) >= 28) {
       committedCameraDistanceRef.current = distance;
       setCameraDistance(distance);
     }
   }, []);
 
-  const clearOrbitResumeTimer = useCallback(() => {
-    if (orbitResumeTimerRef.current !== null) {
-      window.clearTimeout(orbitResumeTimerRef.current);
-      orbitResumeTimerRef.current = null;
-    }
-  }, []);
-
-  const scheduleOrbitResume = useCallback(() => {
-    clearOrbitResumeTimer();
-    if (!active || !autoRotate || hasPinnedSelection) {
-      return;
-    }
-    orbitResumeTimerRef.current = window.setTimeout(() => {
-      orbitInteractionPausedRef.current = false;
-      graphRef.current?.refresh?.();
-    }, 5000);
-  }, [active, autoRotate, clearOrbitResumeTimer, hasPinnedSelection]);
-
-  const pauseOrbitForInteraction = useCallback(() => {
-    orbitInteractionPausedRef.current = true;
-    clearOrbitResumeTimer();
-  }, [clearOrbitResumeTimer]);
-
   const syncLiveSceneFrame = useCallback(() => {
     if (graphData.nodes.length === 0) {
       return null;
     }
     const graphFrame = deriveForceGraph3DSceneFrame(graphData.nodes);
-    graphFrameRef.current = {
-      center: graphFrame.center,
-      radius: graphFrame.radius,
-    };
     setLiveSceneFrame((current) =>
       current && forceGraphFrameEquals(current, graphFrame) ? current : graphFrame
     );
@@ -279,11 +245,6 @@ export default function ForceGraph3DCanvas({
       if (!graphFrame) {
         return;
       }
-      orbitDirectionRef.current = normalizedCameraDirection({
-        x: 0.9,
-        y: 0.42,
-        z: 0.78,
-      });
       const controls = graphRef.current.controls() as {
         target?: { set?: (x: number, y: number, z: number) => void };
       };
@@ -298,7 +259,7 @@ export default function ForceGraph3DCanvas({
         graphFrame.center,
         transitionMs
       );
-      commitCameraDistance(distance, true);
+      commitCameraDistance(distance * Math.hypot(0.9, 0.42, 0.78), true);
     },
     [commitCameraDistance, dimensions, graphData.nodes.length, syncLiveSceneFrame]
   );
@@ -314,6 +275,7 @@ export default function ForceGraph3DCanvas({
     graphRef.current = instance || undefined;
     if (instance && !graphMountedRef.current) {
       graphMountedRef.current = true;
+      fittedView.current = null;
       setGraphMountToken((current) => current + 1);
       // react-kapsule attaches the imperative ref before its layout effect initializes the
       // renderer. Calling graph methods here can start a frame while renderObjs is still absent.
@@ -349,7 +311,9 @@ export default function ForceGraph3DCanvas({
       }
       const width = Math.max(320, Math.round(entry.contentRect.width));
       const height = Math.max(420, Math.round(entry.contentRect.height));
-      setDimensions({ height, width });
+      setDimensions((current) =>
+        current.width === width && current.height === height ? current : { height, width }
+      );
     });
     resizeObserver.observe(containerRef.current);
     return () => resizeObserver.disconnect();
@@ -419,142 +383,28 @@ export default function ForceGraph3DCanvas({
   }, [active, dimensions, graphData, graphMetrics.radius, graphMountToken, palette, theme]);
 
   useEffect(() => {
-    if (!active || !graphRef.current) {
-      return;
-    }
-    const controls = graphRef.current.controls() as {
-      autoRotate?: boolean;
-      autoRotateSpeed?: number;
-    };
-    controls.autoRotate = false;
-    controls.autoRotateSpeed = 0;
-    if (!autoRotate) {
-      orbitInteractionPausedRef.current = true;
-      clearOrbitResumeTimer();
-    } else if (!hasPinnedSelection) {
-      orbitInteractionPausedRef.current = false;
-    }
-  }, [active, autoRotate, clearOrbitResumeTimer, graphMountToken, hasPinnedSelection]);
+    const graph = graphRef.current;
+    if (!graph) return;
+    // The renderer ticks OrbitControls itself. A second RAF writing cameraPosition
+    // fights damping and feeds each frame's measured distance back into the orbit.
+    const controls = graph.controls() as { autoRotate?: boolean; autoRotateSpeed?: number };
+    controls.autoRotate = active && autoRotate && !hasPinnedSelection;
+    controls.autoRotateSpeed = 0.65;
+  }, [active, autoRotate, graphMountToken, hasPinnedSelection]);
+
+  const fitInitialView = useCallback(() => {
+    // A zoom tier, live update or color change can replace graphData. Never take
+    // the camera away from the user until they change roots or request Overview.
+    if (!active || !graphRef.current || !graphData.nodes.length || fittedView.current === currentView) return;
+    fittedView.current = currentView;
+    applyOverviewCamera(0);
+  }, [active, applyOverviewCamera, currentView, graphData.nodes.length]);
 
   useEffect(() => {
-    if (!graphRef.current) {
-      return;
-    }
-    pendingInitialCameraRef.current = true;
-    initialCameraAppliedRef.current = false;
-    setLiveSceneFrame(null);
-  }, [graphData]);
-
-  useEffect(() => {
-    if (!graphRef.current || !pendingInitialCameraRef.current || initialCameraAppliedRef.current) {
-      return;
-    }
-    const timeout = window.setTimeout(() => {
-      if (
-        !graphRef.current ||
-        !pendingInitialCameraRef.current ||
-        initialCameraAppliedRef.current
-      ) {
-        return;
-      }
-      pendingInitialCameraRef.current = false;
-      initialCameraAppliedRef.current = true;
-      applyOverviewCamera(0);
-    }, 140);
+    if (!active || !graphMountToken || !graphData.nodes.length || fittedView.current === currentView) return;
+    const timeout = window.setTimeout(fitInitialView, 140);
     return () => window.clearTimeout(timeout);
-  }, [applyOverviewCamera, graphData, graphMountToken]);
-
-  useEffect(() => {
-    if (!active || !graphRef.current) {
-      return;
-    }
-    let disposed = false;
-    let animationFrame: number | null = null;
-    let lastFrameTime = 0;
-
-    const tick = (now: number) => {
-      if (disposed) {
-        return;
-      }
-      const graph = graphRef.current;
-      const controls = graph?.controls() as { update?: () => void } | undefined;
-      controls?.update?.();
-      if (graph && autoRotate && !orbitInteractionPausedRef.current && !hasPinnedSelection) {
-        const frame = graphFrameRef.current;
-        const radius = Math.max(
-          orbitDistanceForFrame(frame.radius, dimensions),
-          cameraDistanceRef.current
-        );
-        const deltaSeconds = lastFrameTime > 0 ? (now - lastFrameTime) / 1000 : 1 / 60;
-        lastFrameTime = now;
-        orbitAngleRef.current += deltaSeconds * 0.1;
-        const horizontalDirection = orbitDirectionRef.current;
-        const cosine = Math.cos(orbitAngleRef.current);
-        const sine = Math.sin(orbitAngleRef.current);
-        const orbitX = horizontalDirection.x * cosine - horizontalDirection.z * sine;
-        const orbitZ = horizontalDirection.x * sine + horizontalDirection.z * cosine;
-        const verticalWave = Math.sin(orbitAngleRef.current * 0.45) * radius * 0.08;
-        graph.cameraPosition(
-          {
-            x: frame.center.x + orbitX * radius,
-            y: frame.center.y + horizontalDirection.y * radius + verticalWave,
-            z: frame.center.z + orbitZ * radius,
-          },
-          frame.center,
-          0
-        );
-      }
-      animationFrame = window.requestAnimationFrame(tick);
-    };
-
-    animationFrame = window.requestAnimationFrame(tick);
-
-    return () => {
-      disposed = true;
-      if (animationFrame !== null) {
-        window.cancelAnimationFrame(animationFrame);
-      }
-    };
-  }, [active, autoRotate, dimensions, graphMountToken, hasPinnedSelection]);
-
-  useEffect(() => {
-    if (!graphRef.current) {
-      return;
-    }
-    const controls = graphRef.current.controls() as {
-      addEventListener?: (eventName: string, listener: () => void) => void;
-      removeEventListener?: (eventName: string, listener: () => void) => void;
-    };
-    const handleStart = () => {
-      pauseOrbitForInteraction();
-    };
-    const handleEnd = () => {
-      scheduleOrbitResume();
-    };
-    controls.addEventListener?.('start', handleStart);
-    controls.addEventListener?.('end', handleEnd);
-    return () => {
-      controls.removeEventListener?.('start', handleStart);
-      controls.removeEventListener?.('end', handleEnd);
-    };
-  }, [graphMountToken, pauseOrbitForInteraction, scheduleOrbitResume]);
-
-  useEffect(() => {
-    if (hasPinnedSelection) {
-      pauseOrbitForInteraction();
-      return;
-    }
-    if (autoRotate) {
-      scheduleOrbitResume();
-    }
-  }, [autoRotate, hasPinnedSelection, pauseOrbitForInteraction, scheduleOrbitResume]);
-
-  useEffect(
-    () => () => {
-      clearOrbitResumeTimer();
-    },
-    [clearOrbitResumeTimer]
-  );
+  }, [active, currentView, graphMountToken, graphData.nodes.length, fitInitialView]);
 
   useEffect(() => {
     if (!graphRef.current) {
@@ -733,6 +583,7 @@ export default function ForceGraph3DCanvas({
     }
     const graph = graphRef.current;
     const controls = graph.controls() as {
+      target?: { x: number; y: number; z: number };
       addEventListener?: (eventName: string, listener: () => void) => void;
       removeEventListener?: (eventName: string, listener: () => void) => void;
     };
@@ -742,7 +593,7 @@ export default function ForceGraph3DCanvas({
       if (!position) {
         return;
       }
-      const focusCenter = graphFrameRef.current.center;
+      const focusCenter = controls.target ?? { x: 0, y: 0, z: 0 };
       const distance = Math.sqrt(
         (position.x - focusCenter.x) * (position.x - focusCenter.x) +
           (position.y - focusCenter.y) * (position.y - focusCenter.y) +
@@ -757,7 +608,7 @@ export default function ForceGraph3DCanvas({
     return () => {
       controls.removeEventListener?.('change', updateCameraDistance);
     };
-  }, [commitCameraDistance, graphData.nodes.length]);
+  }, [commitCameraDistance, graphMountToken]);
 
   useEffect(() => {
     if (!graphRef.current) {
@@ -767,86 +618,10 @@ export default function ForceGraph3DCanvas({
       return;
     }
     lastResetViewTokenRef.current = resetViewToken;
-    applyOverviewCamera(980);
-    lastSelectionKeyRef.current = '';
-    lastFocusedNodeIdRef.current = '';
-    pendingInitialCameraRef.current = false;
-    initialCameraAppliedRef.current = true;
-  }, [applyOverviewCamera, resetViewToken]);
-
-  useEffect(() => {
-    if (!graphRef.current) {
-      return;
-    }
-    if (lastSelectionKeyRef.current === selectionKey) {
-      return;
-    }
-    lastSelectionKeyRef.current = selectionKey;
-    if (!primarySelectedNodeId) {
-      lastFocusedNodeIdRef.current = '';
-      return;
-    }
-    if (lastFocusedNodeIdRef.current === primarySelectedNodeId) {
-      return;
-    }
-    const selectedNode = graphData.nodes.find((node) => node.id === primarySelectedNodeId);
-    if (
-      selectedNode &&
-      Number.isFinite(selectedNode.x) &&
-      Number.isFinite(selectedNode.y) &&
-      Number.isFinite(selectedNode.z)
-    ) {
-      const camera = graphRef.current.camera() as {
-        position?: { x: number; y: number; z: number };
-      };
-      const targetX = selectedNode.x || 0;
-      const targetY = selectedNode.y || 0;
-      const targetZ = selectedNode.z || 0;
-      const currentPosition = camera.position;
-      const direction = normalizedCameraDirection(
-        currentPosition
-          ? {
-              x: currentPosition.x - targetX,
-              y: currentPosition.y - targetY,
-              z: currentPosition.z - targetZ,
-            }
-          : null
-      );
-      const distance = clampNumberToRange(
-        78 + selectedNode.importance * 2.2 + Math.sqrt(Math.max(selectedNode.degree, 1)) * 4,
-        88,
-        164
-      );
-      graphRef.current.cameraPosition(
-        {
-          x: targetX + direction.x * distance,
-          y: targetY + direction.y * distance,
-          z: targetZ + direction.z * distance,
-        },
-        {
-          x: targetX,
-          y: targetY,
-          z: targetZ,
-        },
-        940
-      );
-      orbitDirectionRef.current = direction;
-      const controls = graphRef.current.controls() as {
-        target?: { set?: (x: number, y: number, z: number) => void };
-      };
-      controls.target?.set?.(targetX, targetY, targetZ);
-      graphFrameRef.current = {
-        center: {
-          x: targetX,
-          y: targetY,
-          z: targetZ,
-        },
-        radius: graphFrameRef.current.radius,
-      };
-      window.requestAnimationFrame(() => commitCameraDistance(distance, true));
-      lastFocusedNodeIdRef.current = primarySelectedNodeId;
-    }
-  }, [commitCameraDistance, graphData.nodes, primarySelectedNodeId, selectionKey]);
+    if (!graphData.nodes.length) return;
+    fittedView.current = currentView;
+    applyOverviewCamera(0);
+  }, [applyOverviewCamera, currentView, graphData.nodes.length, resetViewToken]);
 
   return (
     <div ref={containerRef} className={`relative ${className || ''}`}>
@@ -854,6 +629,7 @@ export default function ForceGraph3DCanvas({
       <ForceGraph3D
         ref={handleGraphRef}
         backgroundColor="rgba(0,0,0,0)"
+        controlType="orbit"
         enableNodeDrag={false}
         enableNavigationControls
         graphData={graphData}
@@ -972,6 +748,9 @@ export default function ForceGraph3DCanvas({
         }
         nodeThreeObject={(node: ForceNode) =>
           buildForceNodeObject(node as ForceNode, {
+            activityCount: activityMarkers?.get(node.id)?.count,
+            activityLabel: dimensions.width >= 640 && !hasPinnedSelection
+              ? activityMarkers?.get(node.id)?.label : undefined,
             connectedNodeIds,
             hoveredNodeId,
             palette,
@@ -990,14 +769,14 @@ export default function ForceGraph3DCanvas({
         }
         onEngineStop={() => {
           syncLiveSceneFrame();
-          if (pendingInitialCameraRef.current && !initialCameraAppliedRef.current) {
-            pendingInitialCameraRef.current = false;
-            initialCameraAppliedRef.current = true;
-            applyOverviewCamera(820);
-          }
+          fitInitialView();
         }}
         onNodeClick={(node: ForceNode) => {
-          if ((node as ForceNode).metadata?.synthetic === true) {
+          if (node.metadata?.synthetic === true) {
+            const ids = node.data?.aggregate_run_ids;
+            if (node.type === 'RunCluster' && Array.isArray(ids)) {
+              onClusterSelect?.(ids.filter((id): id is string => typeof id === 'string'));
+            }
             return;
           }
           onSelectionChange?.({ edgeIds: [], nodeIds: [(node as ForceNode).id] });
@@ -1006,8 +785,8 @@ export default function ForceGraph3DCanvas({
           setHoveredNodeId(node ? (node as ForceNode).id : '')
         }
         showNavInfo={false}
-        cooldownTicks={90}
-        warmupTicks={60}
+        cooldownTicks={0}
+        warmupTicks={90}
         width={dimensions.width}
       />
     </div>
@@ -1015,6 +794,8 @@ export default function ForceGraph3DCanvas({
 }
 
 interface ForceNodeVisualContext {
+  activityCount?: number;
+  activityLabel?: string;
   connectedNodeIds: Set<string>;
   hoveredNodeId: string;
   palette: ForceGraph3DPalette;
@@ -1542,21 +1323,6 @@ function forceColorForEdge(edge: SigmaGraphEdge) {
     : agencyColors.graphiteMuted;
 }
 
-function normalizedCameraDirection(vector: { x: number; y: number; z: number } | null | undefined) {
-  if (!vector) {
-    return { x: 0.72, y: 0.34, z: 0.6 };
-  }
-  const magnitude = Math.hypot(vector.x, vector.y, vector.z);
-  if (!Number.isFinite(magnitude) || magnitude < 0.001) {
-    return { x: 0.72, y: 0.34, z: 0.6 };
-  }
-  return {
-    x: vector.x / magnitude,
-    y: vector.y / magnitude,
-    z: vector.z / magnitude,
-  };
-}
-
 function clampNumberToRange(value: number, min: number, max: number) {
   return Math.min(max, Math.max(min, value));
 }
@@ -1569,7 +1335,9 @@ function orbitDistanceForFrame(
   const compactViewport = viewportShortSide < 640;
   const responsiveFloor = compactViewport ? 210 : 235;
   const responsiveCeiling = compactViewport ? 560 : 720;
-  return clampNumberToRange(96 + graphRadius * 1.02, responsiveFloor, responsiveCeiling);
+  // Perspective cameras fit vertically. Leave space at the sides in portrait layouts.
+  const portrait = Math.max(1, Math.min(2, dimensions.height / dimensions.width));
+  return clampNumberToRange((96 + graphRadius * 1.02) * portrait, responsiveFloor, responsiveCeiling);
 }
 
 function forceCurvatureForEdge(edge: SigmaGraphEdge, index: number) {
@@ -1846,6 +1614,32 @@ function buildForceNodeObject(node: ForceNode, context: ForceNodeVisualContext) 
   sphere.userData.pulseKind = 'core';
   group.add(sphere);
 
+  // Draw a bounded sample of visible events in a single point cloud. Keep
+  // picking on the run itself so the satellites never mask a nearby node.
+  if (context.activityCount) {
+    const count = Math.min(32, context.activityCount);
+    const positions: number[] = [];
+    for (let i = 0; i < count; i++) {
+      const phase = i * 2.4;
+      const distance = radius * 1.6 + 7 * Math.sqrt((i + 1) / count);
+      positions.push(Math.cos(phase) * distance, Math.sin(phase) * distance * -0.38,
+        Math.sin(phase) * distance);
+    }
+    const geometry = new BufferGeometry();
+    geometry.setAttribute('position', new Float32BufferAttribute(positions, 3));
+    const satellites = new Points(geometry, new PointsMaterial({
+      map: getAtmosphereTexture('circle'),
+      color: context.palette.light ? '#196791' : '#9ee9ff',
+      size: 2.2,
+      transparent: true,
+      opacity: isHovered || isSelected ? 1 : 0.86,
+      depthWrite: false,
+      fog: false,
+    }));
+    satellites.raycast = () => {};
+    group.add(satellites);
+  }
+
   if (isHovered || isSelected) {
     const haloMaterial = new MeshPhongMaterial({
       color: context.palette.nodeHaloSoft,
@@ -1866,19 +1660,23 @@ function buildForceNodeObject(node: ForceNode, context: ForceNodeVisualContext) 
   }
 
   const shouldRenderLabel =
+    context.activityLabel ||
     isHovered ||
     isSelected ||
     (context.showAmbientLabels &&
       (Number(node.size || 0) >= context.zoomDetail.ambientLabelSizeThreshold ||
         node.importance >= context.zoomDetail.ambientImportanceThreshold));
   if (shouldRenderLabel) {
-    const label = new SpriteText(node.label);
+    const count = context.activityCount;
+    const caption = !isSelected && !isHovered ? context.activityLabel : undefined;
+    const title = count ? `${node.label} · ${count} ${count === 1 ? 'event' : 'events'}` : node.label;
+    const label = new SpriteText(caption ? caption.slice(0, 26) : title);
     label.color =
-      isHovered || isSelected
+      isHovered || isSelected || caption
         ? context.palette.chipLabel
         : forceLabelTone(context.palette.text, context.zoomDetail.ambientLabelOpacity);
     label.backgroundColor =
-      isHovered || isSelected
+      isHovered || isSelected || caption
         ? context.palette.labelBackgroundStrong
         : forceBackgroundTone(
             context.palette.labelBackgroundSoft,
@@ -1906,7 +1704,7 @@ function buildForceNodeObject(node: ForceNode, context: ForceNodeVisualContext) 
           ? 2.05
           : 1.8);
     const labelOffsetZ = isHovered || isSelected ? radius * 0.16 : radius * 0.72;
-    label.position.set(labelOffsetX, labelOffsetY, labelOffsetZ);
+    label.position.set(labelOffsetX, caption ? radius + 10 : labelOffsetY, labelOffsetZ);
     if (isSelected || isHovered) {
       label.material.depthTest = false;
       label.material.depthWrite = false;

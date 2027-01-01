@@ -40,7 +40,6 @@ function positionRuns(group: ActivityGroup, tilt: number) {
 type ClusterProps = {
   group: ActivityGroup;
   index: number;
-  overhead: boolean;
   name: string;
   active?: string;
   compact?: boolean;
@@ -51,7 +50,6 @@ type ClusterProps = {
 export function Cluster({
   group,
   index,
-  overhead,
   name,
   active,
   compact,
@@ -59,14 +57,14 @@ export function Cluster({
   onSelect,
   preview,
 }: ClusterProps) {
-  const angle = overhead ? 0 : tilts[index % tilts.length];
-  const tilt = overhead ? 1 : 0.62;
+  const angle = tilts[index % tilts.length];
+  const tilt = 0.62;
   const runs = useMemo(() => (compact ? [] : positionRuns(group, tilt)), [compact, group, tilt]);
   const select = () => onSelect(group.id);
   const starfield = (
     <svg
       aria-hidden="true"
-      viewBox={overhead ? '-123 -115 246 230' : '-124 -86 248 172'}
+      viewBox="-124 -86 248 172"
       className={styles.orbit}
       style={{ color: tones[index % tones.length] }}
     >
@@ -209,7 +207,6 @@ type SceneProps = {
   center: string;
   gate: boolean;
   links: SceneLink[];
-  overhead?: boolean;
   isolate?: string;
   onToggle?: (id: string) => void;
   onFollow?: (id: string) => void;
@@ -261,7 +258,6 @@ export function FocusScene({
   center,
   gate,
   links,
-  overhead,
   isolate,
   onToggle,
   onFollow,
@@ -323,7 +319,7 @@ export function FocusScene({
   );
   const orbitScale = Math.min(
     width * (small ? 0.003 : 0.0024),
-    height * (overhead ? (children ? 0.0025 : 0.0037) : children ? 0.0039 : 0.0061)
+    height * (children ? 0.0039 : 0.0061)
   );
   return (
     <div className={styles.scene} data-compact={!children} ref={ref}>
@@ -335,12 +331,10 @@ export function FocusScene({
             cx +
             ' ' +
             cy +
-            ') rotate(' +
-            (overhead ? 0 : -9) +
-            ') scale(' +
+            ') rotate(-9) scale(' +
             orbitScale +
             ' ' +
-            orbitScale * (overhead ? 1 : 0.57) +
+            orbitScale * 0.57 +
             ')'
           }
           color="var(--map-sky)"

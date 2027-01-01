@@ -1,9 +1,10 @@
-import { render, waitFor } from '@testing-library/react';
+import { act, render, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import ForceGraph3DCanvas from './ForceGraph3DCanvas';
 import type { SigmaGraphDocument } from './types';
 
 const graphHarness = vi.hoisted(() => ({
+  clickNode: vi.fn(),
   reheat: vi.fn(),
   cameraPosition: vi.fn(),
   initialized: false,
@@ -62,6 +63,7 @@ vi.mock('next/dynamic', async () => {
 
   const MockForceGraph = React.forwardRef<typeof methods, Record<string, unknown>>(
     function MockForceGraph(_props, ref) {
+      graphHarness.clickNode = _props.onNodeClick as typeof graphHarness.clickNode;
       React.useImperativeHandle(ref, () => methods, []);
       React.useLayoutEffect(() => {
         graphHarness.initialized = true;
@@ -127,6 +129,36 @@ describe('ForceGraph3DCanvas lifecycle', () => {
   afterEach(() => {
     vi.restoreAllMocks();
     vi.unstubAllGlobals();
+  });
+
+  it('fits once, keeps a user camera through refreshes and only recenters on reset', () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    try {
+      const view = render(<ForceGraph3DCanvas document={selectedDocument} />);
+      act(() => vi.advanceTimersByTime(300));
+      expect(graphHarness.cameraPosition).toHaveBeenCalledTimes(1);
+      view.rerender(<ForceGraph3DCanvas document={{ ...selectedDocument }} theme="light" />);
+      act(() => vi.advanceTimersByTime(300));
+      expect(graphHarness.cameraPosition).toHaveBeenCalledTimes(1);
+      view.rerender(<ForceGraph3DCanvas document={selectedDocument} resetViewToken={1} />);
+      act(() => vi.advanceTimersByTime(300));
+      expect(graphHarness.cameraPosition).toHaveBeenCalledTimes(2);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('opens the members of a synthetic cluster without selecting a fictitious run', () => {
+    const onSelectionChange = vi.fn();
+    const onClusterSelect = vi.fn();
+    render(<ForceGraph3DCanvas document={selectedDocument} onSelectionChange={onSelectionChange}
+      onClusterSelect={onClusterSelect} />);
+    graphHarness.clickNode({
+      type: 'RunCluster', metadata: { synthetic: true },
+      data: { aggregate_run_ids: ['run:1', null, 'run:3'] },
+    });
+    expect(onClusterSelect).toHaveBeenCalledWith(['run:1', 'run:3']);
+    expect(onSelectionChange).not.toHaveBeenCalled();
   });
 
   it('reuses one initialized renderer across repeated visibility toggles', async () => {

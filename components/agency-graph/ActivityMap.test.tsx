@@ -45,7 +45,7 @@ it('pins the correct run, reveals parent and child, and returns to the same map 
         <Harness />
       </QueryClientProvider>
     );
-    fireEvent.click(screen.getByRole('button', { name: 'Overhead' }));
+    expect(screen.queryByRole('button', { name: /Tilted|Overhead/ })).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Pin report in r-2' }));
     expect(screen.getByText(/Incoming · draft/)).toBeVisible();
     expect(screen.getByText(/Outgoing · check/)).toBeVisible();
@@ -53,10 +53,7 @@ it('pins the correct run, reveals parent and child, and returns to the same map 
     fireEvent.click(screen.getByRole('button', { name: 'Replay from here' }));
     expect(await screen.findByRole('slider', { name: 'Seek recorded event' })).toHaveValue('2');
     fireEvent.click(screen.getByRole('button', { name: 'Back to map' }));
-    expect(screen.getByRole('button', { name: 'Overhead' })).toHaveAttribute(
-      'aria-pressed',
-      'true'
-    );
+    expect(screen.queryByRole('button', { name: /Tilted|Overhead/ })).toBeNull();
     expect(screen.getByRole('button', { name: 'Pin report in r-2' })).toHaveAttribute(
       'aria-pressed',
       'true'
@@ -168,11 +165,9 @@ it('keeps the pin while isolating a reversed input and separates approval and as
   expect(button(/Outgoing · p4/)).toHaveTextContent('Approval');
   fireEvent.click(button(/Incoming · p1/));
   expect(button(/Incoming · p1/)).toHaveAttribute('aria-pressed', 'true');
-  fireEvent.click(button('Overhead'));
-  fireEvent.keyDown(button('Overhead'), { key: 'Escape' });
+  fireEvent.keyDown(button(/Incoming · p1/), { key: 'Escape' });
   expect(button(/Incoming · p1/)).toHaveAttribute('aria-pressed', 'false');
   expect(button('Pin p3 in r-2')).toHaveAttribute('aria-pressed', 'true');
-  expect(button('Overhead')).toHaveAttribute('aria-pressed', 'true');
 });
 it('drops an isolated link when filtering removes its source and never revives a revoked pin', () => {
   const view = render(<Harness graph={joined} />);
