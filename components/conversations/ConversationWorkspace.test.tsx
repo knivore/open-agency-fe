@@ -1076,6 +1076,19 @@ describe('ConversationWorkspace', () => {
     });
 
     act(() => {
+      MockEventSource.instances[0].emit('assistant.summary', {
+        id: 'activity-load',
+        conversation_id: 'conversation-1',
+        turn_id: 'turn:message-activity-user',
+        event_type: 'assistant.summary',
+        occurred_at: '2026-05-06T00:00:02.500Z',
+        status: 'running',
+        metadata: {phase: 'model_loading'},
+      });
+    });
+    expect(screen.getByText('Loading the local model')).toBeInTheDocument();
+
+    act(() => {
       MockEventSource.instances[0].emit('turn.started', {
         id: 'activity-1',
         conversation_id: 'conversation-1',
@@ -1112,6 +1125,7 @@ describe('ConversationWorkspace', () => {
     });
 
     expect(screen.getByText('Main activity')).toBeInTheDocument();
+    expect(screen.queryByText('Loading the local model')).not.toBeInTheDocument();
     expect(screen.getByText('Searching memory')).toBeInTheDocument();
     expect(screen.getByText('Reading connector credentials')).toBeInTheDocument();
     expect(screen.getByText('Looking for related workflow context.')).toBeInTheDocument();

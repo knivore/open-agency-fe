@@ -181,7 +181,8 @@ export function mergeActivityEvent(
     [event.turn_id]: {
       turnId: event.turn_id,
       conversationId: event.conversation_id,
-      status: terminalStatus ?? existing?.status ?? 'running',
+      // Older servers emit turn.completed after saving an error reply.
+      status: existing?.status === 'failed' ? 'failed' : terminalStatus ?? existing?.status ?? 'running',
       events: sortedEvents,
       draftText: `${existing?.draftText ?? ''}${draftDelta}`,
       finalMessageId: event.message_id ?? existing?.finalMessageId,
@@ -223,7 +224,12 @@ export function attachFinalMessageToLatestTurn(
     ...current,
     [turn.turnId]: {
       ...turn,
-      status: turn.status === 'running' ? 'completed' : turn.status,
+      status:
+        message.metadata?.error === 'model_timeout' || message.metadata?.error === 'model_unavailable'
+          ? 'failed'
+          : turn.status === 'running'
+            ? 'completed'
+            : turn.status,
       finalMessageId: message.id,
       completedAt: turn.completedAt ?? message.created_at,
     },

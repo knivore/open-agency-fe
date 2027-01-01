@@ -140,6 +140,7 @@ export default function LocalSetupPage() {
   const [providerApiKey, setProviderApiKey] = useState('');
   const [providerBaseUrl, setProviderBaseUrl] = useState('');
   const [agentName, setAgentName] = useState(SUGGESTED_AGENT_NAME);
+  const [configuredName, setConfiguredName] = useState('');
   const [setupRecommendedAgents, setSetupRecommendedAgents] = useState(true);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [infoMessage, setInfoMessage] = useState<string | null>(null);
@@ -377,10 +378,12 @@ export default function LocalSetupPage() {
       } else if (!modelProfileId) {
         throw new Error('Choose an existing model profile or create a new one.');
       }
-      await agencyApiClient.post(SETUP_MAIN_AGENT_URL, {
+      const profile = await agencyApiClient.post<{ name?: string }>(SETUP_MAIN_AGENT_URL, {
         model_profile_id: modelProfileId,
         agent_name: agentName.trim() || SUGGESTED_AGENT_NAME,
       });
+      // Setup can reuse a profile. Confirm the saved identity, not a discarded suggestion.
+      setConfiguredName(profile?.name?.trim() || '');
       if (setupRecommendedAgents) {
         await agencyApiClient.post(SETUP_RECOMMENDED_AGENTS_URL, {
           include_coder: true,
@@ -838,7 +841,7 @@ export default function LocalSetupPage() {
                 <Link href="/workspace">Open workspace</Link>
               </Button>
               <Button asChild variant="outline">
-                <Link href="/assistant">Ask the Main Agent</Link>
+                <Link href="/assistant">Ask {configuredName || 'the Main Agent'}</Link>
               </Button>
             </div>
           </div>

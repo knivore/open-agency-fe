@@ -366,7 +366,7 @@ describe('LocalSetupPage', () => {
     );
     postMock
       .mockResolvedValueOnce({ id: 'setup-profile-openai' })
-      .mockResolvedValueOnce({ id: 'main-agent-profile' })
+      .mockResolvedValueOnce({ id: 'main-agent-profile', name: 'Nova' })
       .mockResolvedValueOnce({
         coder_agent_id: 'coder',
         embedding_agent_id: 'embedding',
@@ -420,7 +420,7 @@ describe('LocalSetupPage', () => {
       'href',
       '/workflows'
     );
-    expect(screen.getByRole('link', { name: 'Ask the Main Agent' })).toHaveAttribute(
+    expect(screen.getByRole('link', { name: 'Ask Nova' })).toHaveAttribute(
       'href',
       '/assistant'
     );

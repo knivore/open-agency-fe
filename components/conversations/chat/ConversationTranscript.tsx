@@ -145,6 +145,9 @@ export function ConversationTranscript({
   const { selectPromptSuggestion, handleApprovalDecision } = actions;
   const { stopPendingTurn, checkPendingAsyncTurnNow, handleEndPendingTurn } = thread;
   const { playSavedVoiceMessage } = voice;
+  const loadingModel =
+    pendingActivity?.status === 'running' &&
+    pendingActivity.events.at(-1)?.metadata?.phase === 'model_loading';
   return (
     <div
       ref={transcriptRef}
@@ -400,7 +403,9 @@ export function ConversationTranscript({
                       <span className="font-medium">
                         {pendingTurnInterrupted
                           ? `${mainAgentName} response unverified`
-                          : `Waiting for ${mainAgentName}`}
+                          : loadingModel
+                            ? 'Loading the local model'
+                            : `Waiting for ${mainAgentName}`}
                       </span>
                       <Badge variant="outline">{formatElapsedDuration(pendingElapsedMs)}</Badge>
                     </div>
@@ -417,11 +422,13 @@ export function ConversationTranscript({
                       ) : null}
                       {pendingTurnInterrupted
                         ? 'No completed response was found. This does not confirm the work has stopped. Check again or use Stop turn before sending a new request; completed actions are retained.'
-                        : pendingIsStale
-                          ? 'This turn is taking longer than expected. The app is still checking for the result in the background.'
-                          : pendingIsSlow
-                            ? 'Still waiting on the model or tool provider; long agent turns can take several minutes.'
-                            : 'Waiting on the model or tool provider; the response will appear here when it is ready.'}
+                        : loadingModel
+                          ? 'This can take a few minutes. Your message will be sent automatically when the model is ready.'
+                          : pendingIsStale
+                            ? 'This turn is taking longer than expected. The app is still checking for the result in the background.'
+                            : pendingIsSlow
+                              ? 'Still waiting on the model or tool provider; long agent turns can take several minutes.'
+                              : 'Waiting on the model or tool provider; the response will appear here when it is ready.'}
                     </div>
                     {pendingIsStale ? (
                       <div className="mt-3 flex flex-wrap gap-2">
