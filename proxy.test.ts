@@ -1,192 +1,122 @@
-import {describe, expect, it, vi} from 'vitest';
-import proxy, {config} from './proxy';
-import {NextRequest} from 'next/server';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import proxy, { config } from './proxy';
+import { NextRequest } from 'next/server';
 
-describe('proxy matcher', () => {
-  it('leaves the signed-in conversations handler to validate its own session exactly once', () => {
-    const matches = new RegExp('^' + config.matcher[0]);
-    expect(matches.test('/api/agency/conversations')).toBe(false);
-    expect(matches.test('/api/agency/conversations/id/messages/audio')).toBe(false);
-    expect(matches.test('/api/agency/conversations-more')).toBe(true);
-    expect(matches.test('/backend/conversations')).toBe(true);
-  });
-  it('does not invoke auth proxy for first-run setup pages', () => {
-    const [matcher] = config.matcher;
+const origin = 'http://localhost:3000';
 
-    expect(matcher).toContain('setup(?:/|$)');
-  });
+function session(authenticated: boolean) {
+  const user = authenticated ? { id: 'dev-user' } : null;
+  vi.stubGlobal('fetch', async () => Response.json({ user }));
+}
 
-  it('does not exempt the local backend rewrite path from frontend auth', () => {
-    const [matcher] = config.matcher;
+afterEach(() => {
+  vi.unstubAllGlobals();
+});
 
-    expect(matcher).not.toContain('backend|');
-    expect(matcher).not.toContain('backend');
-  });
+it('leaves setup and self-authenticating conversations outside the proxy while protecting siblings and backend rewrites', () => {
+  const matches = new RegExp('^' + config.matcher[0]);
+  for (const path of [
+    '/setup',
+    '/setup/first',
+    '/api/agency/conversations',
+    '/api/agency/conversations/id/messages/audio',
+  ]) {
+    expect(matches.test(path), path).toBe(false);
+  }
+  for (const path of [
+    '/setup-more',
+    '/api/agency/conversations-more',
+    '/backend/conversations',
+    '/backend/workflows',
+  ]) {
+    expect(matches.test(path), path).toBe(true);
+  }
 });
 
 describe('proxy auth redirects', () => {
   it('allows a signed-out visitor to reach first-run setup routes', async () => {
-    const originalFetch = global.fetch;
     const fetchMock = vi.fn();
-    global.fetch = fetchMock;
-
-    try {
-      const paths = ['/setup', '/backend/setup/status', '/backend/auth/bootstrap', '/docs', '/docs/installation'];
-
-      for (const path of paths) {
-        const request = new NextRequest(`http://localhost:3000${path}`);
-        const response = await proxy(request);
-
-        expect(response.status).toBe(200);
-        expect(response.headers.get('location')).toBeNull();
-      }
-      expect(fetchMock).not.toHaveBeenCalled();
-    } finally {
-      global.fetch = originalFetch;
+    vi.stubGlobal('fetch', fetchMock);
+    for (const path of [
+      '/setup',
+      '/backend/setup/status',
+      '/backend/auth/bootstrap',
+      '/docs',
+      '/docs/installation',
+    ]) {
+      const response = await proxy(new NextRequest(origin + path));
+      expect(response.status, path).toBe(200);
+      expect(response.headers.get('location'), path).toBeNull();
     }
+    expect(fetchMock).not.toHaveBeenCalled();
   });
 
-  it.each(['/docs-private', '/backend/docs', '/api/docs'])('keeps %s protected', async (path) => {
-    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(Response.json({user: null})));
-    try {
-      const response = await proxy(new NextRequest('http://localhost:3000' + path));
-      if (path === '/docs-private') {
-        expect(response.status).toBe(307);
-        expect(new URL(response.headers.get('location')!).pathname).toBe('/login');
-      } else {
-        expect(response.status).toBe(401);
-      }
-    } finally {
-      vi.unstubAllGlobals();
-    }
+  it.each(['/backend/docs', '/api/docs'])('keeps %s protected', async (path) => {
+    session(false);
+    expect((await proxy(new NextRequest(origin + path))).status).toBe(401);
   });
 
-  it('preserves the full protected target in the login callback url', async () => {
-    const originalFetch = global.fetch;
-    global.fetch = async () =>
-      new Response(JSON.stringify({user: null}), {
-        status: 200,
-        headers: {'content-type': 'application/json'},
-      });
-
-    try {
-      const request = new NextRequest('http://localhost:3000/memory-graph?view=connected&mode=3d');
-      const response = await proxy(request);
-
+  it.each([
+    {
+      path: '/docs-private',
+      authenticated: false,
+      destination: '/login?callbackUrl=%2Fdocs-private&status=unauthorized',
+    },
+    {
+      path: '/memory-graph?view=connected&mode=3d',
+      authenticated: false,
+      destination:
+        '/login?callbackUrl=%2Fmemory-graph%3Fview%3Dconnected%26mode%3D3d&status=unauthorized',
+    },
+    {
+      path: '/login?callbackUrl=%2Fmemory-graph%3Fview%3Dconnected',
+      authenticated: true,
+      destination: '/memory-graph?view=connected',
+    },
+    {
+      path: '/login?callbackUrl=%2F%5Cattacker.example',
+      authenticated: true,
+      destination: '/assistant',
+    },
+    {
+      path: '/login?callbackUrl=%2Fsetup&status=unauthorized',
+      authenticated: false,
+      destination: '/setup',
+    },
+  ])(
+    'redirects $path to $destination on the same origin',
+    async ({ path, authenticated, destination }) => {
+      session(authenticated);
+      const response = await proxy(new NextRequest(origin + path));
       expect(response.status).toBe(307);
-      expect(response.headers.get('location')).toBe(
-        'http://localhost:3000/login?callbackUrl=%2Fmemory-graph%3Fview%3Dconnected%26mode%3D3d&status=unauthorized'
-      );
-    } finally {
-      global.fetch = originalFetch;
-    }
-  });
-
-  it('returns authenticated users on the login route to the requested callback url', async () => {
-    const originalFetch = global.fetch;
-    global.fetch = async () =>
-      new Response(JSON.stringify({user: {id: 'dev-user'}}), {
-        status: 200,
-        headers: {'content-type': 'application/json'},
-      });
-
-    try {
-      const request = new NextRequest(
-        'http://localhost:3000/login?callbackUrl=%2Fmemory-graph%3Fview%3Dconnected'
-      );
-      const response = await proxy(request);
-
-      expect(response.status).toBe(307);
-      expect(response.headers.get('location')).toBe(
-        'http://localhost:3000/memory-graph?view=connected'
-      );
-    } finally {
-      global.fetch = originalFetch;
-    }
-  });
-
-  it.each([['', '/workspace'], ['?callbackUrl=%2Fassistant', '/assistant']])(
-    'uses the remembered home only without a login destination %s',
-    async (query, expected) => {
-      const originalFetch = global.fetch;
-      global.fetch = async () => Response.json({user: {id: 'dev-user'}});
-      try {
-        const request = new NextRequest('http://localhost:3000/login' + query, {
-          headers: {cookie: 'agency.home=workspace'},
-        });
-        expect((await proxy(request)).headers.get('location')).toBe('http://localhost:3000' + expected);
-      } finally {
-        global.fetch = originalFetch;
-      }
+      expect(response.headers.get('location')).toBe(origin + destination);
     }
   );
 
-  it('does not let a slash-backslash callback escape the application origin', async () => {
-    const originalFetch = global.fetch;
-    global.fetch = async () =>
-      new Response(JSON.stringify({user: {id: 'dev-user'}}), {
-        status: 200,
-        headers: {'content-type': 'application/json'},
-      });
-
-    try {
-      const request = new NextRequest(
-        'http://localhost:3000/login?callbackUrl=%2F%5Cattacker.example'
-      );
-      const response = await proxy(request);
-
-      expect(response.status).toBe(307);
-      expect(response.headers.get('location')).toBe('http://localhost:3000/assistant');
-    } finally {
-      global.fetch = originalFetch;
-    }
-  });
-
-  it('recovers a stale unauthorized setup callback back to public setup', async () => {
-    const originalFetch = global.fetch;
-    global.fetch = async () =>
-      new Response(JSON.stringify({user: null}), {
-        status: 200,
-        headers: {'content-type': 'application/json'},
-      });
-
-    try {
-      const request = new NextRequest(
-        'http://localhost:3000/login?callbackUrl=%2Fsetup&status=unauthorized'
-      );
-      const response = await proxy(request);
-
-      expect(response.status).toBe(307);
-      expect(response.headers.get('location')).toBe('http://localhost:3000/setup');
-    } finally {
-      global.fetch = originalFetch;
-    }
+  it.each([
+    ['', '/workspace'],
+    ['?callbackUrl=%2Fassistant', '/assistant'],
+  ])('uses the remembered home only without a login destination %s', async (query, expected) => {
+    session(true);
+    const request = new NextRequest(origin + '/login' + query, {
+      headers: { cookie: 'agency.home=workspace' },
+    });
+    expect((await proxy(request)).headers.get('location')).toBe(origin + expected);
   });
 });
 
-
-describe('same-origin backend authentication', () => {
-  it('returns an API error instead of redirecting a signed-out mutation to HTML', async () => {
-    const originalFetch = global.fetch;
-    global.fetch = async () => Response.json({user: null});
-    try {
-      const response = await proxy(new NextRequest('http://localhost:3000/backend/conversations', {method: 'POST'}));
-      expect(response.status).toBe(401);
-      expect(response.headers.get('location')).toBeNull();
-    } finally {
-      global.fetch = originalFetch;
-    }
-  });
-
-  it('retains the normal authenticated backend path', async () => {
-    const originalFetch = global.fetch;
-    global.fetch = async () => Response.json({user: {id: 'dev-user'}});
-    try {
-      const response = await proxy(new NextRequest('http://localhost:3000/backend/conversations', {method: 'POST'}));
-      expect(response.status).toBe(200);
-      expect(response.headers.get('location')).toBeNull();
-    } finally {
-      global.fetch = originalFetch;
-    }
-  });
-});
+it.each([
+  { authenticated: false, status: 401 },
+  { authenticated: true, status: 200 },
+])(
+  'returns HTTP $status without an HTML redirect for backend mutations',
+  async ({ authenticated, status }) => {
+    session(authenticated);
+    const request = new NextRequest(origin + '/backend/conversations', {
+      method: 'POST',
+    });
+    const response = await proxy(request);
+    expect(response.status).toBe(status);
+    expect(response.headers.get('location')).toBeNull();
+  }
+);

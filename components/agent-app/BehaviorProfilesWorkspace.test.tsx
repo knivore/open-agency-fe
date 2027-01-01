@@ -726,97 +726,65 @@ describe('BehaviorProfilesWorkspace', () => {
     });
   });
 
-  it('adds a DeepSeek connection with backend provider type and defaults', async () => {
-    modelProvidersApi.createProvider.mockResolvedValueOnce({
+  it.each([
+    {
       id: 'deepseek',
       name: 'DeepSeek',
-    });
-
-    renderWorkspace();
-
-    await waitFor(() => {
-      expect(screen.getByText('Primary Profile')).toBeInTheDocument();
-    });
-
-    fireEvent.click(screen.getByRole('button', {name: 'Add Model'}));
-    fireEvent.click(screen.getByRole('button', {name: 'New connection'}));
-    fireEvent.change(screen.getByLabelText('Provider family'), {target: {value: 'deepseek'}});
-    expect(screen.getByLabelText('Base URL')).toHaveValue('https://api.deepseek.com');
-    fireEvent.change(screen.getByLabelText('API key'), {target: {value: 'deepseek-key'}});
-    fireEvent.change(screen.getByLabelText('Preset name'), {target: {value: 'DeepSeek Main'}});
-    fireEvent.change(screen.getByLabelText('Model'), {
-      target: {value: 'deepseek-v4-flash'},
-    });
-    fireEvent.click(screen.getByRole('button', {name: 'Add model'}));
-
-    await waitFor(() => {
-      expect(modelProvidersApi.createProvider).toHaveBeenCalledWith({
-        id: 'deepseek',
-        name: 'DeepSeek',
-        provider_type: 'deepseek',
-        endpoint: {base_url: 'https://api.deepseek.com'},
-        config: {
-          provider_family: 'deepseek',
-          api_key: 'deepseek-key',
-        },
-      });
-    });
-    expect(modelProfilesApi.createProfile).toHaveBeenCalledWith(
-      expect.objectContaining({
-        name: 'DeepSeek Main',
-        provider: 'deepseek',
-        model: 'deepseek-v4-flash',
-        base_url: 'https://api.deepseek.com',
-        api_key_ref: 'deepseek-key',
-      })
-    );
-  });
-
-  it('adds a Qwen connection with DashScope defaults', async () => {
-    modelProvidersApi.createProvider.mockResolvedValueOnce({
+      baseUrl: 'https://api.deepseek.com',
+      model: 'deepseek-v4-flash',
+    },
+    {
       id: 'qwen',
       name: 'Qwen',
-    });
+      baseUrl: 'https://dashscope-intl.aliyuncs.com/compatible-mode/v1',
+      model: 'qwen-plus',
+    },
+  ])(
+    'creates a $name connection with the provider defaults',
+    async ({ id, name, baseUrl, model }) => {
+      modelProvidersApi.createProvider.mockResolvedValueOnce({ id, name });
+      const key = `${id}-key`;
+      const preset = `${name} Main`;
+      renderWorkspace();
 
-    renderWorkspace();
-
-    await waitFor(() => {
-      expect(screen.getByText('Primary Profile')).toBeInTheDocument();
-    });
-
-    fireEvent.click(screen.getByRole('button', {name: 'Add Model'}));
-    fireEvent.click(screen.getByRole('button', {name: 'New connection'}));
-    fireEvent.change(screen.getByLabelText('Provider family'), {target: {value: 'qwen'}});
-    expect(screen.getByLabelText('Base URL')).toHaveValue(
-      'https://dashscope-intl.aliyuncs.com/compatible-mode/v1'
-    );
-    fireEvent.change(screen.getByLabelText('API key'), {target: {value: 'qwen-key'}});
-    fireEvent.change(screen.getByLabelText('Preset name'), {target: {value: 'Qwen Main'}});
-    fireEvent.change(screen.getByLabelText('Model'), {target: {value: 'qwen-plus'}});
-    fireEvent.click(screen.getByRole('button', {name: 'Add model'}));
-
-    await waitFor(() => {
-      expect(modelProvidersApi.createProvider).toHaveBeenCalledWith({
-        id: 'qwen',
-        name: 'Qwen',
-        provider_type: 'qwen',
-        endpoint: {base_url: 'https://dashscope-intl.aliyuncs.com/compatible-mode/v1'},
-        config: {
-          provider_family: 'qwen',
-          api_key: 'qwen-key',
-        },
+      await screen.findByText('Primary Profile');
+      fireEvent.click(screen.getByRole('button', { name: 'Add Model' }));
+      fireEvent.click(screen.getByRole('button', { name: 'New connection' }));
+      fireEvent.change(screen.getByLabelText('Provider family'), {
+        target: { value: id },
       });
-    });
-    expect(modelProfilesApi.createProfile).toHaveBeenCalledWith(
-      expect.objectContaining({
-        name: 'Qwen Main',
-        provider: 'qwen',
-        model: 'qwen-plus',
-        base_url: 'https://dashscope-intl.aliyuncs.com/compatible-mode/v1',
-        api_key_ref: 'qwen-key',
-      })
-    );
-  });
+      expect(screen.getByLabelText('Base URL')).toHaveValue(baseUrl);
+      fireEvent.change(screen.getByLabelText('API key'), {
+        target: { value: key },
+      });
+      fireEvent.change(screen.getByLabelText('Preset name'), {
+        target: { value: preset },
+      });
+      fireEvent.change(screen.getByLabelText('Model'), {
+        target: { value: model },
+      });
+      fireEvent.click(screen.getByRole('button', { name: 'Add model' }));
+
+      await waitFor(() => {
+        expect(modelProvidersApi.createProvider).toHaveBeenCalledWith({
+          id,
+          name,
+          provider_type: id,
+          endpoint: { base_url: baseUrl },
+          config: { provider_family: id, api_key: key },
+        });
+        expect(modelProfilesApi.createProfile).toHaveBeenCalledWith(
+          expect.objectContaining({
+            name: preset,
+            provider: id,
+            model,
+            base_url: baseUrl,
+            api_key_ref: key,
+          })
+        );
+      });
+    }
+  );
 
   it('warns when an ollama connection uses localhost in the create flow', async () => {
     renderWorkspace();

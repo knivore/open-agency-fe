@@ -1,11 +1,14 @@
 import '@testing-library/jest-dom/vitest';
 
-Object.defineProperty(window.HTMLElement.prototype, 'scrollIntoView', {
-  configurable: true,
-  value: () => {},
-});
+// Node-only tooling tests share this setup file without a browser environment.
+if (typeof window !== 'undefined') {
+  Object.defineProperty(window.HTMLElement.prototype, 'scrollIntoView', {
+    configurable: true,
+    value: () => {},
+  });
+}
 
-if (typeof window.localStorage?.clear !== 'function') {
+if (typeof window !== 'undefined' && typeof window.localStorage?.clear !== 'function') {
   const storage = new Map<string, string>();
 
   Object.defineProperty(window, 'localStorage', {

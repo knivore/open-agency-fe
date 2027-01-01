@@ -294,50 +294,35 @@ describe('ProfilePage', () => {
     ).toBeInTheDocument();
   });
 
-  it('copies the public backend base URL from the profile card', async () => {
+  it.each([
+    {
+      copy: 'Copy public backend base URL',
+      feedback: 'Public backend base URL copied',
+      url: 'https://agency.trycloudflare.com',
+    },
+    {
+      copy: 'Copy common integration URL',
+      feedback: 'Common integration URL copied',
+      url: 'https://agency.trycloudflare.com/integrations/conversations/adapters/<provider>/webhook',
+    },
+  ])('copies the intended URL via "$copy"', async ({ copy, feedback, url }) => {
+    const clipboard = Object.getOwnPropertyDescriptor(navigator, 'clipboard');
     const writeText = vi.fn().mockResolvedValue(undefined);
     Object.defineProperty(navigator, 'clipboard', {
       configurable: true,
       value: { writeText },
     });
-
-    renderPage();
-
-    const copyButton = await screen.findByRole('button', {
-      name: 'Copy public backend base URL',
-    });
-    fireEvent.click(copyButton);
-
-    await waitFor(() => {
-      expect(writeText).toHaveBeenCalledWith('https://agency.trycloudflare.com');
-    });
-    expect(
-      await screen.findByRole('button', { name: 'Public backend base URL copied' })
-    ).toBeInTheDocument();
-  });
-
-  it('copies the common integration URL format from the profile card', async () => {
-    const writeText = vi.fn().mockResolvedValue(undefined);
-    Object.defineProperty(navigator, 'clipboard', {
-      configurable: true,
-      value: { writeText },
-    });
-
-    renderPage();
-
-    const copyButton = await screen.findByRole('button', {
-      name: 'Copy common integration URL',
-    });
-    fireEvent.click(copyButton);
-
-    await waitFor(() => {
-      expect(writeText).toHaveBeenCalledWith(
-        'https://agency.trycloudflare.com/integrations/conversations/adapters/<provider>/webhook'
-      );
-    });
-    expect(
-      await screen.findByRole('button', { name: 'Common integration URL copied' })
-    ).toBeInTheDocument();
+    try {
+      renderPage();
+      fireEvent.click(await screen.findByRole('button', { name: copy }));
+      expect(
+        await screen.findByRole('button', { name: feedback })
+      ).toBeInTheDocument();
+      expect(writeText).toHaveBeenCalledWith(url);
+    } finally {
+      if (clipboard) Object.defineProperty(navigator, 'clipboard', clipboard);
+      else Reflect.deleteProperty(navigator, 'clipboard');
+    }
   });
 
   it('saves account-scoped personal settings', async () => {

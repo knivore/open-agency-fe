@@ -1598,83 +1598,60 @@ describe('WorkflowGraphCanvas', () => {
     ).toBeInTheDocument();
   });
 
-  it('marks missing context pause points with a node-level retry control', () => {
-    render(
-      <WorkflowGraphCanvas
-        workflow={{
-          ...workflow,
-          task_definitions: [
+  it.each([
+    {
+      label: 'Missing context',
+      id: 'context-missing-1',
+      type: 'context.retrieval.failed',
+      status: 'blocked',
+      error: 'Missing context pack.',
+    },
+    {
+      label: 'Guardrail',
+      id: 'guardrail-failed-1',
+      type: 'agent.guardrail.failed',
+      status: 'failed',
+      error: 'Guardrail check failed.',
+    },
+  ] as const)(
+    'offers node-level retry for a $label pause',
+    ({ label, id, type, status, error }) => {
+      render(
+        <WorkflowGraphCanvas
+          workflow={{
+            ...workflow,
+            task_definitions: [
+              {
+                id: 'task-1',
+                name: 'Review plan',
+                description: 'Review the generated plan.',
+              },
+            ],
+          }}
+          runtimeEvents={[
             {
-              id: 'task-1',
-              name: 'Review plan',
-              description: 'Review the generated plan.',
+              id,
+              type,
+              status,
+              timestamp: '2026-01-01T00:00:00.000Z',
+              payload: { runId: 'run-1', taskId: 'task-1', error },
             },
-          ],
-        }}
-        runtimeEvents={[
-          {
-            id: 'context-missing-1',
-            type: 'context.retrieval.failed',
-            timestamp: '2026-01-01T00:00:00.000Z',
-            status: 'blocked',
-            payload: {
-              runId: 'run-1',
-              taskId: 'task-1',
-              error: 'Missing context pack.',
-            },
-          },
-        ]}
-        runtimeControls={{
-          runId: 'run-1',
-          status: 'failed',
-          onRetryTask: vi.fn(),
-        }}
-      />
-    );
-
-    expect(
-      screen.getByText('Node runtime control: Review plan Missing context pause point: retry task')
-    ).toBeInTheDocument();
-  });
-
-  it('marks failed guardrail pause points with a node-level retry control', () => {
-    render(
-      <WorkflowGraphCanvas
-        workflow={{
-          ...workflow,
-          task_definitions: [
-            {
-              id: 'task-1',
-              name: 'Review plan',
-              description: 'Review the generated plan.',
-            },
-          ],
-        }}
-        runtimeEvents={[
-          {
-            id: 'guardrail-failed-1',
-            type: 'agent.guardrail.failed',
-            timestamp: '2026-01-01T00:00:00.000Z',
+          ]}
+          runtimeControls={{
+            runId: 'run-1',
             status: 'failed',
-            payload: {
-              runId: 'run-1',
-              taskId: 'task-1',
-              error: 'Guardrail check failed.',
-            },
-          },
-        ]}
-        runtimeControls={{
-          runId: 'run-1',
-          status: 'failed',
-          onRetryTask: vi.fn(),
-        }}
-      />
-    );
+            onRetryTask: vi.fn(),
+          }}
+        />
+      );
 
-    expect(
-      screen.getByText('Node runtime control: Review plan Guardrail pause point: retry task')
-    ).toBeInTheDocument();
-  });
+      expect(
+        screen.getByText(
+          `Node runtime control: Review plan ${label} pause point: retry task`
+        )
+      ).toBeInTheDocument();
+    }
+  );
 
   it('marks checkpoint resume target task nodes with a node-level resume control', () => {
     render(

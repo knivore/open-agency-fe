@@ -1,0 +1,74 @@
+name: Test tiers
+
+on:
+  pull_request:
+  merge_group:
+  push:
+    branches: [main]
+  schedule:
+    - cron: '43 18 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  NEXT_TELEMETRY_DISABLED: '1'
+
+jobs:
+  regression:
+    if: github.event_name != 'schedule'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run test:full
+      - run: npx next typegen
+      - run: npm run typecheck
+
+  browser:
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Review duplicate candidates on Mondays
+        run: |
+          if [ "$(date -u +%u)" = 1 ] || [ "$GITHUB_EVENT_NAME" = workflow_dispatch ]; then
+            npm run --silent test:audit >> "$GITHUB_STEP_SUMMARY"
+          fi
+      - run: npx playwright install --with-deps chromium
+      - run: npm run test:nightly
+
+  # Tests that sign in and write data require a dedicated disposable stack.
+  connected:
+    if: github.event_name == 'schedule' && vars.TEST_FRONTEND_URL != '' && vars.TEST_BACKEND_URL != ''
+    runs-on: [self-hosted, agency-test]
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install chromium
+      - run: npm run test:nightly -- --live
+        env:
+          E2E_FRONTEND_URL: ${{ vars.TEST_FRONTEND_URL }}
+          E2E_BACKEND_URL: ${{ vars.TEST_BACKEND_URL }}
+          E2E_DEV_AUTH_EMAIL: ${{ vars.TEST_USER_EMAIL }}
+          E2E_DEV_AUTH_USER_ID: ${{ vars.TEST_USER_ID }}
+          E2E_DEV_AUTH_PASSWORD: ${{ secrets.TEST_USER_PASSWORD }}

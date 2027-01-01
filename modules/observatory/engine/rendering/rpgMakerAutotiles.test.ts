@@ -219,54 +219,45 @@ describe('observatory pixel RPG Maker autotile frame selection', () => {
     ]);
   });
 
-  it('computes a standard 8-neighbor wall bitmask with filtered diagonals', () => {
-    expect(
-      getWallBitmask(
-        [
-          [0, 1, 0],
-          [1, 1, 1],
-          [0, 1, 0],
-        ],
-        1,
-        1
-      )
-    ).toBe(85);
-    expect(
-      getWallBitmask(
-        [
-          [1, 1, 1],
-          [1, 1, 1],
-          [1, 1, 1],
-        ],
-        1,
-        1
-      )
-    ).toBe(255);
-  });
-
-  it('connects only matching non-zero wall ids in numeric wall maps', () => {
-    expect(
-      getWallBitmask(
-        [
-          [0, 2, 0],
-          [2, 2, 3],
-          [0, 3, 0],
-        ],
-        1,
-        1
-      )
-    ).toBe(65);
-    expect(
-      getWallBitmask(
-        [
-          [0, 2, 0],
-          [2, 3, 3],
-          [0, 3, 0],
-        ],
-        1,
-        1
-      )
-    ).toBe(20);
+  it.each([
+    {
+      neighbors: 'matching cardinal',
+      grid: [
+        [0, 1, 0],
+        [1, 1, 1],
+        [0, 1, 0],
+      ],
+      mask: 85,
+    },
+    {
+      neighbors: 'all matching',
+      grid: [
+        [1, 1, 1],
+        [1, 1, 1],
+        [1, 1, 1],
+      ],
+      mask: 255,
+    },
+    {
+      neighbors: 'matching north and west',
+      grid: [
+        [0, 2, 0],
+        [2, 2, 3],
+        [0, 3, 0],
+      ],
+      mask: 65,
+    },
+    {
+      neighbors: 'matching east and south',
+      grid: [
+        [0, 2, 0],
+        [2, 3, 3],
+        [0, 3, 0],
+      ],
+      mask: 20,
+    },
+  ])('connects only wall IDs with $neighbors neighbors', ({ grid, mask }) => {
+    expect(getWallBitmask(grid, 1, 1)).toBe(mask);
   });
 
   it('can treat matrix boundaries as connected architectural outer walls', () => {

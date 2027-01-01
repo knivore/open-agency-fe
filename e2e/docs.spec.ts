@@ -56,60 +56,89 @@ test('workspace documentation retains chat and separates guide and workspace sea
   await expect(page.getByRole('region', { name: 'Assistant chat' })).toBeVisible();
 });
 
-test('public handbook supports keyboard search and guide navigation', async ({ page }) => {
-  const errors: string[] = [];
-  page.on('pageerror', (error) => errors.push(error.message));
-  await page.goto('/docs');
-  await expect(page.getByRole('heading', { name: 'Open Agency docs' })).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Search documentation' })).toBeEnabled();
-  // Closing search restores focus to this button. Enter must only open the guide.
-  const theme = page.getByRole('button', { name: /^Switch to (light|dark) mode$/ });
-  await theme.click();
-  const themeLabel = (await theme.getAttribute('aria-label')) ?? '';
-  await page.keyboard.press('Control+k');
-  const input = page.getByRole('combobox', { name: 'Find a guide' });
-  await input.fill('no-such-guide');
-  await expect(page.getByText(/No matching guides/)).toBeVisible();
-  await input.fill('Agents and personas');
-  await input.press('Enter');
-  await expect(page).toHaveURL(/\/docs\/agents$/);
-  await expect(theme).toHaveAttribute('aria-label', themeLabel);
-  await page.getByRole('link', { name: 'Give a specialist a testable brief' }).click();
-  await expect(page).toHaveURL(/#give-a-specialist-a-testable-brief$/);
-  expect(errors).toEqual([]);
-});
+test(
+  'public handbook supports keyboard search and guide navigation',
+  { tag: '@standalone' },
+  async ({ page }) => {
+    const errors: string[] = [];
+    page.on('pageerror', (error) => errors.push(error.message));
+    await page.goto('/docs');
+    await expect(
+      page.getByRole('heading', { name: 'Open Agency docs' })
+    ).toBeVisible();
+    await expect(
+      page.getByRole('button', { name: 'Search documentation' })
+    ).toBeEnabled();
+    // Closing search restores focus to this button. Enter must only open the guide.
+    const theme = page.getByRole('button', {
+      name: /^Switch to (light|dark) mode$/,
+    });
+    await theme.click();
+    const themeLabel = (await theme.getAttribute('aria-label')) ?? '';
+    await page.keyboard.press('Control+k');
+    const input = page.getByRole('combobox', { name: 'Find a guide' });
+    await input.fill('no-such-guide');
+    await expect(page.getByText(/No matching guides/)).toBeVisible();
+    await input.fill('Agents and personas');
+    await input.press('Enter');
+    await expect(page).toHaveURL(/\/docs\/agents$/);
+    await expect(theme).toHaveAttribute('aria-label', themeLabel);
+    await page
+      .getByRole('link', { name: 'Give a specialist a testable brief' })
+      .click();
+    await expect(page).toHaveURL(/#give-a-specialist-a-testable-brief$/);
+    expect(errors).toEqual([]);
+  }
+);
 
-test('old FAQ bookmarks open the original answer and handbook search can switch answers', async ({
-  page,
-}) => {
-  await page.goto('/help/faq#faq-how-do-i-connect-an-mcp-server');
-  await expect(page).toHaveURL(/\/docs\/faq#faq-how-do-i-connect-an-mcp-server$/);
-  await expect(
-    page.getByRole('button', { name: 'How do I connect an MCP server?' })
-  ).toHaveAttribute('aria-expanded', 'true');
-  await page.getByRole('button', { name: 'Search documentation' }).click();
-  const input = page.getByRole('combobox', { name: 'Find a guide' });
-  await input.fill('FAQ schedule');
-  await input.press('Enter');
-  await expect(
-    page.getByRole('button', { name: 'Why is a workflow not running on schedule?' })
-  ).toHaveAttribute('aria-expanded', 'true');
-  await expect(
-    page
-      .getByRole('region', { name: 'Why is a workflow not running on schedule?' })
-      .getByRole('link', { name: 'Link to this answer' })
-  ).toHaveAttribute('href', '#faq-why-is-a-workflow-not-running-on-schedule');
-});
+test(
+  'old FAQ bookmarks open the original answer and handbook search can switch answers',
+  { tag: '@standalone' },
+  async ({ page }) => {
+    await page.goto('/help/faq#faq-how-do-i-connect-an-mcp-server');
+    await expect(page).toHaveURL(
+      /\/docs\/faq#faq-how-do-i-connect-an-mcp-server$/
+    );
+    await expect(
+      page.getByRole('button', { name: 'How do I connect an MCP server?' })
+    ).toHaveAttribute('aria-expanded', 'true');
+    await page.getByRole('button', { name: 'Search documentation' }).click();
+    const input = page.getByRole('combobox', { name: 'Find a guide' });
+    await input.fill('FAQ schedule');
+    await input.press('Enter');
+    await expect(
+      page.getByRole('button', {
+        name: 'Why is a workflow not running on schedule?',
+      })
+    ).toHaveAttribute('aria-expanded', 'true');
+    await expect(
+      page
+        .getByRole('region', {
+          name: 'Why is a workflow not running on schedule?',
+        })
+        .getByRole('link', { name: 'Link to this answer' })
+    ).toHaveAttribute('href', '#faq-why-is-a-workflow-not-running-on-schedule');
+  }
+);
 
-test('mobile readers can reach setup instructions while signed out', async ({ page }) => {
-  await page.setViewportSize({ width: 390, height: 844 });
-  await page.goto('/docs');
-  await page.getByRole('button', { name: 'Open navigation' }).click();
-  await page.getByRole('link', { name: 'Installation', exact: true }).click();
-  await expect(page.getByRole('heading', { name: 'Installation', exact: true })).toBeVisible();
-  await expect(page.getByRole('link', { name: 'Setup', exact: true })).toHaveAttribute(
-    'href',
-    '/setup'
-  );
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
-});
+test(
+  'mobile readers can reach setup instructions while signed out',
+  { tag: '@standalone' },
+  async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto('/docs');
+    await page.getByRole('button', { name: 'Open navigation' }).click();
+    await page.getByRole('link', { name: 'Installation', exact: true }).click();
+    await expect(
+      page.getByRole('heading', { name: 'Installation', exact: true })
+    ).toBeVisible();
+    await expect(
+      page.getByRole('link', { name: 'Setup', exact: true })
+    ).toHaveAttribute('href', '/setup');
+    expect(
+      await page.evaluate(
+        () => document.documentElement.scrollWidth <= innerWidth
+      )
+    ).toBe(true);
+  }
+);
