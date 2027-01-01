@@ -90,7 +90,46 @@ export type AgentHealthRow = {
   last_issue: { source: string; status: string; at: string } | null;
 };
 
+export type AgentDecision = {
+  id: string;
+  at: string;
+  route: {
+    mode: string | null;
+    scope: string | null;
+    complexity: string | null;
+    groups: string[];
+    reason: string | null;
+    shadow: boolean;
+    fallback: boolean;
+    cached: boolean;
+    turns: number | null;
+    confidence: number | null;
+    latency_ms: number | null;
+    selected: number | null;
+    available: number | null;
+    executor: number | null;
+  } | null;
+  count: number;
+  events: {
+    kind: string;
+    at: string;
+    tool_id: string | null;
+    tokens?: number | null;
+    latency_ms?: number | null;
+  }[];
+};
+
+export type AgentCheck = {
+  id: string;
+  title: string;
+  expectation: string;
+  passed: boolean;
+};
+
 export type AgentHealthOverview = {
+  decisions?: AgentDecision[];
+  scheduled_checks?: AgentCheck[];
+  checks?: AgentCheck[];
   workflow_id: string;
   agent_id: string;
   can_edit: boolean;
@@ -116,6 +155,9 @@ export type AgentHealthOverview = {
     description: string;
     requires_approval: boolean;
     read_only: boolean;
+    dangerous?: boolean;
+    group?: string | null;
+    skills?: string[];
   }[];
   skills: { name: string; source: 'bundled' | 'reviewed' | 'local'; description: string }[];
   code_mode: { available: boolean; tool_ids: string[] };

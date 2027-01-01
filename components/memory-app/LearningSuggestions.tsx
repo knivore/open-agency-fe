@@ -15,7 +15,10 @@ const statusLabels: Record<LearningCandidate['status'], string> = {
   superseded: 'Superseded',
 };
 
-export function LearningSuggestions({ memoryId }: { memoryId: string }) {
+export function LearningSuggestions({ memoryId, onPropose }: {
+  memoryId: string;
+  onPropose?: (candidate: LearningCandidate) => void;
+}) {
   const [open, setOpen] = useState(false);
   const client = useQueryClient();
   const queryKey = [...queryKeys.backendMemories(), 'learning-candidates', memoryId];
@@ -50,7 +53,7 @@ export function LearningSuggestions({ memoryId }: { memoryId: string }) {
   });
 
   return (
-    <section className="mt-4 space-y-3 border-t border-slate-200 pt-3">
+    <section className="mt-4 space-y-3 border-t border-border pt-3">
       <Button
         type="button"
         variant="outline"
@@ -63,7 +66,7 @@ export function LearningSuggestions({ memoryId }: { memoryId: string }) {
       {open ? (
         <div className="space-y-3">
           {review.isPending ? (
-            <p role="status" className="text-sm text-slate-600">
+            <p role="status" className="text-sm text-muted-foreground">
               Loading suggestions…
             </p>
           ) : null}
@@ -88,7 +91,7 @@ export function LearningSuggestions({ memoryId }: { memoryId: string }) {
             </div>
           ) : null}
           {review.data?.message_progress?.scanned ? (
-            <p role="status" className="text-sm text-slate-600">
+            <p role="status" className="text-sm text-muted-foreground">
               {review.data.message_progress.scanned === 1
                 ? 'Scanned 1 conversation event.'
                 : 'Scanned ' + review.data.message_progress.scanned + ' conversation events.'}
@@ -96,13 +99,13 @@ export function LearningSuggestions({ memoryId }: { memoryId: string }) {
             </p>
           ) : null}
           {review.data?.goal_progress && (
-            <p role="status" className="text-sm text-slate-600">
+            <p role="status" className="text-sm text-muted-foreground">
               Goal observations scanned ({review.data.goal_progress.scanned})
               {review.data.goal_progress.pending && ' · More queued'}
             </p>
           )}
           {review.data?.workflow_progress?.scanned ? (
-            <p role="status" className="text-sm text-slate-600">
+            <p role="status" className="text-sm text-muted-foreground">
               {review.data.workflow_progress.scanned === 1
                 ? 'Scanned 1 workflow record.'
                 : 'Scanned ' + review.data.workflow_progress.scanned + ' workflow records.'}
@@ -111,7 +114,7 @@ export function LearningSuggestions({ memoryId }: { memoryId: string }) {
             </p>
           ) : null}
           {(review.data?.workflow_sources?.length ?? 0) > 1 ? (
-            <ul aria-label="Workflow review sources" className="space-y-1 text-sm text-slate-600">
+            <ul aria-label="Workflow review sources" className="space-y-1 text-sm text-muted-foreground">
               {review.data?.workflow_sources?.map(({ source, scanned, pending, findings_scanned }) => (
                 <li key={source}>
                   {source === 'conversation' ? 'Conversation workflow runs' : 'Standalone workflow runs'}
@@ -123,7 +126,7 @@ export function LearningSuggestions({ memoryId }: { memoryId: string }) {
             </ul>
           ) : null}
           {review.data?.items.map((candidate) => (
-            <div key={candidate.id} className="space-y-3 rounded-md border border-slate-200 p-3">
+            <div key={candidate.id} className="space-y-3 rounded-md border border-border p-3">
               <div className="flex flex-wrap items-center gap-2">
                 <Badge variant="outline">
                   {candidate.kind === 'memory' ? 'Preference' : candidate.kind}
@@ -132,20 +135,20 @@ export function LearningSuggestions({ memoryId }: { memoryId: string }) {
                   {statusLabels[candidate.status]}
                 </Badge>
               </div>
-              <p className="whitespace-pre-wrap break-words text-sm font-medium text-slate-900">
+              <p className="whitespace-pre-wrap break-words text-sm font-medium text-foreground">
                 {candidate.proposed_change}
               </p>
-              <p className="break-words text-sm text-slate-600">{candidate.validation}</p>
+              <p className="break-words text-sm text-muted-foreground">{candidate.validation}</p>
               {candidate.revises_candidate_ids?.map((id) => {
                 const earlier = review.data.items.find((item) => item.id === id);
                 return earlier ? (
-                  <p key={id} className="break-words text-sm text-slate-600">
+                  <p key={id} className="break-words text-sm text-muted-foreground">
                     Earlier suggestion was “{earlier.proposed_change}” ({statusLabels[earlier.status]}).
                   </p>
                 ) : null;
               })}
               {candidate.evidence.length ? (
-                <div className="space-y-1 text-sm text-slate-600">
+                <div className="space-y-1 text-sm text-muted-foreground">
                   <p className="font-medium">Source evidence</p>
                   <ul className="space-y-1">
                     {candidate.evidence.map((item) => (
@@ -187,11 +190,17 @@ export function LearningSuggestions({ memoryId }: { memoryId: string }) {
                 </div>
               ) : null}
               {candidate.saved_memory_id ? (
-                <p role="status" className="break-all text-xs text-slate-600">
+                <p role="status" className="break-all text-xs text-muted-foreground">
                   Memory {candidate.saved_memory_id}
                 </p>
               ) : null}
               <div className="flex flex-wrap gap-2">
+                {onPropose && candidate.status === 'pending_review' && candidate.kind !== 'memory' && (
+                  <Button type="button" variant="outline" size="sm" disabled={decision.isPending}
+                    onClick={() => onPropose(candidate)}>
+                    Propose change
+                  </Button>
+                )}
                 {candidate.can_save ? (
                   <Button
                     type="button"

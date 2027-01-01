@@ -8,8 +8,8 @@ import { NativeSelect } from '@/components/library/shadcn/select';
 export type CodingProject = 'backend' | 'frontend';
 export type CodingMode = 'work' | 'plan';
 
-export default function CodingWorkspace() {
-  const [project, setProject] = useState<CodingProject>('backend');
+export default function CodingWorkspace({ initialProject = 'backend' }: { initialProject?: CodingProject }) {
+  const [project, setProject] = useState<CodingProject>(initialProject);
   const [mode, setMode] = useState<CodingMode>('work');
 
   return (

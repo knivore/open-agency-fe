@@ -6,6 +6,9 @@ import { useSession } from 'next-auth/react';
 import { useQuery } from '@tanstack/react-query';
 import { Activity, ArrowUpRight, MessagesSquare, Moon, ShieldCheck } from 'lucide-react';
 import { FormSection } from '@/components/app-shell/FormSection';
+import { Button } from '@/components/library/shadcn/button';
+import { LearningSuggestions } from '@/components/memory-app/LearningSuggestions';
+import type { Propose } from './graph/AgentChangeRequest';
 import { memoriesApi } from '@/lib/api/backend/memory';
 import { workflowsApi } from '@/lib/api/backend/workflows';
 import { queryKeys } from '@/lib/react-query/queryKeys';
@@ -24,7 +27,7 @@ function OperationsLink({ href, label }: { href: string; label: string }) {
   );
 }
 
-export function DailyReviewStatus({ ownerId }: { ownerId: string }) {
+export function DailyReviewStatus({ ownerId, propose }: { ownerId: string; propose?: Propose }) {
   const review = useQuery({
     queryKey: [...queryKeys.backendMemories(), 'workspace-daily-review', ownerId, ''],
     queryFn: () => memoriesApi.workspaceDailyReview(),
@@ -48,18 +51,66 @@ export function DailyReviewStatus({ ownerId }: { ownerId: string }) {
         source.standalone_workflows?.pending ||
         source.goal_monitor?.pending
     );
+  const reviews = propose
+    ? items
+        .flatMap((item) => [
+          ...item.sources.map((s) => ({
+            id: s.summary_id,
+            workspace: item.workspace_id,
+            title: s.title || 'Conversation',
+            count: s.pending_suggestions,
+          })),
+          ...(item.goal_monitor
+            ? [
+                {
+                  id: item.goal_monitor.summary_id,
+                  workspace: item.workspace_id,
+                  title: 'Goal monitor',
+                  count: item.goal_monitor.pending_suggestions,
+                },
+              ]
+            : []),
+        ])
+        .filter((s) => s.count > 0)
+    : [];
   return (
-    <p className="font-medium text-foreground">
-      {day} · {sources.length} {sources.length === 1 ? 'chat' : 'chats'} reviewed · {pending}{' '}
-      pending {pending === 1 ? 'suggestion' : 'suggestions'}
-      {items.some((item) => item.stopped) && ' · Review paused in a workspace'}
-      {items.some((item) => item.running) && ' · Running'}
-      {queued && ' · More to review'}
-    </p>
+    <>
+      <p className="font-medium text-foreground">
+        {day} · {sources.length} {sources.length === 1 ? 'chat' : 'chats'} reviewed · {pending}{' '}
+        pending {pending === 1 ? 'suggestion' : 'suggestions'}
+        {items.some((item) => item.stopped) && ' · Review paused in a workspace'}
+        {items.some((item) => item.running) && ' · Running'}
+        {queued && ' · More to review'}
+      </p>
+      {reviews.map((review) => (
+        <div className="rounded-xl border p-3 wrap-anywhere" key={review.id}>
+          <h4 className="font-medium text-foreground">
+            {review.title} · {review.count} pending
+          </h4>
+          <LearningSuggestions
+            memoryId={review.id}
+            onPropose={(candidate) =>
+              propose?.({
+                kind:
+                  candidate.kind === 'skill'
+                    ? 'Skill'
+                    : candidate.kind === 'instruction'
+                      ? 'Agent'
+                      : 'Code',
+                name: 'Learning suggestion ' + candidate.id,
+                workspace: review.workspace,
+                goal: candidate.proposed_change,
+                test: candidate.validation,
+              })
+            }
+          />
+        </div>
+      ))}
+    </>
   );
 }
 
-export function MonitoringCoverage() {
+export function MonitoringCoverage({ propose }: { propose?: Propose } = {}) {
   // Use the signed-in user's workflow list. Never infer workspace-wide coverage
   // from a single workflow's self-monitoring checkbox.
   const workflows = useQuery({
@@ -78,20 +129,73 @@ export function MonitoringCoverage() {
     ({ monitoring }) => monitoring?.controls.supervise_subagents !== false
   );
   return (
-    <p className="font-medium text-foreground">
-      {eligible.length} of {visible.length} visible workflows eligible · {supervised.length} with
-      subagent supervision
-      <span className="block">
-        {check ? (
-          <>
-            {check.ok ? 'Last check succeeded' : 'Last check failed'} ·{' '}
-            <time dateTime={check.at}>{formatRunDateTime(check.at)}</time>
-          </>
-        ) : (
-          'No recent check recorded.'
-        )}
-      </span>
-    </p>
+    <>
+      <p className="font-medium text-foreground">
+        {eligible.length} of {visible.length} visible workflows eligible · {supervised.length} with
+        subagent supervision
+        <span className="block">
+          {check ? (
+            <>
+              {check.ok ? 'Last check succeeded' : 'Last check failed'} ·{' '}
+              <time dateTime={check.at}>{formatRunDateTime(check.at)}</time>
+            </>
+          ) : (
+            'No recent check recorded.'
+          )}
+        </span>
+      </p>
+      {propose &&
+        visible.map((workflow) => {
+          const policy = workflow.monitoring;
+          const controls = policy?.controls;
+          return (
+            <details className="rounded-xl border px-3 wrap-anywhere" key={workflow.id}>
+              <summary className="cursor-pointer py-3 font-medium text-foreground">
+                {workflow.name}
+                <span className="block text-xs text-muted-foreground">
+                  {policy?.monitor_eligible
+                    ? 'Eligible'
+                    : policy?.status_label || 'Coverage unconfirmed'}
+                </span>
+              </summary>
+              {policy?.reason && <p>{policy.reason}</p>}
+              {controls && (
+                <>
+                  <p>Monitoring level · {policy?.level}</p>
+                  <p>Agent supervision · {controls.supervise_subagents === false ? 'Off' : 'On'}</p>
+                  <p>Excluded steps · {controls.excluded_task_ids?.join(', ') || 'None'}</p>
+                  <p>Excluded agents · {controls.excluded_subagent_ids?.join(', ') || 'None'}</p>
+                  <p>
+                    Improvement proposals ·{' '}
+                    {controls.allow_improvement_proposals ? 'Allowed' : 'Off'}
+                  </p>
+                  <p>
+                    Evaluation agent · {controls.allow_evaluation_agent_review ? 'Allowed' : 'Off'}
+                  </p>
+                </>
+              )}
+              <div className="flex flex-wrap items-center justify-between">
+                <OperationsLink
+                  href={'/workflows/' + encodeURIComponent(workflow.id)}
+                  label="Inspect graph"
+                />
+                {policy?.mutable_by_main_agent && controls?.allow_improvement_proposals && (
+                  <Button
+                    type="button"
+                    variant="link"
+                    className="px-0"
+                    onClick={() =>
+                      propose({ kind: 'Workflow', name: workflow.name + ' (' + workflow.id + ')' })
+                    }
+                  >
+                    Propose change
+                  </Button>
+                )}
+              </div>
+            </details>
+          );
+        })}
+    </>
   );
 }
 

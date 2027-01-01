@@ -5,17 +5,20 @@ import type { GraphCanvasProps } from '@/modules/react-flow-graph/GraphCanvas';
 import type { WorkflowMonitoringOperatorPayload } from '@/types/workflows';
 import WorkflowInvestigation from './WorkflowInvestigation';
 
-const { getHealth, updateHealth } = vi.hoisted(() => ({
+const { daily, candidates, listWorkflows, getHealth, updateHealth } = vi.hoisted(() => ({
+  daily: vi.fn(),
+  candidates: vi.fn(),
+  listWorkflows: vi.fn(),
   getHealth: vi.fn(),
   updateHealth: vi.fn(),
 }));
 vi.mock('next-auth/react', () => ({ useSession: () => ({ data: { user: { id: 'owner' } } }) }));
 vi.mock('@/lib/api/backend/workflows', () => ({
   mainAgentMonitorApi: { getHealth, updateHealth },
-  workflowsApi: { listWorkflows: async () => ({ items: [] }) },
+  workflowsApi: { listWorkflows },
 }));
 vi.mock('@/lib/api/backend/memory', () => ({
-  memoriesApi: { workspaceDailyReview: async () => ({ target_date: '2027-01-01', items: [] }) },
+  memoriesApi: { workspaceDailyReview: daily, listLearningCandidates: candidates },
 }));
 vi.mock('../WorkflowGraphCanvas', () => ({ default: () => <div>Executable graph</div> }));
 vi.mock('@xyflow/react', () => ({
@@ -47,6 +50,14 @@ vi.mock('@/modules/react-flow-graph/GraphCanvas', () => ({
       </div>
     );
   },
+}));
+
+const { createConversation, postMessage } = vi.hoisted(() => ({
+  createConversation: vi.fn(),
+  postMessage: vi.fn(),
+}));
+vi.mock('@/lib/api/backend/conversations', () => ({
+  conversationsApi: { createConversation, postMessage },
 }));
 
 const returnGraphWidth = vi.fn();
@@ -112,6 +123,8 @@ function show() {
 describe('Main Workflow capabilities', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    daily.mockResolvedValue({ target_date: '2027-01-01', items: [] });
+    listWorkflows.mockResolvedValue({ items: [] });
     getHealth.mockResolvedValue(data);
   });
   it('opens on capability nodes, shows the evidence and returns to the executable design', async () => {
@@ -203,6 +216,162 @@ describe('Main Workflow capabilities', () => {
     } finally {
       vi.unstubAllGlobals();
     }
+  });
+  it('distinguishes predicted routes from receipts and drills into a tool without sending', async () => {
+    getHealth.mockResolvedValue({
+      ...data,
+      decisions: [
+        {
+          id: 'trace',
+          at: data.checked_at,
+          count: 1,
+          route: {
+            mode: 'selected_tools',
+            groups: ['files'],
+            shadow: true,
+            confidence: 0.8,
+            reason: 'accepted',
+          },
+          events: [{ kind: 'tool_failed', tool_id: 'first', at: data.checked_at }],
+        },
+      ],
+    });
+    show();
+    fireEvent.click(await screen.findByRole('button', { name: 'Decisions' }));
+    expect(await screen.findByText(/Shadow prediction/)).toBeVisible();
+    fireEvent.click(screen.getByRole('button', { name: 'Inspect Read files' }));
+    expect(screen.getByLabelText('Filter tools')).toHaveValue('first');
+    expect(createConversation).not.toHaveBeenCalled();
+  });
+  it('compares scheduled checks to a fresh test and submits an explicit change with acceptance criteria', async () => {
+    const check = {
+      id: 'page',
+      title: 'Page intent',
+      expectation: 'Keep weather outside the dashboard.',
+      passed: true,
+    };
+    getHealth.mockResolvedValue({
+      ...data,
+      checks: [check],
+      scheduled_checks: [{ ...check, passed: false }],
+    });
+    createConversation.mockResolvedValue({ id: 'review' });
+    postMessage.mockResolvedValue({});
+    show();
+    fireEvent.click(await screen.findByRole('button', { name: 'Improve' }));
+    expect(await screen.findByText(/Last scan failed/)).toBeVisible();
+    const count = getHealth.mock.calls.length;
+    fireEvent.click(screen.getByRole('button', { name: 'Run checks' }));
+    await waitFor(() => expect(getHealth.mock.calls.length).toBeGreaterThan(count));
+    fireEvent.click(screen.getByRole('button', { name: 'Propose change' }));
+    expect(screen.getByLabelText(/How to verify/)).toHaveValue(check.expectation);
+    expect(postMessage).not.toHaveBeenCalled();
+    fireEvent.change(screen.getByLabelText(/What should change/), {
+      target: { value: 'Fix page routing' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Send for review' }));
+    await waitFor(() =>
+      expect(postMessage).toHaveBeenCalledWith(
+        'review',
+        expect.objectContaining({
+          response_mode: 'async',
+          message: expect.objectContaining({
+            plain_text: expect.stringContaining(check.expectation),
+          }),
+        })
+      )
+    );
+    expect(await screen.findByText(/Open review chat/)).toBeVisible();
+  });
+  it('opens a pinned tool, its supporting skill and the monitored workflow policy', async () => {
+    getHealth.mockResolvedValue({ ...data, tools: [{ ...data.tools[1], skills: ['report'] }] });
+    listWorkflows.mockResolvedValue({
+      items: [
+        {
+          id: 'audit',
+          name: 'Audit',
+          monitoring: {
+            monitor_eligible: true,
+            level: 'full',
+            controls: { excluded_task_ids: ['transfer'] },
+          },
+        },
+      ],
+    });
+    show();
+    fireEvent.click(await screen.findByRole('button', { name: 'Code Mode' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'List executions' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Skill · report' }));
+    expect(screen.getByLabelText('Filter skills')).toHaveValue('report');
+    expect(screen.getByRole('button', { name: 'Tool · List executions' })).toBeVisible();
+    fireEvent.click(screen.getByRole('button', { name: 'Workflow monitoring' }));
+    fireEvent.click(await screen.findByText('Audit'));
+    expect(await screen.findByText(/Excluded steps · transfer/)).toBeVisible();
+    expect(screen.getByRole('link', { name: 'Inspect graph' })).toHaveAttribute(
+      'href',
+      '/workflows/audit'
+    );
+  });
+  it('keeps a nightly suggestion in its workspace and can send an isolated coding task', async () => {
+    daily.mockResolvedValue({
+      target_date: '2027-01-01',
+      items: [
+        {
+          workspace_id: 'w',
+          sources: [
+            {
+              title: 'Failures',
+              summary_id: 's',
+              pending_suggestions: 1,
+              messages: {},
+              workflows: {},
+            },
+          ],
+        },
+      ],
+    });
+    candidates.mockResolvedValue({
+      items: [
+        {
+          id: 'c',
+          kind: 'lesson',
+          status: 'pending_review',
+          proposed_change: 'Repair the lookup',
+          validation: 'Compare two fixtures',
+          evidence: [],
+        },
+      ],
+    });
+    createConversation.mockResolvedValue({ id: 'coding' });
+    postMessage.mockResolvedValue({});
+    show();
+    fireEvent.click(await screen.findByRole('button', { name: 'Improve' }));
+    fireEvent.click(await screen.findByRole('button', { name: /1. Learn/ }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Review learning suggestions' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Propose change' }));
+    expect(screen.getByLabelText(/What should change/)).toHaveValue('Repair the lookup');
+    expect(screen.getByLabelText(/How to verify/)).toHaveValue('Compare two fixtures');
+    expect(createConversation).not.toHaveBeenCalled();
+    fireEvent.change(screen.getByLabelText('Workspace for code'), {
+      target: { value: 'frontend' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Send for review' }));
+    expect(await screen.findByRole('link', { name: 'Open review chat' })).toHaveAttribute(
+      'href',
+      '/coding?project=frontend'
+    );
+    expect(createConversation).toHaveBeenCalledWith(
+      expect.objectContaining({
+        workspace_id: 'w',
+        metadata: expect.objectContaining({ coding_workspace: 'frontend' }),
+      })
+    );
+    expect(postMessage).toHaveBeenCalledWith(
+      'coding',
+      expect.objectContaining({
+        message: expect.objectContaining({ metadata: { coding_mode: 'work' } }),
+      })
+    );
   });
   it('hides admin controls for read-only viewers', async () => {
     getHealth.mockResolvedValue({ ...data, can_edit: false });
