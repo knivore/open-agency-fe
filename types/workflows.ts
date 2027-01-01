@@ -156,7 +156,61 @@ export type AgentCheck = {
   passed: boolean;
 };
 
+export type ImprovementArea = 'code' | 'skill' | 'tool';
+export type ImprovementPolicy = {
+  level: 'manual' | 'assisted' | 'supervised' | 'advanced';
+  coder: string | null;
+  reviewer: string | null;
+  attempts: number;
+  areas: ImprovementArea[];
+  activate: boolean;
+  proactive: boolean;
+};
+type ReviewVote = { decision: 'approve' | 'revise' | 'reject'; reason: string };
+type ReviewMember = { id: string; name: string; model: string };
+export type ImprovementBrief = { kind: ImprovementArea; name: string; goal: string; test: string };
+export type ImprovementReceipt = {
+  brief?: ImprovementBrief;
+  digest: string;
+  target: string;
+  status: 'working' | 'pending' | 'approved' | 'active' | 'dismissed' | 'rolled_back' | 'superseded' | 'escalated' | 'reviewed';
+  level: ImprovementPolicy['level'];
+  initiated_by: string;
+  activated_by?: string;
+  reason?: string;
+  at: string;
+  tokens: number;
+  elapsed_ms?: number;
+  team: Record<'coder' | 'reviewer' | 'main', ReviewMember>;
+  rounds: {
+    expression: string;
+    verification?: string;
+    digest: string;
+    checks: { name: string; passed: boolean }[];
+    reviewer?: ReviewVote;
+    main?: ReviewVote;
+  }[];
+};
+export type ImprovementState = {
+  profile_id: string;
+  version: number;
+  level: ImprovementPolicy['level'];
+  policy: ImprovementPolicy;
+  choices: ReviewMember[];
+  targets: { id: string; area: ImprovementArea; title: string; advanced: boolean }[];
+  active: Record<string, { expression: string; digest: string; at: string; by: string }>;
+  latest?: ImprovementReceipt | null;
+  history: ImprovementReceipt[];
+};
+export type ImprovementCommand =
+  | { action: 'draft'; brief: ImprovementBrief }
+  | { action: 'configure'; policy: ImprovementPolicy }
+  | { action: 'start'; target: string }
+  | { action: 'accept' | 'dismiss'; digest: string }
+  | { action: 'rollback'; target: string; digest: string };
+
 export type AgentHealthOverview = {
+  improvements?: ImprovementState | Pick<ImprovementState, 'level'>;
   graph?:AgentGraphState;
   decisions?: AgentDecision[];
   scheduled_checks?: AgentCheck[];
@@ -195,6 +249,7 @@ export type AgentHealthOverview = {
 };
 
 export type AgentHealthPatch = {
+  improvement?: ImprovementCommand & { profile_id: string; version: number };
   graph?:{action:'apply'|'test'|'rollback';profile_id:string;revision:number; nodes:Partial<AgentPolicy>};
   workflow_id: string;
   monitor_agents?: boolean;

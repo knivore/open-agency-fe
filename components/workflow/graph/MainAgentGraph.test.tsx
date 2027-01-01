@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { GraphCanvasProps } from '@/modules/react-flow-graph/GraphCanvas';
@@ -31,7 +31,7 @@ vi.mock('@/modules/react-flow-graph/GraphCanvas', () => ({
     expect(readOnly).toBe(true);
     expect(onGraphChange).toBeUndefined();
     expect(document?.edges.length).toBeGreaterThanOrEqual(11);
-    expect(document?.nodes.length).toBe(12);
+    expect(document?.nodes.length).toBe(15);
     const extent = Math.max(
       ...(document?.nodes ?? []).map((n) => (n.position?.x ?? 0) + (n.size?.width ?? 0))
     );
@@ -128,6 +128,181 @@ describe('Main Workflow capabilities', () => {
     listWorkflows.mockResolvedValue({ items: [] });
     getHealth.mockResolvedValue(data);
   });
+  it('configures separate agents and sends the versioned policy only on save', async () => {
+    const improvements = {
+      version: 4,
+      profile_id: 'profile',
+      choices: [
+        { id: 'one', name: 'Builder', model: 'big' },
+        { id: 'two', name: 'Inspector', model: 'small' },
+      ],
+      policy: {
+        level: 'manual',
+        coder: null,
+        reviewer: null,
+        attempts: 2,
+        areas: ['code'],
+        activate: false,
+        proactive: false,
+      },
+      active: {},
+      targets: [],
+      history: [],
+    };
+    getHealth.mockResolvedValue({ ...data, improvements });
+    updateHealth.mockResolvedValue({ ...data, improvements: { ...improvements, version: 5 } });
+    show();
+    fireEvent.click(await screen.findByRole('button', { name: 'Autonomy and approvals' }));
+    const level = await screen.findByLabelText('Autonomy level');
+    expect(level).toHaveValue('manual');
+    fireEvent.change(level, { target: { value: 'supervised' } });
+    fireEvent.change(screen.getByLabelText('Coder agent'), { target: { value: 'one' } });
+    expect(screen.getByRole('button', { name: 'Save policy' })).toBeDisabled();
+    fireEvent.change(screen.getByLabelText('Reviewer agent'), { target: { value: 'two' } });
+    expect(updateHealth).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: 'Save policy' }));
+    await waitFor(() =>
+      expect(updateHealth).toHaveBeenCalledWith({
+        workflow_id: 'default',
+        improvement: {
+          action: 'configure',
+          profile_id: 'profile',
+          version: 4,
+          policy: {
+            ...improvements.policy,
+            level: 'supervised',
+            coder: 'one',
+            reviewer: 'two',
+          },
+        },
+      })
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Run' }));
+    expect(screen.queryByLabelText('Coder agent')).toBeNull();
+  });
+  it('shows the exact candidate and activates only its reviewed version', async () => {
+    const member = { id: 'a', name: 'Agent', model: 'local' };
+    const vote = { decision: 'approve', reason: 'The case and controls pass.' };
+    const improvements = {
+      profile_id: 'profile',
+      version: 9,
+      level: 'assisted',
+      choices: [],
+      policy: {
+        level: 'assisted',
+        coder: 'one',
+        reviewer: 'two',
+        attempts: 1,
+        areas: [],
+        activate: false,
+        proactive: false,
+      },
+      targets: [{ id: 'weather', area: 'code', title: 'Screen filter', advanced: false }],
+      history: [],
+      active: {},
+      latest: {
+        digest: 'rev1',
+        target: 'weather',
+        status: 'pending',
+        at: '2027-01-01T10:00:00Z',
+        tokens: 90,
+        level: 'assisted',
+        team: { coder: member, reviewer: member, main: member },
+        rounds: [
+          {
+            digest: 'rev1',
+            expression: "'weather' in words",
+            checks: [{ name: 'Holdout', passed: true }],
+            reviewer: vote,
+            main: vote,
+          },
+        ],
+      },
+    };
+    getHealth.mockResolvedValue({ ...data, improvements });
+    updateHealth.mockResolvedValue({
+      ...data,
+      improvements: { ...improvements, latest: null, version: 10 },
+    });
+    show();
+    fireEvent.click(await screen.findByRole('button', { name: 'Improve' }));
+    expect(await screen.findByText("'weather' in words")).toBeVisible();
+    expect(screen.getByText('Holdout passed')).toBeVisible();
+    fireEvent.click(screen.getByRole('button', { name: 'Approve and activate for all users' }));
+    await waitFor(() =>
+      expect(updateHealth).toHaveBeenCalledWith({
+        workflow_id: 'default',
+        improvement: {
+          action: 'accept',
+          digest: 'rev1',
+          profile_id: 'profile',
+          version: 9,
+        },
+      })
+    );
+    expect(await screen.findByRole('button', { name: 'Start review' })).toBeVisible();
+  });
+  it('delegates a free-form change for review without opening a coding session', async () => {
+    const improvements = {
+      profile_id: 'p',
+      version: 3,
+      level: 'assisted',
+      policy: {
+        level: 'assisted',
+        coder: 'x',
+        reviewer: 'y',
+        attempts: 2,
+        areas: [],
+        activate: false,
+        proactive: false,
+      },
+      choices: [],
+      history: [],
+      active: {},
+      targets: [],
+    };
+    getHealth.mockResolvedValue({ ...data, improvements });
+    updateHealth.mockResolvedValue({ ...data, improvements: { ...improvements, version: 4 } });
+    show();
+    fireEvent.click(await screen.findByRole('button', { name: 'Voice and chat' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Propose change' }));
+    fireEvent.change(screen.getByLabelText(/What should change/), {
+      target: { value: 'Fix the report header' },
+    });
+    fireEvent.change(screen.getByLabelText(/How to verify/), {
+      target: { value: 'Long titles wrap' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Delegate draft' }));
+    await waitFor(() =>
+      expect(updateHealth).toHaveBeenCalledWith({
+        workflow_id: 'default',
+        improvement: {
+          profile_id: 'p',
+          version: 3,
+          action: 'draft',
+          brief: {
+            kind: 'code',
+            name: 'Voice and chat',
+            goal: 'Fix the report header',
+            test: 'Long titles wrap',
+          },
+        },
+      })
+    );
+    expect(createConversation).not.toHaveBeenCalled();
+    expect(postMessage).not.toHaveBeenCalled();
+  });
+  it('keeps delegation controls out of viewer accounts', async () => {
+    getHealth.mockResolvedValue({
+      ...data,
+      can_edit: false,
+      improvements: { version: 1, level: 'assisted' },
+    });
+    show();
+    fireEvent.click(await screen.findByRole('button', { name: 'Reviewer' }));
+    expect(await screen.findByText(/Only administrators/)).toBeVisible();
+    expect(screen.queryByLabelText('Reviewer agent')).toBeNull();
+  });
   it('opens on capability nodes, shows the evidence and returns to the executable design', async () => {
     show();
     expect(await screen.findByRole('button', { name: 'Design' })).toHaveAttribute(
@@ -153,7 +328,9 @@ describe('Main Workflow capabilities', () => {
     updateHealth.mockResolvedValue({ ...data, monitor_agents: false });
     show();
     fireEvent.click(await screen.findByRole('button', { name: 'Agent health' }));
-    expect(await screen.findByText('Coder')).toBeVisible();
+    expect(
+      within(await screen.findByRole('list', { name: 'Observed agents' })).getByText('Coder')
+    ).toBeVisible();
     fireEvent.click(screen.getByRole('checkbox', { name: 'Monitor independent agents' }));
     await waitFor(() =>
       expect(updateHealth).toHaveBeenCalledWith({ workflow_id: 'default', monitor_agents: false })
@@ -462,7 +639,9 @@ describe('Main Workflow capabilities', () => {
     getHealth.mockResolvedValue({ ...data, can_edit: false });
     show();
     fireEvent.click(await screen.findByRole('button', { name: 'Agent health' }));
-    expect(await screen.findByText('Coder')).toBeVisible();
+    expect(
+      within(await screen.findByRole('list', { name: 'Observed agents' })).getByText('Coder')
+    ).toBeVisible();
     expect(screen.queryByRole('checkbox')).toBeNull();
   });
 });

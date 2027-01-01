@@ -16,6 +16,8 @@ import {
 import { NativeSelect } from '@/components/library/shadcn/select';
 import { Textarea } from '@/components/library/shadcn/textarea';
 import { conversationsApi } from '@/lib/api/backend/conversations';
+import type { ImprovementArea, ImprovementState } from '@/types/workflows';
+import { useImprovement } from './AgentAutonomy';
 
 const routes = {
   Workflow: 'Use a workflow update proposal for a specific editable workflow.',
@@ -37,10 +39,14 @@ export default function AgentChangeRequest({
   target,
   workflowId,
   owner,
+  state,
+  onDelegated,
   onClose,
 }: {
   target: ChangeTarget;
   workflowId: string;
+  state?: ImprovementState;
+  onDelegated?: () => void;
   owner: string;
   onClose: () => void;
 }) {
@@ -51,6 +57,14 @@ export default function AgentChangeRequest({
   const [thread, setThread] = useState('');
   const [repository, setRepository] = useState('');
   const project = kind === 'Code' ? repository : '';
+  const draft = useImprovement(state, owner, workflowId);
+  const canDelegate =
+    state &&
+    state.policy.level !== 'manual' &&
+    !project &&
+    !target.workspace &&
+    ['Code', 'Skill', 'Tool'].includes(kind);
+  const blocked = state?.latest && ['working', 'pending', 'approved'].includes(state.latest.status);
   const storageKey = project
     ? 'agency.active_conversation_id.coding.' + owner + '.' + project
     : 'agency.active_conversation_id';
@@ -103,11 +117,11 @@ export default function AgentChangeRequest({
     <Dialog
       open
       onOpenChange={(open) => {
-        if (!open && !request.isPending) onClose();
+        if (!open && !request.isPending && !draft.isPending) onClose();
       }}
     >
       <DialogContent
-        closeButtonDisabled={request.isPending}
+        closeButtonDisabled={request.isPending || draft.isPending}
         className="max-h-[90dvh] overflow-y-auto sm:max-w-xl"
       >
         <DialogHeader>
@@ -177,9 +191,49 @@ export default function AgentChangeRequest({
                 ? 'Requests a patch and tests in an isolated worktree from the committed version. Publishing requires a separate step.'
                 : 'Starts a separate review chat. Changes still need the usual permissions and approvals.'}
             </p>
+            {canDelegate && (
+              <div className="space-y-2 rounded-xl border p-3 text-sm">
+                <p>
+                  Send the request and acceptance test to the configured coder, independent reviewer
+                  and Main Agent. Their model providers receive this text. Use non-sensitive
+                  examples. The draft is visible to administrators and requires separate approval
+                  before use.
+                </p>
+                {blocked && <p>Finish the current review in Improve first.</p>}
+                <Button
+                  type="button"
+                  variant="outline"
+                  disabled={
+                    blocked || draft.isPending || request.isPending || !goal.trim() || !test.trim()
+                  }
+                  onClick={() =>
+                    draft.mutate(
+                      {
+                        action: 'draft',
+                        brief: {
+                          kind: kind.toLowerCase() as ImprovementArea,
+                          name: target.name.slice(0, 180),
+                          goal: goal.trim(),
+                          test: test.trim(),
+                        },
+                      },
+                      { onSuccess: onDelegated }
+                    )
+                  }
+                >
+                  {draft.isPending ? 'Submitting…' : 'Delegate draft'}
+                </Button>
+                {draft.isError && (
+                  <p role="alert">
+                    Draft submission could not be confirmed. Check Improve and remove sensitive
+                    values before retrying.
+                  </p>
+                )}
+              </div>
+            )}
             <Button
               type="button"
-              disabled={request.isPending || !goal.trim() || !test.trim()}
+              disabled={request.isPending || draft.isPending || !goal.trim() || !test.trim()}
               onClick={() => request.mutate()}
             >
               Send for review

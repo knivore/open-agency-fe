@@ -24,7 +24,15 @@ import type {
 import { DailyReviewStatus, MonitoringCoverage } from '../MainAgentOperations';
 import AgentChangeRequest, { type ChangeTarget, type Propose } from './AgentChangeRequest';
 import { Decisions, DecisionPicker, Improvements } from './AgentInvestigation';
-import { capabilities, keys, operatingGraph, recordedSignals, type Capability } from './AgentFlow';
+import {
+  capabilities,
+  keys,
+  operatingGraph,
+  recordedSignals,
+  hasPolicy,
+  type Capability,
+} from './AgentFlow';
+import { AgentAutonomy, levels } from './AgentAutonomy';
 import { AgentNodePolicy, AgentRevisions, policyLabel, Recommendation } from './AgentNodePolicy';
 import type { Mode } from './WorkflowInvestigation';
 
@@ -330,7 +338,11 @@ export default function MainAgentGraph({
     queryKey,
     enabled: Boolean(owner),
     queryFn: () => mainAgentMonitorApi.getHealth(),
-    refetchInterval: mode === 'Live' ? 10_000 : 30_000,
+    refetchInterval: (query) => {
+      const info = query.state.data?.improvements;
+      if (info && 'latest' in info && info.latest?.status === 'working') return 3000;
+      return mode === 'Live' ? 10_000 : 30_000;
+    },
     retry: false,
   });
   const save = useMutation({
@@ -356,7 +368,21 @@ export default function MainAgentGraph({
   const signals = recordedSignals(trace);
   const settings = history ? trace?.plan?.nodes : config?.nodes;
   const recorded = trace?.plan?.revision;
+  const improvements = data?.improvements;
+  const review = improvements && 'policy' in improvements ? improvements : undefined;
+  const member = (key: 'coder' | 'reviewer') =>
+    review
+      ? (review.choices.find((a) => a.id === review.policy[key])?.name ??
+        (review.policy[key] ? 'Unavailable' : 'Unassigned'))
+      : improvements
+        ? 'Admin managed'
+        : waiting;
   const summary: Record<Capability, string> = {
+    autonomy: improvements
+      ? levels[improvements.level ?? review?.policy.level ?? 'manual']
+      : waiting,
+    coder: member('coder'),
+    reviewer: member('reviewer'),
     chat: settings?.chat === 'focused' ? 'Focused screen context' : 'Screen context · standard',
     context: runtime.automatic_context
       ? 'After ' +
@@ -409,7 +435,7 @@ export default function MainAgentGraph({
         key === 'steps' && workflowRun
           ? stepSummary
           : (signals[key] ??
-            (key !== 'steps' && key !== 'self' && settings?.[key] != null
+            (hasPolicy(key) && settings?.[key] != null
               ? policyLabel(key, settings[key])
               : 'No record'));
     }
@@ -464,6 +490,18 @@ export default function MainAgentGraph({
       {history && !workflowRun && data && (
         <DecisionPicker data={data} selected={decision} select={setDecision} />
       )}
+      {mode === 'Improve' && data && owner && review && data.can_edit && (
+        <AgentAutonomy
+          data={data}
+          state={review}
+          owner={owner}
+          mode="Improve"
+          configure={() => {
+            choose('autonomy');
+            onMode('Design');
+          }}
+        />
+      )}
       {mode === 'Improve' && data && owner && config && (
         <Recommendation data={data} owner={owner} graph={config} />
       )}
@@ -482,6 +520,11 @@ export default function MainAgentGraph({
           key={owner}
           owner={owner}
           workflowId={workflowId}
+          state={data?.can_edit ? review : undefined}
+          onDelegated={() => {
+            setChange(null);
+            onMode('Improve');
+          }}
           target={change.target}
           onClose={() => setChange(null)}
         />
@@ -495,7 +538,7 @@ export default function MainAgentGraph({
             readOnlyContent={false}
             showControls={!compact}
             showRuntimePanel={false}
-            className="h-[36rem] min-w-0 overflow-hidden rounded-2xl border bg-background"
+            className="h-[42rem] min-w-0 overflow-hidden rounded-2xl border bg-background max-sm:h-[46rem]"
             builtInToolbarActions={false}
             fitViewOptions={{ padding: compact ? 0.04 : 0.16, maxZoom: 1.08 }}
             renderNode={({ node }) => {
@@ -561,7 +604,7 @@ export default function MainAgentGraph({
                       >
                         <Icon aria-hidden="true" className={compact ? 'size-4' : 'size-[18px]'} />
                       </span>
-                      {title}
+                      {id === 'autonomy' ? 'Autonomy' : title}
                     </span>
                     <span
                       className={cn(
@@ -584,9 +627,13 @@ export default function MainAgentGraph({
             }}
           />
           <section
-            key={mode + selected + term}
+            key={
+              mode +
+              (['autonomy', 'coder', 'reviewer'].includes(selected) ? 'team' : selected) +
+              term
+            }
             aria-label="Capability details"
-            className="max-h-[36rem] min-w-0 space-y-3 overflow-auto rounded-2xl border bg-background p-4 text-sm leading-6 text-muted-foreground xl:h-[36rem]"
+            className="max-h-[42rem] min-w-0 space-y-3 overflow-auto rounded-2xl border bg-background p-4 text-sm leading-6 text-muted-foreground xl:h-[42rem]"
           >
             <div className="xl:hidden">
               <NativeSelect
@@ -620,12 +667,9 @@ export default function MainAgentGraph({
             )}
             {history && (
               <div className="space-y-3">
-                {settings &&
-                  selected !== 'steps' &&
-                  selected !== 'self' &&
-                  settings[selected] != null && (
-                    <p>Recorded setting · {policyLabel(selected, settings[selected])}</p>
-                  )}
+                {settings && hasPolicy(selected) && settings[selected] != null && (
+                  <p>Recorded setting · {policyLabel(selected, settings[selected])}</p>
+                )}
                 <p>
                   {workflowRun
                     ? 'The step graph below follows the recorded workflow and replay cursor. Chat policy is separate from this run.'
@@ -660,20 +704,32 @@ export default function MainAgentGraph({
             )}
             {!history && mode !== 'Improve' && (
               <>
-                {design &&
-                  config &&
+                {['autonomy', 'coder', 'reviewer'].includes(selected) &&
                   data &&
                   owner &&
-                  selected !== 'self' &&
-                  selected !== 'steps' && (
-                    <AgentNodePolicy
-                      key={config.profile_id + ':' + config.revision}
+                  (!data.can_edit ? (
+                    <p>Only administrators can configure the review team.</p>
+                  ) : review ? (
+                    <AgentAutonomy
                       data={data}
+                      state={review}
                       owner={owner}
-                      graph={config}
-                      node={selected}
+                      mode={mode}
+                      configure={() => onMode('Design')}
+                      inspect={() => onMode('Improve')}
                     />
-                  )}
+                  ) : (
+                    <p>Delegated review is unavailable on this backend.</p>
+                  ))}
+                {design && config && data && owner && hasPolicy(selected) && (
+                  <AgentNodePolicy
+                    key={config.profile_id + ':' + config.revision}
+                    data={data}
+                    owner={owner}
+                    graph={config}
+                    node={selected}
+                  />
+                )}
                 {selected === 'steps' && (
                   <>
                     <p>

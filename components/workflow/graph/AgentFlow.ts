@@ -11,6 +11,9 @@ import {
   Brain,
   MessageCircleQuestion,
   ListTree,
+  SlidersHorizontal,
+  SquareTerminal,
+  ShieldCheck,
 } from 'lucide-react';
 import type { GraphDocument } from '@/modules/react-flow-graph/types';
 import type { AgentDecision, AgentPolicy } from '@/types/workflows';
@@ -30,8 +33,17 @@ export const capabilities = {
   learning: { title: 'Daily learning', icon: Moon },
   self: { title: 'Self-review', icon: ScanEye },
   steps: { title: 'Workflow steps', icon: ListTree },
-} satisfies Record<keyof AgentPolicy | 'self' | 'steps', { title: string; icon: typeof Bot }>;
+  autonomy: { title: 'Autonomy and approvals', icon: SlidersHorizontal },
+  coder: { title: 'Coder', icon: SquareTerminal },
+  reviewer: { title: 'Reviewer', icon: ShieldCheck },
+} satisfies Record<
+  keyof AgentPolicy | 'self' | 'steps' | 'autonomy' | 'coder' | 'reviewer',
+  { title: string; icon: typeof Bot }
+>;
 export type Capability = keyof typeof capabilities;
+export function hasPolicy(id: Capability): id is keyof AgentPolicy {
+  return !['self', 'steps', 'autonomy', 'coder', 'reviewer'].includes(id);
+}
 export const keys = Object.keys(capabilities) as Capability[];
 const phone: Capability[] = [
   'chat',
@@ -46,6 +58,9 @@ const phone: Capability[] = [
   'steps',
   'self',
   'learning',
+  'coder',
+  'autonomy',
+  'reviewer',
 ];
 const links: [Capability, Capability][] = [
   ['chat', 'context'],
@@ -59,6 +74,9 @@ const links: [Capability, Capability][] = [
   ['workflows', 'steps'],
   ['workflows', 'self'],
   ['self', 'learning'],
+  ['learning', 'autonomy'],
+  ['autonomy', 'coder'],
+  ['coder', 'reviewer'],
 ];
 
 // Connections describe behavior. They must never be serialized as extra
