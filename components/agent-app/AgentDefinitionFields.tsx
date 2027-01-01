@@ -1,5 +1,6 @@
 'use client';
 
+import { ModelAdvice } from '@/components/agent-app/ModelAdvice';
 import type { ReactNode, Ref } from 'react';
 import { FormField, FormFieldGroup } from '@/components/app-shell/FormSection';
 import { Input } from '@/components/library/shadcn/input';
@@ -97,6 +98,14 @@ export function AgentIdentityFields({
           ))}
         </NativeSelect>
       </FormField>
+      <ModelAdvice
+        key={idPrefix}
+        agentId={idPrefix === 'create-agent' ? undefined : idPrefix}
+        role={values.role + ' ' + values.name}
+        current={values.modelProfileId}
+        profiles={profiles}
+        onSelect={disabled ? undefined : (modelProfileId) => onChange({ modelProfileId })}
+      />
       {children}
     </FormFieldGroup>
   );

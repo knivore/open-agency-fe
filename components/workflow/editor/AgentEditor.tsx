@@ -1,3 +1,5 @@
+import { ModelAdvice } from '@/components/agent-app/ModelAdvice';
+import { CapabilityDetails } from '../graph/WorkflowCapabilities';
 import {
   findPersonaSourceAgent,
   personaAgentSnapshotFields,
@@ -172,6 +174,8 @@ export function AgentEditor({
             'No role configured for this agent.'}
         </p>
       </div>
+
+      <CapabilityDetails agentId={selectedGraphAgent.id} />
 
       {selectedPersonaSlug ? (
         <div
@@ -635,6 +639,22 @@ export function AgentEditor({
               </option>
             ))}
           </NativeSelect>
+          <ModelAdvice
+            key={resources.workflowId + ':' + selectedGraphAgent.id}
+            workflowId={resources.workflowId}
+            agentId={selectedGraphAgent.id}
+            role={selectedGraphAgent.role || selectedGraphAgent.name}
+            current={selectedProfileId}
+            profiles={behaviorProfiles}
+            onSelect={
+              isEditing
+                ? (id) =>
+                    updateSelectedGraphAgentFields({ model_profile_id: id || null }, [
+                      'model_profile_id',
+                    ])
+                : undefined
+            }
+          />
         </div>
 
         {renderMemoryAccessSummary('agent', selectedGraphAgent.id, (memoryId) =>

@@ -2,6 +2,8 @@
 
 import { LoadingCard, ErrorAlert, EmptyCard } from '@/components/agent-app/StatePanels';
 import WorkflowDetailHeader from '@/components/workflow/WorkflowDetailHeader';
+import MainAgentOperations from '@/components/workflow/MainAgentOperations';
+import { isProtectedWorkflow } from '@/lib/workflows/protection';
 import ConfirmActionDialog from '@/components/app-shell/ConfirmActionDialog';
 import { shortPersonaVersionId } from '@/lib/workflows/personaVersioning';
 import WorkflowOperationError from '@/components/workflow/WorkflowOperationError';
@@ -21,6 +23,7 @@ import { createAgentCommands } from './editor/agentCommands';
 import { PersonaQuickCreate } from './editor/AgentEditor';
 import { WorkflowMetadata } from './editor/WorkflowMetadata';
 import { GraphDrawer } from './editor/GraphDrawer';
+import { WorkflowCapabilityProvider } from './graph/WorkflowCapabilities';
 import { Badge } from '../library/shadcn/badge';
 import { personaNoticeKey } from './editor/agentProfiles';
 import { Button } from '../library/shadcn/button';
@@ -179,9 +182,10 @@ export default function WorkflowDetailWorkspace(props: { workflowId: string }) {
         }
       : undefined;
 
-  return (
+  const workspace = (
     <div className="flex flex-col gap-4">
       <WorkflowDetailHeader
+        protectedWorkflow={isProtectedWorkflow(workflow)}
         workflowId={workflow.id}
         workflowName={resolvedWorkflowPreview.name}
         savedRevision={workflow.versioning?.revision}
@@ -204,6 +208,10 @@ export default function WorkflowDetailWorkspace(props: { workflowId: string }) {
         onExecute={handleExecute}
         onExportWorkflow={handleExportWorkflow}
       />
+
+      {displayedWorkflowMonitoring?.is_main_agent_default_workflow && (
+        <MainAgentOperations monitoring={displayedWorkflowMonitoring} isEditing={isEditing} />
+      )}
 
       <ConfirmActionDialog
         trigger={null}
@@ -383,5 +391,16 @@ export default function WorkflowDetailWorkspace(props: { workflowId: string }) {
         inspector={inspector}
       />
     </div>
+  );
+
+  if (displayedWorkflowMonitoring?.is_main_agent_default_workflow) return workspace;
+
+  return (
+    <WorkflowCapabilityProvider
+      catalog={resources.toolsQuery.data}
+      workflow={resolvedWorkflowPreview}
+    >
+      {workspace}
+    </WorkflowCapabilityProvider>
   );
 }

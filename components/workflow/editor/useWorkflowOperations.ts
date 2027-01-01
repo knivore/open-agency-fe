@@ -350,6 +350,10 @@ export function useWorkflowOperations(
     },
   });
 
+  // The workflow list and dashboard also cache the next run for this schedule.
+  const invalidateSchedules = () =>
+    queryClient.invalidateQueries({ queryKey: queryKeys.backendSchedules() });
+
   const toggleScheduleMutation = useMutation({
     mutationFn: async (scheduleId: string) => {
       const schedule = schedulesQuery.data?.find((item) => item.id === scheduleId);
@@ -358,46 +362,30 @@ export function useWorkflowOperations(
       }
       return schedulesApi.enableSchedule(scheduleId);
     },
-    onSuccess: async () => {
-      await queryClient.invalidateQueries({
-        queryKey: queryKeys.backendWorkflowSchedules(workflowId),
-      });
-    },
+    onSuccess: invalidateSchedules,
   });
 
   const deleteScheduleMutation = useMutation({
     mutationFn: (scheduleId: string) => schedulesApi.deleteSchedule(scheduleId),
-    onSuccess: async () => {
-      await queryClient.invalidateQueries({
-        queryKey: queryKeys.backendWorkflowSchedules(workflowId),
-      });
-    },
+    onSuccess: invalidateSchedules,
   });
 
   const updateScheduleMutation = useMutation({
     mutationFn: ({ scheduleId, patch }: { scheduleId: string; patch: Record<string, unknown> }) =>
       schedulesApi.patchSchedule(scheduleId, patch),
-    onSuccess: async () => {
-      await queryClient.invalidateQueries({
-        queryKey: queryKeys.backendWorkflowSchedules(workflowId),
-      });
-    },
+    onSuccess: invalidateSchedules,
   });
 
   const createScheduleMutation = useMutation({
     mutationFn: (payload: Record<string, unknown>) => schedulesApi.createSchedule(payload),
-    onSuccess: async () => {
-      await queryClient.invalidateQueries({
-        queryKey: queryKeys.backendWorkflowSchedules(workflowId),
-      });
-    },
+    onSuccess: invalidateSchedules,
   });
 
   const triggerScheduleMutation = useMutation({
     mutationFn: (scheduleId: string) => schedulesApi.triggerNow(scheduleId),
     onSuccess: async () => {
       await Promise.all([
-        queryClient.invalidateQueries({ queryKey: queryKeys.backendWorkflowSchedules(workflowId) }),
+        invalidateSchedules(),
         queryClient.invalidateQueries({ queryKey: queryKeys.backendWorkflowRuns(workflowId) }),
       ]);
     },

@@ -5,6 +5,8 @@ import {backendRoutes} from '@/lib/api/backend/routes';
 import type {AgentRun, ExecutionRecord} from '@/types/runtime';
 import type {CrudListResponse, DeleteResponse} from '@/types/api';
 import type {
+  AgentHealthOverview,
+  AgentHealthPatch,
   MainAgentMonitorCommandCenterResponse,
   WorkflowAgentPromotionRequest,
   WorkflowAgentPromotionResponse,
@@ -269,6 +271,12 @@ export const workflowsApi = {
 };
 
 export const mainAgentMonitorApi = {
+  getHealth() {
+    return appApiClient.get<AgentHealthOverview>('/api/main-agent/monitor/agents');
+  },
+  updateHealth(patch: AgentHealthPatch) {
+    return appApiClient.patch<AgentHealthOverview>('/api/main-agent/monitor/agents', patch);
+  },
   getCommandCenter() {
     return appApiClient.get<MainAgentMonitorCommandCenterResponse>('/api/main-agent/monitor');
   },
@@ -541,6 +549,13 @@ export const backendWorkflowsApi = {
         headers: currentUserHeaders(user, internalApiKey),
       }
     );
+  },
+  agentHealth(user: AuthUser, internalApiKey?: string | null, patch?: AgentHealthPatch) {
+    const options = { headers: currentUserHeaders(user, internalApiKey) };
+    const route = backendRoutes.mainAgentMonitor.agents();
+    return patch
+      ? agencyApiClient.patch<AgentHealthOverview>(route, patch, options)
+      : agencyApiClient.get<AgentHealthOverview>(route, options);
   },
   getMainAgentMonitorCommandCenter(user: AuthUser, internalApiKey?: string | null) {
     return agencyApiClient.get<MainAgentMonitorCommandCenterResponse>(

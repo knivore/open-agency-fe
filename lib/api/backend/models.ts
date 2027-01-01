@@ -40,6 +40,10 @@ export type DeviceAuthorizeResponse = {
 };
 
 export type ModelProviderModelOption = {
+  version?: string;
+  digest?: string | null;
+  size?: number | null;
+  quantization?: string | null;
   id: string;
   name?: string | null;
 };

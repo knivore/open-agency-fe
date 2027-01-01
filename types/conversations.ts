@@ -191,6 +191,7 @@ export interface ConversationContextUsage extends JsonObject {
   conversation_id: string;
   message_count: number;
   prompt_message_count: number;
+  summarized_message_count?: number;
   estimated_context_tokens: number;
   context_window?: number | null;
   remaining_context_tokens?: number | null;

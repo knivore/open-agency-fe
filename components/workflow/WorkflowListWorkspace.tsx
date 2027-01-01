@@ -51,6 +51,7 @@ import { FieldFeedback, FormField, FormSection } from '@/components/app-shell/Fo
 import type { ScheduleDefinition } from '@/types/runtime';
 import { toast } from 'sonner';
 import WorkflowListActions from '@/components/workflow/WorkflowListActions';
+import { isProtectedWorkflow } from '@/lib/workflows/protection';
 import { formatRunDateTime } from '@/lib/workflows/runFormatting';
 
 type CreateWorkflowFormState = {
@@ -950,7 +951,7 @@ export default function WorkflowListWorkspace() {
     },
   });
   const schedulesQuery = useQuery({
-    queryKey: ['backendSchedules'] as const,
+    queryKey: queryKeys.backendSchedules(),
     queryFn: async () => {
       const response = await schedulesApi.listSchedules();
       return response.items;
@@ -1279,6 +1280,9 @@ export default function WorkflowListWorkspace() {
                           >
                             {workflow.name}
                           </h2>
+                          {isProtectedWorkflow(workflow) && (
+                            <Badge variant="outline">Main Agent · Protected</Badge>
+                          )}
                           {outdatedPersonaCount > 0 ? (
                             <Badge
                               variant="outline"

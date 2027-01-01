@@ -29,6 +29,9 @@ The current local-development flow is:
 
 ## Hands-free voice
 
+See [shared assistant acceptance](docs/main-agent.md#shared-assistant-acceptance) for the paired backend checklist,
+frontend regression tests and owner voice checks.
+
 The Open Agency Compose stack automatically installs Jarvis medium for Piper replies and Faster Whisper
 small.en for English transcription on first start. Allow about 550 MB for the two downloads. Both the web
 app and paired phone use the backend voice. The Main Agent name controls the wake phrase independently.

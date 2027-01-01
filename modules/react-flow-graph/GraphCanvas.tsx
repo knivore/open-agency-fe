@@ -2464,7 +2464,7 @@ export default function GraphCanvas({
               )}
             </div>
           ) : null}
-          {readOnly ? (
+          {readOnly && readOnlyContent !== false ? (
             <div className="absolute right-3 top-3 z-10 rounded-md border border-neutral-200 bg-white px-2 py-1 text-xs font-medium text-neutral-600 shadow-sm dark:border-white/10 dark:bg-slate-950/88 dark:text-slate-300 dark:shadow-none">
               {readOnlyContent ?? 'Read-only'}
             </div>

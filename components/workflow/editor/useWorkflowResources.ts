@@ -194,11 +194,8 @@ export function useWorkflowResources({ workflowId }: { workflowId: string }) {
     queryFn: () => runtimeAdaptersApi.listRuntimeAdapters(),
   });
   const toolsQuery = useQuery({
-    queryKey: queryKeys.tools(),
-    queryFn: async () => {
-      const response = await toolsApi.listTools();
-      return response.items;
-    },
+    queryKey: [...queryKeys.tools(), 'workflow', workflowId],
+    queryFn: () => toolsApi.listTools('workflow'),
   });
   const credentialsQuery = useQuery({
     queryKey: ['connectorCredentials', workflowId],

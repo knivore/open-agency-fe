@@ -33,6 +33,7 @@ const {
     listMessages: vi.fn(),
     compactConversation: vi.fn(),
     listCompactPacks: vi.fn(),
+    getContextUsage: vi.fn(),
     listApprovalRequests: vi.fn(),
     postMessage: vi.fn(),
     postAudioMessage: vi.fn(),
@@ -329,6 +330,7 @@ describe('ConversationWorkspace', () => {
       ],
     });
     conversationsApi.listCompactPacks.mockResolvedValue({items: []});
+    conversationsApi.getContextUsage.mockResolvedValue(null);
     personasApi.listPersonas.mockResolvedValue({items: []});
     goalsApi.getOperatorView.mockResolvedValue({items: []});
     conversationsApi.compactConversation.mockResolvedValue({
@@ -2283,6 +2285,32 @@ describe('ConversationWorkspace', () => {
     expect(conversationsApi.postAudioMessage).not.toHaveBeenCalled();
   });
 
+  it.each(['chat', 'basic', 'intermediate', 'advanced'] as const)(
+    'identifies a saved incomplete answer in %s without resubmitting',
+    async (surface) => {
+      conversationsApi.listMessages.mockResolvedValue({items: [{
+        id: 'spoken', conversation_id: 'conversation-1', role: 'user', message_type: 'user_text',
+        plain_text: 'What did you find?', metadata: {input_modality: 'voice'},
+        created_at: '2026-05-06T00:00:01Z',
+      }, {
+        id: 'partial', conversation_id: 'conversation-1', role: 'assistant', message_type: 'assistant_text',
+        plain_text: 'The first item is', metadata: {turn_id: 'turn:spoken', output_truncated: true},
+        created_at: '2026-05-06T00:00:02Z',
+      }]});
+      renderConversationWorkspace(surface === 'chat' ? {} : {voiceFirst: true, interfaceMode: surface});
+      if (surface === 'chat') {
+        expect(await screen.findByText('The first item is')).toBeVisible();
+        expect(screen.getByText(/Reply incomplete/)).toBeVisible();
+      } else {
+        // Some layouts show both a transcript and a voice caption.
+        const captions = await screen.findAllByText('Reply incomplete. The first item is');
+        expect(captions[0]).toBeVisible();
+      }
+      expect(conversationsApi.postAudioMessage).not.toHaveBeenCalled();
+      expect(conversationsApi.getMessageSpeech).not.toHaveBeenCalled();
+    },
+  );
+
   it('replays the saved reply to a spoken request after reopening, on click', async () => {
     conversationsApi.listMessages.mockResolvedValue({items: [{
       id: 'saved-voice', conversation_id: 'conversation-1', role: 'user', message_type: 'user_text',
@@ -3806,6 +3834,17 @@ describe('ConversationWorkspace', () => {
     expect(conversationsApi.listMessages).not.toHaveBeenCalled();
     expect(conversationsApi.listApprovalRequests).not.toHaveBeenCalled();
     consoleError.mockRestore();
+  });
+
+  it('explains when the context meter uses a summary while retaining the transcript', async () => {
+    conversationsApi.getContextUsage.mockResolvedValue({
+      message_count: 48, summarized_message_count: 36, prompt_message_count: 13,
+      estimated_context_tokens: 2000, context_window: 10000, usage_percent: 20,
+      status: 'normal', compact_recommended: false,
+    });
+    renderConversationWorkspace();
+    expect(await screen.findByLabelText(/36 earlier messages are summarized. Your full chat is saved./)).toBeInTheDocument();
+    expect(conversationsApi.compactConversation).not.toHaveBeenCalled();
   });
 
   it('previews and saves compact packs from the conversation header', async () => {

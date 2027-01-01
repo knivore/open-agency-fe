@@ -16,11 +16,13 @@ import {
   Group,
   Mesh,
   MeshPhongMaterial,
+  NormalBlending,
   SphereGeometry,
   Sprite,
   SpriteMaterial,
 } from 'three';
 import { agencyColors, graphStateColors } from '../design/colors';
+import { ConstellationSky } from './ConstellationSky';
 import { createConstellationSigmaGraphPositions } from './layout';
 import { normalizeSigmaGraphDocument } from './normalize';
 import type {
@@ -848,9 +850,10 @@ export default function ForceGraph3DCanvas({
 
   return (
     <div ref={containerRef} className={`relative ${className || ''}`}>
+      <ConstellationSky theme={theme} />
       <ForceGraph3D
         ref={handleGraphRef}
-        backgroundColor={palette.background}
+        backgroundColor="rgba(0,0,0,0)"
         enableNodeDrag={false}
         enableNavigationControls
         graphData={graphData}
@@ -1069,7 +1072,7 @@ export type ForceGraph3DDetailTier = 'detail' | 'mid' | 'overview';
 interface ForceGraph3DPalette {
   ambientLight: string;
   atmosphere: string;
-  background: string;
+  light: boolean;
   chipLabel: string;
   clusterGlowAlpha: number;
   dimmedLink: string;
@@ -1268,7 +1271,7 @@ function forceGraph3DPalette(theme: 'dark' | 'light'): ForceGraph3DPalette {
     return {
       ambientLight: '#ffffff',
       atmosphere: agencyColors.graphiteLight,
-      background: agencyColors.porcelain,
+      light: true,
       chipLabel: agencyColors.graphite,
       clusterGlowAlpha: 0,
       dimmedLink: agencyColors.borderLight,
@@ -1286,18 +1289,18 @@ function forceGraph3DPalette(theme: 'dark' | 'light'): ForceGraph3DPalette {
       nodeCore: '#ffffff',
       nodeHaloSoft: agencyColors.violetSoft,
       selectedLink: agencyColors.violet,
-      selectedNode: agencyColors.violet,
+      selectedNode: '#086c55',
       starfield: agencyColors.violet,
-      starfieldMuted: agencyColors.violetSoft,
+      starfieldMuted: '#45698d',
       text: agencyColors.graphite,
     };
   }
   return {
     ambientLight: agencyColors.violetSoft,
     atmosphere: agencyColors.backgroundDark,
-    background: agencyColors.backgroundDark,
+    light: false,
     chipLabel: agencyColors.porcelain,
-    clusterGlowAlpha: 0.035,
+    clusterGlowAlpha: 0.012,
     dimmedLink: agencyColors.borderDark,
     dimmedNode: agencyColors.graphiteMuted,
     fillLight: agencyColors.violetBright,
@@ -1306,14 +1309,14 @@ function forceGraph3DPalette(theme: 'dark' | 'light'): ForceGraph3DPalette {
     labelBackgroundSoft: 'rgba(27,30,37,0.56)',
     labelBackgroundStrong: 'rgba(27,30,37,0.88)',
     link: '#a9adb8',
-    linkOperational: agencyColors.violetBright,
-    linkSubtle: agencyColors.borderDark,
+    linkOperational: '#85d7ee',
+    linkSubtle: '#8399b6',
     linkWarning: agencyColors.errorBright,
     linkWidthScale: { base: 1, dimmed: 1, focus: 1, hover: 1, selected: 1 },
     nodeCore: agencyColors.porcelain,
     nodeHaloSoft: agencyColors.violetBright,
     selectedLink: agencyColors.violetBright,
-    selectedNode: agencyColors.violetBright,
+    selectedNode: '#85f4d2',
     starfield: agencyColors.violetSoft,
     starfieldMuted: agencyColors.borderDark,
     text: agencyColors.porcelain,
@@ -1780,12 +1783,14 @@ function buildForceNodeObject(node: ForceNode, context: ForceNodeVisualContext) 
   const radius =
     Math.max(0.92, Math.min(3.55, (node.val || 4) * 0.2)) * context.zoomDetail.nodeScale * hubScale;
   const nodeColor = new Color(forceNodeVisualColor(node, context));
-  const coreColor = nodeColor.clone().lerp(new Color(context.palette.nodeCore), 0.08);
+  const coreColor = context.palette.light
+    ? nodeColor.clone().multiplyScalar(0.52)
+    : nodeColor.clone().lerp(new Color(context.palette.nodeCore), 0.22);
   const shouldShowHalo =
     isSelected || isHovered || isConnected || node.importance >= context.zoomDetail.haloThreshold;
   if (shouldShowHalo) {
     const haloMaterial = new SpriteMaterial({
-      blending: AdditiveBlending,
+      blending: context.palette.light ? NormalBlending : AdditiveBlending,
       color:
         isSelected || isHovered
           ? new Color(context.palette.selectedNode)
@@ -1811,22 +1816,30 @@ function buildForceNodeObject(node: ForceNode, context: ForceNodeVisualContext) 
     group.add(haloSprite);
   }
   const coreMaterial = new MeshPhongMaterial({
-    color: coreColor,
-    emissive: isSelected || isHovered ? context.palette.halo : nodeColor,
-    emissiveIntensity: isSelected
-      ? 0.3
-      : isHovered
-        ? 0.22
-        : node.importance >= 12
-          ? 0.09
-          : isConnected
-            ? 0.07
-            : 0.025,
-    shininess: isSelected || isHovered ? 16 : 7,
-    specular: nodeColor.clone().multiplyScalar(0.34),
+    // Keep the mesh and its picking radius. Emission keeps the core legible
+    // as the camera turns, with just enough diffuse light to cue depth.
+    color: coreColor.clone().multiplyScalar(0.12),
+    emissive: coreColor,
+    emissiveIntensity: isSelected || isHovered ? 1 : 0.86,
+    specular: '#000000',
     transparent: true,
-    opacity: isConnected || isHovered || isSelected ? 1 : context.zoomDetail.dimmedNodeOpacity,
+    opacity:
+      !context.connectedNodeIds.size || isConnected || isHovered || isSelected
+        ? 1
+        : context.zoomDetail.dimmedNodeOpacity,
+    fog: false,
   });
+  // A camera-facing pinprick and a soft edge on the existing sphere avoid
+  // additional sprites, draw calls and raycast targets for every record.
+  coreMaterial.onBeforeCompile = (shader) => {
+    shader.fragmentShader = shader.fragmentShader.replace(
+      '#include <opaque_fragment>',
+      `float facing = max(dot(normal, normalize(vViewPosition)), 0.0);
+       outgoingLight = mix(outgoingLight, vec3(1.0), smoothstep(0.90, 0.97, facing));
+       diffuseColor.a *= 0.12 + 0.88 * smoothstep(0.48, 0.60, facing);
+       #include <opaque_fragment>`
+    );
+  };
   const sphere = new Mesh(new SphereGeometry(radius, 8, 8), coreMaterial);
   sphere.userData.baseEmissiveIntensity = coreMaterial.emissiveIntensity;
   sphere.userData.baseOpacity = coreMaterial.opacity;
@@ -1894,6 +1907,11 @@ function buildForceNodeObject(node: ForceNode, context: ForceNodeVisualContext) 
           : 1.8);
     const labelOffsetZ = isHovered || isSelected ? radius * 0.16 : radius * 0.72;
     label.position.set(labelOffsetX, labelOffsetY, labelOffsetZ);
+    if (isSelected || isHovered) {
+      label.material.depthTest = false;
+      label.material.depthWrite = false;
+      label.renderOrder = isSelected ? 2 : 1;
+    }
     group.add(label);
   }
 
@@ -2113,7 +2131,8 @@ function forceEdgeTone(link: ForceLink, palette: ForceGraph3DPalette) {
   if (type.includes('document') || type.includes('memory') || type.includes('entity')) {
     return palette.linkSubtle;
   }
-  return String(link.color || palette.dimmedLink);
+  const color = String(link.color || palette.dimmedLink);
+  return palette.light ? color : new Color(color).lerp(new Color(palette.link), 0.34).getStyle();
 }
 
 function buildAtmosphereStarfield({
@@ -2139,7 +2158,7 @@ function buildAtmosphereStarfield({
       bright,
       muted,
       nodeCount,
-      opacity: theme === 'dark' ? 0.82 : 0.74,
+      opacity: theme === 'dark' ? 0.52 : 0.29,
       particleCount: Math.max(220, Math.min(520, Math.round(nodeCount * 2.05))),
       radiusMax: Math.max(
         radiusSpread * 1.62,
@@ -2282,9 +2301,10 @@ function createAtmosphereSpriteLayer({
     const accent = accentSequence[index % accentSequence.length];
     const color = muted.clone().lerp(accent, Math.min(0.82, mix));
     const material = new SpriteMaterial({
-      blending: AdditiveBlending,
+      blending: theme === 'light' ? NormalBlending : AdditiveBlending,
       color,
-      depthTest: false,
+      sizeAttenuation: false,
+      depthTest: true,
       depthWrite: false,
       fog: false,
       map: texture,
@@ -2309,7 +2329,8 @@ function createAtmosphereSpriteLayer({
       sprite.position.set(baseX, baseY, baseZ);
     }
     const scaleJitter = shape === 'circle' ? ((seed % 5) / 10) * size : ((seed % 7) / 10) * size;
-    const scale = size + scaleJitter;
+    // Use screen-relative sizes so a nearby speck cannot grow into a false node.
+    const scale = (size + scaleJitter) * 0.0014;
     sprite.scale.set(scale * widthScale, scale * heightScale, scale);
     if (shape === 'comet') {
       const flightAngle = (((seed * 31) % 360) * Math.PI) / 180;
@@ -2448,11 +2469,9 @@ function themeAwareAtmosphereAccentSequence(bright: Color, muted: Color, theme: 
     return [muted.clone().lerp(bright, 0.35), muted.clone().lerp(bright, 0.55), bright.clone()];
   }
   return [
-    muted.clone().lerp(new Color('#f59e0b'), 0.52),
-    muted.clone().lerp(new Color('#fbbf24'), 0.48),
-    muted.clone().lerp(new Color('#fdba74'), 0.46),
-    muted.clone().lerp(new Color('#fde68a'), 0.4),
-    muted.clone().lerp(new Color('#fff7cc'), 0.32),
+    muted.clone().lerp(new Color('#136ab9'), 0.52),
+    muted.clone().lerp(new Color('#05787e'), 0.48),
+    muted.clone().lerp(new Color('#7046bc'), 0.46),
     bright.clone(),
   ];
 }

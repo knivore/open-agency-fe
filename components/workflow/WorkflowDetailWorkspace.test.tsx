@@ -3118,6 +3118,9 @@ describe('WorkflowDetailWorkspace', () => {
       },
     });
     toolsApi.listTools.mockResolvedValue({
+      workflow_capabilities: [
+        {id: 'tool-1', group: null, skills: ['delivery-guide'], code_mode: false},
+      ],
       items: [
         {
           id: 'tool-1',
@@ -3132,7 +3135,15 @@ describe('WorkflowDetailWorkspace', () => {
     renderWorkspace();
 
     await screen.findByText('Graph Canvas: Workflow One');
+    expect(toolsApi.listTools).toHaveBeenCalledWith('workflow');
+    fireEvent.click(screen.getByRole('button', {name: 'Select Graph Agent'}));
+    expect(await screen.findByRole('region', {name: 'Agent capabilities'})).toHaveTextContent(
+      'delivery-guide'
+    );
     fireEvent.click(screen.getByRole('button', {name: 'Open Graph Tool List'}));
+    expect(screen.getByRole('region', {name: 'Agent capabilities'})).toHaveTextContent(
+      'delivery-guide'
+    );
 
     expect(
       screen.getByRole('button', {name: 'Remove access from Agent One'})
@@ -3140,6 +3151,7 @@ describe('WorkflowDetailWorkspace', () => {
     fireEvent.click(screen.getByRole('button', {name: 'Remove access from Agent One'}));
 
     expect(screen.getByRole('button', {name: 'Add to Agent One'})).toBeInTheDocument();
+    expect(screen.queryByRole('region', {name: 'Agent capabilities'})).toBeNull();
     fireEvent.click(screen.getByRole('button', {name: 'Graph Save Workflow'}));
 
     await waitFor(() => {
@@ -4180,6 +4192,12 @@ describe('WorkflowDetailWorkspace', () => {
     });
   });
 
+  it('exposes Main Agent activity beside its workflow graph', async () => {
+    currentSearch = '';
+    renderWorkspace();
+    expect((await screen.findByText('How the Main Agent works')).closest('summary')).toBeInTheDocument();
+  });
+
   it('updates the main-agent self-monitoring control', async () => {
     currentSearch = 'mode=edit';
 
@@ -4647,26 +4665,37 @@ describe('WorkflowDetailWorkspace', () => {
     expect(screen.getByText('Graph Canvas: Workflow One')).toBeInTheDocument();
   });
 
-  it('patches schedule settings from the workflow detail panel', async () => {
+  it('refreshes the workflow schedule and invalidates list and dashboard times after a cron edit', async () => {
     currentSearch = 'mode=edit';
-    schedulesApi.listSchedules.mockResolvedValue({
-      items: [
-        {
-          id: 'schedule-1',
-          name: 'Morning Review',
-          workflow_id: 'workflow-1',
-          enabled: true,
-          trigger_type: 'cron',
-          trigger_config: {cron: '0 7 * * *'},
-          timezone: 'Asia/Singapore',
-          max_concurrent_executions: 1,
-          next_fire_at: '2026-05-16T23:00:00Z',
-          last_fire_at: null,
-        },
-      ],
+    const schedule = {
+      id: 'schedule-1',
+      name: 'Morning Review',
+      workflow_id: 'workflow-1',
+      enabled: true,
+      trigger_type: 'cron',
+      trigger_config: {cron: '0 7 * * *'},
+      timezone: 'Asia/Singapore',
+      max_concurrent_executions: 1,
+      next_fire_at: '2026-05-16T23:00:00Z',
+      last_fire_at: null,
+    };
+    const updated = {
+      ...schedule,
+      trigger_config: {cron: '30 8 * * *'},
+      next_fire_at: '2026-05-17T00:30:00Z',
+    };
+    schedulesApi.listSchedules.mockResolvedValue({items: [schedule]});
+    schedulesApi.patchSchedule.mockImplementationOnce(async () => {
+      schedulesApi.listSchedules.mockResolvedValue({items: [updated]});
+      return updated;
     });
 
-    renderWorkspace();
+    const queryClient = createTestQueryClient();
+    const listKey = queryKeys.backendSchedules();
+    const dashboardKey = queryKeys.backendDashboardSchedules('user-1');
+    queryClient.setQueryData(listKey, [schedule]);
+    queryClient.setQueryData(dashboardKey, [schedule]);
+    renderWorkspace(queryClient);
 
     await screen.findByText('cron 0 7 * * *');
     expect(screen.queryByText('Morning Review')).not.toBeInTheDocument();
@@ -4680,6 +4709,10 @@ describe('WorkflowDetailWorkspace', () => {
         trigger_config: {cron: '30 8 * * *'},
       });
     });
+    await screen.findByText('cron 30 8 * * *');
+    expect(screen.getByText('Next fire').closest('dt')?.nextElementSibling).toHaveTextContent(/8:30/);
+    expect(queryClient.getQueryState(listKey)?.isInvalidated).toBe(true);
+    expect(queryClient.getQueryState(dashboardKey)?.isInvalidated).toBe(true);
   });
 
   it('creates a workflow schedule from edit mode', async () => {

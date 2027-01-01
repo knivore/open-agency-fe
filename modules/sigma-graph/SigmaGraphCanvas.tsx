@@ -7,6 +7,7 @@ import { sigmaDocumentToGraphology } from './graphologyAdapter';
 import { createConstellationSigmaGraphPositions } from './layout';
 import { createLabelPlacement, type LabelBox } from './labelPlacement';
 import { agencyColors } from '../design/colors';
+import { ConstellationSky } from './ConstellationSky';
 
 export interface SigmaGraphCanvasProps {
   document: SigmaGraphDocument;
@@ -705,11 +706,14 @@ export default function SigmaGraphCanvas({
       }
     >
       {appearance === 'constellation' ? (
-        <canvas
-          ref={backdropCanvasRef}
-          aria-hidden="true"
-          className="pointer-events-none absolute inset-0"
-        />
+        <>
+          <ConstellationSky theme={theme} />
+          <canvas
+            ref={backdropCanvasRef}
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-0 opacity-30"
+          />
+        </>
       ) : null}
       <div ref={containerRef} className="absolute inset-0" />
       {trace && (
@@ -827,7 +831,8 @@ function reduceConstellationNode(
       ...data,
       color: withAlpha(
         normalizeColor(data.color, palette.connectedNodeFallback),
-        palette.hoverConnectedNodeAlpha.base + focusFade * palette.hoverConnectedNodeAlpha.gain
+        palette.hoverConnectedNodeAlpha.base + focusFade * palette.hoverConnectedNodeAlpha.gain,
+        palette.nodeTone
       ),
       forceLabel: semanticSize >= zoomDetail.connectedLabelThreshold,
       label: semanticSize >= zoomDetail.connectedLabelThreshold ? label : '',
@@ -842,7 +847,8 @@ function reduceConstellationNode(
       color: withAlpha(
         normalizeColor(data.color, palette.defaultNodeColor),
         ambientNodeAlpha(semanticSize) *
-          (palette.ambientNodeAlpha.base + focusFade * palette.ambientNodeAlpha.gain)
+          (palette.ambientNodeAlpha.base + focusFade * palette.ambientNodeAlpha.gain),
+        palette.nodeTone
       ),
       forceLabel: ambientLabel && focusFade > zoomDetail.ambientFocusThreshold,
       label: ambientLabel && focusFade > zoomDetail.ambientFocusThreshold ? label : '',
@@ -859,6 +865,7 @@ function reduceConstellationNode(
       hoverLabel: label,
       label,
       size: ambientSize + 2.2 + zoomDetail.focusSizeBoost + focusFade * 0.44,
+      constellationSelected: true,
       zIndex: 100,
     };
   }
@@ -868,7 +875,8 @@ function reduceConstellationNode(
       ...data,
       color: withAlpha(
         normalizeColor(data.color, palette.connectedNodeFallback),
-        palette.connectedNodeAlpha.base + focusFade * palette.connectedNodeAlpha.gain
+        palette.connectedNodeAlpha.base + focusFade * palette.connectedNodeAlpha.gain,
+        palette.nodeTone
       ),
       forceLabel: semanticSize >= zoomDetail.connectedLabelThreshold,
       label: semanticSize >= zoomDetail.connectedLabelThreshold ? label : '',
@@ -1069,7 +1077,19 @@ function drawConstellationNodeLabel(
   const color = settings.labelColor.color || palette.labelColor;
   const focusFade = typeof data.focusFade === 'number' ? data.focusFade : 1;
   const textWidth = context.measureText(label).width;
-  const labelX = place(x, y, nodeSize, textWidth, labelSize);
+  // Paint inside Sigma's real node, retaining its original picking radius.
+  context.fillStyle = '#ffffff';
+  context.beginPath();
+  context.arc(x, y, Math.max(1, nodeSize * 0.35), 0, Math.PI * 2);
+  context.fill();
+  if (data.constellationSelected) {
+    context.strokeStyle = palette.selectedNodeColor;
+    context.lineWidth = 1.4;
+    context.beginPath();
+    context.arc(x, y, nodeSize + 3, 0, Math.PI * 2);
+    context.stroke();
+  }
+  const labelX = place(x, y, nodeSize + 2, textWidth, labelSize);
   if (labelX === undefined) {
     context.restore();
     return;
@@ -1222,6 +1242,7 @@ interface ConstellationPalette {
   ambientEdgeAlpha: { base: number; gain: number };
   ambientEdgeFallback: string;
   ambientEdgeWidthScale: number;
+  nodeTone: number;
   ambientNodeAlpha: { base: number; gain: number };
   background: string;
   connectedNodeAlpha: { base: number; gain: number };
@@ -1274,16 +1295,17 @@ function constellationPalette(theme: 'dark' | 'light'): ConstellationPalette {
       ambientEdgeAlpha: { base: 0.66, gain: 0.14 },
       ambientEdgeFallback: agencyColors.graphiteMuted,
       ambientEdgeWidthScale: 1.18,
+      nodeTone: -0.27,
       ambientNodeAlpha: { base: 0.94, gain: 0.08 },
       background: 'linear-gradient(180deg, rgba(248,247,244,0.98) 0%, rgba(241,240,237,0.98) 100%)',
       connectedNodeAlpha: { base: 0.92, gain: 0.08 },
       connectedNodeFallback: agencyColors.graphite,
       defaultEdgeColor: agencyColors.graphiteMuted,
       defaultNodeColor: agencyColors.graphite,
-      dimmedEdgeAlpha: { base: 0.52, gain: 0.08 },
+      dimmedEdgeAlpha: { base: 0.25, gain: 0.08 },
       dimmedEdgeColor: agencyColors.graphiteMuted,
       dimmedEdgeWidthScale: 0.94,
-      dimmedNodeAlpha: 0.98,
+      dimmedNodeAlpha: 0.58,
       dimmedNodeColor: agencyColors.graphiteMuted,
       emphasizedEdgeAlpha: { base: 0.62, gain: 0.16 },
       emphasizedEdgeFallback: agencyColors.graphite,
@@ -1307,7 +1329,7 @@ function constellationPalette(theme: 'dark' | 'light'): ConstellationPalette {
       labelColor: agencyColors.graphite,
       labelGlowAlpha: { base: 0.004, gain: 0.01 },
       labelPlateAlpha: { base: 0.95, gain: 0.04 },
-      labelPlateBorder: agencyColors.violet,
+      labelPlateBorder: '#637e9d',
       labelPlateBorderAlpha: { base: 0.26, gain: 0.1 },
       labelPlateColor: agencyColors.porcelain,
       labelShadowBlur: 8,
@@ -1317,14 +1339,15 @@ function constellationPalette(theme: 'dark' | 'light'): ConstellationPalette {
       selectedEdgeAlpha: { base: 0.78, gain: 0.16 },
       selectedEdgeColor: agencyColors.violet,
       selectedEdgeWidthScale: 1.3,
-      selectedNodeColor: agencyColors.violet,
+      selectedNodeColor: '#086c55',
     };
   }
   return {
-    ambientEdgeAlpha: { base: 0.08, gain: 0.06 },
+    ambientEdgeAlpha: { base: 0.42, gain: 0.16 },
     ambientEdgeFallback: agencyColors.borderDark,
     ambientEdgeWidthScale: 1,
-    ambientNodeAlpha: { base: 0.55, gain: 0.45 },
+    nodeTone: 0.35,
+    ambientNodeAlpha: { base: 0.8, gain: 0.2 },
     background:
       'radial-gradient(circle at 50% 45%, rgba(106,0,244,0.12), rgba(35,38,47,0.96) 45%, rgba(21,23,28,1) 100%)',
     connectedNodeAlpha: { base: 0.58, gain: 0.34 },
@@ -1334,9 +1357,9 @@ function constellationPalette(theme: 'dark' | 'light'): ConstellationPalette {
     dimmedEdgeAlpha: { base: 0.01, gain: 0.025 },
     dimmedEdgeColor: agencyColors.borderDark,
     dimmedEdgeWidthScale: 1,
-    dimmedNodeAlpha: 1,
+    dimmedNodeAlpha: 0.58,
     dimmedNodeColor: agencyColors.graphiteMuted,
-    emphasizedEdgeAlpha: { base: 0.3, gain: 0.34 },
+    emphasizedEdgeAlpha: { base: 0.62, gain: 0.32 },
     emphasizedEdgeFallback: '#f8f7f4',
     emphasizedEdgeWidthScale: 1,
     hoverChipAlpha: 0.96,
@@ -1357,10 +1380,10 @@ function constellationPalette(theme: 'dark' | 'light'): ConstellationPalette {
     hoverEdgeAlpha: { base: 0.34, gain: 0.24 },
     labelColor: '#e8eef8',
     labelGlowAlpha: { base: 0.18, gain: 0.24 },
-    labelPlateAlpha: { base: 0.28, gain: 0.18 },
-    labelPlateBorder: agencyColors.violetBright,
+    labelPlateAlpha: { base: 0.65, gain: 0.18 },
+    labelPlateBorder: '#aad6fc',
     labelPlateBorderAlpha: { base: 0.08, gain: 0.08 },
-    labelPlateColor: '#060a12',
+    labelPlateColor: '#10293d',
     labelShadowBlur: 14,
     labelShadowColor: '#0f172a',
     labelTextStroke: '#020617',
@@ -1368,7 +1391,7 @@ function constellationPalette(theme: 'dark' | 'light'): ConstellationPalette {
     selectedEdgeAlpha: { base: 0.5, gain: 0.28 },
     selectedEdgeColor: agencyColors.violetBright,
     selectedEdgeWidthScale: 1,
-    selectedNodeColor: agencyColors.violetBright,
+    selectedNodeColor: '#85f4d2',
   };
 }
 
@@ -1407,7 +1430,7 @@ function ambientNodeAlpha(semanticSize: number) {
   return 0.68;
 }
 
-function withAlpha(hex: string, alpha: number) {
+function withAlpha(hex: string, alpha: number, tone = 0) {
   const normalized = hex.replace('#', '');
   if (normalized.length !== 6) {
     return hex;
@@ -1415,6 +1438,11 @@ function withAlpha(hex: string, alpha: number) {
   const red = Number.parseInt(normalized.slice(0, 2), 16);
   const green = Number.parseInt(normalized.slice(2, 4), 16);
   const blue = Number.parseInt(normalized.slice(4, 6), 16);
+  if (tone) {
+    // Keep status hues, mixing toward ink by day and white at night.
+    const channel = (v: number) => Math.round(v + ((tone > 0 ? 255 : 0) - v) * Math.abs(tone));
+    return `rgba(${channel(red)}, ${channel(green)}, ${channel(blue)}, ${alpha})`;
+  }
   return `rgba(${red}, ${green}, ${blue}, ${alpha})`;
 }
 

@@ -1,3 +1,5 @@
+const schedulesKey = ['backendSchedules'] as const;
+
 export const queryKeys = {
   backendAgents: () => ['backendAgents'] as const,
   backendAgentDefinitions: () => ['backendAgents', 'definitions'] as const,
@@ -39,7 +41,9 @@ export const queryKeys = {
   backendWorkflowPersonaVersionNotices: (workflowId: string) =>
     ['backendWorkflowPersonaVersionNotices', workflowId] as const,
   backendWorkflowRuns: (workflowId: string) => ['backendWorkflowRuns', workflowId] as const,
-  backendWorkflowSchedules: (workflowId: string) => ['backendSchedules', workflowId] as const,
+  backendSchedules: () => schedulesKey,
+  backendWorkflowSchedules: (workflowId: string) => [...schedulesKey, 'workflow', workflowId] as const,
+  backendDashboardSchedules: (userId?: string) => [...schedulesKey, 'dashboard', userId] as const,
   backendRuntimeAdapters: () => ['backendRuntimeAdapters'] as const,
   backendBehaviorProfiles: () => ['backendBehaviorProfiles'] as const,
   backendMemories: () => ['backendMemories'] as const,

@@ -113,6 +113,15 @@ export function approvalLabel(approval: ApprovalRequest | undefined) {
   return 'Pending approval';
 }
 
+function incompleteReply(message: ConversationMessage) {
+  return message.message_type === 'assistant_text' && message.metadata?.output_truncated === true;
+}
+
+export function voiceAnswer(message?: ConversationMessage) {
+  const text = message?.plain_text?.trim();
+  return message && text && incompleteReply(message) ? `Reply incomplete. ${text}` : text;
+}
+
 export function messageText(message: ConversationMessage) {
   if (typeof message.plain_text === 'string' && message.plain_text.trim()) {
     return formatAssistantMarkdownText(message.plain_text);
@@ -131,6 +140,7 @@ export function formatTimestamp(value: string) {
 }
 
 export function messageTypeLabel(message: ConversationMessage, assistantLabel: string) {
+  if (incompleteReply(message)) return `${assistantLabel} · Reply incomplete`;
   switch (message.message_type) {
     case 'approval_request':
       return 'Approval request';

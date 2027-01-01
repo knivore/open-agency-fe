@@ -1,3 +1,4 @@
+import { CapabilityDetails } from '../graph/WorkflowCapabilities';
 import { credentialInstanceLabel } from '@/lib/integrations/credentialLabels';
 import { toast } from 'sonner';
 import { workflowGraphToolListSelectionId } from '@/lib/workflows/workflowGraphAdapter';
@@ -429,6 +430,9 @@ export function ToolEditor({
         </p>
       </div>
 
+      {selectedGraphToolNodeAgent && (
+        <CapabilityDetails agentId={selectedGraphToolNodeAgent.id} toolIds={selectedToolIds} />
+      )}
       <section
         aria-label="Equipped tools"
         className="workflow-drawer-fieldset space-y-3 rounded-xl border border-orange-300/80 bg-orange-50/80 p-3 shadow-sm dark:border-orange-300/25 dark:bg-orange-500/12"

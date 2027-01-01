@@ -58,7 +58,7 @@ export function useDashboard(live = false) {
   const { data: session } = useSession();
   const activity = useWorkspaceActivity(live);
   const schedules = useQuery({
-    queryKey: ['backendSchedules', session?.user.id],
+    queryKey: queryKeys.backendDashboardSchedules(session?.user.id),
     queryFn: async () => (await schedulesApi.listSchedules()).items,
     ...refresh,
   });

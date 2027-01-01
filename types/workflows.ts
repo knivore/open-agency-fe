@@ -78,7 +78,388 @@ export interface WorkflowMonitoringControls extends JsonObject {
   approval_conversation_id?: string | null;
 }
 
+export type AgentHealthRow = {
+  id: string;
+  name: string;
+  main: boolean;
+  monitored: boolean;
+  status: string;
+  source: string | null;
+  last_seen: string | null;
+  issues: number;
+  last_issue: { source: string; status: string; at: string } | null;
+};
+
+export type AgentPolicy = {
+  chat:'standard'|'focused';
+  context:number;
+  main:'balanced'|'brief'|'detailed';
+  clarify:'adaptive'|'confirm'|'ask';
+  tools:number;
+  skills:boolean;
+  code:boolean;
+  workflows:boolean;
+  agents:boolean;
+  learning:'off'|'review'|'automatic';
+};
+export type AgentGraphTrial = {
+  before:number; after:number; passed:boolean;
+  checks:AgentCheck[];
+  cases:{title:string; before:boolean; after:boolean}[];
+};
+export type AgentGraphState = {
+  profile_id:string;
+  revision:number;
+  nodes:AgentPolicy;
+  trial?:AgentGraphTrial|null;
+  suggestion?:{nodes:Partial<AgentPolicy>;reason:string;trial:AgentGraphTrial}|null;
+  history?:{revision:number;at:string;source:string;changed:(keyof AgentPolicy)[];previous:AgentPolicy}[];
+};
+export type AgentDecision = {
+  plan?:{
+    revision:number;
+    nodes:AgentPolicy|null;
+    page:boolean; passive:boolean; clarification:boolean; specialist:boolean; procedure:boolean; compacted:boolean;
+  };
+  id: string;
+  at: string;
+  route: {
+    mode: string | null;
+    scope: string | null;
+    complexity: string | null;
+    groups: string[];
+    reason: string | null;
+    shadow: boolean;
+    fallback: boolean;
+    cached: boolean;
+    turns: number | null;
+    confidence: number | null;
+    latency_ms: number | null;
+    selected: number | null;
+    available: number | null;
+    executor: number | null;
+  } | null;
+  count: number;
+  events: {
+    kind: string;
+    at: string;
+    tool_id: string | null;
+    tokens?: number | null;
+    latency_ms?: number | null;
+  }[];
+};
+
+export type AgentCheck = {
+  id: string;
+  title: string;
+  expectation: string;
+  passed: boolean;
+};
+
+export type ImprovementArea = 'code' | 'skill' | 'tool';
+export type ImprovementPolicy = {
+  connectivity?: 'local' | 'hybrid' | 'cloud';
+  cloud_profiles?: string[];
+  nvidia?: boolean;
+  review_model?: 'assigned' | 'gemma' | 'nemotron';
+  level: 'manual' | 'assisted' | 'supervised' | 'advanced';
+  coder: string | null;
+  reviewer: string | null;
+  attempts: number;
+  areas: ImprovementArea[];
+  activate: boolean;
+  proactive: boolean;
+};
+type ReviewVote = {
+  decision: 'approve' | 'revise' | 'reject';
+  reason: string;
+  verified?: boolean;
+  failure?: number;
+  expected_failure?: number;
+};
+type EvaluatorResult = {
+  model: string;
+  score: number;
+  tokens: number;
+  elapsed_ms: number;
+  status: 'unavailable' | 'completed';
+  cases: ReviewVote[];
+};
+type ReviewMember = { id: string; name: string; model: string };
+export type ImprovementBrief = { kind: ImprovementArea; name: string; goal: string; test: string };
+export type ImprovementReceipt = {
+  brief?: ImprovementBrief;
+  digest: string;
+  target: string;
+  status: 'working' | 'pending' | 'approved' | 'active' | 'dismissed' | 'rolled_back' | 'superseded' | 'escalated' | 'reviewed';
+  level: ImprovementPolicy['level'];
+  initiated_by: string;
+  activated_by?: string;
+  reason?: string;
+  at: string;
+  tokens: number;
+  elapsed_ms?: number;
+  team: Record<'coder' | 'reviewer' | 'main', ReviewMember>;
+  rounds: {
+    expression: string;
+    verification?: string;
+    digest: string;
+    checks: { name: string; passed: boolean }[];
+    reviewer?: ReviewVote;
+    main?: ReviewVote;
+  }[];
+};
+export type ImprovementState = {
+  profile_id: string;
+  version: number;
+  level: ImprovementPolicy['level'];
+  policy: ImprovementPolicy;
+  choices: (ReviewMember & { grant?: string | null })[];
+  access?: {
+    main_grant: string | null;
+    remote: { name: string; model: string; grant: string }[];
+    nvidia_ready: boolean;
+    nvidia_source?: 'missing' | 'saved' | 'environment' | 'unreadable';
+    gemma: string;
+    nemotron: string;
+  };
+  benchmark?: {
+    status: 'working' | 'completed' | 'incomplete' | 'superseded';
+    at: string;
+    reviewer: string;
+    results: Partial<Record<'gemma' | 'nemotron', EvaluatorResult>>;
+  } | null;
+  targets: { id: string; area: ImprovementArea; title: string; advanced: boolean }[];
+  active: Record<string, { expression: string; digest: string; at: string; by: string }>;
+  latest?: ImprovementReceipt | null;
+  history: ImprovementReceipt[];
+};
+export type ImprovementCommand =
+  | { action: 'draft'; brief: ImprovementBrief }
+  | { action: 'configure'; policy: ImprovementPolicy }
+  | { action: 'benchmark' }
+  | { action: 'start'; target: string }
+  | { action: 'accept' | 'dismiss'; digest: string }
+  | { action: 'rollback'; target: string; digest: string };
+
+export type InferenceKind = 'local' | 'endpoint' | 'api' | 'unknown';
+
+export type TrialPolicy = {
+  enabled: boolean;
+  public: boolean;
+  start: number;
+  hours: number;
+  max_gib: number;
+  budget_gib: number;
+  candidate: string;
+};
+
+export type TrialScore = {
+  name: string;
+  digest: string;
+  scores: Record<string, number>;
+  passes: number;
+  total: number;
+  median_ms: number;
+  load_ms: number;
+  tokens: number;
+};
+
+export type TrialReport = {
+  policy: TrialPolicy;
+  timezone: string;
+  baseline: string | null;
+  capacity: number;
+  spent: number;
+  status: string;
+  checked: string | null;
+  error: string | null;
+  candidates: {
+    name: string;
+    source: 'hub' | 'installed';
+    repo?: string;
+    license?: string;
+    size: number;
+  }[];
+  last: null | {
+    verdict: 'keep' | 'recommend';
+    review?: 'manual' | 'accept' | 'reject';
+    at: string;
+    baseline: TrialScore;
+    candidate: TrialScore;
+    suite: string;
+    ollama: string;
+    repeats: number;
+  };
+};
+
+export type ModelCoveragePolicy = {
+  mode: 'off' | 'advisory' | 'supervised';
+  scope: 'main' | 'agents' | 'workflows' | 'agency';
+  focus: string;
+  profiles: string[];
+};
+
+export type ModelAssignment = {
+  key: string;
+  agent_id: string | null;
+  agent: string;
+  main: boolean;
+  label: string;
+  workflow_id: string | null;
+  workflow: string | null;
+  task_id: string | null;
+  node_id: string | null;
+  profile_id: string | null;
+  model: string | null;
+  source: 'agent' | 'workflow' | 'task' | 'preset';
+  kind: string;
+  suite: string;
+  included: boolean;
+  issues: number;
+  status: string;
+  shared_workflows: number;
+  last: TrialReport['last'];
+  candidate_profile: string | null;
+};
+
+export type ModelCoverage = {
+  policy: ModelCoveragePolicy;
+  running: string | null;
+  targets: ModelAssignment[];
+  workflows: { workflow_id: string; name: string; count: number; profiles: number; concurrency: number | null; issues?: number; weight_bytes?: number }[];
+  options: { id: string; name: string; model: string; type: string; tools: boolean; kind: string; grant: string | null }[];
+};
+
+export type DiscoverySettings = {
+  coverage?: ModelCoveragePolicy;
+  profile_id: string;
+  version: number;
+  deployment: 'auto' | 'workstation' | 'server' | 'cloud';
+  nightly: boolean;
+  remote: string[];
+  trials?: TrialPolicy;
+};
+
+type MachineResources = {
+  os: string;
+  architecture: string;
+  accelerators: {
+    name: string;
+    memory_type: 'unified' | 'dedicated';
+    total_mib: number | null;
+    free_mib: number | null;
+  }[];
+};
+
+export type ModelInventory = Omit<DiscoverySettings, 'trials' | 'coverage'> & {
+  coverage?: ModelCoverage;
+  trials?: TrialReport;
+  host: MachineResources & {
+    container: boolean;
+    memory_mib: number | null;
+    launcher?: MachineResources | null;
+  };
+  local_only: boolean;
+  last_check: string | null;
+  schedule: string;
+  assignments: {
+    role: 'main' | 'coder' | 'reviewer';
+    model: string;
+    kind: InferenceKind;
+    permitted: boolean;
+  }[];
+  connections: {
+    grant: string;
+    name: string;
+    kind: InferenceKind;
+    count: number;
+    checked: string | null;
+    status: 'paused' | 'live' | 'stale' | 'pending' | 'unverified';
+    changes: number;
+    added: string[];
+    changed: string[];
+    missing: string[];
+    installed: {
+      id: string;
+      size: number;
+      quantization: string | null;
+      fit: 'exceeds' | 'busy' | 'test' | null;
+    }[];
+  }[];
+};
+
+export type AgentHealthOverview = {
+  model_management?: ModelInventory;
+  improvements?: ImprovementState | Pick<ImprovementState, 'level'>;
+  graph?:AgentGraphState;
+  decisions?: AgentDecision[];
+  scheduled_checks?: AgentCheck[];
+  checks?: AgentCheck[];
+  workflow_id: string;
+  agent_id: string;
+  can_edit: boolean;
+  enabled: boolean;
+  monitor_self: boolean;
+  monitor_agents: boolean;
+  checked_at: string | null;
+  lookback_seconds: number;
+  agents: AgentHealthRow[];
+  model: {
+    name: string;
+    provider: string;
+    model: string;
+    context_window: number | null;
+    supports_tools: boolean;
+    supports_vision: boolean;
+  } | null;
+  handoff_agent_ids: string[];
+  guardrail_count: number;
+  tools: {
+    id: string;
+    name: string;
+    description: string;
+    requires_approval: boolean;
+    read_only: boolean;
+    dangerous?: boolean;
+    group?: string | null;
+    skills?: string[];
+  }[];
+  skills: { name: string; source: 'bundled' | 'reviewed' | 'local'; description: string }[];
+  code_mode: { available: boolean; tool_ids: string[] };
+};
+
+export type AgentHealthPatch = {
+  model_management?:
+    | ({ action: 'configure' } & DiscoverySettings)
+    | { action: 'refresh'; profile_id: string; version: number };
+  improvement?: ImprovementCommand & { profile_id: string; version: number };
+  graph?:{action:'apply'|'test'|'rollback';profile_id:string;revision:number; nodes:Partial<AgentPolicy>};
+  workflow_id: string;
+  monitor_agents?: boolean;
+  monitor_self?: boolean;
+};
+
+export interface MainAgentRuntime extends JsonObject {
+  last_monitor_check?: { at: string; ok: boolean } | null;
+  monitor_enabled: boolean;
+  monitor_interval_seconds: number;
+  workflow_review_enabled: boolean;
+  daily_summary_enabled: boolean;
+  daily_learning_enabled: boolean;
+  review_time: string;
+  timezone: string;
+  lookback_days: number;
+  automatic_context: boolean;
+  recent_messages: number;
+  history_message_threshold: number;
+  history_token_threshold: number;
+}
+
 export interface WorkflowMonitoringOperatorPayload extends JsonObject {
+  deletion_protected?: boolean;
+  monitor_eligible?: boolean;
+  main_agent_runtime?: MainAgentRuntime;
   enabled: boolean;
   level: string;
   exempted: boolean;
