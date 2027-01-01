@@ -158,6 +158,10 @@ export type AgentCheck = {
 
 export type ImprovementArea = 'code' | 'skill' | 'tool';
 export type ImprovementPolicy = {
+  connectivity?: 'local' | 'hybrid' | 'cloud';
+  cloud_profiles?: string[];
+  nvidia?: boolean;
+  review_model?: 'assigned' | 'gemma' | 'nemotron';
   level: 'manual' | 'assisted' | 'supervised' | 'advanced';
   coder: string | null;
   reviewer: string | null;
@@ -166,7 +170,21 @@ export type ImprovementPolicy = {
   activate: boolean;
   proactive: boolean;
 };
-type ReviewVote = { decision: 'approve' | 'revise' | 'reject'; reason: string };
+type ReviewVote = {
+  decision: 'approve' | 'revise' | 'reject';
+  reason: string;
+  verified?: boolean;
+  failure?: number;
+  expected_failure?: number;
+};
+type EvaluatorResult = {
+  model: string;
+  score: number;
+  tokens: number;
+  elapsed_ms: number;
+  status: 'unavailable' | 'completed';
+  cases: ReviewVote[];
+};
 type ReviewMember = { id: string; name: string; model: string };
 export type ImprovementBrief = { kind: ImprovementArea; name: string; goal: string; test: string };
 export type ImprovementReceipt = {
@@ -196,7 +214,20 @@ export type ImprovementState = {
   version: number;
   level: ImprovementPolicy['level'];
   policy: ImprovementPolicy;
-  choices: ReviewMember[];
+  choices: (ReviewMember & { grant?: string | null })[];
+  access?: {
+    main_grant: string | null;
+    remote: { name: string; model: string; grant: string }[];
+    nvidia_ready: boolean;
+    gemma: string;
+    nemotron: string;
+  };
+  benchmark?: {
+    status: 'working' | 'completed' | 'incomplete' | 'superseded';
+    at: string;
+    reviewer: string;
+    results: Partial<Record<'gemma' | 'nemotron', EvaluatorResult>>;
+  } | null;
   targets: { id: string; area: ImprovementArea; title: string; advanced: boolean }[];
   active: Record<string, { expression: string; digest: string; at: string; by: string }>;
   latest?: ImprovementReceipt | null;
@@ -205,6 +236,7 @@ export type ImprovementState = {
 export type ImprovementCommand =
   | { action: 'draft'; brief: ImprovementBrief }
   | { action: 'configure'; policy: ImprovementPolicy }
+  | { action: 'benchmark' }
   | { action: 'start'; target: string }
   | { action: 'accept' | 'dismiss'; digest: string }
   | { action: 'rollback'; target: string; digest: string };

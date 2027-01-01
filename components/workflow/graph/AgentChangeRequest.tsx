@@ -64,7 +64,10 @@ export default function AgentChangeRequest({
     !project &&
     !target.workspace &&
     ['Code', 'Skill', 'Tool'].includes(kind);
-  const blocked = state?.latest && ['working', 'pending', 'approved'].includes(state.latest.status);
+  const syntheticOnly = state?.policy.review_model === 'nemotron';
+  const blocked =
+    state?.benchmark?.status === 'working' ||
+    (state?.latest && ['working', 'pending', 'approved'].includes(state.latest.status));
   const storageKey = project
     ? 'agency.active_conversation_id.coding.' + owner + '.' + project
     : 'agency.active_conversation_id';
@@ -200,11 +203,22 @@ export default function AgentChangeRequest({
                   before use.
                 </p>
                 {blocked && <p>Finish the current review in Improve first.</p>}
+                {syntheticOnly && (
+                  <p>
+                    Nemotron reviews built-in tests only. Select another evaluator for custom
+                    drafts.
+                  </p>
+                )}
                 <Button
                   type="button"
                   variant="outline"
                   disabled={
-                    blocked || draft.isPending || request.isPending || !goal.trim() || !test.trim()
+                    blocked ||
+                    syntheticOnly ||
+                    draft.isPending ||
+                    request.isPending ||
+                    !goal.trim() ||
+                    !test.trim()
                   }
                   onClick={() =>
                     draft.mutate(

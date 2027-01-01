@@ -19,6 +19,7 @@ import type {
   ImprovementState,
 } from '@/types/workflows';
 import type { Mode } from './WorkflowInvestigation';
+import { Connectivity, ReviewerBenchmark, blockedRole, eligible } from './ReviewConnectivity';
 
 export const levels = {
   manual: 'Manual',
@@ -66,14 +67,21 @@ function Toggle({
   label,
   checked,
   change,
+  disabled,
 }: {
+  disabled?: boolean;
   label: string;
   checked: boolean;
   change: (on: boolean) => void;
 }) {
   return (
     <label className="flex min-h-11 cursor-pointer items-center gap-2">
-      <Checkbox aria-label={label} checked={checked} onCheckedChange={(v) => change(v === true)} />
+      <Checkbox
+        aria-label={label}
+        disabled={disabled}
+        checked={checked}
+        onCheckedChange={(v) => change(v === true)}
+      />
       {label}
     </label>
   );
@@ -90,6 +98,7 @@ function Settings({
   const edit = (patch: Partial<ImprovementPolicy>) => setDraft({ ...draft, ...patch });
   const auto = automatic(draft.level);
   const ready =
+    !blockedRole(state, draft) &&
     draft.coder !== draft.reviewer &&
     [draft.coder, draft.reviewer].every((key) => state.choices.some((a) => a.id === key));
   const dirty = JSON.stringify(state.policy) !== JSON.stringify(draft);
@@ -121,6 +130,7 @@ function Settings({
           ))}
         </NativeSelect>
       </FormField>
+      <Connectivity state={state} draft={draft} edit={edit} busy={busy} />
       {draft.level !== 'manual' && (
         <>
           <fieldset
@@ -140,7 +150,7 @@ function Settings({
                   <NativeSelect
                     id={id + role}
                     value={current ?? ''}
-                    onChange={(e) => edit({ [role]: e.target.value || null })}
+                    onChange={(e) => edit({ [role]: e.target.value || null, activate: false })}
                   >
                     <option value="">Choose agent</option>
                     {current && !state.choices.some((a) => a.id === current) && (
@@ -198,9 +208,16 @@ function Settings({
               <div className="border-t pt-1">
                 <Toggle
                   label="Activate approved rules for all users"
+                  disabled={!eligible(state, draft)}
                   checked={draft.activate}
                   change={(activate) => edit({ activate })}
                 />
+                {!eligible(state, draft) && (
+                  <p className="text-xs text-muted-foreground">
+                    Test this reviewer in Improve before enabling activation. Nemotron requires a
+                    completed comparison with Gemma.
+                  </p>
+                )}
                 {draft.areas.includes('code') && (
                   <Toggle
                     label="Start a weather review after repeated passive screens"
@@ -300,6 +317,8 @@ function Report({ job }: { job: ImprovementReceipt }) {
                     {job.team[role].name} · {vote.decision}
                   </strong>{' '}
                   {vote.reason}
+                  {vote.verified != null &&
+                    (vote.verified ? ' · Verified by replay' : ' · Disputed by replay')}
                 </p>
               )
             );
@@ -321,6 +340,7 @@ function Reviews({
   const title = (k: string) => state.targets.find((t) => t.id === k)?.title ?? k;
   const job = state.latest;
   const waiting = job && ['pending', 'approved', 'working'].includes(job.status);
+  const testing = state.benchmark?.status === 'working';
   const auto =
     target &&
     automatic(state.policy.level) &&
@@ -338,6 +358,11 @@ function Reviews({
           <ChevronRight aria-hidden="true" />
         </Button>
       </div>
+      <ReviewerBenchmark
+        state={state}
+        disabled={busy || Boolean(waiting)}
+        run={() => send({ action: 'benchmark' })}
+      />
       {state.policy.level === 'manual' ? (
         <p>Choose an autonomy level and two agents in Design to delegate a change.</p>
       ) : (
@@ -365,7 +390,7 @@ function Reviews({
               <Button
                 type="button"
                 onClick={() => send({ action: 'start', target: key })}
-                disabled={busy || !target}
+                disabled={busy || testing || !target}
               >
                 Start review
               </Button>

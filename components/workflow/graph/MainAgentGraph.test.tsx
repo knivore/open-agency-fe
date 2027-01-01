@@ -128,6 +128,115 @@ describe('Main Workflow capabilities', () => {
     listWorkflows.mockResolvedValue({ items: [] });
     getHealth.mockResolvedValue(data);
   });
+  it('requires separate NVIDIA consent and clears cloud access on local selection', async () => {
+    const improvements = {
+      version: 5,
+      profile_id: 'profile',
+      level: 'supervised',
+      choices: [
+        { id: 'one', name: 'Builder', model: 'big' },
+        { id: 'two', name: 'Inspector', model: 'small' },
+      ],
+      policy: {
+        level: 'supervised',
+        coder: 'one',
+        reviewer: 'two',
+        attempts: 2,
+        areas: ['code'],
+        activate: false,
+        proactive: false,
+        connectivity: 'local',
+        cloud_profiles: [],
+        nvidia: false,
+        review_model: 'assigned',
+      },
+      access: {
+        nvidia_ready: true,
+        remote: [{ grant: 'cloud-key', name: 'Coder remote', model: 'astra' }],
+      },
+      active: {},
+      targets: [],
+      history: [],
+    };
+    getHealth.mockResolvedValue({ ...data, improvements });
+    show();
+    fireEvent.click(await screen.findByRole('button', { name: 'Autonomy and approvals' }));
+    const mode = await screen.findByLabelText('Model connectivity');
+    expect(mode).toHaveValue('local');
+    expect(screen.queryByLabelText('Allow NVIDIA hosted reviews')).toBeNull();
+    fireEvent.change(mode, { target: { value: 'hybrid' } });
+    fireEvent.click(screen.getByLabelText('Coder remote · astra'));
+    expect(screen.getByLabelText('Allow NVIDIA hosted reviews')).not.toBeChecked();
+    fireEvent.click(screen.getByLabelText('Allow NVIDIA hosted reviews'));
+    fireEvent.change(screen.getByLabelText('Evaluation model'), { target: { value: 'nemotron' } });
+    expect(screen.getByLabelText('Activate approved rules for all users')).toBeDisabled();
+    fireEvent.change(mode, { target: { value: 'local' } });
+    expect(screen.getByLabelText('Evaluation model')).toHaveValue('assigned');
+    fireEvent.change(mode, { target: { value: 'hybrid' } });
+    expect(screen.getByLabelText('Coder remote · astra')).not.toBeChecked();
+    expect(screen.getByLabelText('Allow NVIDIA hosted reviews')).not.toBeChecked();
+    expect(updateHealth).not.toHaveBeenCalled();
+  });
+  it('runs a saved comparison separately from activation and renders its evidence', async () => {
+    const improvements = {
+      version: 5,
+      profile_id: 'profile',
+      level: 'supervised',
+      choices: [],
+      access: { nvidia_ready: true, remote: [] },
+      policy: {
+        level: 'supervised',
+        coder: 'one',
+        reviewer: 'two',
+        attempts: 2,
+        areas: ['code'],
+        connectivity: 'hybrid',
+        review_model: 'gemma',
+        nvidia: true,
+        activate: false,
+      },
+      active: {},
+      targets: [],
+      history: [],
+    };
+    getHealth.mockResolvedValue({ ...data, improvements });
+    const benchmark = {
+      at: '2027-01-01T10:00:00Z',
+      status: 'incomplete',
+      reviewer: 'two',
+      results: {
+        gemma: {
+          score: 2,
+          model: 'gemma4:12b',
+          tokens: 1050,
+          status: 'completed',
+          elapsed_ms: 15200,
+          cases: [],
+        },
+        nemotron: {
+          score: 0,
+          model: 'nemotron',
+          tokens: 0,
+          status: 'unavailable',
+          elapsed_ms: 1000,
+          cases: [],
+        },
+      },
+    };
+    updateHealth.mockResolvedValue({
+      ...data,
+      improvements: { ...improvements, version: 6, benchmark },
+    });
+    show();
+    fireEvent.click(await screen.findByRole('button', { name: 'Improve' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Compare Gemma and Nemotron' }));
+    expect(await screen.findByText(/2 \/ 2 correct/)).toBeVisible();
+    expect(screen.getByText(/Unavailable · retry required/)).toBeVisible();
+    expect(updateHealth).toHaveBeenCalledWith({
+      workflow_id: 'default',
+      improvement: { action: 'benchmark', profile_id: 'profile', version: 5 },
+    });
+  });
   it('configures separate agents and sends the versioned policy only on save', async () => {
     const improvements = {
       version: 4,

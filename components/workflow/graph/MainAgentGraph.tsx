@@ -33,6 +33,7 @@ import {
   type Capability,
 } from './AgentFlow';
 import { AgentAutonomy, levels } from './AgentAutonomy';
+import { modes, reviewers } from './ReviewConnectivity';
 import { AgentNodePolicy, AgentRevisions, policyLabel, Recommendation } from './AgentNodePolicy';
 import type { Mode } from './WorkflowInvestigation';
 
@@ -340,6 +341,7 @@ export default function MainAgentGraph({
     queryFn: () => mainAgentMonitorApi.getHealth(),
     refetchInterval: (query) => {
       const info = query.state.data?.improvements;
+      if (info && 'benchmark' in info && info.benchmark?.status === 'working') return 3000;
       if (info && 'latest' in info && info.latest?.status === 'working') return 3000;
       return mode === 'Live' ? 10_000 : 30_000;
     },
@@ -421,6 +423,11 @@ export default function MainAgentGraph({
             : 'Awaiting first scan',
     learning: runtime.daily_learning_enabled ? 'Nightly · ' + runtime.review_time : 'Learning off',
   };
+  if (review?.policy.connectivity) {
+    summary.autonomy += ' · ' + modes[review.policy.connectivity];
+    if (review.policy.review_model && review.policy.review_model !== 'assigned')
+      summary.reviewer += ' · ' + reviewers[review.policy.review_model];
+  }
   if (settings?.tools) summary.tools = settings.tools + ' rounds max';
   if (settings?.code === false) summary.code = 'Disabled in graph';
   if (settings?.skills === false) summary.skills = 'Manual selection';
