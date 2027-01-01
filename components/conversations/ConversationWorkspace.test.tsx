@@ -1046,6 +1046,35 @@ describe('ConversationWorkspace', () => {
     expect(within(dialog).getByRole('button', {name: 'Discord'})).toBeInTheDocument();
   });
 
+  it('shows the linked request only when the server references a user turn in this thread', async () => {
+    const row = (id: string, text: string, role: 'user' | 'assistant', link?: string) => ({
+      id,
+      conversation_id: 'conversation-1',
+      role,
+      message_type: role === 'user' ? 'user_text' : 'assistant_text',
+      plain_text: text,
+      content: {text},
+      metadata: link ? {clarification_request_id: link} : {},
+      created_at: `2026-05-06T00:00:0${id}.000Z`,
+    });
+    conversationsApi.listMessages.mockResolvedValue({
+      items: [
+        row('1', 'Check ticket prices', 'user'),
+        row('2', 'Which venue?', 'assistant'),
+        row('3', 'North Pier', 'user'),
+        row('4', 'The price is $15.', 'assistant', '1'),
+        row('5', 'Another reply', 'assistant', '2'),
+        row('6', 'Missing context', 'assistant', 'unknown'),
+      ],
+    });
+    renderConversationWorkspace();
+    const label = await screen.findByText('Original request');
+    expect(screen.getAllByText('Original request')).toHaveLength(1);
+    fireEvent.click(label);
+    expect(label.closest('details')).toHaveTextContent('Check ticket prices');
+    expect(screen.getByText('North Pier')).toBeVisible();
+  });
+
   it('renders live turn activity and collapses it under the final assistant message', async () => {
     conversationsApi.postMessage.mockResolvedValue({
       message: {

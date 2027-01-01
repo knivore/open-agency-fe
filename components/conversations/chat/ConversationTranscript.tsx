@@ -145,6 +145,17 @@ export function ConversationTranscript({
   const { selectPromptSuggestion, handleApprovalDecision } = actions;
   const { stopPendingTurn, checkPendingAsyncTurnNow, handleEndPendingTurn } = thread;
   const { playSavedVoiceMessage } = voice;
+  // Only resolve server links against user text already visible in this conversation.
+  const requests = new Map(
+    messages
+      .filter(
+        (item) =>
+          item.conversation_id === conversation?.id &&
+          item.role === 'user' &&
+          item.message_type === 'user_text'
+      )
+      .map((item) => [item.id, item.plain_text])
+  );
   const loadingModel =
     pendingActivity?.status === 'running' &&
     pendingActivity.events.at(-1)?.metadata?.phase === 'model_loading';
@@ -192,6 +203,13 @@ export function ConversationTranscript({
                 ? approvals[message.approval_request_id]
                 : undefined;
               const messageActivity = activityForMessage(message, turnActivities);
+              const requestId = message.metadata?.clarification_request_id;
+              const originalRequest =
+                message.role === 'assistant' &&
+                message.conversation_id === conversation?.id &&
+                typeof requestId === 'string'
+                  ? requests.get(requestId)
+                  : undefined;
               const personaAttribution = personaAttributionLabel(message);
               const otherPendingTurn =
                 pendingMainAgentTurns.length > 1 || message.id !== latestUserTurn?.id
@@ -227,6 +245,14 @@ export function ConversationTranscript({
                           <span>{messageTypeLabel(message, mainAgentName)}</span>
                           <span>{formatTimestamp(message.created_at)}</span>
                         </div>
+                        {originalRequest ? (
+                          <details className="mb-2 text-sm text-muted-foreground">
+                            <summary className="cursor-pointer text-xs">Original request</summary>
+                            <p className="mt-1 max-h-32 overflow-auto wrap-break-word whitespace-pre-wrap">
+                              {originalRequest}
+                            </p>
+                          </details>
+                        ) : null}
                         {personaAttribution ? (
                           <Badge
                             variant="outline"
