@@ -1,5 +1,6 @@
 'use client';
 
+import { useRef, useState } from 'react';
 import { LoadingCard, ErrorAlert, EmptyCard } from '@/components/agent-app/StatePanels';
 import WorkflowDetailHeader from '@/components/workflow/WorkflowDetailHeader';
 import MainAgentOperations from '@/components/workflow/MainAgentOperations';
@@ -29,6 +30,9 @@ import { personaNoticeKey } from './editor/agentProfiles';
 import { Button } from '../library/shadcn/button';
 
 export default function WorkflowDetailWorkspace(props: { workflowId: string }) {
+  const [settingsWorkflow, setSettingsWorkflow] = useState<string>();
+  const graphRef = useRef<HTMLElement>(null);
+  const settingsRef = useRef<HTMLButtonElement>(null);
   const resources = useWorkflowResources(props);
   const draft = useWorkflowDraftState(resources);
   const save = useWorkflowSave(draft, resources);
@@ -182,8 +186,18 @@ export default function WorkflowDetailWorkspace(props: { workflowId: string }) {
         }
       : undefined;
 
+  const settingsOpen = settingsWorkflow === workflow.id;
+  const setSettingsOpen = (open: boolean) => {
+    setSettingsWorkflow(open ? workflow.id : undefined);
+    // Wait for the disclosure to lay out before jumping over the canvas.
+    if (open)
+      window.requestAnimationFrame?.(() => {
+        settingsRef.current?.focus({ preventScroll: true });
+        settingsRef.current?.scrollIntoView?.({ block: 'start' });
+      });
+  };
   const workspace = (
-    <div className="flex flex-col gap-4">
+    <div className="flex min-w-0 flex-col gap-2.5">
       <WorkflowDetailHeader
         protectedWorkflow={isProtectedWorkflow(workflow)}
         workflowId={workflow.id}
@@ -194,6 +208,13 @@ export default function WorkflowDetailWorkspace(props: { workflowId: string }) {
         isEditing={isEditing}
         hasUnsavedChanges={hasUnsavedChanges}
         isExecuting={executeMutation.isPending}
+        onSave={() => void handleSave()}
+        autoSaveStatus={preview.autoSaveStatus}
+        onOpenSettings={() => setSettingsOpen(true)}
+        onReturnToCanvas={() => {
+          graphRef.current?.focus({ preventScroll: true });
+          graphRef.current?.scrollIntoView?.({ block: 'start' });
+        }}
         onRefresh={handleRefresh}
         onStartEditing={() => {
           suppressEditModeStartRef.current = false;
@@ -301,31 +322,41 @@ export default function WorkflowDetailWorkspace(props: { workflowId: string }) {
         </div>
       ) : null}
 
-      <WorkflowDetailStatus
-        workflow={resolvedWorkflowPreview}
-        visibleTaskDefinitions={visibleTaskDefinitions}
-        visibleAgentCount={visibleAgentDefinitions.length}
-        effectiveEntrypointTaskId={effectiveEntrypointTaskId}
-        isEditing={isEditing}
-        draftValidationIssues={draftValidationIssues}
-      />
+      <div className="flex flex-col gap-2 xl:flex-row xl:items-center">
+        <div className="min-w-0 flex-1">
+          <WorkflowDetailStatus
+            workflow={resolvedWorkflowPreview}
+            visibleTaskDefinitions={visibleTaskDefinitions}
+            visibleAgentCount={visibleAgentDefinitions.length}
+            effectiveEntrypointTaskId={effectiveEntrypointTaskId}
+            isEditing={isEditing}
+            draftValidationIssues={draftValidationIssues}
+          />
+        </div>
 
-      <PersonaQuickCreate
-        draft={draft}
-        preview={preview}
-        resources={resources}
-        agentCommands={agentCommands}
-      />
+        <PersonaQuickCreate
+          draft={draft}
+          preview={preview}
+          resources={resources}
+          agentCommands={agentCommands}
+        />
+      </div>
 
       <section
         id="workflow-graph"
+        ref={graphRef}
+        tabIndex={-1}
         aria-label="Workflow graph"
-        className="scroll-mt-24 rounded-2xl border border-(--agency-shell-border) bg-(--agency-surface-raised) p-2 shadow-(--agency-elevation-1) sm:p-3"
+        className="min-w-0 scroll-mt-36 rounded-2xl border border-(--agency-shell-border) bg-(--agency-surface-raised) p-2 shadow-(--agency-elevation-1) lg:scroll-mt-20"
       >
         <WorkflowInvestigation
           runs={resources.runsQuery.data ?? []}
           parameters={resources.searchParams}
-          className="h-[28rem]! min-h-[26rem]! rounded-xl! sm:h-[30rem]! lg:h-[28rem]! lg:min-h-[26rem]!"
+          className={
+            isEditing
+              ? 'h-[clamp(28rem,calc(100dvh-19rem),72rem)]! min-h-0! rounded-xl!'
+              : 'h-[clamp(28rem,calc(100dvh-22.5rem),72rem)]! min-h-0! rounded-xl!'
+          }
           workflow={resolvedWorkflowPreview}
           readOnly={!isEditing}
           includeTools
@@ -368,6 +399,10 @@ export default function WorkflowDetailWorkspace(props: { workflowId: string }) {
       </section>
 
       <WorkflowMetadata
+        key={workflow.id}
+        open={settingsOpen}
+        onOpenChange={setSettingsOpen}
+        triggerRef={settingsRef}
         draft={draft}
         preview={preview}
         resources={resources}

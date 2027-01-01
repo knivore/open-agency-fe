@@ -173,10 +173,6 @@ export function WorkflowGraphNodeCard({
   );
   const showInputConnector = true;
   const showOutputConnector = node.type !== workflowGraphNodeTypes.approval;
-  const inputConnectorPosition =
-    node.type === workflowGraphNodeTypes.agent ? Position.Top : Position.Left;
-  const outputConnectorPosition =
-    node.type === workflowGraphNodeTypes.tool ? Position.Bottom : Position.Right;
   const monitoringPolicyClassName =
     monitoringPolicyState === 'excluded'
       ? 'border-amber-200 bg-amber-50 text-amber-800 dark:border-amber-300/30 dark:bg-amber-500/12 dark:text-amber-100'
@@ -519,7 +515,7 @@ export function WorkflowGraphNodeCard({
       {showInputConnector ? (
         <Handle
           type="target"
-          position={inputConnectorPosition}
+          position={Position.Left}
           title={
             node.type === workflowGraphNodeTypes.approval
               ? 'Approval required by the linked task'
@@ -527,7 +523,7 @@ export function WorkflowGraphNodeCard({
           }
           className="workflow-node-connector workflow-node-connector-input h-5! w-5! rounded-full! border-2! border-white! opacity-100! shadow-md transition-transform hover:scale-125! dark:border-slate-950!"
           style={{
-            ...(inputConnectorPosition === Position.Top ? { top: -11 } : { left: -11 }),
+            left: -11,
             zIndex: 10,
             backgroundColor: connectorColorForNode(node.type, 'input'),
           }}
@@ -867,11 +863,11 @@ export function WorkflowGraphNodeCard({
       {showOutputConnector ? (
         <Handle
           type="source"
-          position={outputConnectorPosition}
+          position={Position.Right}
           title="Connect from this node"
           className="workflow-node-connector workflow-node-connector-output h-5! w-5! rounded-full! border-2! border-white! opacity-100! shadow-md transition-transform hover:scale-125! dark:border-slate-950!"
           style={{
-            ...(outputConnectorPosition === Position.Bottom ? { bottom: -11 } : { right: -11 }),
+            right: -11,
             zIndex: 10,
             backgroundColor: connectorColorForNode(node.type, 'output'),
           }}

@@ -528,8 +528,7 @@ The current Agency Graph UX has been simplified from the original broad investig
 - Advanced presets, timeline controls, clustering controls, dense diagnostics, and temporal filters are intentionally
   hidden from the default UI. The underlying code still contains some helpers for future graph workflows, but they are
   not product surface until there is clearer usage feedback.
-- Toolbar-level view controls are exposed separately from filters: Overview, Links, Focus, 2D/3D, renderer-specific
-  motion controls, refresh, and fullscreen.
+- The toolbar keeps motion, activity, refresh and fullscreen actions. Press `0` to recenter the filtered graph.
 - The always-visible table side panel was removed. Dense tables for recent runs, event lists, memories, entities,
   findings, and search results are deferred.
 - The graph legend is compact and explains category colors, status rings, and edge line tones.
@@ -664,7 +663,7 @@ The following items were deliberately changed or deferred from earlier planning:
 
 - Table side panels are deferred until user feedback shows which dense workflows need them.
 - Advanced graph controls are hidden from the default UI rather than exposed all at once. The exposed toolbar is limited
-  to status, filters, Overview/Links/Focus, 2D/3D, renderer-specific motion controls, refresh, and fullscreen.
+  to status, filters, shortcuts, activity, motion controls, refresh and fullscreen. The 2D fallback remains internal.
 - Search/path/analytics endpoints remain future work.
 - Durable backend projection writes, backfills, and projection health remain Phase 4 work.
 - Route migration from `/memory-graph` is not implemented; keep the compatibility route unless a redirect plan is agreed.

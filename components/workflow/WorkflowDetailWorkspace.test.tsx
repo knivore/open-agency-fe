@@ -1,5 +1,4 @@
 import type {ButtonHTMLAttributes, ReactNode} from 'react';
-import {createContext, useContext} from 'react';
 import {QueryClient, QueryClientProvider} from '@tanstack/react-query';
 import {fireEvent, render, screen, waitFor, within} from '@testing-library/react';
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
@@ -638,16 +637,6 @@ vi.mock('@/components/workflow/WorkflowTaskFocusPanel', () => ({
   ),
 }));
 
-const TabsContext = createContext<string>('builder');
-
-vi.mock('@/components/library/shadcn/accordion', () => ({
-  Accordion: ({children}: { children: ReactNode }) => <div>{children}</div>,
-  AccordionContent: ({children}: { children: ReactNode }) => <div>{children}</div>,
-  AccordionItem: ({children}: { children: ReactNode }) => <div>{children}</div>,
-  AccordionTrigger: ({children}: { children: ReactNode }) => (
-    <button type="button">{children}</button>
-  ),
-}));
 
 vi.mock('@/components/library/shadcn/dropdown-menu', () => ({
   DropdownMenu: ({children}: { children: ReactNode }) => <div>{children}</div>,
@@ -661,34 +650,6 @@ vi.mock('@/components/library/shadcn/dropdown-menu', () => ({
   DropdownMenuTrigger: ({children}: { children: ReactNode }) => <>{children}</>,
 }));
 
-vi.mock('@/components/library/shadcn/tabs', () => ({
-  Tabs: ({
-           value,
-           children,
-         }: {
-    value: string;
-    onValueChange?: (value: string) => void;
-    children: ReactNode;
-  }) => <TabsContext.Provider value={value}>{children}</TabsContext.Provider>,
-  TabsList: ({children}: { children: ReactNode }) => <div>{children}</div>,
-  TabsTrigger: ({
-                  children,
-                  value,
-                  ...props
-                }: {
-    children: ReactNode;
-    value: string;
-    [key: string]: unknown;
-  }) => (
-    <button type="button" data-value={value} {...props}>
-      {children}
-    </button>
-  ),
-  TabsContent: ({children, value}: { children: ReactNode; value: string }) => {
-    const activeValue = useContext(TabsContext);
-    return activeValue === value ? <div>{children}</div> : null;
-  },
-}));
 
 vi.mock('@/components/library/shadcn/tooltip', () => ({
   Tooltip: ({children}: { children: ReactNode }) => <>{children}</>,
@@ -721,6 +682,16 @@ function createTestQueryClient() {
       },
     },
   });
+}
+
+async function openSettings(tab?: string) {
+  const trigger = await screen.findByRole('button', { name: /Configuration & governance/i });
+  if (trigger.getAttribute('aria-expanded') !== 'true') fireEvent.click(trigger);
+  if (tab) {
+    const target = await screen.findByRole('tab', { name: tab });
+    fireEvent.keyDown(target, { key: 'Enter' });
+    expect(target).toHaveAttribute('aria-selected', 'true');
+  }
 }
 
 function renderWorkspace(queryClient = createTestQueryClient()) {
@@ -1114,6 +1085,21 @@ describe('WorkflowDetailWorkspace', () => {
     vi.clearAllMocks();
   });
 
+  it('previews configuration and keeps a schedule draft across section changes', async () => {
+    currentSearch = 'mode=edit';
+    renderWorkspace();
+    const trigger = await screen.findByRole('button', { name: /Configuration & governance/i });
+    expect(trigger).toHaveAttribute('aria-expanded', 'false');
+    expect(trigger.querySelector('[data-workflow-metadata-preview]')).toBeInTheDocument();
+    await openSettings('Schedules');
+    fireEvent.click(screen.getByRole('button', { name: 'Set schedule' }));
+    fireEvent.change(screen.getByLabelText('Cron expression'), { target: { value: '15 9 * * *' } });
+    await openSettings('General');
+    await openSettings('Schedules');
+    expect(screen.getByLabelText('Cron expression')).toHaveValue('15 9 * * *');
+    expect(schedulesApi.createSchedule).not.toHaveBeenCalled();
+  });
+
   it('respects URL-driven edit mode and selected task state', async () => {
     renderWorkspace();
 
@@ -1121,6 +1107,7 @@ describe('WorkflowDetailWorkspace', () => {
       expect(screen.getByText('Header: Workflow One')).toBeInTheDocument();
     });
 
+    await openSettings();
     expect(screen.getByText('Metadata Editor')).toBeInTheDocument();
     expect(screen.getByText('Graph Canvas: Workflow One')).toBeInTheDocument();
     expect(screen.queryByRole('tab', {name: 'Builder'})).not.toBeInTheDocument();
@@ -1329,6 +1316,7 @@ describe('WorkflowDetailWorkspace', () => {
     renderWorkspace();
 
     await screen.findByText('Graph Canvas: Workflow One');
+    await openSettings('History');
     expect(screen.getByText('Draft Change Summary')).toBeInTheDocument();
     expect(screen.getByText('No draft changes since the last saved workflow.')).toBeInTheDocument();
 
@@ -2536,6 +2524,7 @@ describe('WorkflowDetailWorkspace', () => {
 
     await screen.findByText('Header: Workflow One');
 
+    await openSettings();
     expect(screen.queryByText('Workflow Connector Default')).not.toBeInTheDocument();
     expect(screen.queryByText('Workflow Connector Fallback')).not.toBeInTheDocument();
     expect(screen.queryByRole('button', {name: 'Save workflow default'})).not.toBeInTheDocument();
@@ -3902,13 +3891,13 @@ describe('WorkflowDetailWorkspace', () => {
 
     expect(await screen.findByRole('heading', {name: 'Memory List'})).toBeInTheDocument();
     expect(await screen.findByText('Customer preference')).toBeInTheDocument();
-    expect(screen.getByRole('button', {name: 'All 1'})).toBeInTheDocument();
-    expect(screen.getByRole('button', {name: 'Preferences 1'})).toBeInTheDocument();
-    expect(screen.getByRole('button', {name: 'Task Commitments 1'})).toHaveAttribute(
+    expect(screen.getByRole('tab', {name: 'All 1'})).toBeInTheDocument();
+    expect(screen.getByRole('tab', {name: 'Preferences 1'})).toBeInTheDocument();
+    expect(screen.getByRole('tab', {name: 'Task Commitments 1'})).toHaveAttribute(
       'title',
       'Obligations, promised actions, or task cues that should influence future execution.'
     );
-    expect(screen.getByRole('button', {name: 'Files 0'})).toBeInTheDocument();
+    expect(screen.getByRole('tab', {name: 'Files 0'})).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', {name: 'Select'}));
     fireEvent.click(screen.getByRole('button', {name: 'Graph Save Workflow'}));
@@ -4023,6 +4012,7 @@ describe('WorkflowDetailWorkspace', () => {
       expect(screen.getByText('Header: Workflow One')).toBeInTheDocument();
     });
 
+    await openSettings('Knowledge');
     expect(screen.queryByText('Workflow documents')).not.toBeInTheDocument();
     expect(screen.getByText('Uploaded workflow documents')).toBeInTheDocument();
     expect(screen.queryByText('Task documents')).not.toBeInTheDocument();
@@ -4032,11 +4022,12 @@ describe('WorkflowDetailWorkspace', () => {
   it('saves the restart active runs setting from edit mode', async () => {
     renderWorkspace();
 
+    await openSettings();
     await screen.findByText('Metadata Editor');
-    fireEvent.change(screen.getByRole('combobox', {name: 'Metadata Active run behavior'}), {
-      target: {value: 'restart'},
+    fireEvent.change(screen.getByRole('combobox', { name: 'Metadata Active run behavior' }), {
+      target: { value: 'restart' },
     });
-    fireEvent.click(screen.getByRole('button', {name: 'Save Changes'}));
+    fireEvent.click(screen.getByRole('button', { name: 'Save Changes' }));
 
     await waitFor(() => {
       expect(workflowsApi.updateWorkflow).toHaveBeenCalledWith(
@@ -4056,9 +4047,10 @@ describe('WorkflowDetailWorkspace', () => {
       new Error('Workflow changed; reload before saving.')
     );
     renderWorkspace();
+    await openSettings();
     await screen.findByText('Metadata Editor');
-    fireEvent.change(screen.getByRole('combobox', {name: 'Metadata Active run behavior'}), {
-      target: {value: 'restart'},
+    fireEvent.change(screen.getByRole('combobox', { name: 'Metadata Active run behavior' }), {
+      target: { value: 'restart' },
     });
     await waitFor(() => expect(workflowsApi.updateWorkflow).toHaveBeenCalledTimes(1), {
       timeout: 2500,
@@ -4097,9 +4089,10 @@ describe('WorkflowDetailWorkspace', () => {
 
     renderWorkspace();
 
+    await openSettings();
     await screen.findByText('Metadata Editor');
-    fireEvent.change(screen.getByRole('combobox', {name: 'Metadata Active run behavior'}), {
-      target: {value: 'restart'},
+    fireEvent.change(screen.getByRole('combobox', { name: 'Metadata Active run behavior' }), {
+      target: { value: 'restart' },
     });
 
     expect(workflowsApi.updateWorkflow).not.toHaveBeenCalled();
@@ -4174,6 +4167,7 @@ describe('WorkflowDetailWorkspace', () => {
 
     renderWorkspace();
 
+    await openSettings();
     const select = await screen.findByLabelText('Default runtime adapter');
     expect(select).toHaveValue('native');
     expect(screen.getByText('Graph Canvas: Workflow One')).toBeInTheDocument();
@@ -4202,6 +4196,7 @@ describe('WorkflowDetailWorkspace', () => {
     currentSearch = 'mode=edit';
 
     renderWorkspace();
+    await openSettings('Monitoring');
 
     await screen.findByText('Main agent monitoring');
     fireEvent.click(screen.getByRole('checkbox', {name: 'Monitor this main-agent workflow'}));
@@ -4218,6 +4213,7 @@ describe('WorkflowDetailWorkspace', () => {
     currentSearch = 'mode=edit';
 
     renderWorkspace();
+    await openSettings('Runtime');
 
     const runTokenLimit = await screen.findByLabelText('Run token limit');
     fireEvent.change(runTokenLimit, {target: {value: '1200'}});
@@ -4284,6 +4280,7 @@ describe('WorkflowDetailWorkspace', () => {
     });
 
     renderWorkspace();
+    await openSettings('Runtime');
 
     const preserveRecent = await screen.findByLabelText('Preserve recent');
     fireEvent.change(preserveRecent, {target: {value: ''}});
@@ -4343,6 +4340,7 @@ describe('WorkflowDetailWorkspace', () => {
     });
 
     renderWorkspace();
+    await openSettings('Usage');
 
     expect(await screen.findByText('Governance observability')).toBeInTheDocument();
     expect(observabilityApi.getWorkflowMetrics).toHaveBeenCalledWith('workflow-1');
@@ -4398,6 +4396,7 @@ describe('WorkflowDetailWorkspace', () => {
     currentSearch = 'mode=edit';
 
     renderWorkspace();
+    await openSettings('Monitoring');
 
     await screen.findByText('Main agent monitoring');
     expect(
@@ -4409,6 +4408,7 @@ describe('WorkflowDetailWorkspace', () => {
     currentSearch = 'mode=edit';
 
     renderWorkspace();
+    await openSettings('Monitoring');
 
     await screen.findByText('Main agent monitoring');
     fireEvent.click(screen.getByRole('checkbox', {name: 'Monitor this workflow'}));
@@ -4425,6 +4425,7 @@ describe('WorkflowDetailWorkspace', () => {
     currentSearch = '';
 
     renderWorkspace();
+    await openSettings('Monitoring');
 
     await screen.findByText('Main agent monitoring');
     expect(screen.getByText('Monitor workflow')).toBeInTheDocument();
@@ -4481,6 +4482,7 @@ describe('WorkflowDetailWorkspace', () => {
     currentSearch = 'mode=edit';
 
     renderWorkspace();
+    await openSettings('Monitoring');
 
     const reasonInput = await screen.findByLabelText('Exemption reason');
     fireEvent.change(reasonInput, {target: {value: 'Human managed during launch'}});
@@ -4564,6 +4566,7 @@ describe('WorkflowDetailWorkspace', () => {
     currentSearch = 'mode=edit';
 
     renderWorkspace();
+    await openSettings('Review');
 
     await screen.findByText('Require validation evidence in the final task.');
     fireEvent.click(screen.getByRole('button', {name: 'Approve'}));
@@ -4696,6 +4699,7 @@ describe('WorkflowDetailWorkspace', () => {
     queryClient.setQueryData(listKey, [schedule]);
     queryClient.setQueryData(dashboardKey, [schedule]);
     renderWorkspace(queryClient);
+    await openSettings('Schedules');
 
     await screen.findByText('cron 0 7 * * *');
     expect(screen.queryByText('Morning Review')).not.toBeInTheDocument();
@@ -4719,6 +4723,7 @@ describe('WorkflowDetailWorkspace', () => {
     currentSearch = 'mode=edit';
 
     renderWorkspace();
+    await openSettings('Schedules');
 
     await screen.findByText(
       'No schedules are attached to this workflow. Use Set schedule to create one.'
@@ -4759,6 +4764,7 @@ describe('WorkflowDetailWorkspace', () => {
     });
 
     renderWorkspace();
+    await openSettings('Schedules');
 
     await screen.findByText('cron 0 7 * * *');
     fireEvent.click(screen.getByRole('button', {name: 'Remove schedule'}));
@@ -4774,6 +4780,7 @@ describe('WorkflowDetailWorkspace', () => {
 
     renderWorkspace();
 
+    await openSettings();
     await screen.findByText('Header: Workflow One');
 
     expect(screen.getAllByText('Active runs stay current').length).toBeGreaterThan(0);

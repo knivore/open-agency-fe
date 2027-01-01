@@ -7,9 +7,20 @@ import type { WorkflowDefinition } from '@/types/workflows';
 import type { WorkflowGraphDensity } from './graphPreferences';
 import { readDataString } from './graphData';
 
+export type CardHeights = ReadonlyMap<string, number>;
+
+export function workflowSpacing(density: WorkflowGraphDensity) {
+  // Clean cards can expand to 24rem on inspection. Reserve the complete width
+  // so selecting a step never moves its neighbors into the connector gutter.
+  return density === 'detailed'
+    ? { width: 448, height: 340, column: 580, lane: 400, row: 440 }
+    : { width: 384, height: 190, column: 526, lane: 200, row: 278 };
+}
+
 export function layoutWorkflowExecutionPath<TDocument extends GraphDocument>(
   document: TDocument,
-  density: WorkflowGraphDensity = 'clean'
+  density: WorkflowGraphDensity = 'clean',
+  heights: CardHeights = new Map()
 ): TDocument {
   const executionNodeTypes = new Set<string>([
     workflowGraphNodeTypes.task,
@@ -74,20 +85,52 @@ export function layoutWorkflowExecutionPath<TDocument extends GraphDocument>(
     const level = levels.get(node.id) ?? 0;
     nodesByLevel.set(level, [...(nodesByLevel.get(level) ?? []), node.id]);
   });
-  const maxRows = Math.max(1, ...Array.from(nodesByLevel.values(), (nodes) => nodes.length));
-  const laneColumns = density === 'detailed' ? 3 : 4;
-  // Detailed cards expose substantially more content, so their lanes need enough room
-  // for the measured card bounds and a clear connector channel between neighboring nodes.
-  const horizontalGap = density === 'detailed' ? 580 : 420;
-  const laneVerticalGap = density === 'detailed' ? 400 : 200;
-  const branchVerticalGap = density === 'detailed' ? 440 : 220;
-  const toolRows = Math.ceil(toolNodes.length / laneColumns);
-  const agentRows = Math.ceil(agentNodes.length / laneColumns);
-  const agentTop = 96 + toolRows * laneVerticalGap + (toolNodes.length > 0 ? 120 : 0);
-  const executionTop = agentTop + agentRows * laneVerticalGap + (agentNodes.length > 0 ? 120 : 0);
-  const executionCenter = executionTop + ((maxRows - 1) * branchVerticalGap) / 2;
-  const resourceTop = executionTop + maxRows * branchVerticalGap + 180;
-  const agentIndexById = new Map(agentNodes.map((node, index) => [node.id, index]));
+  // Median-neighbor sweeps reduce crossings while retaining the original order
+  // for ties. Only the display lists change, never task or edge order in the draft.
+  const inputs = new Map(executionNodes.map((n) => [n.id, [] as string[]]));
+  for (const [source, targets] of outgoing) {
+    for (const target of targets) inputs.get(target)?.push(source);
+  }
+  const columns = [...nodesByLevel.entries()].sort(([a], [b]) => a - b).map(([, ids]) => ids);
+  const ranks = new Map<string, number>();
+  function rank(ids: string[]) {
+    ids.forEach((id, i) => ranks.set(id, (i + 0.5) / ids.length));
+  }
+  columns.forEach(rank);
+  function sweep(groups: string[][], links: Map<string, string[]>) {
+    for (const ids of groups) {
+      const scores = new Map(
+        ids.map((id) => {
+          const values = (links.get(id) ?? [])
+            .map((other) => ranks.get(other)!)
+            .sort((a, b) => a - b);
+          const middle = Math.floor(values.length / 2);
+          const score = !values.length
+            ? ranks.get(id)!
+            : values.length % 2
+              ? values[middle]
+              : (values[middle - 1] + values[middle]) / 2;
+          return [id, score];
+        })
+      );
+      ids.sort((a, b) => scores.get(a)! - scores.get(b)!);
+      rank(ids);
+    }
+  }
+  sweep(columns, inputs);
+  sweep([...columns].reverse(), outgoing);
+
+  const spacing = workflowSpacing(density);
+  // Sort the supporting columns by their first assignment. The stored node and
+  // edge arrays remain in author order, including workflows with shared agents.
+  const taskOrder = new Map(columns.flat().map((id, index) => [id, index]));
+  const ownerRank = new Map<string, number>();
+  for (const edge of document.edges) {
+    const order = taskOrder.get(edge.target);
+    if (order !== undefined)
+      ownerRank.set(edge.source, Math.min(order, ownerRank.get(edge.source) ?? Infinity));
+  }
+  agentNodes.sort((a, b) => (ownerRank.get(a.id) ?? Infinity) - (ownerRank.get(b.id) ?? Infinity));
   const agentIndexByDefinitionId = new Map(
     agentNodes.map((node, index) => [readDataString(node, 'agentId') || node.id, index])
   );
@@ -101,63 +144,56 @@ export function layoutWorkflowExecutionPath<TDocument extends GraphDocument>(
         : []
     )
   );
-  const toolIndexById = new Map(toolNodes.map((node, index) => [node.id, index]));
-  const resourceIndexById = new Map(resourceNodes.map((node, index) => [node.id, index]));
+  // Reserve an owner's row before placing extra tools so a second tool
+  // cannot take the space belonging to the next agent.
+  const tools = new Map<number, string>();
+  const extras: string[] = [];
+  for (const node of toolNodes) {
+    const owner = readDataString(node, 'agentId') ?? linkedAgentIdByToolNodeId.get(node.id);
+    const slot = owner ? agentIndexByDefinitionId.get(owner) : undefined;
+    if (slot === undefined || tools.has(slot)) extras.push(node.id);
+    else tools.set(slot, node.id);
+  }
+  let slot = 0;
+  for (const id of extras) {
+    while (tools.has(slot)) slot++;
+    tools.set(slot++, id);
+  }
+  const measured = new Map(
+    document.nodes.map((n) => [n.id, Math.max(heights.get(n.id) ?? 0, n.size?.height ?? 0)])
+  );
+  const height = (id: string) => measured.get(id) || spacing.height;
+  const positions = new Map<string, GraphPosition>();
+  const toolX = 96;
+  const agentX = toolX + (tools.size ? spacing.column : 0);
+  const executionX = agentX + (agentNodes.length ? spacing.column : 0);
+  const supportRows = Math.max(tools.size, agentNodes.length);
+  let y = 96;
+  for (let row = 0; row < supportRows; row++) {
+    const tool = tools.get(row);
+    const agent = agentNodes[row]?.id;
+    if (tool) positions.set(tool, { x: toolX, y });
+    if (agent) positions.set(agent, { x: agentX, y });
+    y += Math.max(spacing.lane, (tool ? height(tool) : 0) + 60, (agent ? height(agent) : 0) + 60);
+  }
+
+  // Anchor the execution path to the original row grid. Late runtime details
+  // can stretch a tool or agent without displacing the task under the camera.
+  if (resourceNodes.length) columns.push(resourceNodes.map((node) => node.id));
+  const step = (id: string) => Math.max(spacing.row, height(id) + 88);
+  const spans = columns.map((ids) => ids.reduce((sum, id) => sum + step(id), 0));
+  const span = Math.max(supportRows * spacing.lane, ...spans);
+  columns.forEach((ids, index) => {
+    let top = 96 + (span - spans[index]) / 2;
+    for (const id of ids) {
+      positions.set(id, { x: executionX + index * spacing.column, y: top });
+      top += step(id);
+    }
+  });
 
   return {
     ...document,
-    nodes: document.nodes.map((node) => {
-      const agentIndex = agentIndexById.get(node.id);
-      if (agentIndex !== undefined) {
-        return {
-          ...node,
-          position: {
-            x: 96 + (agentIndex % laneColumns) * horizontalGap,
-            y: agentTop + Math.floor(agentIndex / laneColumns) * laneVerticalGap,
-          },
-        };
-      }
-
-      const toolIndex = toolIndexById.get(node.id);
-      if (toolIndex !== undefined) {
-        const linkedAgentIndex = agentIndexByDefinitionId.get(
-          readDataString(node, 'agentId') ?? linkedAgentIdByToolNodeId.get(node.id) ?? ''
-        );
-        const laneIndex = linkedAgentIndex ?? toolIndex;
-        return {
-          ...node,
-          position: {
-            // Tool access flows downward into the linked agent, keeping these relationship lines short.
-            x: 96 + (laneIndex % laneColumns) * horizontalGap,
-            y: 96 + Math.floor(laneIndex / laneColumns) * laneVerticalGap,
-          },
-        };
-      }
-
-      const resourceIndex = resourceIndexById.get(node.id);
-      if (resourceIndex !== undefined) {
-        return {
-          ...node,
-          position: {
-            x: 96 + (resourceIndex % laneColumns) * horizontalGap,
-            y: resourceTop + Math.floor(resourceIndex / laneColumns) * laneVerticalGap,
-          },
-        };
-      }
-
-      const level = levels.get(node.id) ?? 0;
-      const levelNodes = nodesByLevel.get(level) ?? [node.id];
-      const row = Math.max(0, levelNodes.indexOf(node.id));
-      const centeredRow = row - (levelNodes.length - 1) / 2;
-
-      return {
-        ...node,
-        position: {
-          x: 96 + level * horizontalGap,
-          y: executionCenter + centeredRow * branchVerticalGap,
-        },
-      };
-    }),
+    nodes: document.nodes.map((node) => ({ ...node, position: positions.get(node.id) })),
   };
 }
 

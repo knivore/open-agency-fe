@@ -53,6 +53,7 @@ export function useGraphEditing(
 ) {
   const {
     displayDocument,
+    heights,
     effectiveWorkflowCapabilityTags,
     relationshipHighlights,
     stableRuntimeEvents,
@@ -287,12 +288,12 @@ export function useGraphEditing(
       }
 
       if (action.id === workflowGraphActionIds.arrange) {
-        return layoutWorkflowExecutionPath(nextDocument, graphDensity);
+        return layoutWorkflowExecutionPath(nextDocument, graphDensity, heights);
       }
 
       if (action.id === workflowGraphActionIds.resetLayout) {
         setGraphPositionState({ workflowId: workflow.id, positions: {} });
-        return layoutWorkflowExecutionPath(nextDocument, graphDensity);
+        return layoutWorkflowExecutionPath(nextDocument, graphDensity, heights);
       }
 
       if (action.id === workflowGraphActionIds.addTask && !readOnly) {
@@ -355,6 +356,7 @@ export function useGraphEditing(
     [
       effectiveWorkflowCapabilityTags,
       graphDensity,
+      heights,
       onRunWorkflow,
       onSaveWorkflow,
       onStartEditing,

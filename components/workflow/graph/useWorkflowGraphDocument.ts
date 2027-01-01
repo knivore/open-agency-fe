@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { useMemo, useState, useCallback } from 'react';
 import { readWorkflowCapabilityTags } from '@/lib/workflows/capabilities';
 import {
   workflowDefinitionToGraphDocument,
@@ -334,6 +334,9 @@ export function useWorkflowGraphDocument(preferences: GraphPreferences) {
             ...(edge.style ?? {}),
             className: cn(
               edge.style?.className,
+              edge.type === workflowGraphEdgeTypes.assignment
+                ? 'graph-workflow-assignment'
+                : undefined,
               edgeIsRelated ? 'graph-workflow-edge-related' : undefined,
               sharesRoutingChannel ? 'graph-workflow-edge-bundled' : undefined,
               selectionIsActive && !edgeIsRelated ? 'graph-workflow-edge-muted' : undefined
@@ -355,8 +358,32 @@ export function useWorkflowGraphDocument(preferences: GraphPreferences) {
     stableRuntimeEvents,
     workflow,
   ]);
+  // Measurements are local to this view. Keep the high-water mark while
+  // inspecting a branch so other rows don't jump back when a card collapses.
+  const scope = JSON.stringify([workflow.id, graphDensity]);
+  const [bounds, setBounds] = useState(() => ({ scope, heights: new Map<string, number>() }));
+  const heights = useMemo(
+    () => (bounds.scope === scope ? bounds.heights : new Map<string, number>()),
+    [bounds, scope]
+  );
+  const onMeasure = useCallback(
+    (values: Map<string, number>) => {
+      setBounds((previous) => {
+        const next = new Map(previous.scope === scope ? previous.heights : []);
+        let changed = false;
+        for (const [id, height] of values) {
+          if (height > (next.get(id) ?? 0)) {
+            next.set(id, height);
+            changed = true;
+          }
+        }
+        return changed ? { scope, heights: next } : previous;
+      });
+    },
+    [scope]
+  );
   const canvasDocument = useMemo(() => {
-    const arrangedDocument = layoutWorkflowExecutionPath(displayDocument, graphDensity);
+    const arrangedDocument = layoutWorkflowExecutionPath(displayDocument, graphDensity, heights);
     const positionedDocument =
       graphPositionState.workflowId !== workflow.id
         ? arrangedDocument
@@ -376,9 +403,18 @@ export function useWorkflowGraphDocument(preferences: GraphPreferences) {
         (edge) => relationshipVisibility[workflowRelationshipKind(edge)]
       ),
     };
-  }, [displayDocument, graphDensity, graphPositionState, relationshipVisibility, workflow.id]);
+  }, [
+    displayDocument,
+    graphDensity,
+    heights,
+    graphPositionState,
+    relationshipVisibility,
+    workflow.id,
+  ]);
   return {
     canvasDocument,
+    heights,
+    onMeasure,
     stableRuntimeEvents,
     displayDocument,
     effectiveWorkflowCapabilityTags,

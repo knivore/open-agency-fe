@@ -184,7 +184,7 @@ it('drops an isolated link when filtering removes its source and never revives a
   expect(button('Pin p3 in r-2')).toHaveAttribute('aria-pressed', 'false');
 });
 
-it('uses the same paused receipt across layers, neighbors, workflow and sequence', async () => {
+it('uses the same paused receipt across the star map, neighbors and sequence', async () => {
   const definition = {
     id: 'launch',
     name: 'Launch',
@@ -225,10 +225,11 @@ it('uses the same paused receipt across layers, neighbors, workflow and sequence
     fireEvent.click(button('Replay from here'));
     const seek = await screen.findByRole('slider', { name: 'Seek recorded event' });
     expect(screen.getByRole('group', { name: 'Run dependencies' })).toBeVisible();
-    fireEvent.click(button('Star map'));
+    expect(button('Star map')).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.queryByText(/^L\d+$/)).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Workflow' })).toBeNull();
     fireEvent.click(button('Inspect input Email draft'));
     expect(seek).toHaveValue('2');
-    fireEvent.click(button('Workflow'));
     expect(button('Inspect Email draft')).toHaveAttribute('aria-pressed', 'true');
     fireEvent.change(screen.getByRole('combobox', { name: 'Replay speed' }), {
       target: { value: '2' },

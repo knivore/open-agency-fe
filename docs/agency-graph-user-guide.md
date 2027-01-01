@@ -67,7 +67,7 @@ truncation details live in the status tooltip instead.
 Agency Graph opens on a tilted 3D overview. New browsers start in dark mode. A saved appearance takes precedence.
 
 - Drag to orbit and scroll or pinch to zoom. The camera starts still. Use the play control for optional rotation.
-- Choose `Overview` or press `0` to clear inspection and recenter the filtered graph.
+- Press `0` to clear inspection and recenter the filtered graph.
 - Select a run or a run cluster to inspect its activity. The run and event counts open all visible activity.
 - Pin an event to inspect its links. Choose `Replay from here` to open the recorded timeline and `Back to map` to return to the pin.
 - Press `Esc` to back out of replay or inspection. Select a non-run node to inspect its relationships directly.
@@ -78,12 +78,11 @@ Agency Graph opens on a tilted 3D overview. New browsers start in dark mode. A s
 
 Choose `Replay run` or pin a specific event and choose `Replay from here`. Replay opens paused. The original graph stays in place while you inspect the recording.
 
-- **Layers** groups prerequisites below dependent steps. Drag to orbit, zoom with the controls and reset the run camera independently of the overview. The stars in the background are decorative.
-- **Star map** shows direct neighbors of the selected step. Follow an input, output or gate without moving the replay cursor. The list and step picker remain available when the diagram is crowded.
-- **Workflow** shows configured paths in the recorded revision. Dashed paths are configured, solid paths have a recorded receipt by the current event. A requirement for approval does not show that approval was granted.
+- **Star map** groups prerequisites below dependent steps in tilted galaxies. Drag to orbit and use the zoom and reset controls to adjust the run camera. The surrounding stars are decorative.
+- Select a step to highlight its links. Follow an input, output or approval gate in the inspector without moving the replay cursor. A solid path has a recorded receipt by the current event. A dashed path is configured. An approval request does not confirm delivery.
 - **Sequence** orders the available events by the recording. Select a row to seek. An arrow needs evidence of a transfer between known steps. Local events and unmatched records stay visible without an inferred connection.
 
-Play, pause, step, speed and seek apply to the same recording. With reduced motion, the trace stays still. A missing revision or a dense workflow can leave only the sequence and evidence list. Use `Open workflow step` when available for the full workflow, or `Run details` for the original timeline. In the workflow's Run view, `Sequence` opens the same investigation tools alongside the normal graph. Replay never submits a decision or operates on a live run.
+Play, pause, step, speed and seek apply to the same recording. With reduced motion, the trace stays still. A missing revision or a dense workflow can leave only the sequence and evidence list. Use `Open workflow step` when available for the full workflow, or `Run details` for the original timeline. On the [workflow page](workflow-graph.md#following-one-step), use `Sequence` on the design to trace configured connections, or in Run to follow recorded events. Replay never submits a decision or operates on a live run.
 
 ## Reading The Graph
 

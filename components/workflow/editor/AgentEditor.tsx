@@ -827,19 +827,19 @@ export function PersonaQuickCreate({
   }
 
   return (
-    <div className="flex flex-col gap-3 rounded-md border border-sky-100 bg-sky-50/60 p-3 text-sm sm:flex-row sm:items-end">
+    <div className="flex min-w-0 items-center gap-2 rounded-xl border border-(--agency-shell-border) bg-(--agency-surface-raised) p-1.5 text-sm xl:w-[26rem]">
       <FormField
         label="Persona agent"
         htmlFor="workflow-persona-agent-create"
-        className="min-w-0 flex-1 "
+        className="min-w-0 flex-1 [&>div:first-child]:sr-only"
       >
         <NativeSelect
           id="workflow-persona-agent-create"
           value={personaQuickCreateAgentId}
-          className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
+          className="h-9 w-full min-w-0 text-sm"
           onChange={(event) => setPersonaQuickCreateAgentId(event.target.value)}
         >
-          <option value="">Choose persona to add as an agent</option>
+          <option value="">Choose persona</option>
           {personaAgentDefinitions.map((personaAgent) => (
             <option key={personaAgent.id} value={personaAgent.id}>
               {graphAgentOptionLabel(
@@ -853,6 +853,7 @@ export function PersonaQuickCreate({
       <Button
         type="button"
         variant="outline"
+        size="sm"
         disabled={!personaQuickCreateAgentId}
         onClick={createPersonaBackedGraphAgent}
       >

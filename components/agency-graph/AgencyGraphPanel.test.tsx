@@ -284,7 +284,8 @@ describe('AgencyGraphPanel', () => {
     expect(screen.queryByRole('button', {
       name: /Switch agency graph|Agency graph view (Links|Focus)|^Activity map$|^Tilted$|^Overhead$/,
     })).toBeNull();
-    fireEvent.click(screen.getByRole('button', { name: 'Overview' }));
+    expect(screen.queryByRole('button', { name: 'Overview' })).toBeNull();
+    fireEvent.keyDown(window, { key: '0' });
     expect(screen.getByTestId('memory-force-graph-controls')).toHaveTextContent('reset 1');
   });
 

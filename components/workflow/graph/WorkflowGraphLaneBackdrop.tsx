@@ -1,3 +1,6 @@
+import { useEffect } from 'react';
+import { useStore } from '@xyflow/react';
+import { workflowSpacing } from './graphLayout';
 import type { GraphDocument } from '@/modules/react-flow-graph/types';
 import { workflowGraphNodeTypes } from '@/lib/workflows/workflowGraphAdapter';
 import { cn } from '@/lib/utils';
@@ -6,12 +9,20 @@ import type { WorkflowGraphDensity } from './graphPreferences';
 export function WorkflowGraphLaneBackdrop({
   document,
   density,
+  onMeasure,
 }: {
   document: GraphDocument;
   density: WorkflowGraphDensity;
+  onMeasure: (heights: Map<string, number>) => void;
 }) {
-  const estimatedCardWidth = density === 'detailed' ? 448 : 320;
-  const estimatedCardHeight = density === 'detailed' ? 340 : 220;
+  const spacing = workflowSpacing(density);
+  // Use React Flow's own ResizeObserver data. Screen-space bounds would
+  // feed zoom changes back into the layout.
+  const measured = useStore(
+    (state) => new Map(Array.from(state.nodeLookup, ([id, n]) => [id, n.measured.height ?? 0])),
+    (a, b) => a.size === b.size && [...a].every(([id, h]) => b.get(id) === h)
+  );
+  useEffect(() => onMeasure(measured), [onMeasure, measured]);
   const laneDefinitions = [
     {
       id: 'tools',
@@ -61,9 +72,17 @@ export function WorkflowGraphLaneBackdrop({
         if (nodes.length === 0) return null;
 
         const minX = Math.min(...nodes.map((node) => node.position?.x ?? 0)) - 48;
-        const maxX = Math.max(...nodes.map((node) => node.position?.x ?? 0));
+        const maxX = Math.max(
+          ...nodes.map(
+            (node) => (node.position?.x ?? 0) + Math.max(spacing.width, node.size?.width ?? 0)
+          )
+        );
         const minY = Math.min(...nodes.map((node) => node.position?.y ?? 0)) - 54;
-        const maxY = Math.max(...nodes.map((node) => node.position?.y ?? 0));
+        const maxY = Math.max(
+          ...nodes.map(
+            (node) => (node.position?.y ?? 0) + Math.max(spacing.height, measured.get(node.id) ?? 0)
+          )
+        );
 
         return (
           <div
@@ -76,8 +95,8 @@ export function WorkflowGraphLaneBackdrop({
             style={{
               left: minX,
               top: minY,
-              width: Math.max(1120, maxX - minX + estimatedCardWidth + 96),
-              height: maxY - minY + estimatedCardHeight + 96,
+              width: maxX - minX + 48,
+              height: maxY - minY + 34,
             }}
           >
             <div className="absolute left-5 top-4 flex items-baseline gap-2">

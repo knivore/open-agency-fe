@@ -1,0 +1,210 @@
+.sequenceCanvas {
+  position: absolute;
+  inset: 0;
+  z-index: 26;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  isolation: isolate;
+  outline: none;
+  overscroll-behavior: contain;
+  touch-action: pan-x pan-y;
+  background-color: var(--agency-surface-raised);
+  background-image:
+    radial-gradient(
+      ellipse at 92% 0%,
+      color-mix(in srgb, #30b697 7%, transparent),
+      transparent 52%
+    ),
+    radial-gradient(
+      ellipse at 6% 100%,
+      color-mix(in srgb, #60a5fa 7%, transparent),
+      transparent 50%
+    ),
+    radial-gradient(
+      color-mix(in srgb, var(--agency-shell-muted) 11%, transparent) 0.8px,
+      transparent 0.8px
+    );
+  background-size:
+    auto,
+    auto,
+    21px 21px;
+}
+.sequenceBar {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  border-bottom: 1px solid var(--agency-shell-border);
+  padding: 0.55rem 0.75rem;
+  background: var(--agency-surface-raised);
+  font-size: 0.8125rem;
+}
+.sequenceBar strong {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+}
+.sequenceBar span {
+  color: var(--agency-shell-muted);
+  font-size: 0.75rem;
+}
+.sequenceBody {
+  min-height: 0;
+  flex: 1;
+  padding: 0.75rem 1rem;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.sequenceBody > :only-child {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+.sequenceBody > :only-child > [data-sequence-scroll] {
+  min-height: 0;
+  flex: 1;
+  max-height: none;
+}
+@media (max-width: 680px) {
+  .sequenceBar {
+    gap: 0.5rem;
+  }
+  .sequenceBar > span {
+    display: none;
+  }
+  .sequenceBody {
+    padding: 0.5rem;
+  }
+}
+.toolbar,
+.navigation {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  min-width: 0;
+}
+.toolbar {
+  flex-wrap: wrap;
+  justify-content: space-between;
+}
+.navigation {
+  flex-wrap: wrap;
+  font-size: 0.75rem;
+}
+.selection {
+  position: absolute;
+  pointer-events: none;
+  top: 0.75rem;
+  left: 50%;
+  transform: translateX(-50%);
+  width: max-content;
+  max-width: calc(100% - 12rem);
+}
+.legend {
+  position: absolute;
+  bottom: 0.75rem;
+  left: 0.75rem;
+  z-index: 6;
+  max-width: calc(100% - 1.5rem);
+  display: grid;
+  justify-items: start;
+  gap: 0.5rem;
+}
+.legend > button {
+  background: var(--agency-surface-raised);
+  box-shadow: var(--agency-elevation-1);
+}
+.canvas :global(.react-flow__minimap) {
+  --agency-graph-minimap-bg: var(--agency-surface-raised);
+  --agency-graph-minimap-mask: color-mix(in srgb, var(--agency-shell-muted) 21%, transparent);
+  --agency-graph-minimap-viewport-stroke: var(--agency-shell-text);
+  cursor: grab;
+  overflow: hidden;
+  border: 1px solid var(--agency-shell-border);
+  box-shadow: var(--agency-elevation-1);
+  /* Keep the viewport drag target above the floating assistant. */
+  bottom: 2rem;
+  right: 0.25rem;
+  border-radius: 0.75rem;
+}
+.canvas :global(.react-flow__minimap-svg) {
+  width: 100%;
+  height: 100%;
+}
+.canvas :global(.react-flow__minimap):active {
+  cursor: grabbing;
+}
+.canvas :global(.react-flow__minimap-mask) {
+  stroke-linejoin: round;
+}
+@media (max-width: 680px) {
+  .selection {
+    left: 0.75rem;
+    transform: none;
+    max-width: calc(100% - 6.5rem);
+  }
+  .selection > div {
+    flex-wrap: nowrap;
+    overflow: hidden;
+    padding: 0.35rem;
+  }
+  .selection > div > span:not(:first-child) {
+    display: none;
+  }
+  .navigation {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    padding: 3px 0;
+  }
+  .navigation > * {
+    flex-shrink: 0;
+  }
+  .canvas :global(.react-flow__minimap) {
+    width: 124px !important;
+    height: 62px !important;
+    right: 0;
+    bottom: 4rem;
+  }
+  .legend > button span {
+    display: none;
+  }
+}
+
+/* Context links keep their handles and click targets. Keep the task path
+   visually dominant until an assignment is inspected. */
+.canvas
+  :global(.graph-workflow-assignment):not(
+    :hover,
+    :focus-visible,
+    :global(.selected),
+    :global(.graph-workflow-edge-related),
+    :global(.graph-runtime-edge-flow)
+  ) {
+  opacity: 0.3;
+}
+.canvas
+  :global(.graph-workflow-assignment):not(:global(.graph-runtime-edge-flow))
+  :global(.react-flow__edge-path) {
+  stroke-dasharray: 5 5;
+  stroke-width: 1.65px;
+}
+.canvas
+  :global(.react-flow__edge):is(:hover, :focus-visible, :global(.selected))
+  :global(.react-flow__edge-path) {
+  stroke-width: 3px;
+  stroke-dasharray: none;
+  filter: drop-shadow(0 0 3px color-mix(in srgb, var(--agency-surface-raised) 75%, transparent));
+}
+.canvas
+  :global(.react-flow__edge):not(
+    :is(:hover, :focus-visible, :global(.selected), :global(.graph-runtime-edge-flow))
+  )
+  :global(.react-flow__edge-path) {
+  transition: opacity 130ms ease;
+}
+.canvas:has(:global(.react-flow__edge):hover)
+  :global(.react-flow__edge):not(:hover, :global(.graph-runtime-edge-flow))
+  :global(.react-flow__edge-path) {
+  opacity: 0.27;
+}

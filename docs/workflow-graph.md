@@ -4,6 +4,19 @@ The workflow graph is the app-level graph experience for building, inspecting, r
 
 This document is the working reference for the current implementation. The earlier roadmap and adoption checklists were completed and removed after their decisions were folded into this reference.
 
+## Following one step
+
+Open a workflow under `/workflows`. **Arrange** lays out detailed cards from left to right, with tools and agents before their tasks. Parallel paths stack vertically and long connections route around intermediate steps. Existing manual positions remain available. Hover a link or select a card to inspect its connections.
+
+Zoom in to 150% on one step or two linked steps. Their cards become sequence headings in the same canvas. When available, **Before** and **After** show one connected step on either side. The outer steps provide context and do not imply that a branch ran. Follow arrows to read the direction of each handoff. A dashed arrow goes back to a lane on the left. Use **All connections** to explore the other links for the focused step.
+
+Select a heading to locate its card, use **Back to graph**, or press Escape. Zooming out also returns to the graph. For a long recording, scroll through the events and use the header or a pinch gesture to zoom out. After a manual close, zoom out to 115% before opening the sequence automatically again. Reduced motion skips the card animation.
+
+The sticky header shows **Viewing** or **Editing** and the current save state while editing. **Settings** opens Configuration & governance below the canvas. Switch sections to edit related settings together and use **Canvas** to return without exiting edit mode.
+
+- **Design** · Select a step and choose **Sequence**. Rows describe configured relationships, conditions and expected outputs. Select a row to follow a connection. This view does not run the workflow or establish an execution order.
+- **Run** · Choose a recording and select **Sequence** to see the full replay. Rows follow the recorded events. Selecting one seeks to its original position, even in a zoomed sequence. Only verified transfers connect participants. When available, a short preview shows the recorded input, output or artifact. Missing and redacted data are labeled. The graph and timeline remain available, including when historical evidence is incomplete.
+
 ## Architecture
 
 `modules/react-flow-graph` is the portable graph foundation. It owns generic graph types, validation, persistence, runtime overlays, and the `GraphCanvas` wrapper around `@xyflow/react`.
@@ -105,9 +118,9 @@ Approval, router, runtime, and monitoring projections are selectable/inspectable
 The workflow graph header keeps graph reading controls separate from workflow lifecycle controls:
 
 - Jump lets operators search and focus a node by type and label, which is useful once the graph grows beyond the visible viewport.
-- Clean/Detailed controls edge-label density. Clean hides routine labels until selected, while approval, branching, and invalid edges remain visible because they carry operational meaning. The preference is persisted per workflow route.
-- The legend wraps across rows on narrow widths so relationship colors and line styles remain readable.
-- The minimap appears whenever the graph has nodes. It uses color-coded node silhouettes and React Flow initial node dimensions so custom workflow nodes are visible even before browser measurement completes.
+- Cards always show details. Select a connection to reveal its full label.
+- The expandable legend sits in the lower left of the canvas.
+- The minimap starts on for populated workflows. It supports panning and zooming and shows color-coded nodes, selection and the current viewport.
 - The bottom action bar stays focused on graph editing and execution actions such as layout, fit view, undo/redo, add node, validate, save, and run.
 
 ## Drawer Behavior

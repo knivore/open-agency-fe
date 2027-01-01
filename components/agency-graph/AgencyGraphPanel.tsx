@@ -12,7 +12,6 @@ import {useCallback, useEffect, useMemo, useRef, useState} from 'react';
 import Link from 'next/link';
 import {
   Activity,
-  Compass,
   ExternalLink,
   Filter,
   Keyboard,
@@ -1685,20 +1684,11 @@ function AccountGraph({
             <TooltipContent className="max-w-xs">
               <div className="flex flex-col gap-1 text-xs">
                 <p className="font-medium">Keyboard shortcuts</p>
-                <p>/ Search · 0 Overview · Esc Clear</p>
+                <p>/ Search · 0 Recenter · Esc Clear</p>
               </div>
             </TooltipContent>
           </Tooltip>
 
-          <Button
-            type="button"
-            variant="ghost"
-            size="sm"
-            className="gap-1.5 px-2 text-xs font-semibold"
-            onClick={overview}
-          >
-            <Compass className="h-4 w-4" /> Overview
-          </Button>
           {activityIndex.runs > 0 && (
             <Button
               type="button"

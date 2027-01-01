@@ -139,7 +139,8 @@ export function workflowEdgeLabelPresentation({
   // approval, branching, and invalid edges visible because those states are operational cues.
   if (
     showAllLabels ||
-    edgeCount < denseWorkflowEdgeLabelThreshold ||
+    (edgeCount < denseWorkflowEdgeLabelThreshold &&
+      edge.type !== workflowGraphEdgeTypes.assignment) ||
     selected ||
     validationIssueCount > 0 ||
     isBranchingEdge ||

@@ -1,3 +1,7 @@
+import { useState, type Ref } from 'react';
+import { Tabs, TabsList, TabsTrigger } from '@/components/library/shadcn/tabs';
+import { NativeSelect } from '@/components/library/shadcn/select';
+import { SettingsPanel, settingsSections } from './SettingsPanel';
 import type { WorkflowDefinition, WorkflowCapabilityTag } from '@/types/workflows';
 import { labelForEntrypointTask } from '@/components/workflow/useWorkflowEditorDraft';
 import {
@@ -33,6 +37,9 @@ import {
 } from '../../library/shadcn/accordion';
 
 export function WorkflowMetadata({
+  open,
+  onOpenChange,
+  triggerRef,
   draft,
   preview,
   resources,
@@ -42,6 +49,9 @@ export function WorkflowMetadata({
   save,
   commands,
 }: {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  triggerRef: Ref<HTMLButtonElement>;
   draft: WorkflowDraftStateModel;
   preview: WorkflowPreviewModel;
   resources: WorkflowResourcesModel;
@@ -92,8 +102,9 @@ export function WorkflowMetadata({
     workflowId,
   } = resources;
   const { effectiveWorkflowCapabilityTags, draftChangeSummary } = graph;
+  const [section, setSection] = useState('General');
   const runConfigurationTriggerClass =
-    'relative -mx-1 my-1 min-h-20 rounded-xl border border-transparent px-3 py-3 pr-12 text-left transition-colors hover:border-primary-200 hover:bg-primary-50/55 hover:no-underline focus-visible:ring-2 focus-visible:ring-primary-300/45 data-[state=open]:border-primary-200 data-[state=open]:bg-primary-50/45 dark:hover:border-white/10 dark:hover:bg-white/4 dark:focus-visible:ring-sky-300/35 dark:data-[state=open]:border-white/10 dark:data-[state=open]:bg-white/4 [&>svg]:absolute [&>svg]:right-4 [&>svg]:top-1/2 [&>svg]:h-5 [&>svg]:w-5 [&>svg]:-translate-y-1/2 [&>svg]:text-primary-700 dark:[&>svg]:text-sky-200';
+    'group relative min-w-0 scroll-mt-36 rounded-xl p-3 text-left hover:bg-accent/40 lg:scroll-mt-20 [&>svg]:absolute [&>svg]:right-4 [&>svg]:top-5';
 
   const renderConfigurationTrigger = (title: string, summary: string) => (
     <div className="flex min-w-0 flex-1 items-start gap-3 pr-1">
@@ -164,10 +175,10 @@ export function WorkflowMetadata({
     <div
       aria-hidden="true"
       data-workflow-metadata-preview="true"
-      className="relative mt-3 max-h-40 overflow-hidden border-t border-primary-100/70 px-1 pt-3 group-data-[state=open]:hidden after:pointer-events-none after:absolute after:inset-x-0 after:bottom-0 after:h-25 after:bg-linear-to-b after:from-white/0 after:via-white/30 after:to-white/95 dark:border-sky-400/10 dark:after:from-slate-950/0 dark:after:via-slate-950/35 dark:after:to-slate-950"
+      className="mt-3 h-[150px] overflow-hidden text-left [mask-image:linear-gradient(black_45%,transparent)]"
     >
-      <div className="space-y-3 pb-32">
-        <div className="grid gap-2 text-xs text-neutral-600 dark:text-slate-300 sm:grid-cols-2 xl:grid-cols-5">
+      <div className="space-y-3">
+        <div className="grid grid-cols-2 gap-2 text-xs text-muted-foreground md:grid-cols-3 xl:grid-cols-5">
           <div className="space-y-1 rounded-lg border border-violet-100 bg-white/80 px-3 py-2 shadow-sm shadow-violet-100/30 dark:border-violet-400/20 dark:bg-violet-500/8 dark:shadow-none">
             <div className="font-medium text-neutral-900 dark:text-slate-100">Identity</div>
             <div className="truncate text-neutral-600 dark:text-slate-300">{previewEntrypoint}</div>
@@ -380,11 +391,12 @@ export function WorkflowMetadata({
       id="workflow-metadata"
       type="single"
       collapsible
-      defaultValue={isEditing ? 'workflow-metadata' : undefined}
-      className="agency-surface-raised rounded-xl border px-3 py-2"
+      value={open ? 'workflow-metadata' : ''}
+      onValueChange={(value) => onOpenChange(!!value)}
+      className="agency-surface-raised min-w-0 rounded-xl border p-1.5"
     >
       <AccordionItem value="workflow-metadata" className="group border-0">
-        <AccordionTrigger className={runConfigurationTriggerClass}>
+        <AccordionTrigger ref={triggerRef} className={runConfigurationTriggerClass}>
           <div className="flex min-w-0 flex-1 flex-col">
             {renderConfigurationTrigger(
               'Configuration & governance',
@@ -392,77 +404,88 @@ export function WorkflowMetadata({
                 ? 'Name, description, entrypoint, runtime defaults, and active-run controls'
                 : 'Identity, runtime defaults, schedule, monitoring, memory, and workflow settings'
             )}
+            {!open && renderWorkflowMetadataPreview()}
           </div>
         </AccordionTrigger>
-        <AccordionContent className="space-y-5 px-1 pb-4 pt-2">
-          {renderWorkflowMetadataPreview()}
-          <WorkflowVersionHistory workflowId={workflowId} />
-          {renderDraftChangeSummary()}
-          {isEditing ? (
-            <WorkflowMetadataEditor
-              name={name}
-              description={description}
-              entrypoint={entrypoint}
-              defaultRuntimeAdapterId={defaultRuntimeAdapterId}
-              executionHost={executionHost}
-              restartActiveExecutions={restartActiveExecutions}
-              workflowMetadata={workflowMetadata}
-              workflowCapabilityTags={effectiveWorkflowCapabilityTags}
-              visibleTaskDefinitions={visibleTaskDefinitions}
-              runtimeAdapters={runtimeAdapters}
-              workflowNameInvalid={workflowNameInvalid}
-              workflowDescriptionInvalid={workflowDescriptionInvalid}
-              draftValidationIssues={draftValidationIssues}
-              hasUnsavedChanges={hasUnsavedChanges}
-              isSaving={updateMutation.isPending}
-              autoSaveStatus={autoSaveStatus}
-              lastAutoSavedAt={lastAutoSavedAt}
-              onNameChange={setName}
-              onDescriptionChange={setDescription}
-              onEntrypointChange={setEntrypoint}
-              onDefaultRuntimeAdapterChange={selectDefaultRuntimeAdapter}
-              onExecutionHostChange={setExecutionHost}
-              onRestartActiveExecutionsChange={setRestartActiveExecutions}
-              onWorkflowMetadataChange={replaceWorkflowMetadata}
-              onWorkflowCapabilityTagsChange={(nextTags: WorkflowCapabilityTag[]) =>
-                replaceWorkflowMetadata(writeWorkflowCapabilityTags(workflowMetadata, nextTags))
-              }
-              onSave={() => {
-                void handleSave();
-              }}
+        <AccordionContent
+          className="min-w-0 px-2 pb-2"
+          contentClassName="animate-none! transition-none!"
+        >
+          <Tabs value={section} onValueChange={setSection}>
+            <TabsList aria-label="Configuration sections" className="hidden w-full md:flex">
+              {settingsSections.map((name) => (
+                <TabsTrigger value={name} key={name}>
+                  {name}
+                </TabsTrigger>
+              ))}
+            </TabsList>
+            <NativeSelect
+              className="md:hidden"
+              aria-label="Configuration section"
+              value={section}
+              onChange={(event) => setSection(event.target.value)}
+            >
+              {settingsSections.map((name) => (
+                <option value={name} key={name}>
+                  {name}
+                </option>
+              ))}
+            </NativeSelect>
+            <SettingsPanel value="General">
+              {isEditing ? (
+                <WorkflowMetadataEditor
+                  name={name}
+                  description={description}
+                  entrypoint={entrypoint}
+                  defaultRuntimeAdapterId={defaultRuntimeAdapterId}
+                  executionHost={executionHost}
+                  restartActiveExecutions={restartActiveExecutions}
+                  workflowMetadata={workflowMetadata}
+                  workflowCapabilityTags={effectiveWorkflowCapabilityTags}
+                  visibleTaskDefinitions={visibleTaskDefinitions}
+                  runtimeAdapters={runtimeAdapters}
+                  workflowNameInvalid={workflowNameInvalid}
+                  workflowDescriptionInvalid={workflowDescriptionInvalid}
+                  draftValidationIssues={draftValidationIssues}
+                  hasUnsavedChanges={hasUnsavedChanges}
+                  isSaving={updateMutation.isPending}
+                  autoSaveStatus={autoSaveStatus}
+                  lastAutoSavedAt={lastAutoSavedAt}
+                  onNameChange={setName}
+                  onDescriptionChange={setDescription}
+                  onEntrypointChange={setEntrypoint}
+                  onDefaultRuntimeAdapterChange={selectDefaultRuntimeAdapter}
+                  onExecutionHostChange={setExecutionHost}
+                  onRestartActiveExecutionsChange={setRestartActiveExecutions}
+                  onWorkflowMetadataChange={replaceWorkflowMetadata}
+                  onWorkflowCapabilityTagsChange={(nextTags: WorkflowCapabilityTag[]) =>
+                    replaceWorkflowMetadata(writeWorkflowCapabilityTags(workflowMetadata, nextTags))
+                  }
+                  onSave={() => {
+                    void handleSave();
+                  }}
+                />
+              ) : (
+                renderReadOnlyWorkflowMetadata()
+              )}
+            </SettingsPanel>
+            <SettingsPanel value="History">
+              {renderDraftChangeSummary()}
+              <WorkflowVersionHistory workflowId={workflowId} />
+            </SettingsPanel>
+            <SettingsPanel value="API & webhooks">
+              <WorkflowApiAccessPanel workflowId={workflowId} />
+              <WorkflowWebhooksPanel workflowId={workflowId} />
+            </SettingsPanel>
+            <RunConfiguration
+              draft={draft}
+              resources={resources}
+              operations={operations}
+              graph={graph}
+              preview={preview}
+              commands={commands}
             />
-          ) : (
-            renderReadOnlyWorkflowMetadata()
-          )}
-
-          <WorkflowApiAccessPanel workflowId={workflowId} />
-          <WorkflowWebhooksPanel workflowId={workflowId} />
-
-          <section className="rounded-xl border border-neutral-200 bg-neutral-50/65 dark:border-white/10 dark:bg-white/3">
-            <div className="flex items-start justify-between gap-4 rounded-xl px-4 py-3">
-              <div>
-                <div className="font-semibold text-neutral-900 dark:text-slate-100">
-                  Advanced workflow controls
-                </div>
-                <p className="mt-1 text-sm font-normal text-neutral-500 dark:text-slate-400">
-                  Scheduling, monitoring, governance, shared memory, observability, and documents.
-                </p>
-              </div>
-              <Badge variant="outline" className="shrink-0">
-                Optional
-              </Badge>
-            </div>
-            <div className="space-y-5 border-t border-neutral-200 px-3 pb-4 pt-4 dark:border-white/10">
-              <RunConfiguration
-                draft={draft}
-                resources={resources}
-                operations={operations}
-                graph={graph}
-                preview={preview}
-                commands={commands}
-              />
-            </div>
-          </section>
+          </Tabs>
         </AccordionContent>
       </AccordionItem>
     </Accordion>

@@ -11,6 +11,7 @@ import WorkflowGraphCanvas from '../WorkflowGraphCanvas';
 import MainAgentGraph from './MainAgentGraph';
 import { graphEvents, ReplayStrip, useRecording, useTraceQuery } from './RecordedRun';
 import { RunExplorer } from './RunExplorer';
+import { StepRecording } from './RunSequence';
 
 export type Mode = 'Design' | 'Run' | 'Live' | 'Improve';
 type Props = WorkflowGraphCanvasProps & {
@@ -82,6 +83,12 @@ export default function WorkflowInvestigation({ runs, parameters, ...canvas }: P
           className: canvas.className,
           runtimeEvents: mapped,
           replay: player,
+          recordedSequence:
+            active.sequence || !events.length
+              ? undefined
+              : (id, jump, peer) => (
+                  <StepRecording id={id} peer={peer} record={record} mapped={mapped} jump={jump} />
+                ),
           hideRuntimeRunFilter: true,
         }
       : {
@@ -93,11 +100,22 @@ export default function WorkflowInvestigation({ runs, parameters, ...canvas }: P
         }
     : active.mode === 'Design'
       ? { ...canvas, simulation: true, runtimeEvents: undefined, runtimeControls: undefined }
-      : canvas;
+      : { ...canvas, inspectConnections: true };
   function chooseMode(mode: Mode) {
     if (history && mode !== 'Run') player.pause();
     setView({ ...active, mode, sequence: false, run: mode === 'Run' ? selected : active.run });
   }
+  const stepCanvas = overlay && (
+    <WorkflowGraphCanvas
+      {...overlay}
+      runSequence={
+        history && active.sequence && run && events.length > 0 ? (
+          <RunExplorer record={record} mapped={mapped} />
+        ) : undefined
+      }
+      onCloseRunSequence={() => setView({ ...active, sequence: false })}
+    />
+  );
   return (
     <>
       {readOnly && (
@@ -182,9 +200,6 @@ export default function WorkflowInvestigation({ runs, parameters, ...canvas }: P
                   {active.sequence ? 'Back to workflow graph' : 'Sequence'}
                 </Button>
               )}
-              {active.sequence && events.length > 0 && (
-                <RunExplorer record={record} mapped={mapped} />
-              )}
               {!definition && (
                 <Link className="underline" href={timelineHref(run.id, record.event?.id)}>
                   Inspect the recorded timeline
@@ -220,11 +235,11 @@ export default function WorkflowInvestigation({ runs, parameters, ...canvas }: P
                   'No recent events')
                 : (workflow.task_definitions?.length ?? 0) + ' configured tasks'
           }
-          stepCanvas={overlay && <WorkflowGraphCanvas {...overlay} />}
+          stepCanvas={stepCanvas}
           onEditWorkflow={canvas.onStartEditing}
         />
       ) : (
-        overlay && <WorkflowGraphCanvas {...overlay} />
+        stepCanvas
       )}
     </>
   );

@@ -17,6 +17,7 @@ import {
   Handle,
   MiniMap,
   type NodeChange,
+  MarkerType,
   type NodeProps,
   type OnSelectionChangeFunc,
   Position,
@@ -26,6 +27,7 @@ import {
   ViewportPortal,
 } from '@xyflow/react';
 import '@xyflow/react/dist/style.css';
+import { AnimatePresence } from 'framer-motion';
 import {
   type KeyboardEvent,
   type ReactNode,
@@ -79,32 +81,17 @@ const emptyGraphKeyboardShortcuts: GraphKeyboardShortcut[] = [];
 const runtimePlaybackSpeeds = [0.5, 1, 2] as const;
 
 function minimapNodeColor(node: XyflowGraphNode) {
-  const graphNodeType = node.data?.graphNode?.type ?? node.type ?? '';
-
-  if (graphNodeType.includes('agent')) {
-    return agencyColors.violet;
-  }
-  if (graphNodeType.includes('task')) {
-    return agencyColors.violetBright;
-  }
-  if (graphNodeType.includes('tool')) {
-    return agencyColors.violet;
-  }
-  if (graphNodeType.includes('approval')) {
-    return agencyColors.violetBright;
-  }
-  if (graphNodeType.includes('memory')) {
-    return agencyColors.violetSoft;
-  }
-  if (graphNodeType.includes('artifact')) {
-    return agencyColors.graphiteMuted;
-  }
-
+  const kind = node.data?.graphNode?.type ?? node.type ?? '';
+  if (kind.includes('agent')) return 'var(--color-sky-500, #0ea5e9)';
+  if (kind.includes('task')) return 'var(--color-amber-500, #f59e0b)';
+  if (kind.includes('tool')) return 'var(--color-violet-500, #8b5cf6)';
+  if (kind.includes('approval')) return 'var(--color-rose-500, #f43f5e)';
+  if (kind.includes('memory')) return 'var(--color-teal-500, #14b8a6)';
   return agencyColors.graphiteMuted;
 }
 
 function minimapNodeStrokeColor(node: XyflowGraphNode) {
-  return node.selected ? agencyColors.violet : agencyColors.graphite;
+  return node.selected ? 'var(--agency-shell-text)' : minimapNodeColor(node);
 }
 
 function mergeClassNames(...values: Array<string | undefined | null | false>) {
@@ -654,6 +641,13 @@ export type GraphRuntimeEventRenderer = (props: GraphRuntimeEventRendererProps) 
 
 export type GraphRuntimePanelPosition = 'top-left' | 'top-right' | 'bottom-left' | 'bottom-right';
 
+// Routing is presentation-only. Labels, hit targets, trace and runtime packets
+// share one SVG path even when the caller provides its own bend points.
+export type GraphEdgeRoute = (
+  edge: GraphEdge,
+  ports: { sourceX: number; sourceY: number; targetX: number; targetY: number }
+) => [string, number, number] | undefined;
+
 interface GraphCanvasBaseProps {
   className?: string;
   readOnly?: boolean;
@@ -661,6 +655,7 @@ interface GraphCanvasBaseProps {
   showBackground?: boolean;
   showControls?: boolean;
   showMiniMap?: boolean;
+  miniMapSize?: { width: number; height: number };
   showInspector?: boolean;
   focusNodeId?: GraphId | null;
   focusNodeRevision?: number;
@@ -678,8 +673,21 @@ interface GraphCanvasBaseProps {
   runtimeEventLimit?: number;
   runtimePanelPosition?: GraphRuntimePanelPosition;
   layoutOptions?: LayoutGraphDocumentGridOptions;
-  edgeRouting?: 'bezier' | 'smooth-step';
+  edgeRouting?: 'bezier' | 'smooth-step' | GraphEdgeRoute;
+  directedEdges?: boolean;
   canvasBackdrop?: ReactNode;
+  /** Fixed controls stay outside the zoom transform and inside the canvas bounds. */
+  canvasOverlay?: ReactNode;
+  /** An alternate representation takes over the viewport without remounting the editor. */
+  canvasView?: ReactNode;
+  /** User zoom gestures only. Programmatic fits and focus changes must stay passive. */
+  onZoomEnd?: (
+    zoom: number,
+    nodeId: string | undefined,
+    startZoom: number,
+    visible: string[],
+    zoomTo: (zoom: number) => void
+  ) => void;
   toolbarPlacement?: 'overlay' | 'docked';
   fitViewOptions?: FitViewOptions<XyflowGraphNode>;
   nodeRenderers?: Record<string, GraphNodeRenderer>;
@@ -735,7 +743,7 @@ type CanvasNode = XyflowGraphNode & {
 
 type CanvasEdgeData = NonNullable<XyflowGraphEdge['data']> & {
   trace?: { active: boolean; moving: boolean; once: boolean; token: string; duration: number };
-  edgeRouting?: 'bezier' | 'smooth-step';
+  edgeRouting?: 'bezier' | 'smooth-step' | GraphEdgeRoute;
   renderEdgeLabel?: GraphEdgeLabelRenderer;
   hovered?: boolean;
   runtimeEvent?: GraphRuntimeEvent;
@@ -833,16 +841,21 @@ function DefaultGraphEdge({
     targetY,
     targetPosition,
   };
+  const graphEdge = edgeData?.graphEdge;
+  const routed =
+    graphEdge && typeof edgeData?.edgeRouting === 'function'
+      ? edgeData.edgeRouting(graphEdge, pathArguments)
+      : undefined;
   const [edgePath, labelX, labelY] =
-    edgeData?.edgeRouting === 'smooth-step'
+    routed ??
+    (edgeData?.edgeRouting !== 'bezier' && edgeData?.edgeRouting !== undefined
       ? getSmoothStepPath({
           ...pathArguments,
           borderRadius: 14,
           offset: 28,
           stepPosition: 0.5,
         })
-      : getBezierPath(pathArguments);
-  const graphEdge = edgeData?.graphEdge;
+      : getBezierPath(pathArguments));
   const runtimeEvent = edgeData?.runtimeEvent;
   const runtimeEventIsCurrent = edgeData?.runtimeEventIsCurrent ?? false;
   const runtimeStatus =
@@ -943,8 +956,9 @@ function DefaultGraphEdge({
       ) : null}
       {renderedLabel ? (
         <EdgeLabelRenderer>
+          {/* Center once. Tailwind's translate utility would add a second offset. */}
           <div
-            className="nodrag nopan absolute -translate-x-1/2 -translate-y-1/2"
+            className="nodrag nopan absolute"
             style={{
               pointerEvents: 'all',
               transform: `translate(-50%, -50%) translate(${labelX}px, ${labelY}px)`,
@@ -957,7 +971,7 @@ function DefaultGraphEdge({
       {runtimeLabel ? (
         <EdgeLabelRenderer>
           <div
-            className={`nodrag nopan graph-runtime-edge-payload pointer-events-none absolute max-w-56 -translate-x-1/2 rounded-full border px-2.5 py-1 text-[11px] font-medium shadow-sm ${
+            className={`nodrag nopan graph-runtime-edge-payload pointer-events-none absolute max-w-56 rounded-full border px-2.5 py-1 text-[11px] font-medium shadow-sm ${
               runtimeEventIsCurrent
                 ? 'border-sky-400 bg-sky-50 text-sky-900 ring-2 ring-sky-100'
                 : 'border-sky-200 bg-white/95 text-sky-800'
@@ -1171,6 +1185,7 @@ export default function GraphCanvas({
   showBackground = true,
   showControls = true,
   showMiniMap = false,
+  miniMapSize,
   showInspector = false,
   focusNodeId = null,
   focusNodeRevision = 0,
@@ -1189,7 +1204,11 @@ export default function GraphCanvas({
   runtimePanelPosition = 'top-right',
   layoutOptions,
   edgeRouting = 'bezier',
+  directedEdges = false,
   canvasBackdrop,
+  canvasOverlay,
+  canvasView,
+  onZoomEnd,
   toolbarPlacement = 'overlay',
   fitViewOptions,
   nodeRenderers,
@@ -1231,6 +1250,16 @@ export default function GraphCanvas({
     XyflowGraphEdge
   > | null>(null);
   const canvasContainerRef = useRef<HTMLDivElement | null>(null);
+  const gestureZoom = useRef<number | null>(null);
+  // React 18 ignores boolean inert props. Set the DOM property so the hidden
+  // editor cannot take tab focus or receive pointer input in either runtime.
+  const presenting = !!canvasView;
+  const bindGraphLayer = useCallback(
+    (el: HTMLDivElement | null) => {
+      if (el) el.inert = presenting;
+    },
+    [presenting]
+  );
   const activeDocument = document ?? internalDocument;
   const [selection, setSelection] = useState<GraphSelection>({ nodeIds: [], edgeIds: [] });
   const activeDocumentRef = useLatestRef(activeDocument);
@@ -1525,6 +1554,10 @@ export default function GraphCanvas({
         return {
           ...edge,
           selected: selection.edgeIds.includes(edge.id),
+          markerEnd:
+            directedEdges && !edge.markerEnd
+              ? { type: MarkerType.ArrowClosed, color: 'context-stroke', width: 5, height: 5 }
+              : edge.markerEnd,
           className: mergeClassNames(
             edge.className,
             runtimeEdgeClassName(visualRuntimeStatus),
@@ -1570,6 +1603,7 @@ export default function GraphCanvas({
       trace,
       edgeLabelRenderers,
       edgeRouting,
+      directedEdges,
       currentReplayEvent,
       currentRuntimeEdgeIds,
       effectiveFocusedRuntimeEdgeId,
@@ -1823,7 +1857,8 @@ export default function GraphCanvas({
     // focus just enough to make the readable entrypoint framing win that initialization race.
     const timeoutId = window.setTimeout(
       () => {
-        const focusedNode = reactFlowInstance.getNode(focusNodeId);
+        const focusedNode =
+          reactFlowInstance.getInternalNode?.(focusNodeId) ?? reactFlowInstance.getNode(focusNodeId);
         const width = focusedNode?.measured?.width ?? focusedNode?.width;
         const height = focusedNode?.measured?.height ?? focusedNode?.height;
 
@@ -1831,7 +1866,10 @@ export default function GraphCanvas({
           void reactFlowInstance.setCenter(
             focusedNode.position.x + width / 2,
             focusedNode.position.y + height / 2,
-            { zoom: 0.95, duration: graphMotionDuration(320) }
+            {
+              zoom: Math.min(0.95, fitViewOptions?.maxZoom ?? 0.95),
+              duration: graphMotionDuration(320),
+            }
           );
           return;
         }
@@ -1840,7 +1878,7 @@ export default function GraphCanvas({
           nodes: [{ id: focusNodeId }],
           padding: 0.55,
           duration: graphMotionDuration(320),
-          maxZoom: 1.25,
+          maxZoom: fitViewOptions?.maxZoom ?? 1.25,
         });
       },
       focusNodeRevision === 0 ? 220 : 0
@@ -1849,6 +1887,7 @@ export default function GraphCanvas({
     return () => window.clearTimeout(timeoutId);
   }, [
     activeDocumentRef,
+    fitViewOptions?.maxZoom,
     focusNodeId,
     focusNodeRevision,
     onSelectionChangeRef,
@@ -2334,9 +2373,9 @@ export default function GraphCanvas({
         ref={canvasContainerRef}
         className={`relative ${toolbarPlacement === 'docked' ? 'flex flex-col' : ''} ${className ?? 'h-full min-h-80 w-full rounded-lg border border-neutral-200 bg-white dark:border-white/10 dark:bg-slate-950/88 dark:[&_.react-flow]:bg-slate-950/70 dark:[&_.react-flow__background]:opacity-70'}`}
         tabIndex={resolvedKeyboardShortcuts.length > 0 ? 0 : undefined}
-        onKeyDown={handleKeyDown}
+        onKeyDown={canvasView ? undefined : handleKeyDown}
         onMouseDown={(event) => {
-          if (resolvedKeyboardShortcuts.length > 0) {
+          if (!canvasView && resolvedKeyboardShortcuts.length > 0) {
             event.currentTarget.focus({ preventScroll: true });
           }
         }}
@@ -2352,12 +2391,19 @@ export default function GraphCanvas({
         onMouseLeave={() => setHoveredEdgeId(null)}
       >
         {resolvedToolbarActions.length > 0 && toolbarPlacement === 'docked' ? (
-          <div className="relative z-20 shrink-0 border-b border-neutral-200 bg-white/96 px-2 py-2 dark:border-white/10 dark:bg-slate-950/96">
+          <div
+            ref={bindGraphLayer}
+            className="relative z-20 shrink-0 border-b border-neutral-200 bg-white/96 px-2 py-2 dark:border-white/10 dark:bg-slate-950/96"
+          >
             {/* eslint-disable-next-line react-hooks/refs */}
             {toolbar({ actions: resolvedToolbarActions, onAction: runToolbarAction })}
           </div>
         ) : null}
-        <div className={toolbarPlacement === 'docked' ? 'relative min-h-0 flex-1' : 'contents'}>
+        <div
+          ref={bindGraphLayer}
+          data-graph-viewport=""
+          className={toolbarPlacement === 'docked' ? 'relative min-h-0 flex-1' : 'contents'}
+        >
           <ReactFlow
             nodes={nodes}
             edges={edges}
@@ -2390,12 +2436,74 @@ export default function GraphCanvas({
             onEdgeClick={(_, edge) => openGraphEdge(edge)}
             onEdgeDoubleClick={(_, edge) => openGraphEdge(edge)}
             onInit={handleReactFlowInit}
+            onMoveStart={(_, view) => {
+              gestureZoom.current = view.zoom;
+            }}
+            onMoveEnd={(event, view) => {
+              const startZoom = gestureZoom.current;
+              if (
+                !onZoomEnd ||
+                !event ||
+                !reactFlowInstance ||
+                startZoom == null ||
+                startZoom === view.zoom
+              )
+                return;
+              // Hit-test the zoom anchor in graph coordinates. A pinch has no
+              // single pointer, so use the center of the visible graph.
+              const bounds = canvasContainerRef.current
+                ?.querySelector('.react-flow')
+                ?.getBoundingClientRect();
+              if (!bounds) return;
+              const anchor = reactFlowInstance.screenToFlowPosition(
+                'clientX' in event
+                  ? { x: event.clientX, y: event.clientY }
+                  : { x: bounds.left + bounds.width / 2, y: bounds.top + bounds.height / 2 }
+              );
+              // React Flow keeps measured card bounds in its internal store.
+              // Controlled node props can still contain just the initial size.
+              const radius = 18 / view.zoom;
+              const hit = reactFlowInstance
+                .getIntersectingNodes({
+                  x: anchor.x - radius,
+                  y: anchor.y - radius,
+                  width: radius * 2,
+                  height: radius * 2,
+                })
+                .find((node) => !node.hidden);
+              // A close-up can be centered on a connector. Ignore slivers of
+              // neighbouring cards when deciding which nodes share the view.
+              const visible: string[] = [];
+              if (view.zoom > startZoom) {
+                for (const { id, hidden } of reactFlowInstance.getNodes()) {
+                  if (hidden) continue;
+                  const n = reactFlowInstance.getInternalNode(id);
+                  if (!n?.measured.width || !n.measured.height) continue;
+                  const p = n.internals.positionAbsolute;
+                  const x = view.x + p.x * view.zoom;
+                  const y = view.y + p.y * view.zoom;
+                  const w = n.measured.width * view.zoom;
+                  const h = n.measured.height * view.zoom;
+                  const overlap =
+                    Math.max(0, Math.min(bounds.width, x + w) - Math.max(0, x)) *
+                    Math.max(0, Math.min(bounds.height, y + h) - Math.max(0, y));
+                  if (overlap >= 0.3 * Math.min(w * h, bounds.width * bounds.height))
+                    visible.push(id);
+                }
+              }
+              onZoomEnd(view.zoom, hit?.id, startZoom, visible, (zoom) => {
+                void reactFlowInstance.zoomTo(zoom, { duration: graphMotionDuration(280) });
+              });
+            }}
           >
             {showBackground ? <Background /> : null}
             {canvasBackdrop ? <ViewportPortal>{canvasBackdrop}</ViewportPortal> : null}
             {showControls ? <Controls showInteractive={false} /> : null}
             {showMiniMap ? (
               <MiniMap
+                style={miniMapSize}
+                ariaLabel="Minimap. Drag to pan or scroll to zoom."
+                offsetScale={8}
                 pannable
                 zoomable
                 position="bottom-right"
@@ -2405,12 +2513,13 @@ export default function GraphCanvas({
                 maskStrokeWidth={2.5}
                 nodeColor={minimapNodeColor}
                 nodeStrokeColor={minimapNodeStrokeColor}
-                nodeStrokeWidth={2}
+                nodeStrokeWidth={3}
                 nodeBorderRadius={10}
                 className="nowheel nopan rounded-xl border border-neutral-200 shadow-lg [--agency-graph-minimap-bg:rgba(248,250,252,0.98)] [--agency-graph-minimap-mask:rgba(15,23,42,0.16)] [--agency-graph-minimap-viewport-stroke:rgba(15,23,42,0.62)] dark:border-sky-300/35 dark:shadow-[0_18px_48px_rgba(2,8,23,0.72)] dark:[--agency-graph-minimap-bg:rgba(2,8,23,0.96)] dark:[--agency-graph-minimap-mask:rgba(2,8,23,0.58)] dark:[--agency-graph-minimap-viewport-stroke:rgba(226,232,240,0.95)]"
               />
             ) : null}
           </ReactFlow>
+          {canvasOverlay}
           {loading ? (
             <div className="absolute inset-0 z-20 flex items-center justify-center bg-white/70 p-6 dark:bg-slate-950/70">
               <div className="rounded-md border border-neutral-200 bg-white px-4 py-3 text-sm font-medium text-neutral-700 shadow-sm dark:border-white/10 dark:bg-slate-950/88 dark:text-slate-200 dark:shadow-none">
@@ -2722,6 +2831,7 @@ export default function GraphCanvas({
             </div>
           ) : null}
         </div>
+        <AnimatePresence initial={false}>{canvasView}</AnimatePresence>
       </div>
     </ReactFlowProvider>
   );

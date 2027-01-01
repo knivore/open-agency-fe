@@ -42,6 +42,7 @@ vi.mock('@xyflow/react', async () => {
       React.useEffect(() => {
         onInit?.({
           fitView: mockFitView,
+          getNode: () => undefined,
           getViewport: vi.fn(() => ({ x: 0, y: 0, zoom: 1 })),
           setCenter: vi.fn(),
           setViewport: vi.fn(),
@@ -75,6 +76,23 @@ describe('GraphCanvas', () => {
   beforeEach(() => {
     mockFitView.mockClear();
     mockReactFlowProps.mockClear();
+  });
+
+  it('respects the workflow zoom limit when focusing an unmeasured entry step', async () => {
+    vi.useFakeTimers();
+    try {
+      render(
+        <GraphCanvas document={document} focusNodeId="node-1" fitViewOptions={{ maxZoom: 0.85 }} />
+      );
+      await act(async () => {
+        vi.advanceTimersByTime(400);
+      });
+      expect(mockFitView).toHaveBeenCalledWith(
+        expect.objectContaining({ nodes: [{ id: 'node-1' }], maxZoom: 0.85 })
+      );
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('passes supplied fit view options to React Flow', () => {

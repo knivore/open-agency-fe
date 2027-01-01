@@ -1,7 +1,7 @@
 'use client';
 
 import { useMemo, useState } from 'react';
-import { ArrowLeftRight, Layers3, Network, Workflow } from 'lucide-react';
+import { ArrowLeftRight, Network } from 'lucide-react';
 import { Button } from '@/components/library/shadcn/button';
 import { NativeSelect } from '@/components/library/shadcn/select';
 import { useGraphMotion } from '@/lib/useGraphMotion';
@@ -15,60 +15,8 @@ import { RunSequence } from './RunSequence';
 import styles from './runExplorer.module.css';
 
 type Recording = ReturnType<typeof useRecording>;
-type View = 'Layers' | 'Workflow' | 'Sequence';
-const modes = { Layers: Layers3, Workflow, Sequence: ArrowLeftRight };
-
-function StarMap({
-  selected,
-  inspect,
-  links,
-  receipts,
-}: Pick<DiagramProps, 'selected' | 'inspect' | 'receipts'> & {
-  links: ReturnType<typeof neighbors>;
-}) {
-  // High-degree tasks keep every connection in the equivalent list below.
-  const visible = links.slice(0, 6);
-  const points = visible.map((_, i) => {
-    const a = (2 * Math.PI * i) / visible.length + Math.PI;
-    return { x: 50 + 36 * Math.cos(a), y: 50 + 36 * Math.sin(a) };
-  });
-  return (
-    <div className={styles.orbit}>
-      <svg aria-hidden="true" viewBox="0 0 100 100">
-        <circle cx="50" cy="50" r="36" />
-        <circle cx="50" cy="50" r="26" strokeDasharray="1 2" />
-        {visible.map(({ edge, kind }, i) => {
-          const p = points[i],
-            seen = receipts.has(edge.id);
-          const angle = (Math.atan2(p.y - 50, p.x - 50) * 180) / Math.PI;
-          return (
-            <g
-              key={edge.id}
-              transform={'rotate(' + angle + ' 50 50)'}
-              stroke={seen ? 'var(--run-mint)' : 'var(--run-line)'}
-            >
-              <path d="M50 50 H86" strokeDasharray={seen ? undefined : '2 2'} />
-              <path d={kind === 'input' ? 'M71 48 68 50 71 52' : 'M68 48 71 50 68 52'} />
-            </g>
-          );
-        })}
-      </svg>
-      <b>{selected?.label}</b>
-      {visible.map(({ edge, node, kind }, i) => (
-        <button
-          type="button"
-          key={edge.id}
-          aria-label={'Explore ' + kind + ' ' + node.label}
-          onClick={() => inspect(node)}
-          title={node.label}
-          style={{ left: points[i].x + '%', top: points[i].y + '%' }}
-        >
-          {node.label}
-        </button>
-      ))}
-    </div>
-  );
-}
+const modes = { 'Star map': Network, Sequence: ArrowLeftRight };
+type View = keyof typeof modes;
 
 function Inspector({
   data,
@@ -78,26 +26,13 @@ function Inspector({
   current,
   children,
 }: DiagramProps & { children?: React.ReactNode }) {
-  const [stars, setStars] = useState(false);
   const links = selected ? neighbors(data, selected) : [];
   const inputs = links.filter((l) => l.kind === 'input');
   return (
     <aside className={styles.inspector} aria-label="Selected step">
       {selected && (
         <>
-          <div className="flex items-center justify-between gap-2">
-            <b className="break-words">{selected.label}</b>
-            <Button
-              type="button"
-              size="sm"
-              variant="outline"
-              aria-pressed={stars}
-              onClick={() => setStars(!stars)}
-            >
-              <Network size={14} />
-              Star map
-            </Button>
-          </div>
+          <b className="break-words">{selected.label}</b>
           <NativeSelect
             aria-label="Inspect recorded step"
             value={selected.id}
@@ -115,9 +50,6 @@ function Inspector({
               {inputs.filter((l) => receipts.has(l.edge.id)).length} of {inputs.length} input links
               confirmed
             </small>
-          )}
-          {stars && (
-            <StarMap links={links} receipts={receipts} selected={selected} inspect={inspect} />
           )}
           {links.length > 0 && (
             <div className={styles.neighbors}>
@@ -175,7 +107,7 @@ export function RunExplorer({ record, embedded = false, children, mapped }: Prop
 
 function Explorer({ data, record, embedded, children }: Props & { data: RunProjection }) {
   const { player, event } = record;
-  const [view, setView] = useState<View>(embedded ? 'Layers' : 'Sequence');
+  const [view, setView] = useState<View>(embedded ? 'Star map' : 'Sequence');
   const [camera, setCamera] = useState(initialCamera);
   const [choice, choose] = useState<{ id: string; event?: string }>();
   const inspect = (node: GraphNode) => choose({ id: node.id, event: event?.id });
@@ -207,7 +139,7 @@ function Explorer({ data, record, embedded, children }: Props & { data: RunProje
       ? tick
       : undefined;
   const diagram = { data, selected, inspect, receipts, current, arrival };
-  const spatial = data.layers.length > 0;
+  const spatial = embedded && data.layers.length > 0;
   const active = spatial ? view : 'Sequence';
   const label = transfer
     ? 'Recorded transfer from ' + transfer.source.label + ' to ' + transfer.target.label
@@ -216,32 +148,38 @@ function Explorer({ data, record, embedded, children }: Props & { data: RunProje
       : (event?.event_type ?? 'Before first event');
   return (
     <div className={styles.explorer} data-assistant-private="">
-      <div className={styles.tabs} role="group" aria-label="Recording display">
-        {spatial ? (
-          (Object.keys(modes) as View[]).map((name) => {
-            const Icon = modes[name];
-            return (
-              <Button
-                type="button"
-                key={name}
-                size="sm"
-                variant={active === name ? 'secondary' : 'ghost'}
-                aria-pressed={active === name}
-                onClick={() => setView(name)}
-              >
-                <Icon size={15} />
-                {name}
-              </Button>
-            );
-          })
-        ) : (
-          <span>
-            {data.dense
-              ? 'Dense workflow · Use the step list and sequence'
-              : 'Event evidence only · No recorded steps available'}
-          </span>
-        )}
-      </div>
+      {(embedded || !data.layers.length) && (
+        <div
+          className={styles.tabs}
+          role="group"
+          aria-label={embedded ? 'Recording display' : undefined}
+        >
+          {spatial ? (
+            (Object.keys(modes) as View[]).map((name) => {
+              const Icon = modes[name];
+              return (
+                <Button
+                  type="button"
+                  key={name}
+                  size="sm"
+                  variant={active === name ? 'secondary' : 'ghost'}
+                  aria-pressed={active === name}
+                  onClick={() => setView(name)}
+                >
+                  <Icon size={15} />
+                  {name}
+                </Button>
+              );
+            })
+          ) : (
+            <span>
+              {data.dense
+                ? 'Dense workflow · Use the step list and sequence'
+                : 'Event evidence only · No recorded steps available'}
+            </span>
+          )}
+        </div>
+      )}
       <div className={styles.grid}>
         <div role="group" aria-label={label} className="min-w-0">
           {active === 'Sequence' ? (
@@ -253,12 +191,7 @@ function Explorer({ data, record, embedded, children }: Props & { data: RunProje
               seek={player.seek}
             />
           ) : (
-            <RunDiagram
-              {...diagram}
-              camera={camera}
-              setCamera={setCamera}
-              flat={active === 'Workflow'}
-            />
+            <RunDiagram {...diagram} camera={camera} setCamera={setCamera} />
           )}
         </div>
         <Inspector {...diagram}>

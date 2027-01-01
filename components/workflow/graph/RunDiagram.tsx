@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useOptionalAgencyTheme } from '@/app/providers';
-import { Focus, LockKeyhole, Minus, Plus, Split, SquareCheck } from 'lucide-react';
+import { Focus, LockKeyhole, Minus, Plus } from 'lucide-react';
 import { Button } from '@/components/library/shadcn/button';
 import { ConstellationSky, SpiralGalaxy } from '@/modules/sigma-graph/ConstellationSky';
 import {
@@ -33,59 +33,41 @@ export function stepColor(node: GraphNode, index: number) {
 
 // The existing WebGL overview stays mounted and paused behind this projection.
 // Rotate world coordinates around the vertical axis, never the labels or hit targets.
-function layout(
-  layers: GraphNode[][],
-  flat: boolean,
-  camera: Camera,
-  width: number,
-  height: number
-) {
+function layout(layers: GraphNode[][], camera: Camera, width: number, height: number) {
   const columns = layers.length;
   const positions = new Map<string, Position>();
   const planes = layers.map((layer, i) => {
-    const t = (i + 0.5) / columns;
-    const center = flat
-      ? width * t
-      : columns === 1
-        ? height * 0.46
-        : height - 68 - (i * (height - 115)) / (columns - 1);
+    const center =
+      columns === 1 ? height * 0.46 : height - 68 - (i * (height - 119)) / (columns - 1);
     const radius = Math.min(
       width * 0.37,
-      Math.max(width * 0.18, (layer.length - 1) * width * 0.155)
+      Math.max(width * 0.22, (layer.length - 1) * width * 0.155)
     );
+    const origin =
+      width * (0.5 + (layer.length === 1 ? (i % 2 ? -0.095 : 0.095) * Math.cos(camera.angle) : 0));
     layer.forEach((node, j) => {
-      if (flat) {
-        positions.set(node.id, {
-          x: center,
-          y: 34 + ((j + 0.5) * (height - 34)) / layer.length,
-          depth: 1,
-        });
-        return;
-      }
-      // Spread nodes over the forward half of an ellipse. A small offset keeps
-      // single-step layers readable without inventing extra workflow nodes.
+      // Each tier shares one tilted star field. Project the actual nodes into its plane.
       const u = layer.length === 1 ? 0 : (j / (layer.length - 1)) * 2 - 1;
-      const x = layer.length === 1 ? (i % 2 ? -0.09 : 0.065) * width : radius * u;
+      const x = radius * u;
       const z = radius * (0.35 - u * u) * 0.51;
       const depth = x * Math.sin(camera.angle) + z * Math.cos(camera.angle);
       const perspective = 1 / (1 - depth / (width * 2));
       positions.set(node.id, {
-        x: width * 0.53 + (x * Math.cos(camera.angle) - z * Math.sin(camera.angle)) * perspective,
+        x: origin + (x * Math.cos(camera.angle) - z * Math.sin(camera.angle)) * perspective,
         y: center + Math.max(-28, Math.min(20, depth * camera.pitch * perspective)),
         depth: perspective,
       });
     });
-    return { center, radius };
+    return { center, radius, origin, color: stepColor(layer[0], i) };
   });
   return { positions, planes, width, height };
 }
 
-function connector(a: Position, b: Position, flat: boolean) {
+function connector(a: Position, b: Position) {
   const mid = (a.x + b.x) / 2;
   if (a === b) return `M${a.x} ${a.y} c100 -100 100 100 0 0`;
-  if (flat && a.x !== b.x) return `M${a.x} ${a.y} H${mid} V${b.y} H${b.x}`;
   const bend = Math.abs(a.y - b.y) < 40 ? -42 : 0;
-  return `M${a.x} ${a.y} Q${mid + (flat ? 225 : 14)} ${(a.y + b.y) / 2 + bend} ${b.x} ${b.y}`;
+  return `M${a.x} ${a.y} Q${mid + 14} ${(a.y + b.y) / 2 + bend} ${b.x} ${b.y}`;
 }
 
 export function RunDiagram({
@@ -95,11 +77,9 @@ export function RunDiagram({
   receipts,
   arrival,
   current,
-  flat,
   camera,
   setCamera,
 }: DiagramProps & {
-  flat: boolean;
   camera: Camera;
   setCamera: React.Dispatch<React.SetStateAction<Camera>>;
 }) {
@@ -116,42 +96,32 @@ export function RunDiagram({
     return () => observer.disconnect();
   }, []);
   const largest = Math.max(...data.layers.map((layer) => layer.length));
-  const minWidth = flat
-    ? Math.max(540, data.layers.length * 210)
-    : largest > 3
-      ? largest * 158
-      : 300;
-  const minHeight = flat
-    ? Math.max(308, largest * 96 + 40)
-    : Math.max(320, data.layers.length * 88);
+  const minWidth = largest > 3 ? largest * 158 : 300;
+  const minHeight = Math.max(320, data.layers.length * 92);
   const drag = useRef<{ x: number; y: number; camera: Camera } | null>(null);
-  const zoom = flat ? 1 : camera.zoom;
+  const zoom = camera.zoom;
   const width = Math.max(minWidth, dimensions.width) * zoom;
   const height = Math.max(minHeight, dimensions.height) * zoom;
   const { positions, planes } = useMemo(
-    () => layout(data.layers, flat, camera, width, height),
-    [data.layers, flat, camera, width, height]
+    () => layout(data.layers, camera, width, height),
+    [data.layers, camera, width, height]
   );
   function adjust(amount: number) {
     setCamera((c) => ({ ...c, zoom: Math.min(2, Math.max(0.75, c.zoom + amount)) }));
   }
   return (
-    <div
-      className={styles.diagram}
-      role="group"
-      aria-label={flat ? 'Recorded workflow' : 'Run dependencies'}
-    >
+    <div className={styles.diagram} role="group" aria-label="Run dependencies">
       <div className={styles.viewport} ref={viewport}>
-        <div className={styles.world} data-flat={flat} style={{ width, height }}>
-          {!flat && <ConstellationSky theme={theme} map />}
+        <div className={styles.world} style={{ width, height }}>
+          <ConstellationSky theme={theme} map />
           <svg
             viewBox={`0 0 ${width} ${height}`}
             preserveAspectRatio="none"
             className={styles.space}
             aria-hidden="true"
-            style={{ touchAction: flat ? 'auto' : 'pan-y' }}
+            style={{ touchAction: 'pan-y' }}
             onPointerDown={(e) => {
-              if (flat || e.button !== 0) return;
+              if (e.button !== 0) return;
               e.currentTarget.setPointerCapture(e.pointerId);
               drag.current = { x: e.clientX, y: e.clientY, camera };
             }}
@@ -160,7 +130,7 @@ export function RunDiagram({
             }}
             onPointerMove={(e) => {
               const p = drag.current;
-              if (!p || flat) return;
+              if (!p) return;
               setCamera({
                 ...p.camera,
                 angle: p.camera.angle + (e.clientX - p.x) * 0.006,
@@ -168,38 +138,41 @@ export function RunDiagram({
               });
             }}
           >
-            {planes.map(({ center, radius }, i) =>
-              flat ? (
-                <g key={i}>
-                  <path
-                    d={`M${center - width / planes.length / 2} 0v${height}`}
-                    stroke="var(--agency-shell-border)"
-                  />
-                  <text x={center} y={24} textAnchor="middle">
-                    Stage {i + 1}
-                  </text>
-                </g>
-              ) : (
-                <g key={i}>
-                  <text x={8} y={center - 15}>
-                    L{i + 1}
-                  </text>
-                  <g
-                    transform={`translate(${width * 0.53} ${center})`}
-                    stroke="var(--run-blue)"
+            {planes.map(({ center, origin, radius, color }, i) => {
+              const span = radius * 1.26;
+              const tilt = Math.min(56, span * camera.pitch * 0.63);
+              return (
+                <g
+                  key={i}
+                  transform={`translate(${origin} ${center})`}
+                  style={{ color }}
+                  pointerEvents="none"
+                >
+                  {planes.length <= 16 && (
+                    <g
+                      transform={`scale(${span / 100} ${tilt / 100}) rotate(${camera.angle * 57})`}
+                      opacity=".78"
+                    >
+                      <SpiralGalaxy variant={i + 1} />
+                    </g>
+                  )}
+                  <ellipse
+                    rx={span}
+                    ry={tilt}
                     fill="none"
-                  >
-                    <ellipse rx={radius * 1.08} ry={radius * camera.pitch * 0.56} opacity=".32" />
-                    <ellipse
-                      rx={radius}
-                      ry={radius * camera.pitch * 0.52}
-                      opacity=".25"
-                      strokeDasharray="2 6"
-                    />
-                  </g>
+                    stroke="currentColor"
+                    opacity=".27"
+                    strokeDasharray="2 6"
+                  />
+                  <path
+                    d={`M${-span} 0 A${span} ${tilt} 0 0 0 ${span} 0`}
+                    fill="none"
+                    stroke="currentColor"
+                    opacity=".23"
+                  />
                 </g>
-              )
-            )}
+              );
+            })}
             {data.paths.map(({ edge, source, target }) => {
               const a = positions.get(source)!,
                 b = positions.get(target)!;
@@ -207,7 +180,7 @@ export function RunDiagram({
                 seen = receipts.has(edge.id),
                 near = edge.source === selected?.id || edge.target === selected?.id;
               const gate = edge.type === workflowGraphEdgeTypes.approval;
-              const d = connector(a, b, flat);
+              const d = connector(a, b);
               return (
                 <g
                   key={edge.id}
@@ -237,7 +210,7 @@ export function RunDiagram({
                       fill="none"
                       stroke="currentColor"
                       strokeWidth="1.8"
-                      transform={`translate(${(a.x + b.x) / 2 + (flat ? 0 : 7)} ${(a.y + b.y) / 2 + (!flat && Math.abs(a.y - b.y) < 40 ? -21 : 0)}) rotate(${(Math.atan2(b.y - a.y, flat && a.y !== b.y ? 0 : b.x - a.x) * 180) / Math.PI})`}
+                      transform={`translate(${(a.x + b.x) / 2 + 7} ${(a.y + b.y) / 2 + (Math.abs(a.y - b.y) < 40 ? -21 : 0)}) rotate(${(Math.atan2(b.y - a.y, b.x - a.x) * 180) / Math.PI})`}
                     />
                   )}
                   {arrival?.edge === edge.id && (
@@ -258,21 +231,13 @@ export function RunDiagram({
               const p = positions.get(n.id)!,
                 chosen = n.id === selected?.id;
               const color = stepColor(n, i);
-              return flat ? null : (
+              return (
                 <g
                   key={n.id}
                   transform={`translate(${p.x} ${p.y}) scale(${p.depth})`}
                   style={{ color }}
                   pointerEvents="none"
                 >
-                  {data.nodes.length <= 20 && (
-                    <g
-                      transform={width < 540 ? 'scale(.55 .26)' : 'scale(1.05 .42)'}
-                      opacity={chosen ? 1 : 0.88}
-                    >
-                      <SpiralGalaxy variant={i} />
-                    </g>
-                  )}
                   <circle
                     r={chosen ? 18 : 11}
                     fill="none"
@@ -289,7 +254,6 @@ export function RunDiagram({
           {data.nodes.map((node, i) => {
             const { x, y } = positions.get(node.id)!;
             const gate = node.type === types.approval;
-            const Icon = gate ? LockKeyhole : node.type === types.router ? Split : SquareCheck;
             return (
               <button
                 key={node.id}
@@ -305,27 +269,12 @@ export function RunDiagram({
                   } as React.CSSProperties
                 }
                 title={node.label}
-                className={flat ? styles.card : styles.star}
+                className={styles.star}
               >
                 <span>
-                  {flat || gate ? <Icon size={14} /> : <i />}
+                  {gate ? <LockKeyhole size={14} /> : <i />}
                   <b>{node.label}</b>
                 </span>
-                {flat && (
-                  <small>
-                    {gate
-                      ? String(node.data?.taskName ?? 'Approval gate')
-                      : node.type === types.router
-                        ? 'Condition'
-                        : node.data?.humanApprovalRequired
-                          ? 'Approval required'
-                          : data.paths.some(
-                                (p) => p.target === node.id && p.source !== p.edge.source
-                              )
-                            ? 'If approved'
-                            : 'Task'}
-                  </small>
-                )}
               </button>
             );
           })}
@@ -334,41 +283,38 @@ export function RunDiagram({
       <div className={styles.legend}>
         <span>━ Recorded</span>
         <span>┄ Configured</span>
-        {!flat && (
-          <>
-            <span className="ml-auto hidden sm:inline">Drag to orbit</span>
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon"
-              aria-label="Zoom out of run"
-              onClick={() => adjust(-0.15)}
-            >
-              <Minus size={14} />
-            </Button>
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon"
-              aria-label="Zoom into run"
-              onClick={() => adjust(0.15)}
-            >
-              <Plus size={14} />
-            </Button>
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon"
-              aria-label="Reset run camera"
-              onClick={() => {
-                setCamera(initialCamera);
-                viewport.current?.scrollTo?.(0, 0);
-              }}
-            >
-              <Focus size={14} />
-            </Button>
-          </>
-        )}
+
+        <span className="ml-auto hidden sm:inline">Drag to orbit</span>
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon"
+          aria-label="Zoom out of run"
+          onClick={() => adjust(-0.15)}
+        >
+          <Minus size={14} />
+        </Button>
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon"
+          aria-label="Zoom into run"
+          onClick={() => adjust(0.15)}
+        >
+          <Plus size={14} />
+        </Button>
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon"
+          aria-label="Reset run camera"
+          onClick={() => {
+            setCamera(initialCamera);
+            viewport.current?.scrollTo?.(0, 0);
+          }}
+        >
+          <Focus size={14} />
+        </Button>
       </div>
     </div>
   );

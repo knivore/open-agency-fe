@@ -27,4 +27,6 @@ it('describes the join and downstream task count on a Clean card without changin
   view.rerender(card('detailed'));
   expect(screen.getByText('3 deps')).toBeVisible();
   expect(screen.getByText('1 next')).toBeVisible();
+  expect(screen.queryByText('1 next task')).toBeNull();
+  expect(screen.queryByText('3 dependencies')).toBeNull();
 });

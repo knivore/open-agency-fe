@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import WorkflowGraphCanvas from '@/components/workflow/WorkflowGraphCanvas';
@@ -38,6 +38,9 @@ vi.mock('@/modules/react-flow-graph/GraphCanvas', async (importOriginal) => {
       emptyContent,
       validationIssues = [],
       showMiniMap = false,
+      canvasOverlay,
+      canvasView,
+      onZoomEnd,
       focusNodeId = null,
       focusNodeRevision = 0,
     }: {
@@ -48,6 +51,9 @@ vi.mock('@/modules/react-flow-graph/GraphCanvas', async (importOriginal) => {
       emptyContent?: ReactNode;
       validationIssues?: Array<{ id: string; message: string; severity: string }>;
       showMiniMap?: boolean;
+      canvasOverlay?: ReactNode;
+      canvasView?: ReactNode;
+      onZoomEnd?: (zoom: number, id?: string, startZoom?: number, visible?: string[]) => void;
       focusNodeId?: string | null;
       focusNodeRevision?: number;
       renderRuntimeEvent?: (props: GraphRuntimeEventRendererProps) => ReactNode;
@@ -79,6 +85,13 @@ vi.mock('@/modules/react-flow-graph/GraphCanvas', async (importOriginal) => {
         <div data-testid="graph-canvas" className={className}>
           <span>Graph nodes: {currentDocument.nodes.length}</span>
           {showMiniMap ? <span>Graph minimap enabled</span> : null}
+          {canvasView ?? canvasOverlay}
+          <button onClick={() => onZoomEnd?.(1.6, 'Review', 1, ['Draft', 'Review'])}>
+            Zoom to pair
+          </button>
+          <button onClick={() => onZoomEnd?.(1.6, 'Review')}>Zoom to Review</button>
+          <button onClick={() => onZoomEnd?.(1.6, 'Review', 0.8)}>Zoom after Fit</button>
+          <button onClick={() => onZoomEnd?.(1.1)}>Zoom back</button>
           {focusNodeId ? (
             <span>
               Focus node: {focusNodeId} rev {focusNodeRevision}
@@ -328,6 +341,118 @@ vi.mock('sonner', () => ({
     success: vi.fn(),
   },
 }));
+
+it('opens a nearby sequence on deep zoom and returns without editing or reopening on pan', () => {
+  const onGraphChange = vi.fn();
+  const doc: GraphDocument = {
+    schemaVersion: '1.0',
+    nodes: ['Start', 'Review'].map((id) => ({ id, label: id, type: 'workflow.task' })),
+    edges: [{ id: 'input', source: 'Start', target: 'Review', type: 'workflow.dependency' }],
+  };
+  render(<WorkflowGraphCanvas workflow={workflow} document={doc} onGraphChange={onGraphChange} />);
+  const zoom = () => fireEvent.click(screen.getByText('Zoom to Review'));
+  zoom();
+  expect(screen.getByLabelText('Explore workflow step')).toHaveValue('Review');
+  fireEvent.click(screen.getByRole('button', { name: 'Back to graph' }));
+  zoom();
+  expect(screen.queryByLabelText('Explore workflow step')).toBeNull();
+  fireEvent.click(screen.getByText('Zoom after Fit'));
+  expect(screen.getByLabelText('Explore workflow step')).toHaveValue('Review');
+  fireEvent.click(screen.getByText('Zoom back'));
+  zoom();
+  expect(screen.getByLabelText('Explore workflow step')).toHaveValue('Review');
+  fireEvent.click(screen.getByText('Zoom back'));
+  expect(screen.queryByLabelText('Explore workflow step')).toBeNull();
+  expect(onGraphChange).not.toHaveBeenCalled();
+});
+
+it('transforms a visible pair into lanes and labels the planned output without inventing a receipt', async () => {
+  const doc: GraphDocument = {
+    schemaVersion: '1.0',
+    nodes: ['Brief', 'Draft', 'Review', 'Publish', 'Notify', 'Audit'].map((id) => ({
+      id,
+      label: id,
+      type: 'workflow.task',
+      data: { expectedOutput: id === 'Draft' ? 'Daily lesson in Markdown' : '' },
+    })),
+    edges: [
+      { id: 'brief', source: 'Brief', target: 'Draft', type: 'workflow.dependency' },
+      { id: 'return', source: 'Review', target: 'Draft', type: 'workflow.handoff' },
+      { id: 'draft', source: 'Draft', target: 'Review', type: 'workflow.dependency' },
+      { id: 'send', source: 'Review', target: 'Publish', type: 'workflow.dependency' },
+      { id: 'notify', source: 'Publish', target: 'Notify', type: 'workflow.dependency' },
+      { id: 'audit', source: 'Review', target: 'Audit', type: 'workflow.dependency' },
+    ],
+  };
+  const change = vi.fn();
+  render(<WorkflowGraphCanvas workflow={workflow} document={doc} onGraphChange={change} />);
+  fireEvent.click(screen.getByText('Zoom to pair'));
+  const view = screen.getByRole('region', { name: 'Sequence details' });
+  await waitFor(() => expect(view).toBeVisible());
+  const lanes = within(within(view).getByRole('group', { name: 'Configured sequence' }));
+  expect(lanes.getByText(/Expected output.*Daily lesson in Markdown/)).toBeVisible();
+  expect(lanes.getByRole('button', { name: /Review → Draft/ })).toBeVisible();
+  expect(lanes.getByText('Brief')).toBeVisible();
+  expect(lanes.getByText('Publish')).toBeVisible();
+  expect(lanes.queryByText('Notify')).toBeNull();
+  expect(lanes.queryByText('Audit')).toBeNull();
+  fireEvent.click(within(view).getByRole('button', { name: 'All connections' }));
+  expect(lanes.getByText('Audit')).toBeVisible();
+  fireEvent.keyDown(view, { key: 'Escape' });
+  expect(screen.queryByRole('region', { name: 'Sequence details' })).toBeNull();
+  expect(change).not.toHaveBeenCalled();
+});
+
+it('keeps the configured sequence out of read-only historical fallbacks', () => {
+  const doc: GraphDocument = {
+    schemaVersion: '1.0',
+    nodes: [{ id: 'draft', label: 'Draft', type: 'workflow.task' }],
+    edges: [],
+  };
+  const graph = (design: boolean) => (
+    <WorkflowGraphCanvas workflow={workflow} readOnly simulation={design} document={doc} />
+  );
+  const page = render(graph(true));
+  fireEvent.click(screen.getByRole('button', { name: 'Sequence' }));
+  page.rerender(graph(false));
+  expect(screen.queryByLabelText('Explore workflow step')).toBeNull();
+  expect(screen.queryByRole('button', { name: /sequence/i })).toBeNull();
+});
+
+it('opens a configured sequence around a selected step without mutating the workflow', async () => {
+  const onGraphChange = vi.fn();
+  const doc: GraphDocument = {
+    schemaVersion: '1.0',
+    nodes: ['Draft', 'Review', 'Send', 'Index'].map((id) => ({
+      id,
+      label: id,
+      type: 'workflow.task',
+    })),
+    edges: [
+      ['Draft', 'Review'],
+      ['Review', 'Send'],
+      ['Send', 'Index'],
+    ].map(([source, target]) => ({
+      id: source + target,
+      source,
+      target,
+      type: 'workflow.dependency',
+    })),
+  };
+  render(<WorkflowGraphCanvas workflow={workflow} document={doc} onGraphChange={onGraphChange} />);
+  fireEvent.click(screen.getByRole('button', { name: 'Select Review' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Sequence' }));
+  const diagram = within(screen.getByRole('group', { name: 'Configured sequence' }));
+  await waitFor(() =>
+    expect(screen.getByRole('region', { name: 'Sequence details' })).toBeVisible()
+  );
+  expect(diagram.getByText('Draft')).toBeVisible();
+  expect(diagram.getByText('Send')).toBeVisible();
+  expect(diagram.queryByText('Index')).toBeNull();
+  fireEvent.click(diagram.getByText('Send'));
+  expect(screen.getByText(/Focus node: Send rev/)).toBeVisible();
+  expect(onGraphChange).not.toHaveBeenCalled();
+});
 
 const workflow: WorkflowDefinition = {
   id: 'workflow-1',
@@ -591,9 +716,12 @@ describe('WorkflowGraphCanvas', () => {
       screen.queryAllByRole('button', { name: 'Open Dependency connection settings' })
     ).toHaveLength(0);
     expect(screen.queryAllByText('Dep')).toHaveLength(0);
-    fireEvent.click(screen.getByRole('button', { name: 'Legend' }));
-    expect(screen.getAllByText('Dependency')).toHaveLength(1);
-    expect(screen.queryByText('Graph minimap enabled')).not.toBeInTheDocument();
+    const canvas = within(screen.getByTestId('graph-canvas'));
+    fireEvent.click(canvas.getByRole('button', { name: 'Legend' }));
+    expect(canvas.getByText('Dependency')).toBeVisible();
+    expect(canvas.getByText('Graph minimap enabled')).toBeVisible();
+    fireEvent.click(screen.getByRole('button', { name: 'Hide workflow minimap' }));
+    expect(canvas.queryByText('Graph minimap enabled')).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Show workflow minimap' }));
     expect(screen.getByText('Graph minimap enabled')).toBeInTheDocument();
 
@@ -602,17 +730,6 @@ describe('WorkflowGraphCanvas', () => {
     });
 
     expect(screen.getByText('Focus node: workflow-task-10 rev 1')).toBeInTheDocument();
-
-    fireEvent.click(screen.getByRole('button', { name: 'Detailed' }));
-
-    expect(
-      screen.queryAllByRole('button', { name: 'Open Dependency connection settings' })
-    ).toHaveLength(0);
-    fireEvent.click(screen.getByRole('button', { name: 'Clean' }));
-
-    expect(
-      screen.queryAllByRole('button', { name: 'Open Dependency connection settings' })
-    ).toHaveLength(0);
 
     fireEvent.click(screen.getByRole('button', { name: 'Select Task 1' }));
 
@@ -623,7 +740,7 @@ describe('WorkflowGraphCanvas', () => {
     expect(screen.getByText('1 downstream')).toBeInTheDocument();
   });
 
-  it('keeps every workflow node visible in both clean and detailed read-only modes', () => {
+  it('keeps every workflow node visible in read-only mode', () => {
     const cleanWorkflow = {
       ...workflow,
       id: 'workflow-large-clean-view',
@@ -667,10 +784,6 @@ describe('WorkflowGraphCanvas', () => {
     expect(screen.getByText('Graph nodes: 17')).toBeInTheDocument();
     expect(screen.getByText('Support agent 1')).toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole('button', { name: 'Detailed' }));
-
-    expect(screen.getByText('Graph nodes: 17')).toBeInTheDocument();
-    expect(screen.getByText('Support agent 1')).toBeInTheDocument();
     window.localStorage.removeItem('agency.workflowGraphDensity:workflow-large-clean-view');
   });
 
@@ -741,16 +854,12 @@ describe('WorkflowGraphCanvas', () => {
 
     expect(screen.getByText('Support agent 1 position: 96, 96')).toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole('button', { name: 'Detailed' }));
-
-    expect(screen.getByText('Graph nodes: 17')).toBeInTheDocument();
-    expect(screen.getByText('Support agent 1')).toBeInTheDocument();
-    expect(screen.getByText('Support agent 3 position: 1256, 96')).toBeInTheDocument();
-    expect(screen.getByText('Support agent 4 position: 96, 496')).toBeInTheDocument();
+    expect(screen.getByText('Support agent 3 position: 96, 896')).toBeInTheDocument();
+    expect(screen.getByText('Support agent 4 position: 96, 1296')).toBeInTheDocument();
     window.localStorage.removeItem('agency.workflowGraphDensity:workflow-large-clean-edit');
   });
 
-  it('arranges a tool directly above its linked agent even in a later agent lane', () => {
+  it('arranges a tool beside its linked agent even in a later row', () => {
     const agentNodes = Array.from({ length: 5 }, (_, index) => ({
       id: `workflow-agent-agent-${index + 1}`,
       type: 'workflow.agent',
@@ -782,34 +891,31 @@ describe('WorkflowGraphCanvas', () => {
       />
     );
 
-    expect(screen.getByText('Tools position: 96, 296')).toBeInTheDocument();
-    expect(screen.getByText('Agent 5 position: 96, 616')).toBeInTheDocument();
+    expect(screen.getByText('Tools position: 96, 1696')).toBeInTheDocument();
+    expect(screen.getByText('Agent 1 position: 676, 96')).toBeInTheDocument();
+    expect(screen.getByText('Agent 5 position: 676, 1696')).toBeInTheDocument();
   });
 
-  it('persists the workflow graph density preference per workflow', () => {
-    const persistedWorkflow = {
-      ...workflow,
-      id: 'workflow-density-preference',
-    };
-    window.localStorage.removeItem('agency.workflowGraphDensity:workflow-density-preference');
-
-    const { unmount } = render(<WorkflowGraphCanvas workflow={persistedWorkflow} />);
-
-    fireEvent.click(screen.getByRole('button', { name: 'Detailed' }));
-    expect(screen.getByRole('button', { name: 'Detailed' })).toHaveAttribute(
-      'aria-pressed',
-      'true'
-    );
-
-    unmount();
-    render(<WorkflowGraphCanvas workflow={persistedWorkflow} />);
-
-    expect(screen.getByRole('button', { name: 'Detailed' })).toHaveAttribute(
-      'aria-pressed',
-      'true'
-    );
-
-    window.localStorage.removeItem('agency.workflowGraphDensity:workflow-density-preference');
+  it('always uses detailed spacing despite a legacy Clean preference', () => {
+    const key = 'agency.workflowGraphDensity:workflow-density-preference';
+    window.localStorage.setItem(key, 'clean');
+    try {
+      render(
+        <WorkflowGraphCanvas
+          workflow={{ ...workflow, id: 'workflow-density-preference' }}
+          document={{
+            schemaVersion: '1.0',
+            nodes: ['A', 'B'].map((id) => ({ id, label: id, type: 'workflow.agent' })),
+            edges: [],
+          }}
+        />
+      );
+      expect(screen.queryByText('Graph view')).toBeNull();
+      expect(screen.queryByLabelText('Graph detail level')).toBeNull();
+      expect(screen.getByText('B position: 96, 496')).toBeVisible();
+    } finally {
+      window.localStorage.removeItem(key);
+    }
   });
 
   it('passes missing-resource warnings into the graph canvas', () => {
@@ -1265,16 +1371,17 @@ describe('WorkflowGraphCanvas', () => {
       />
     );
 
-    const toolbar = screen.getByText('Graph view').parentElement?.parentElement;
+    const toolbar = screen.getByRole('group', { name: 'Workflow navigation' });
 
     expect(toolbar).not.toHaveTextContent('Edge pill opens details');
     fireEvent.click(screen.getByRole('button', { name: 'Legend' }));
-    expect(toolbar).toHaveTextContent('Edge pill opens details');
-    expect(toolbar).toHaveTextContent('Static link');
-    expect(toolbar).toHaveTextContent('Live transfer');
-    expect(toolbar).toHaveTextContent('Waiting');
-    expect(toolbar).toHaveTextContent('Failed');
-    expect(toolbar).toHaveTextContent('Completed');
+    const legend = screen.getByTestId('graph-canvas');
+    expect(legend).toHaveTextContent('Edge pill opens details');
+    expect(legend).toHaveTextContent('Static link');
+    expect(legend).toHaveTextContent('Live transfer');
+    expect(legend).toHaveTextContent('Waiting');
+    expect(legend).toHaveTextContent('Failed');
+    expect(legend).toHaveTextContent('Completed');
     expect(toolbar).toHaveTextContent('2 timeline events hidden');
     expect(screen.queryByLabelText('Runtime run filter')).not.toBeInTheDocument();
 

@@ -1,5 +1,4 @@
 import { ChevronLeft, ChevronRight, SlidersHorizontal, Play, ShieldCheck, X } from 'lucide-react';
-import { cn } from '@/lib/utils';
 import type { GraphNode } from '@/modules/react-flow-graph/types';
 import { NativeSelect } from '@/components/library/shadcn/select';
 import {
@@ -11,7 +10,6 @@ import {
   DropdownMenuSeparator,
 } from '@/components/library/shadcn/dropdown-menu';
 import { Button } from '@/components/library/shadcn/button';
-import type { WorkflowGraphDensity } from './graphPreferences';
 import { workflowGraphNodeTypeLabel } from './nodeDetails';
 import {
   type WorkflowRelationshipKind,
@@ -23,8 +21,8 @@ import { shortRuntimeRunId } from './runtimeValues';
 
 export function WorkflowGraphLegend() {
   return (
-    <div className="workflow-graph-legend-scroll min-h-8 min-w-0 overflow-x-auto rounded-md border border-neutral-200 bg-neutral-50/80 px-2.5 py-2 text-[11px] shadow-inner dark:border-white/10 dark:bg-white/4 dark:text-slate-300">
-      <div className="flex w-max items-center gap-3 whitespace-nowrap">
+    <div className="max-h-56 w-80 max-w-full overflow-auto rounded-xl border border-(--agency-shell-border) bg-(--agency-surface-raised) p-3 text-xs text-(--agency-shell-text) shadow-lg">
+      <div className="grid grid-cols-2 gap-2.5 [&>span:last-child]:col-span-2">
         <span className="inline-flex items-center gap-1.5">
           <span className="h-3 w-3 rounded-full border-2 border-white bg-emerald-500 shadow-sm" />
           Out
@@ -81,56 +79,6 @@ export function WorkflowGraphLegend() {
   );
 }
 
-export function WorkflowGraphDensityToggle({
-  density,
-  onDensityChange,
-}: {
-  density: WorkflowGraphDensity;
-  onDensityChange: (density: WorkflowGraphDensity) => void;
-}) {
-  const options: Array<{ value: WorkflowGraphDensity; label: string; description: string }> = [
-    {
-      value: 'clean',
-      label: 'Clean',
-      description: 'Keep every node visible with compact cards and quieter connection labels.',
-    },
-    {
-      value: 'detailed',
-      label: 'Detailed',
-      description: 'Show expanded node details while keeping connection labels contextual.',
-    },
-  ];
-
-  return (
-    <div
-      className="inline-flex h-8 shrink-0 rounded-md border border-neutral-200 bg-white p-0.5 shadow-sm dark:border-white/10 dark:bg-slate-950/72 dark:shadow-none"
-      aria-label="Graph detail level"
-    >
-      {options.map((option) => {
-        const active = density === option.value;
-
-        return (
-          <button
-            key={option.value}
-            type="button"
-            aria-pressed={active}
-            title={option.description}
-            className={cn(
-              'inline-flex h-7 items-center rounded px-2 text-xs font-semibold transition-colors',
-              active
-                ? 'bg-sky-100 text-sky-800 dark:bg-sky-400/15 dark:text-sky-100'
-                : 'text-neutral-500 hover:bg-neutral-100 hover:text-neutral-800 dark:text-slate-400 dark:hover:bg-white/10 dark:hover:text-slate-100'
-            )}
-            onClick={() => onDensityChange(option.value)}
-          >
-            {option.label}
-          </button>
-        );
-      })}
-    </div>
-  );
-}
-
 export function WorkflowGraphJumpControl({
   nodes,
   selectedNodeId,
@@ -153,7 +101,7 @@ export function WorkflowGraphJumpControl({
         aria-label="Jump to workflow graph node"
         value={selectedNodeId}
         disabled={disabled}
-        className="h-6 min-w-0 max-w-48 rounded border-0 bg-transparent px-1 text-xs font-medium text-neutral-800 outline-none disabled:text-neutral-400 dark:text-slate-100 dark:disabled:text-slate-500"
+        className="h-8 min-w-0 max-w-40 rounded border-0 bg-transparent px-1 py-0 text-xs font-medium text-neutral-800 disabled:text-neutral-400 dark:text-slate-100 dark:disabled:text-slate-500"
         onChange={(event) => {
           const nodeId = event.target.value;
           onSelectedNodeChange(nodeId);

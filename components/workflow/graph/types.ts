@@ -16,6 +16,11 @@ export interface WorkflowGraphCanvasProps extends WorkflowGraphAdapterOptions {
   onWorkflowChange?: (workflow: WorkflowDefinition) => void;
   onGraphChange?: (document: GraphDocument) => void;
   simulation?: boolean;
+  /** Live can inspect configured connections. Missing snapshots must never opt in. */
+  inspectConnections?: boolean;
+  recordedSequence?: (id: string, jump: (id: string) => void, peer?: string) => React.ReactNode;
+  runSequence?: React.ReactNode;
+  onCloseRunSequence?: () => void;
   replay?: import('@/modules/react-flow-graph/useReplayCursor').ReplayCursor;
   runtimeEvents?: GraphRuntimeEvent[];
   hideRuntimeRunFilter?: boolean;

@@ -164,13 +164,9 @@ export function nodeFacts(node: GraphNode) {
   if (node.type === workflowGraphNodeTypes.task) {
     const agentName = readDataString(node, 'agentName');
     const agentId = readDataString(node, 'agentId');
-    const dependencyCount = readDataNumber(node, 'dependencyCount');
-    const downstreamCount = readDataNumber(node, 'downstreamCount');
     const humanApprovalRequired = readDataBoolean(node, 'humanApprovalRequired');
     return [
       agentName ?? (agentId ? 'Agent assigned' : 'No agent assigned'),
-      dependencyCount > 0 ? `${formatCount(dependencyCount, 'dependency', 'dependencies')}` : null,
-      downstreamCount > 0 ? `${formatCount(downstreamCount, 'next task')}` : null,
       toolCount > 0 ? formatCount(toolCount, 'tool') : 'No tools',
       memoryCount > 0 ? formatCount(memoryCount, 'memory', 'memories') : 'No memories',
       humanApprovalRequired ? 'Needs approval' : null,

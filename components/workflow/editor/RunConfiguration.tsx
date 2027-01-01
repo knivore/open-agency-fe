@@ -1,4 +1,5 @@
 import { toast } from 'sonner';
+import { SettingsPanel } from './SettingsPanel';
 import WorkflowSchedulesPanel from '@/components/workflow/WorkflowSchedulesPanel';
 import WorkflowRuntimeGovernanceControls from '@/components/workflow/WorkflowRuntimeGovernanceControls';
 import WorkflowMonitoringControls from '@/components/workflow/WorkflowMonitoringControls';
@@ -77,89 +78,90 @@ export function RunConfiguration({
 
   return (
     <>
-      <WorkflowSchedulesPanel
-        editable={isEditing}
-        frame="inline"
-        description={
-          schedulesQuery.data?.length
-            ? `${schedulesQuery.data.length} schedule${schedulesQuery.data.length === 1 ? '' : 's'} configured`
-            : 'No schedule configured'
-        }
-        schedules={schedulesQuery.data ?? []}
-        isLoading={schedulesQuery.isLoading}
-        errorMessage={schedulesQuery.isError ? schedulesQuery.error.message : undefined}
-        isMutating={
-          createScheduleMutation.isPending ||
-          toggleScheduleMutation.isPending ||
-          triggerScheduleMutation.isPending ||
-          updateScheduleMutation.isPending
-        }
-        onRefresh={() => {
-          void schedulesQuery.refetch();
-        }}
-        onCreateSchedule={async (payload) => {
-          const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
-          const promise = createScheduleMutation.mutateAsync({
-            name: `${resolvedWorkflowPreview.name || 'Workflow'} schedule`,
-            workflow_id: workflowId,
-            enabled: true,
-            max_concurrent_executions: 1,
-            timezone: timeZone,
-            ...payload,
-          });
-          void toast.promise(promise, {
-            loading: 'Creating schedule...',
-            success: 'Schedule created.',
-            error: (error) =>
-              error instanceof Error ? error.message : 'Failed to create schedule.',
-            position: 'top-right',
-          });
-          await promise;
-        }}
-        onDeleteSchedule={(schedule) => {
-          void toast.promise(deleteScheduleMutation.mutateAsync(schedule.id), {
-            loading: 'Removing schedule...',
-            success: 'Schedule removed.',
-            error: (error) =>
-              error instanceof Error ? error.message : 'Failed to remove schedule.',
-            position: 'top-right',
-          });
-        }}
-        onToggleSchedule={(schedule) => {
-          void toast.promise(toggleScheduleMutation.mutateAsync(schedule.id), {
-            loading: schedule.enabled ? 'Disabling schedule...' : 'Enabling schedule...',
-            success: schedule.enabled ? 'Schedule disabled.' : 'Schedule enabled.',
-            error: (error) =>
-              error instanceof Error ? error.message : 'Failed to update schedule.',
-            position: 'top-right',
-          });
-        }}
-        onTriggerNow={(schedule) => {
-          void toast.promise(triggerScheduleMutation.mutateAsync(schedule.id), {
-            loading: 'Triggering schedule...',
-            success: 'Schedule triggered.',
-            error: (error) =>
-              error instanceof Error ? error.message : 'Failed to trigger schedule.',
-            position: 'top-right',
-          });
-        }}
-        onUpdateSchedule={async (schedule, patch) => {
-          const promise = updateScheduleMutation.mutateAsync({
-            scheduleId: schedule.id,
-            patch,
-          });
-          void toast.promise(promise, {
-            loading: 'Saving schedule...',
-            success: 'Schedule updated.',
-            error: (error) =>
-              error instanceof Error ? error.message : 'Failed to update schedule.',
-            position: 'top-right',
-          });
-          await promise;
-        }}
-      />
-
-      <div className="grid gap-4 xl:grid-cols-2">
+      <SettingsPanel value="Schedules">
+        <WorkflowSchedulesPanel
+          editable={isEditing}
+          frame="inline"
+          description={
+            schedulesQuery.data?.length
+              ? `${schedulesQuery.data.length} schedule${schedulesQuery.data.length === 1 ? '' : 's'} configured`
+              : 'No schedule configured'
+          }
+          schedules={schedulesQuery.data ?? []}
+          isLoading={schedulesQuery.isLoading}
+          errorMessage={schedulesQuery.isError ? schedulesQuery.error.message : undefined}
+          isMutating={
+            createScheduleMutation.isPending ||
+            toggleScheduleMutation.isPending ||
+            triggerScheduleMutation.isPending ||
+            updateScheduleMutation.isPending
+          }
+          onRefresh={() => {
+            void schedulesQuery.refetch();
+          }}
+          onCreateSchedule={async (payload) => {
+            const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
+            const promise = createScheduleMutation.mutateAsync({
+              name: `${resolvedWorkflowPreview.name || 'Workflow'} schedule`,
+              workflow_id: workflowId,
+              enabled: true,
+              max_concurrent_executions: 1,
+              timezone: timeZone,
+              ...payload,
+            });
+            void toast.promise(promise, {
+              loading: 'Creating schedule...',
+              success: 'Schedule created.',
+              error: (error) =>
+                error instanceof Error ? error.message : 'Failed to create schedule.',
+              position: 'top-right',
+            });
+            await promise;
+          }}
+          onDeleteSchedule={(schedule) => {
+            void toast.promise(deleteScheduleMutation.mutateAsync(schedule.id), {
+              loading: 'Removing schedule...',
+              success: 'Schedule removed.',
+              error: (error) =>
+                error instanceof Error ? error.message : 'Failed to remove schedule.',
+              position: 'top-right',
+            });
+          }}
+          onToggleSchedule={(schedule) => {
+            void toast.promise(toggleScheduleMutation.mutateAsync(schedule.id), {
+              loading: schedule.enabled ? 'Disabling schedule...' : 'Enabling schedule...',
+              success: schedule.enabled ? 'Schedule disabled.' : 'Schedule enabled.',
+              error: (error) =>
+                error instanceof Error ? error.message : 'Failed to update schedule.',
+              position: 'top-right',
+            });
+          }}
+          onTriggerNow={(schedule) => {
+            void toast.promise(triggerScheduleMutation.mutateAsync(schedule.id), {
+              loading: 'Triggering schedule...',
+              success: 'Schedule triggered.',
+              error: (error) =>
+                error instanceof Error ? error.message : 'Failed to trigger schedule.',
+              position: 'top-right',
+            });
+          }}
+          onUpdateSchedule={async (schedule, patch) => {
+            const promise = updateScheduleMutation.mutateAsync({
+              scheduleId: schedule.id,
+              patch,
+            });
+            void toast.promise(promise, {
+              loading: 'Saving schedule...',
+              success: 'Schedule updated.',
+              error: (error) =>
+                error instanceof Error ? error.message : 'Failed to update schedule.',
+              position: 'top-right',
+            });
+            await promise;
+          }}
+        />
+      </SettingsPanel>
+      <SettingsPanel value="Runtime">
         <WorkflowRuntimeGovernanceControls
           editable={isEditing}
           frame="inline"
@@ -167,6 +169,8 @@ export function RunConfiguration({
           isSaving={updateRuntimeGovernanceMutation.isPending}
           onGovernanceChange={handleRuntimeGovernanceChange}
         />
+      </SettingsPanel>
+      <SettingsPanel value="Monitoring">
         <WorkflowMonitoringControls
           editable={isEditing}
           frame="inline"
@@ -181,16 +185,16 @@ export function RunConfiguration({
           onAllowSelfMonitoringChange={handleAllowSelfMonitoringChange}
           onMonitorControlChange={handleMonitorControlChange}
         />
-      </div>
-
-      <WorkflowObservabilitySummary
-        agentMetrics={workflowAgentObservabilityMetrics}
-        isLoading={workflowObservabilityLoading}
-        modelUsage={workflowModelUsageQuery.data ?? null}
-        workflowMetrics={workflowObservabilityMetricsQuery.data ?? null}
-      />
-
-      <div>
+      </SettingsPanel>
+      <SettingsPanel value="Usage">
+        <WorkflowObservabilitySummary
+          agentMetrics={workflowAgentObservabilityMetrics}
+          isLoading={workflowObservabilityLoading}
+          modelUsage={workflowModelUsageQuery.data ?? null}
+          workflowMetrics={workflowObservabilityMetricsQuery.data ?? null}
+        />
+      </SettingsPanel>
+      <SettingsPanel value="Review">
         <WorkflowMonitoringProposals
           editable
           frame="inline"
@@ -205,51 +209,53 @@ export function RunConfiguration({
           onSendToMainAgent={handleSendMonitorProposalToMainAgent}
           onApprovalDecision={handleMonitorApprovalDecision}
         />
-      </div>
-
-      <WorkflowGovernancePanel workflowId={workflowId} editable={isEditing} />
-
-      <div className="grid gap-4 xl:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)]">
-        <WorkflowSharedMemoryControls
-          editable={isEditing}
-          frame="inline"
-          sharedMemory={sharedMemoryQuery.data ?? null}
-          memories={workflowMemoriesQuery.data ?? []}
-          isLoading={sharedMemoryQuery.isLoading || workflowMemoriesQuery.isLoading}
-          isSaving={updateSharedMemoryMutation.isPending}
-          onEnabledChange={handleSharedMemoryEnabledChange}
-          onRefresh={() => {
-            void Promise.all([sharedMemoryQuery.refetch(), workflowMemoriesQuery.refetch()]);
-          }}
-        />
-        <div className="space-y-3">
-          {isEditing ? (
-            <DocumentIngestionControl
-              frame="inline"
-              title="Workflow documents"
-              description="Upload source material for this workflow's future runs and shared retrieval."
-              scope="workflow"
-              lockedScope
-              purpose="workflow"
-              workflowId={workflowId}
-              workflows={workflowDocumentOptions}
-              agents={workflowAgentOptions}
-              defaultTags={['workflow-rag', `workflow:${workflowId}`]}
-              onIngested={async () => {
-                await workflowMemoriesQuery.refetch();
-              }}
-            />
-          ) : null}
-          <UploadedDocumentsList
-            scope="workflow"
-            workflowId={workflowId}
-            tagFilter={`workflow:${workflowId}`}
-            title="Uploaded workflow documents"
-            description="Files currently attached to this workflow's retrieval context."
-            showActions={isEditing}
+      </SettingsPanel>
+      <SettingsPanel value="Queue">
+        <WorkflowGovernancePanel workflowId={workflowId} editable={isEditing} />
+      </SettingsPanel>
+      <SettingsPanel value="Knowledge">
+        <div className="grid gap-4 xl:grid-cols-2">
+          <WorkflowSharedMemoryControls
+            editable={isEditing}
+            frame="inline"
+            sharedMemory={sharedMemoryQuery.data ?? null}
+            memories={workflowMemoriesQuery.data ?? []}
+            isLoading={sharedMemoryQuery.isLoading || workflowMemoriesQuery.isLoading}
+            isSaving={updateSharedMemoryMutation.isPending}
+            onEnabledChange={handleSharedMemoryEnabledChange}
+            onRefresh={() => {
+              void Promise.all([sharedMemoryQuery.refetch(), workflowMemoriesQuery.refetch()]);
+            }}
           />
+          <div className="space-y-3">
+            {isEditing ? (
+              <DocumentIngestionControl
+                frame="inline"
+                title="Workflow documents"
+                description="Upload source material for this workflow's future runs and shared retrieval."
+                scope="workflow"
+                lockedScope
+                purpose="workflow"
+                workflowId={workflowId}
+                workflows={workflowDocumentOptions}
+                agents={workflowAgentOptions}
+                defaultTags={['workflow-rag', `workflow:${workflowId}`]}
+                onIngested={async () => {
+                  await workflowMemoriesQuery.refetch();
+                }}
+              />
+            ) : null}
+            <UploadedDocumentsList
+              scope="workflow"
+              workflowId={workflowId}
+              tagFilter={`workflow:${workflowId}`}
+              title="Uploaded workflow documents"
+              description="Files currently attached to this workflow's retrieval context."
+              showActions={isEditing}
+            />
+          </div>
         </div>
-      </div>
+      </SettingsPanel>
     </>
   );
 }

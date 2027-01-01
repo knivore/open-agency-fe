@@ -12,6 +12,7 @@ function renderHeader({
   protectedWorkflow = false,
 } = {}) {
   const onCancelEditing = vi.fn();
+  const onSave = vi.fn();
   render(
     <WorkflowDetailHeader
       workflowId="workflow-1"
@@ -20,6 +21,7 @@ function renderHeader({
       isEditing={isEditing}
       protectedWorkflow={protectedWorkflow}
       hasUnsavedChanges={hasUnsavedChanges}
+      onSave={onSave}
       isExecuting={false}
       onRefresh={vi.fn()}
       onStartEditing={vi.fn()}
@@ -28,13 +30,23 @@ function renderHeader({
       onExportWorkflow={vi.fn()}
     />
   );
-  return { onCancelEditing };
+  return { onCancelEditing, onSave };
 }
 
 describe('WorkflowDetailHeader', () => {
+  it('labels edit mode and offers a real save action instead of starting a run', () => {
+    const { onSave } = renderHeader();
+    expect(screen.getByText('Editing')).toBeVisible();
+    expect(screen.getByText('Unsaved changes')).toBeVisible();
+    fireEvent.click(screen.getByRole('button', { name: 'Save workflow' }));
+    expect(onSave).toHaveBeenCalledOnce();
+    expect(screen.queryByText('Run after saving')).toBeNull();
+  });
+
   it('keeps editing and export available for a protected workflow but removes deletion', async () => {
     renderHeader({ isEditing: false, hasUnsavedChanges: false, protectedWorkflow: true });
     expect(screen.getByText('Protected workflow')).toBeInTheDocument();
+    expect(screen.getByText('Viewing')).toBeVisible();
     expect(screen.getByRole('button', { name: 'Edit Workflow' })).toBeEnabled();
     fireEvent.keyDown(screen.getByRole('button', { name: 'More workflow actions' }), {
       key: 'Enter',
