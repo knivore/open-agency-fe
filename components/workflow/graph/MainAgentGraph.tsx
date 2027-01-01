@@ -728,7 +728,10 @@ export default function MainAgentGraph({
                         ':' +
                         data.model_management.version +
                         ':' +
-                        data.model_management.local_only
+                        data.model_management.local_only +
+                        ':' +
+                        (data.model_management.coverage?.options.map((p) => p.grant).join(',') ??
+                          '')
                       }
                       inventory={data.model_management}
                       editable={design}

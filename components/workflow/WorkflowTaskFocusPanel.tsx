@@ -1,4 +1,5 @@
 'use client';
+import { ModelAdvice } from '@/components/agent-app/ModelAdvice';
 import { FormField, FormFieldGroup } from '@/components/app-shell/FormSection';
 
 import { useId } from 'react';
@@ -47,6 +48,7 @@ interface WorkflowTaskDependencyLink {
 }
 
 interface WorkflowTaskFocusPanelProps {
+  workflowId?: string;
   surface?: 'builder' | 'graph';
   selectedTask: TaskDefinition;
   selectedAgent?: AgentDefinition | null;
@@ -99,6 +101,7 @@ function TaskDrawerSectionHeader({
 }
 
 export default function WorkflowTaskFocusPanel({
+  workflowId,
   surface = 'graph',
   selectedTask,
   selectedAgent,
@@ -555,6 +558,19 @@ export default function WorkflowTaskFocusPanel({
                   ))}
                 </NativeSelect>
               </FormField>
+              <ModelAdvice
+                key={selectedTask.id}
+                taskId={selectedTask.id}
+                inherited={!taskRuntimeOverrides.model_profile_id}
+                workflowId={workflowId}
+                agentId={selectedAgent?.id}
+                role={selectedTask.name + ' ' + (selectedAgent?.role ?? '')}
+                current={
+                  taskRuntimeOverrides.model_profile_id ?? selectedAgent?.model_profile_id ?? ''
+                }
+                profiles={modelProfiles}
+                onSelect={(id) => updateTaskRuntimeOverrides({ model_profile_id: id || undefined })}
+              />
               <FormField label="Max tokens" htmlFor={`selected-task-max-tokens-${selectedTask.id}`}>
                 <Input
                   id={`selected-task-max-tokens-${selectedTask.id}`}

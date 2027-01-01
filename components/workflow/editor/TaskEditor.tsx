@@ -131,6 +131,7 @@ export function TaskEditor({
         ? renderResourceWarnings(resourceIssuesFor('task', selectedTask.id))
         : null}
       <WorkflowTaskFocusPanel
+        workflowId={resources.workflowId}
         surface={activeTab === 'graph' ? 'graph' : 'builder'}
         selectedTask={selectedTask}
         selectedAgent={selection.selectedTaskAgent}

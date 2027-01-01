@@ -17,7 +17,8 @@ const states: Record<string, string> = {
   comparing: 'Benchmark running',
   completed: 'Comparison complete',
   no_candidate: 'No untested model fits the current settings.',
-  failed: 'Trial stopped. Check the local runner and native tool support.',
+  failed: 'Trial stopped. Check the runner and required capabilities.',
+  interrupted: 'Endpoint trial paused. No more paid attempts this night.',
 };
 const cases: Record<string, string> = {
   weather: 'Weather tool',
@@ -25,9 +26,25 @@ const cases: Record<string, string> = {
   arithmetic: 'Arithmetic',
   code: 'Code',
   approval: 'Wait for approval',
+  missing_check: 'Missing input',
+  valid_case: 'Valid patch',
+  boundary: 'Boundary case',
+  unsupported_claim: 'Unsupported claim',
+  index: 'Indexing',
+  mutation: 'Mutation',
+  regression: 'Regression',
+  source: 'Source selection',
+  abstain: 'Missing evidence',
+  recency: 'Latest revision',
+  color: 'Color',
+  contrast: 'Contrast',
+  uniform: 'Uniformity',
+  calendar: 'Calendar',
+  translation: 'Translation',
+  travel: 'Travel',
 };
 
-function Evidence({ last }: { last: NonNullable<TrialReport['last']> }) {
+export function Evidence({ last }: { last: NonNullable<TrialReport['last']> }) {
   const { baseline, candidate, verdict, repeats } = last;
   return (
     <div className="space-y-2 rounded-lg border bg-background p-3 text-xs">
@@ -74,9 +91,20 @@ function Evidence({ last }: { last: NonNullable<TrialReport['last']> }) {
         </tbody>
       </table>
       <p className="text-muted-foreground">
-        {formatRunDateTime(last.at)} · {last.suite} · Ollama {last.ollama}. Times exclude model
-        loading.
+        {formatRunDateTime(last.at)} · {last.suite} ·{' '}
+        {last.ollama === 'endpoint'
+          ? 'Endpoint round trip'
+          : 'Ollama ' + last.ollama + ' · Excludes load time'}
       </p>
+      {last.review && (
+        <p className="font-medium">
+          {last.review === 'accept'
+            ? 'Independent reviewer agreed. Human approval required.'
+            : last.review === 'reject'
+              ? 'Independent reviewer rejected the upgrade.'
+              : 'Independent review unavailable. Review manually.'}
+        </p>
+      )}
       <p>
         Review the results before changing the assignment. These checks cover a limited set of
         tasks.
@@ -86,6 +114,7 @@ function Evidence({ last }: { last: NonNullable<TrialReport['last']> }) {
 }
 
 type Props = {
+  supervised?: boolean;
   report: TrialReport;
   policy: TrialPolicy;
   onChange: (value: TrialPolicy) => void;
@@ -97,6 +126,7 @@ type Props = {
 };
 
 export function UpgradeTrials({
+  supervised = true,
   report,
   policy,
   onChange,
@@ -108,7 +138,8 @@ export function UpgradeTrials({
 }: Props) {
   const id = useId();
   const external = !localOnly && policy.public;
-  const { enabled, start, hours, budget_gib, candidate } = policy;
+  const { start, hours, budget_gib, candidate } = policy;
+  const enabled = supervised && policy.enabled;
   const options = report.candidates.filter((item) => item.source === 'installed' || external);
   const schedule = hour(start) + '–' + hour(start + hours) + ' · ' + report.timezone;
   const selected = options.find((c) => c.name === candidate);
@@ -148,8 +179,8 @@ export function UpgradeTrials({
       <div className="space-y-1 text-xs">
         <p>
           {report.baseline
-            ? 'Current · ' + report.baseline
-            : 'Trials require a local Ollama model for the Main Agent.'}
+            ? 'Local comparison baseline · ' + report.baseline
+            : 'Local trials use the runner of each eligible assignment.'}
         </p>
         {report.baseline && (
           <p>
@@ -183,7 +214,7 @@ export function UpgradeTrials({
             <Checkbox
               aria-label="Benchmark overnight"
               checked={enabled}
-              disabled={busy}
+              disabled={busy || !supervised}
               onCheckedChange={(v) =>
                 onChange({
                   ...policy,

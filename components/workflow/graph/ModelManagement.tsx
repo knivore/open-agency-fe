@@ -9,6 +9,7 @@ import { Checkbox } from '@/components/library/shadcn/checkbox';
 import { NativeSelect } from '@/components/library/shadcn/select';
 import { formatRunDateTime } from '@/lib/workflows/runFormatting';
 import { UpgradeTrials } from './UpgradeTrials';
+import { AgencyModels } from './AgencyModels';
 import type { AgentHealthPatch, DiscoverySettings, ModelInventory } from '@/types/workflows';
 
 const kinds = {
@@ -44,7 +45,13 @@ function memory(mib: number | null) {
 export function inventoryLabel(inventory: ModelInventory) {
   if (inventory.trials?.status === 'comparing') return 'Benchmark running';
   if (inventory.trials?.status === 'downloading') return 'Downloading model';
-  if (inventory.trials?.last?.verdict === 'recommend') return 'Upgrade suggested';
+  if (
+    inventory.trials?.last?.verdict === 'recommend' ||
+    inventory.coverage?.targets.some((row) => row.last?.verdict === 'recommend')
+  )
+    return 'Upgrade suggested';
+  if (inventory.coverage?.policy.scope === 'agency')
+    return inventory.coverage.targets.length + ' assignments · ' + inventory.coverage.policy.mode;
   const alerts = inventory.connections.filter(
     (c) => c.status === 'stale' || c.status === 'unverified'
   ).length;
@@ -81,7 +88,9 @@ export function ModelManagement({
   const [nightly, setNightly] = useState(inventory.nightly);
   const [remote, setRemote] = useState(inventory.remote);
   const [trials, setTrials] = useState(inventory.trials?.policy);
+  const [coverage, setCoverage] = useState(inventory.coverage?.policy);
   const dirty =
+    JSON.stringify(coverage) !== JSON.stringify(inventory.coverage?.policy) ||
     JSON.stringify(trials) !== JSON.stringify(inventory.trials?.policy) ||
     deployment !== inventory.deployment ||
     nightly !== inventory.nightly ||
@@ -179,9 +188,20 @@ export function ModelManagement({
           concurrent tasks.
         </p>
       </section>
-      {inventory.trials && trials && (
+      {inventory.coverage && coverage && (
+        <AgencyModels
+          report={inventory.coverage}
+          policy={coverage}
+          editable={editable}
+          busy={busy}
+          localOnly={local_only}
+          onChange={setCoverage}
+        />
+      )}
+      {inventory.trials && trials && coverage?.mode !== 'off' && (
         <UpgradeTrials
           report={inventory.trials}
+          supervised={!coverage || coverage.mode === 'supervised'}
           policy={trials}
           onChange={setTrials}
           localOnly={local_only}
@@ -279,7 +299,7 @@ export function ModelManagement({
             <Button
               type="button"
               size="sm"
-              disabled={!dirty || busy}
+              disabled={!dirty || busy || coverage?.profiles.length === 1}
               onClick={() =>
                 submit({
                   action: 'configure',
@@ -288,6 +308,7 @@ export function ModelManagement({
                   nightly,
                   deployment,
                   remote: local_only ? [] : remote,
+                  ...(coverage ? { coverage } : {}),
                   ...(trials
                     ? { trials: local_only ? { ...trials, public: false, budget_gib: 0 } : trials }
                     : {}),

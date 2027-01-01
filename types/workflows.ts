@@ -283,6 +283,7 @@ export type TrialReport = {
   }[];
   last: null | {
     verdict: 'keep' | 'recommend';
+    review?: 'manual' | 'accept' | 'reject';
     at: string;
     baseline: TrialScore;
     candidate: TrialScore;
@@ -292,7 +293,46 @@ export type TrialReport = {
   };
 };
 
+export type ModelCoveragePolicy = {
+  mode: 'off' | 'advisory' | 'supervised';
+  scope: 'main' | 'agents' | 'workflows' | 'agency';
+  focus: string;
+  profiles: string[];
+};
+
+export type ModelAssignment = {
+  key: string;
+  agent_id: string | null;
+  agent: string;
+  main: boolean;
+  label: string;
+  workflow_id: string | null;
+  workflow: string | null;
+  task_id: string | null;
+  node_id: string | null;
+  profile_id: string | null;
+  model: string | null;
+  source: 'agent' | 'workflow' | 'task' | 'preset';
+  kind: string;
+  suite: string;
+  included: boolean;
+  issues: number;
+  status: string;
+  shared_workflows: number;
+  last: TrialReport['last'];
+  candidate_profile: string | null;
+};
+
+export type ModelCoverage = {
+  policy: ModelCoveragePolicy;
+  running: string | null;
+  targets: ModelAssignment[];
+  workflows: { workflow_id: string; name: string; count: number; profiles: number; concurrency: number | null; issues?: number; weight_bytes?: number }[];
+  options: { id: string; name: string; model: string; type: string; tools: boolean; kind: string; grant: string | null }[];
+};
+
 export type DiscoverySettings = {
+  coverage?: ModelCoveragePolicy;
   profile_id: string;
   version: number;
   deployment: 'auto' | 'workstation' | 'server' | 'cloud';
@@ -312,7 +352,8 @@ type MachineResources = {
   }[];
 };
 
-export type ModelInventory = Omit<DiscoverySettings, 'trials'> & {
+export type ModelInventory = Omit<DiscoverySettings, 'trials' | 'coverage'> & {
+  coverage?: ModelCoverage;
   trials?: TrialReport;
   host: MachineResources & {
     container: boolean;
