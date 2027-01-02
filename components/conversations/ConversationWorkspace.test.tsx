@@ -3561,6 +3561,31 @@ describe('ConversationWorkspace', () => {
     expect(conversationsApi.postAudioMessage).toHaveBeenCalledTimes(3);
   });
 
+  it('attaches a recording in Voice only after opening the message input', async () => {
+    const message = {id: 'voice-note', conversation_id: 'conversation-1', role: 'user', message_type: 'user_text',
+      plain_text: 'Recorded request', created_at: '2026-05-06T00:00:03.000Z'};
+    conversationsApi.postAudioMessage.mockResolvedValue({message});
+    const view = renderConversationWorkspace({voiceFirst: true});
+    await waitFor(() => expect(screen.getByRole('button', {name: 'Start live voice'})).toBeEnabled());
+    expect(screen.queryByRole('button', {name: 'Attach document or audio'})).toBeNull();
+    fireEvent.click(screen.getByLabelText('Voice options'));
+    fireEvent.click(screen.getByRole('button', {name: 'Type a message'}));
+    const attach = screen.getByRole('button', {name: 'Attach document or audio'});
+    const input = view.container.querySelector('input[type="file"]') as HTMLInputElement;
+    expect(input.accept).toContain('audio/*');
+    const open = vi.spyOn(input, 'click');
+    fireEvent.click(attach);
+    expect(open).toHaveBeenCalledOnce();
+    const note = new File(['synthetic audio'], 'note.wav', {type: 'audio/wav'});
+    fireEvent.change(input, {target: {files: [note]}});
+    expect(await screen.findByText('note.wav')).toBeVisible();
+    expect(conversationsApi.postAudioMessage).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', {name: 'Send'}));
+    await waitFor(() => expect(conversationsApi.postAudioMessage).toHaveBeenCalledTimes(1));
+    expect(conversationsApi.postAudioMessage.mock.calls[0].slice(0, 2)).toEqual(['conversation-1', note]);
+    await waitFor(() => expect(screen.queryByText('note.wav')).toBeNull());
+  });
+
   it('lets a typed draft take over after an attached recording is rejected', async () => {
     conversationsApi.postAudioMessage.mockRejectedValue(new ApiError({status: 422, code: 'VOICE_NO_SPEECH',
       message: 'No speech was detected in the recording.'}));

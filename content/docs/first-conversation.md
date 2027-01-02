@@ -1,8 +1,10 @@
 ## Check a plain answer
 
-In **Basic** or **Intermediate**, open [Voice](/assistant). To type in Basic, choose **Voice options** and **Type a message**.
+Open [Voice](/assistant). To type, choose **Voice options** and then **Type a message**.
 
-In **Advanced**, open [Workspace](/workspace). Select the desk in the **Executive Work Room** and choose **Start voice**, or use the corner microphone. Allow microphone access. When you see **Standby**, say “Hey” followed by your main agent’s name. Select the agent’s name to type.
+To send a recording, end live voice first. Open the message input and select **Attach document or audio**. Choose your recording, check the filename and select **Send**. You can remove the file before sending.
+
+You can also start voice from [Workspace](/workspace). Select the desk in the **Executive Work Room** and choose **Start voice**, or use the corner microphone. Allow microphone access. When you see **Standby**, say “Hey” followed by your main agent’s name. Select the agent’s name to type.
 
 Workspace remembers hands-free voice for this account in this browser. It resumes wake-name standby when you return and pauses when the tab is hidden. To stop listening and automatic standby, select the agent’s name and choose **Turn voice off** in the chat header. If you choose **Always listen without a wake word**, start that mode manually on each fresh Workspace visit.
 

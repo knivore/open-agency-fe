@@ -117,6 +117,35 @@ export function ConversationComposer({
   const { openVoiceText, submitVoice, playSavedVoiceMessage } = voice;
   const { clearSelectedDocument, handleDocumentSelected } = documents;
   const { voiceStatus, spellButton } = voiceView;
+  const attachment = (
+    <>
+      <Input
+        ref={documentInputRef}
+        type="file"
+        accept={`${DOCUMENT_UPLOAD_ACCEPT},audio/*,.webm,.m4a,.mp4,.opus`}
+        className="hidden"
+        onChange={handleDocumentSelected}
+      />
+      <TooltipProvider delayDuration={150}>
+        <Tooltip>
+          <TooltipTrigger asChild>
+            <Button
+              type="button"
+              variant="outline"
+              className="size-10 shrink-0 rounded-xl p-0 pointer-coarse:size-11"
+              disabled={isPending || live !== 'off' || voiceSubmitting || Boolean(voiceRetry)}
+              onClick={() => documentInputRef.current?.click()}
+              aria-label="Attach document or audio"
+              title="Attach document or audio"
+            >
+              <Paperclip className="h-4 w-4" />
+            </Button>
+          </TooltipTrigger>
+          <TooltipContent>Attach document or audio</TooltipContent>
+        </Tooltip>
+      </TooltipProvider>
+    </>
+  );
   return (
     <form
       onSubmit={handleSubmit}
@@ -420,6 +449,7 @@ export function ConversationComposer({
         ) : null}
         {voiceFirst && (companion || (hasVoiceDrawer ? drawerOpen : voiceTextOpen)) ? (
           <div className="mx-auto flex max-w-lg items-center gap-2">
+            {attachment}
             <Input
               ref={messageInputRef}
               className="min-h-11 min-w-0"
@@ -443,13 +473,6 @@ export function ConversationComposer({
         ) : null}
         {!voiceFirst ? (
           <div className="flex items-center gap-2 rounded-2xl border border-border bg-card px-2 py-2 shadow-sm shadow-primary/5 focus-within:border-primary-300 focus-within:ring-2 focus-within:ring-primary/10 dark:shadow-none">
-            <Input
-              ref={documentInputRef}
-              type="file"
-              accept={`${DOCUMENT_UPLOAD_ACCEPT},audio/*,.webm,.m4a,.mp4,.opus`}
-              className="hidden"
-              onChange={handleDocumentSelected}
-            />
             <AssistantContextMenu
               selectedGoalId={selectedGoalId}
               selectedGoalSummary={selectedGoalSummary}
@@ -460,24 +483,7 @@ export function ConversationComposer({
               onGoalSelect={selectGoalMention}
               onPersonaSelect={selectPersonaMention}
             />
-            <TooltipProvider delayDuration={150}>
-              <Tooltip>
-                <TooltipTrigger asChild>
-                  <Button
-                    type="button"
-                    variant="outline"
-                    className="h-10 w-10 shrink-0 rounded-xl p-0"
-                    disabled={isPending || live !== 'off' || voiceSubmitting || Boolean(voiceRetry)}
-                    onClick={() => documentInputRef.current?.click()}
-                    aria-label="Attach document or audio"
-                    title="Attach document or audio"
-                  >
-                    <Paperclip className="h-4 w-4" />
-                  </Button>
-                </TooltipTrigger>
-                <TooltipContent>Attach document or audio</TooltipContent>
-              </Tooltip>
-            </TooltipProvider>
+            {attachment}
             <div className="flex min-w-0 flex-1 items-center gap-2 px-1">
               <MessageSquareText className="hidden h-4 w-4 shrink-0 text-muted-foreground sm:block" />
               <div className="relative min-w-0 flex-1">
