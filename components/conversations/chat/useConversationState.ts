@@ -1,10 +1,10 @@
+import { readBrowserHint } from '@/lib/browserStorage';
 import { useSession } from 'next-auth/react';
 import { useRouter } from 'next/navigation';
 import { useQueryClient, useQuery } from '@tanstack/react-query';
 import { useState, useEffect, useRef, useTransition } from 'react';
 import { isApiError } from '@/lib/api/errors';
 import type { CodingProject, CodingMode } from '@/components/conversations/CodingWorkspace';
-import type { InterfaceMode } from '@/lib/userPreferences';
 import type { JsonObject } from '@/types/api';
 import type { AuthUser } from '@/types/auth';
 import type {
@@ -41,20 +41,22 @@ export function isMissingConversationError(error: unknown) {
 
 export interface ConversationWorkspaceProps {
   codingWorkspace?: { project: CodingProject; mode: CodingMode };
-  interfaceMode?: InterfaceMode;
+  /** Older embedding clients can still supply this hint. Presentation follows the surface. */
+  interfaceMode?: 'basic' | 'intermediate' | 'advanced';
   voiceFirst?: boolean;
   mode?: 'page' | 'popup';
   voiceRoutes?: VoiceRoute[];
   companion?: CompanionControls;
+  voiceActivation?: Pick<CompanionControls,'manualOnly' | 'enableVoice'>;
   contextMetadata?: () => JsonObject;
   onOpenFullPage?: () => void;
 }
 
 export function useConversationState({
   mode = 'page',
-  interfaceMode = 'basic',
   voiceFirst = false,
   voiceRoutes = [],
+  voiceActivation,
   companion,
   contextMetadata,
   codingWorkspace,
@@ -94,7 +96,7 @@ export function useConversationState({
       ? ''
       : codingProject
         ? ''
-        : (window.localStorage.getItem(DRAFT_INPUT_STORAGE_KEY) ?? '')
+        : (readBrowserHint(DRAFT_INPUT_STORAGE_KEY) ?? '')
   );
   const [selectedGoalId, setSelectedGoalId] = useState<string | null>(null);
   const [selectedGoalSummary, setSelectedGoalSummary] = useState<GoalOperatorSummary | null>(null);
@@ -124,7 +126,6 @@ export function useConversationState({
     trainingProfile?.agentId === mainAgentId && trainingProfile.name === mainAgentName
       ? trainingProfile.profile
       : undefined;
-  const advancedVoice = voiceFirst && interfaceMode === 'advanced';
   const [drawerOpen, setDrawerOpen] = useState(false);
   const desktop = useVoiceWindows(voiceFirst && !companion, voiceRoutes, mainAgentName);
   const focusedPage = desktop.current?.route;
@@ -142,7 +143,7 @@ export function useConversationState({
   const [dismissedChannelTargetPromptKey, setDismissedChannelTargetPromptKey] = useState<
     string | null
   >(null);
-  const hasVoiceDrawer = voiceFirst && interfaceMode !== 'basic';
+  const hasVoiceDrawer = voiceFirst;
   const transcriptVisible = companion
     ? companion.expanded && !historyOpen
     : hasVoiceDrawer
@@ -238,6 +239,7 @@ export function useConversationState({
     voiceApprovalRun,
     voiceSettings,
     voiceFirst,
+    voiceActivation: voiceActivation ?? companion,
     companion,
     pendingTurnNow,
     interruptedPendingTurnKey,
@@ -307,9 +309,7 @@ export function useConversationState({
     setSelectedDocumentMode,
     documentInputRef,
     desktop,
-    interfaceMode,
     voiceRoutes,
-    advancedVoice,
     pageSnapshot,
     liveQueueFull,
     voiceRetry,

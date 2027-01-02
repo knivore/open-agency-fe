@@ -5,15 +5,10 @@ import { RunsModuleProvider } from '@/components/runs/context';
 import { queryKeys } from '@/lib/react-query/queryKeys';
 import RunDetailWorkspace, { ArtifactCard } from '@/components/runs/components/RunDetailWorkspace';
 
-const { pushMock, evidence, preferences, workflowHint } = vi.hoisted(() => ({
+const { pushMock, evidence, workflowHint } = vi.hoisted(() => ({
   workflowHint: vi.fn(() => 'workflow-1'),
-  preferences: { interfaceMode: 'advanced' },
   evidence: vi.fn(() => ''),
   pushMock: vi.fn(),
-}));
-
-vi.mock('@/lib/userPreferences', () => ({
-  useAgencyUserPreferences: () => ({ preferences }),
 }));
 
 vi.mock('next/navigation', () => ({
@@ -206,7 +201,6 @@ function renderWorkspace(api = createRunsModuleApi()) {
 describe('RunDetailWorkspace', () => {
   beforeEach(() => {
     evidence.mockReturnValue('');
-    preferences.interfaceMode = 'advanced';
     workflowHint.mockReturnValue('workflow-1');
     vi.clearAllMocks();
   });
@@ -215,11 +209,10 @@ describe('RunDetailWorkspace', () => {
     vi.clearAllMocks();
   });
 
-  it.each(['basic', 'intermediate'])('omits office shortcuts in %s mode', async (mode) => {
-    preferences.interfaceMode = mode;
+  it('offers the office shortcut from any home', async () => {
     renderWorkspace();
     await screen.findByRole('heading', { name: 'Workflow One' });
-    expect(screen.queryByRole('link', { name: /in workspace/i })).not.toBeInTheDocument();
+    expect(screen.getByRole('link', {name:/in workspace/i})).toHaveAttribute('href','/workspace?focus=run%3Arun-1');
   });
 
   it('ignores a conflicting workflow link when loading rerun options', async () => {

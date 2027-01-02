@@ -42,8 +42,8 @@ const titles: Record<string, string> = {
   '/operations/memory': 'Memory',
 };
 
-export function consoleRoutes(routes: VoiceRoute[], advanced: boolean) {
-  return (advanced ? [...primary, ...secondary] : primary).flatMap((path) => {
+export function consoleRoutes(routes: VoiceRoute[]) {
+  return [...primary, ...secondary].flatMap((path) => {
     const route = routes.find((item) => item.path === path);
     return route ? [{ ...route, name: titles[path] ?? route.name }] : [];
   });
@@ -69,7 +69,7 @@ export function spokenDestination(
   const matches = workflows.filter(
     (workflow) => workflow.name?.toLowerCase() === match[2].toLowerCase()
   );
-  if (matches.length === 1) {
+  if (matches.length === 1 && !['', '.', '..'].includes(matches[0].id)) {
     return {
       route: {
         name: match[2],
@@ -90,7 +90,6 @@ const shortcutIcons: Record<string, typeof Activity> = {
 };
 
 export function VoiceConsole({
-  advanced,
   agent,
   question,
   answer,
@@ -104,7 +103,6 @@ export function VoiceConsole({
   transcriptOpen,
   onTranscript,
 }: {
-  advanced: boolean;
   agent: string;
   question?: string;
   answer?: string;
@@ -125,7 +123,7 @@ export function VoiceConsole({
   const runs = useQuery({
     queryKey: [...queryKeys.backendAgentRuns(), 'voice-active'],
     queryFn: () => runsApi.listActiveRuns(),
-    enabled: advanced || selected?.path === '/runs',
+    enabled: routes.some(route => route.path === '/runs'),
     refetchInterval: 20000,
     staleTime: 12000,
     retry: false,
@@ -133,12 +131,13 @@ export function VoiceConsole({
   const workflows = useQuery({
     queryKey: queryKeys.backendWorkflowList(),
     queryFn: () => workflowsApi.listWorkflows(),
+    enabled: routes.some(route => route.path === '/workflows'),
     staleTime: 60000,
     retry: false,
   });
   const activeRuns = runs.data ?? [];
   const names = new Map(workflows.data?.items.map((w) => [w.id, w.name]));
-  const menu = consoleRoutes(routes, advanced);
+  const menu = consoleRoutes(routes);
   const result = links.find((link) => link.href.startsWith('/'));
   const focusKey = result?.href;
 
@@ -166,7 +165,6 @@ export function VoiceConsole({
   return (
     <div
       className={styles.console}
-      data-level={advanced ? 'advanced' : 'intermediate'}
       onClickCapture={(event) => {
         if (!onOpenPage || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
         const link = (event.target as Element).closest('a');
@@ -241,8 +239,7 @@ export function VoiceConsole({
         <div className={styles.words}>{children}</div>
       </div>
       <div className={styles.right}>
-        {advanced && (
-          <button
+        <button
             className={styles.toggle}
             type="button"
             aria-label={contextOpen ? 'Hide task panel' : 'Show task panel'}
@@ -251,8 +248,7 @@ export function VoiceConsole({
           >
             <PanelRight size={18} />
           </button>
-        )}
-        {advanced && contextOpen ? (
+        {contextOpen ? (
           <section className={styles.activity}>
             <h2>Current activity</h2>
             {approvals > 0 && (
@@ -294,7 +290,6 @@ export function VoiceConsole({
             )}
           </section>
         ) : (
-          !advanced && (
             <section className={styles.exchange}>
               <h2>Latest exchange</h2>
               {question && (
@@ -317,7 +312,6 @@ export function VoiceConsole({
                 </Link>
               ))}
             </section>
-          )
         )}
         <button
           type="button"

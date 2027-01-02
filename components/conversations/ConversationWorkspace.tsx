@@ -117,7 +117,6 @@ export default function ConversationWorkspace(props: ConversationWorkspaceProps)
     liveRecordingError,
     error,
     voiceRetry,
-    interfaceMode,
     historyOpen,
     setHistoryOpen,
     conversation,
@@ -192,7 +191,7 @@ export default function ConversationWorkspace(props: ConversationWorkspaceProps)
             </section>
           ) : null}
         </div>
-        {!hasVoiceDrawer && transcript}
+        {!drawerOpen && transcript}
       </div>
       {hasVoiceDrawer && drawerOpen && (
         <aside
@@ -250,7 +249,6 @@ export default function ConversationWorkspace(props: ConversationWorkspaceProps)
       <VoiceCompanion
         controls={companion}
         agent={mainAgentName}
-        intermediate={interfaceMode === 'intermediate'}
         phase={voicePhase}
         caption={miniCaption || undefined}
         meters={meters}
@@ -311,6 +309,10 @@ export default function ConversationWorkspace(props: ConversationWorkspaceProps)
             disabled={!readyForVoice || (live === 'off' && Boolean(voiceRetry))}
             toggle={handleLiveVoiceToggle}
             listen={listenNow}
+            replies={sessionState.voiceSettings.spoken ? {
+              muted: activity.muted,
+              toggle: activity.toggleMute,
+            } : undefined}
           />
         </div>
       ) : (

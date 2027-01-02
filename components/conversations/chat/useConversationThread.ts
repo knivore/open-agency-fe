@@ -1,3 +1,4 @@
+import { readBrowserHint, writeBrowserHint } from '@/lib/browserStorage';
 import { useCallback, useEffect } from 'react';
 import { toast } from 'sonner';
 import { conversationsApi } from '@/lib/api/backend/conversations';
@@ -364,7 +365,7 @@ export function useConversationThread(
     }
     initialConversationRestoreRef.current = true;
 
-    if (!codingProject) window.localStorage.removeItem(DRAFT_INPUT_STORAGE_KEY);
+    if (!codingProject) writeBrowserHint(DRAFT_INPUT_STORAGE_KEY, null);
 
     // Workflow popup chats should resolve from workflow metadata instead of inheriting the
     // globally active assistant thread from another surface.
@@ -372,7 +373,7 @@ export function useConversationThread(
       return;
     }
 
-    const conversationId = window.localStorage.getItem(activeConversationKey);
+    const conversationId = readBrowserHint(activeConversationKey);
     if (!conversationId) {
       return;
     }
@@ -384,7 +385,7 @@ export function useConversationThread(
         if (!isMissingConversationError(loadError)) {
           console.error('Failed to restore active conversation', loadError);
         }
-        window.localStorage.removeItem(activeConversationKey);
+        writeBrowserHint(activeConversationKey, null);
       }
     })();
   }, [
@@ -402,11 +403,11 @@ export function useConversationThread(
     }
 
     if (!conversation?.id) {
-      window.localStorage.removeItem(activeConversationKey);
+      writeBrowserHint(activeConversationKey, null);
       return;
     }
 
-    window.localStorage.setItem(activeConversationKey, conversation.id);
+    writeBrowserHint(activeConversationKey, conversation.id);
   }, [activeConversationKey, conversation?.id]);
 
   useEffect(() => {

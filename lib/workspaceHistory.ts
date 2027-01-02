@@ -1,5 +1,6 @@
 'use client';
 
+import { readBrowserHint, writeBrowserHint } from '@/lib/browserStorage';
 import { useSyncExternalStore } from 'react';
 
 const workspaceHistoryStorageKey = 'agency:workspace-history:v1';
@@ -50,7 +51,7 @@ export function readWorkspaceHistory(): WorkspaceHistoryItem[] {
   }
 
   try {
-    const raw = window.localStorage.getItem(workspaceHistoryStorageKey);
+    const raw = readBrowserHint(workspaceHistoryStorageKey);
     workspaceHistoryCache = normalizeWorkspaceHistory(raw ? JSON.parse(raw) : null);
   } catch {
     workspaceHistoryCache = [];
@@ -60,7 +61,7 @@ export function readWorkspaceHistory(): WorkspaceHistoryItem[] {
 
 function publishWorkspaceHistory(items: WorkspaceHistoryItem[]) {
   workspaceHistoryCache = items;
-  window.localStorage.setItem(workspaceHistoryStorageKey, JSON.stringify({ items }));
+  writeBrowserHint(workspaceHistoryStorageKey, JSON.stringify({ items }));
   window.dispatchEvent(new Event(workspaceHistoryChangeEvent));
 }
 

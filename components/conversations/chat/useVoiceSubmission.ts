@@ -1,3 +1,4 @@
+import { confirmPageExit } from '@/lib/assistant/confirmPageExit';
 import { useEffect, useRef } from 'react';
 import type { ConversationPostMessageResponse, ConversationMessage, ReviewIntent } from '@/types/conversations';
 import type { JsonObject } from '@/types/api';
@@ -50,11 +51,10 @@ export function useVoiceSubmission(
     desktop,
     voiceFirst,
     companion,
+    voiceActivation,
     setVoiceRetry,
     setVoiceFile,
-    interfaceMode,
     voiceRoutes,
-    advancedVoice,
     router,
     setVoiceOrigin,
     setLiveRecordingError,
@@ -249,13 +249,13 @@ export function useVoiceSubmission(
             Awaited<ReturnType<typeof workflowsApi.listWorkflows>>
           >(queryKeys.backendWorkflowList());
           const text = response.message.plain_text ?? '';
-          if (companion && interfaceMode !== 'basic') {
+          if (companion) {
             const intent = spokenDestination(
               text,
-              consoleRoutes(voiceRoutes, advancedVoice),
+              [...voiceRoutes, ...consoleRoutes(voiceRoutes)],
               catalog?.items
             );
-            if (intent) router.push(intent.route.path);
+            if (intent && confirmPageExit()) router.push(intent.route.path);
           } else {
             desktop.latest.current(text, catalog?.items);
           }
@@ -374,7 +374,7 @@ export function useVoiceSubmission(
   }, [setVisible]);
   const { always, enabled, seconds, interrupt } = voiceSettings;
   // The shell decides whether this tab can resume a saved voice session.
-  const canStartVoice = !companion?.manualOnly;
+  const canStartVoice = !voiceActivation?.manualOnly;
   const readyForVoice =
     voiceFirst && visible && Boolean(user?.id && mainAgentId && !mainAgentLookupError);
   const autoStart = useRef<() => void>(() => {});
@@ -420,9 +420,9 @@ export function useVoiceSubmission(
     setLiveRecordingError(null);
     if (live !== 'off') clearQueuedLiveRecordings();
     if (live !== 'off') updateVoice({ enabled: false });
-    else if (companion?.manualOnly) {
+    else if (voiceActivation?.manualOnly) {
       // The activation effect starts capture once, after this tab owns the session.
-      companion.enableVoice?.();
+      voiceActivation.enableVoice?.();
       if (!enabled) updateVoice({ enabled: true });
     } else if (!enabled) updateVoice({ enabled: true });
     else startHandsFree();

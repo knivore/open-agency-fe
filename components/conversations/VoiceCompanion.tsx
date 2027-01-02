@@ -52,7 +52,6 @@ export function VoiceCompanion({
   historyOpen,
   onToggleHistory,
   children,
-  intermediate,
 }: {
   controls: CompanionControls;
   agent: string;
@@ -67,12 +66,13 @@ export function VoiceCompanion({
   historyOpen: boolean;
   onToggleHistory: () => void;
   children: ReactNode;
-  intermediate: boolean;
 }) {
   const [position, setPosition] = useState(0);
   const trigger = useRef<HTMLButtonElement>(null);
   const drag = useRef<{ x: number; y: number } | null>(null);
   const { expanded, setExpanded, dismiss } = controls;
+  // Keep the controller alive for unsent drafts even when its launcher is hidden.
+  if (controls.placement === 'hidden' && !expanded && !active) return null;
   const voiceLabel = active ? 'Turn voice off' : 'Start voice';
   const toggleVoice = () => {
     // Both mic buttons unmount on toggle. Keep keyboard focus on the launcher.
@@ -105,7 +105,7 @@ export function VoiceCompanion({
       className={styles.workspace + ' ' + styles.companion}
       data-pinned={controls.pinned || undefined}
       data-corner={corners[position]}
-      data-shortcuts={(intermediate && !controls.workspace) || undefined}
+      data-shortcuts={!controls.workspace || undefined}
       data-workspace={controls.workspace || undefined}
       data-voice-companion=""
       data-placement={controls.placement}
@@ -159,16 +159,16 @@ export function VoiceCompanion({
         </div>
       )}
       <div className={styles.launcher}>
-        {!active && (
+        {(!active || !expanded) && (
           <button
             type="button"
             className={styles.microphone}
-            aria-label={voiceLabel}
-            title={voiceLabel}
-            disabled={disabled}
+            aria-label={active ? 'Stop microphone' : voiceLabel}
+            title={active ? 'Stop microphone' : voiceLabel}
+            disabled={!active && disabled}
             onClick={toggleVoice}
           >
-            <Mic size={20} aria-hidden />
+            {active ? <MicOff size={20} aria-hidden /> : <Mic size={20} aria-hidden />}
           </button>
         )}
         <button

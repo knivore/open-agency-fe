@@ -250,3 +250,19 @@
     animation: none;
   }
 }
+
+.notice {
+  position: absolute;
+  z-index: 2;
+  top: .75rem;
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(92%, 30rem);
+  padding: .7rem 1rem;
+  border: 1px solid var(--agency-control-border);
+  border-radius: 1rem;
+  color: var(--agency-shell-text);
+  background: var(--agency-control-bg);
+  text-align: center;
+  font-size: .875rem;
+}

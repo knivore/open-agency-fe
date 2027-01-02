@@ -2,7 +2,7 @@
 
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
-import { usePathname, useRouter } from 'next/navigation';
+import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import {
   Activity,
   Layers,
@@ -47,7 +47,12 @@ import UserAvatar from '@/components/navbar/UserAvatar';
 import { assistantOpenEvent } from '@/lib/assistant/events';
 import { physicalDevicesApi } from '@/lib/api/backend/physicalDevices';
 import { smartHomeApi } from '@/lib/api/backend/smartHome';
-import { useAgencyUserPreferences, type InterfaceMode } from '@/lib/userPreferences';
+import { confirmPageExit } from '@/lib/assistant/confirmPageExit';
+import {
+  useAgencyUserPreferences,
+  userPreferencesStorageKey,
+  type Home,
+} from '@/lib/userPreferences';
 import { queryKeys } from '@/lib/react-query/queryKeys';
 import { cn } from '@/lib/utils';
 
@@ -57,7 +62,6 @@ import {
   WorkspaceChrome,
   homeForMode,
   WorkspaceNavigation,
-  workspaceSections,
 } from '@/components/workspace/WorkspaceChrome';
 import workspaceStyles from '@/components/workspace/workspace.module.css';
 import { InterfaceModeMenu } from './InterfaceModeMenu';
@@ -248,7 +252,7 @@ function isNavItemActive(pathname: string, path: string) {
   return pathname === path || pathname.startsWith(`${path}/`);
 }
 
-function useVisibleNavSections(enabled: boolean) {
+function useVisibleNavSections() {
   const {
     preferences: { showDiagnostics },
   } = useAgencyUserPreferences();
@@ -257,14 +261,12 @@ function useVisibleNavSections(enabled: boolean) {
     queryFn: () => physicalDevicesApi.getAvailability(),
     staleTime: 60 * 1000,
     retry: 1,
-    enabled,
   });
   const smartHomeAvailabilityQuery = useQuery({
     queryKey: queryKeys.backendSmartHomeAvailability(),
     queryFn: () => smartHomeApi.getAvailability(),
     staleTime: 60 * 1000,
     retry: 1,
-    enabled,
   });
   const physicalDevicesAvailable = physicalDevicesAvailabilityQuery.data?.available === true;
   const smartHomeAvailable = smartHomeAvailabilityQuery.data?.available === true;
@@ -296,6 +298,22 @@ function currentDestination(sections: NavSection[], pathname: string) {
     .sort((left, right) => right.path.length - left.path.length)[0];
 }
 
+// Keep a tab-local destination only. Do not carry edit mode, form contents,
+// arbitrary query data or a stale module grant into the new surface.
+function returnPage(path: string, groups: NavSection[]) {
+  if (!path.startsWith('/') || path.startsWith('//')) return;
+  const url = new URL(path, window.location.origin);
+  if (url.origin !== window.location.origin) return;
+  const item = currentDestination(navSections, url.pathname);
+  if (!item || !groups.some((group) => group.items.includes(item))) return;
+  const params = new URLSearchParams();
+  for (const name of ['event', 'evidence', 'tab', 'task', 'workflowId', 'runId', 'run', 'focus']) {
+    const value = url.searchParams.get(name);
+    if (value) params.set(name, value);
+  }
+  return { label: item.name, href: url.pathname + (params.size ? '?' + params : '') };
+}
+
 type ShellProps = { children: React.ReactNode };
 
 function AppShellChrome({ children }: ShellProps) {
@@ -308,29 +326,51 @@ function AppShellChrome({ children }: ShellProps) {
   const [assistantOpen, setAssistantOpen] = useState(false);
   const {
     isLoaded,
-    preferences: { interfaceMode, assistantLauncherMode, assistantLauncherIcon, sidebarCollapsed },
-    setInterfaceMode,
+    preferences: {
+      home: selectedHome,
+      assistantLauncherMode,
+      assistantLauncherIcon,
+      sidebarCollapsed,
+    },
+    setHome,
   } = useAgencyUserPreferences();
-  const home = homeForMode(interfaceMode);
+  const [returnTo, setReturnTo] = useState<ReturnType<typeof returnPage>>();
+  const [keepWindows, setKeepWindows] = useState(false);
+  useEffect(() => {
+    // A preference change in another tab must never close this tab's editors.
+    function retainWindows(event: StorageEvent) {
+      if (event.key !== null && event.key !== userPreferencesStorageKey) return;
+      if (document.querySelector('iframe[data-voice-page]')) setKeepWindows(true);
+    }
+    window.addEventListener('storage', retainWindows, true);
+    return () => window.removeEventListener('storage', retainWindows, true);
+  }, []);
+  const shownHome = keepWindows && pathname === '/assistant' ? 'voice' : selectedHome;
+  const home = homeForMode(shownHome);
+  const savedPath = homeForMode(selectedHome).path;
   const homeRoute = pathname === '/assistant' || pathname === '/workspace';
-  // Resolve the saved mode first so a stale home cookie cannot apply
-  // Voice's startup behavior to an Advanced workspace.
-  const assistantHome = isLoaded && homeRoute && home.path === '/assistant';
-  const workspaceHome = isLoaded && homeRoute && home.path === '/workspace';
+  // A camera focus, replay or explicit conversation link wins over the home cookie.
+  const search = useSearchParams();
+  const explicit = search.size > 0;
+  const activePath = explicit ? pathname : home.path;
+  const assistantHome = isLoaded && homeRoute && activePath === '/assistant';
+  const workspaceHome = isLoaded && homeRoute && activePath === '/workspace';
   useEffect(() => {
     if (!isLoaded) return;
-    if (homeRoute && pathname !== home.path) router.replace(home.path);
-    if (document.hidden) return;
-    document.cookie =
-      'agency.home=' + home.path.slice(1) + '; Path=/; Max-Age=31536000; SameSite=Lax';
-  }, [isLoaded, homeRoute, home.path, pathname, router]);
-  const available = useVisibleNavSections(interfaceMode !== 'basic');
-  const groups = useMemo(
-    () => workspaceSections(available, interfaceMode),
-    [available, interfaceMode]
-  );
+    if (homeRoute && pathname !== activePath) router.replace(activePath);
+    const syncCookie = () => {
+      if (!document.hidden)
+        document.cookie =
+          'agency.home=' + savedPath.slice(1) + '; Path=/; Max-Age=31536000; SameSite=Lax';
+    };
+    syncCookie();
+    document.addEventListener('visibilitychange', syncCookie);
+    return () => document.removeEventListener('visibilitychange', syncCookie);
+  }, [isLoaded, homeRoute, savedPath, activePath, pathname, router]);
+  // Availability, module grants and diagnostics opt-in apply equally in both homes.
+  const groups = useVisibleNavSections();
   const destination = currentDestination(
-    available,
+    groups,
     pathname === '/behavior-profiles' ? '/models' : pathname
   );
   const current = workspaceHome
@@ -354,7 +394,14 @@ function AppShellChrome({ children }: ShellProps) {
   // Only restore wake-name standby on Workspace entry. Continuous listening
   // requires a gesture there. Keep the same session across in-app navigation.
   const resumeWake = workspaceHome && voiceSettings.enabled && !voiceSettings.always;
-  const nextOwner = assistantHome || resumeWake || voiceOwner === user?.id ? user?.id : undefined;
+  // Switching homes is not consent to start continuous capture.
+  const nextOwner =
+    (assistantHome && !voiceSettings.always) || resumeWake || voiceOwner === user?.id
+      ? user?.id
+      : undefined;
+  const [keepConversation, setKeepConversation] = useState(false);
+  if (!keepConversation && (assistantHome || assistantOpen || workspaceHome))
+    setKeepConversation(true);
   if (voiceOwner !== nextOwner) setVoiceOwner(nextOwner);
   if (assistantHome && assistantOpen) setAssistantOpen(false);
   const carryingVoice = Boolean(user?.id && user.id === voiceOwner);
@@ -365,6 +412,7 @@ function AppShellChrome({ children }: ShellProps) {
     !assistantHome &&
     (workspaceHome ||
       assistantOpen ||
+      keepConversation ||
       (carryingVoice && voiceSettings.enabled) ||
       (!dismissed && assistantLauncherMode !== 'hidden'));
   useEffect(() => {
@@ -394,12 +442,31 @@ function AppShellChrome({ children }: ShellProps) {
     });
   }, [assistantHome, destination, pathname]);
 
-  function changeMode(mode: InterfaceMode) {
+  function changeMode(mode: Home) {
+    const path = homeForMode(mode).path;
+    if (pathname !== path && !confirmPageExit()) return;
+    const frame =
+      document.querySelector<HTMLIFrameElement>(
+        'iframe[data-voice-page][data-assistant-focused=true]'
+      ) ?? document.querySelector<HTMLIFrameElement>('iframe[data-voice-page]');
+    const location = frame?.contentDocument?.location;
+    if (frame || !homeRoute) {
+      const route = frame
+        ? location && location.origin === window.location.origin
+          ? location.pathname + location.search
+          : frame.dataset.voicePage
+        : pathname + '?' + search;
+      setReturnTo(returnPage(route ?? '', groups));
+    }
+    setKeepWindows(false);
     setMobileOpen(false);
-    setInterfaceMode(mode);
+    setHome(mode);
+    // Non-home pages must stay put on hydration or another tab's preference update.
+    if ((!homeRoute || explicit) && pathname !== path) router.push(path);
   }
 
   if (!isLoaded && homeRoute) return null;
+  const resume = workspaceHome && returnTo && returnPage(returnTo.href, groups);
 
   return (
     <div
@@ -444,7 +511,7 @@ function AppShellChrome({ children }: ShellProps) {
           </div>
           <SheetDescription className="sr-only">Workspace pages and preferences</SheetDescription>
           <WorkspaceNavigation
-            mode={interfaceMode}
+            mode={shownHome}
             groups={groups}
             current={current}
             onNavigate={() => setMobileOpen(false)}
@@ -453,7 +520,7 @@ function AppShellChrome({ children }: ShellProps) {
             <AppearancePicker />
           </div>
           <div className="flex shrink-0 items-center justify-between gap-2 p-4">
-            <InterfaceModeMenu mode={interfaceMode} onChange={changeMode} />
+            <InterfaceModeMenu mode={shownHome} onChange={changeMode} />
             <div
               onClick={(event) => {
                 if ((event.target as Element).closest('a')) setMobileOpen(false);
@@ -488,7 +555,7 @@ function AppShellChrome({ children }: ShellProps) {
             </Link>
             <div className="flex shrink-0 items-center gap-2">
               <div className="hidden sm:block">
-                <InterfaceModeMenu mode={interfaceMode} onChange={changeMode} />
+                <InterfaceModeMenu mode={shownHome} onChange={changeMode} />
               </div>
               <div title={user?.name || 'Your profile'}>
                 <UserAvatar />
@@ -500,7 +567,7 @@ function AppShellChrome({ children }: ShellProps) {
             current={current}
             groups={groups}
             showRecent={showRecent}
-            mode={interfaceMode}
+            mode={shownHome}
             onChange={changeMode}
             menuRef={mobileMenuRef}
             openMobile={() => setMobileOpen(true)}
@@ -524,15 +591,47 @@ function AppShellChrome({ children }: ShellProps) {
             }
           >
             <OpenWorkspaceMenu.Provider value={() => setMobileOpen(true)}>
+              {resume && (
+                <aside
+                  aria-label="Previous page"
+                  className="absolute top-3 left-1/2 z-20 flex w-max max-w-[94%] -translate-x-1/2 items-center gap-2 rounded-xl border bg-popover px-3 py-2 text-popover-foreground shadow-md"
+                >
+                  <div>
+                    <Link
+                      href={resume.href}
+                      prefetch={false}
+                      className="text-sm font-medium underline underline-offset-4"
+                      onClick={() => setReturnTo(undefined)}
+                    >
+                      Continue in {resume.label}
+                    </Link>
+                    <p className="text-xs text-muted-foreground">
+                      Reopens saved data. Temporary filters and replay position may reset.
+                    </p>
+                  </div>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon"
+                    aria-label="Dismiss return link"
+                    onClick={() => setReturnTo(undefined)}
+                  >
+                    <X />
+                  </Button>
+                </aside>
+              )}
               <OfficePhoneSlot.Provider value={setPhone}>
-                {(!homeRoute || pathname === home.path) && children}
+                {(!homeRoute || pathname === activePath) && children}
               </OfficePhoneSlot.Provider>
             </OpenWorkspaceMenu.Provider>
             {(assistantHome || floating) && (
               <ConversationWorkspace
                 key={user?.id}
-                interfaceMode={interfaceMode}
                 voiceFirst
+                voiceActivation={{
+                  manualOnly: !carryingVoice,
+                  enableVoice: () => setVoiceOwner(user?.id),
+                }}
                 voiceRoutes={commandPaletteRoutes}
                 contextMetadata={floating ? getAssistantContextMetadata : undefined}
                 companion={
@@ -541,7 +640,11 @@ function AppShellChrome({ children }: ShellProps) {
                         workspace: true,
                         pinned: workspaceHome,
                         officePhone: workspaceHome ? phone : undefined,
-                        placement: workspaceHome ? 'floating' : assistantLauncherMode,
+                        placement: workspaceHome
+                          ? 'floating'
+                          : dismissed
+                            ? 'hidden'
+                            : assistantLauncherMode,
                         enableVoice: () => setVoiceOwner(user?.id),
                         icon: assistantLauncherIcon,
                         manualOnly: !carryingVoice,
@@ -586,7 +689,7 @@ export default function AppShell({
           </main>
         </div>
       ) : (
-        <AppShellChrome>{children}</AppShellChrome>
+        <AppShellChrome key={session?.user?.id}>{children}</AppShellChrome>
       )}
     </AssistantPageContextProvider>
   );

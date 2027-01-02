@@ -226,7 +226,7 @@ export default function ProfilePage() {
   const [pendingTunnelProvider, setPendingTunnelProvider] = useState<TunnelProvider | null>(null);
   const [tunnelPreferenceError, setTunnelPreferenceError] = useState<string | null>(null);
   const {
-    preferences: { showDiagnostics, assistantLauncherMode, assistantLauncherIcon, interfaceMode },
+    preferences: { showDiagnostics, assistantLauncherMode, assistantLauncherIcon },
     setShowDiagnostics,
     setAssistantLauncherMode,
     setAssistantLauncherIcon,
@@ -799,7 +799,7 @@ export default function ProfilePage() {
             </CardHeader>
             <CardContent className="flex flex-col gap-3 pt-5 sm:pt-6">
               <AppearancePicker />
-              {interfaceMode === 'advanced' && user?.id && <VoicePreferences userId={user.id} />}
+              {user?.id && <VoicePreferences userId={user.id} />}
               <FormSection
                 title="Main Agent launcher"
                 description="Choose where help appears and how the launcher identifies itself."

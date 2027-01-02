@@ -1,6 +1,6 @@
 ## Read your workspace
 
-In Advanced mode, open [Observatory](/workspace) to see **Agents at work**. **On this floor** lists the agents currently on the visible floor and what they’re doing. Select a name to open the same view as selecting the agent in the office. Select **On this floor** to collapse the list and enlarge the canvas. Select it again above the canvas to reopen the list. On phones, the control stays below the office.
+Choose **Workspace** in the home menu or open [Observatory](/workspace) to see **Agents at work**. **On this floor** lists the agents currently on the visible floor and what they’re doing. Select a name to open the same view as selecting the agent in the office. Select **On this floor** to collapse the list and enlarge the canvas. Select it again above the canvas to reopen the list. On phones, the control stays below the office.
 
 Select the current work, an approval or **Next run** to focus its board and open the details. Close the board or press **Escape** to return to the whole floor.
 

@@ -23,20 +23,14 @@
   align-items: center;
   flex-direction: column;
   text-align: center;
-  padding: 0 20px;
+  padding: 0;
 }
 .orbit {
   position: relative;
-  width: min(88cqw, 57dvh, 520px);
+  width: 100%;
   aspect-ratio: 1;
 }
 
-.stage:not([data-mode='basic']) {
-  padding: 0;
-}
-.stage:not([data-mode='basic']) .orbit {
-  width: 100%;
-}
 .ring {
   position: absolute;
   inset: 0;
@@ -193,7 +187,7 @@
   font-size: 16px;
   line-height: 1.55;
 }
-.stage[data-mode='advanced'] .caption {
+.stage .caption {
   font-weight: 550;
 }
 .line > div {

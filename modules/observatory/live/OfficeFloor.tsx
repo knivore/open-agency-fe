@@ -415,11 +415,18 @@ function LoadedOffice({
     !offline ? accountId : undefined
   );
   const focus = useSyncExternalStore(camera.subscribe, camera.current);
-  // Refit the whole floor on entry and on either roster toggle. The transient
-  // hover preview leaves manual zoom and agent tracking alone.
+  // A paused follow has a saved pose on its own floor. Preserve it across
+  // navigation, but still refit for normal entries and explicit roster toggles.
+  const pausedHere = choice.paused && choice.floor === floor.id;
+  const lastFrame = useRef<{ camera: LiveCamera; collapsed: boolean } | null>(null);
   useLayoutEffect(() => {
+    const previous = lastFrame.current;
+    const entering = previous?.camera !== camera;
+    if (!entering && previous?.collapsed === rosterCollapsed) return;
+    lastFrame.current = { camera, collapsed: rosterCollapsed };
+    if (entering && pausedHere && camera.current().kind === 'free') return;
     camera.go({ kind: 'floor' }, true, true);
-  }, [camera, rosterCollapsed]);
+  }, [camera, rosterCollapsed, pausedHere]);
   const objectId = useSyncExternalStore(camera.subscribe, camera.currentObject);
   const selectedObject = floor.objects.find((o) => o.id === objectId);
   // Route independent handoffs in the same pulse, including any reservations

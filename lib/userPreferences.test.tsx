@@ -1,64 +1,101 @@
-import { act, renderHook, waitFor } from '@testing-library/react';
-import { beforeEach, describe, expect, it } from 'vitest';
-import { useAgencyUserPreferences } from '@/lib/userPreferences';
+import { act, renderHook } from '@testing-library/react';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import {
+  defaultAgencyUserPreferences,
+  readAgencyUserPreferences,
+  useAgencyUserPreferences,
+} from './userPreferences';
 
-describe('useAgencyUserPreferences', () => {
+const previous = 'agency:user-preferences:v1';
+const current = 'agency:user-preferences:v2';
+const refresh = () => window.dispatchEvent(new StorageEvent('storage', { key: current }));
+
+describe('home preferences', () => {
   beforeEach(() => {
-    window.localStorage.removeItem('agency:user-preferences:v1');
-    window.dispatchEvent(
-      new StorageEvent('storage', {
-        key: 'agency:user-preferences:v1',
-        newValue: null,
-      })
-    );
+    localStorage.clear();
+    refresh();
   });
 
-  it('hydrates browser preferences and publishes updates without an effect-state cascade', async () => {
-    const { result } = renderHook(() => useAgencyUserPreferences());
+  it.each([
+    ['basic', 'voice'],
+    ['intermediate', 'voice'],
+    ['advanced', 'workspace'],
+    ['bad', 'voice'],
+  ])(
+    'migrates %s once while retaining the old record and microphone settings',
+    (interfaceMode, home) => {
+      const old = JSON.stringify({
+        interfaceMode,
+        showDiagnostics: true,
+        sidebarCollapsed: true,
+        assistantLauncherMode: 'hidden',
+        assistantLauncherIcon: 'initial',
+      });
+      localStorage.setItem(previous, old);
+      localStorage.setItem('agency:voice:v1:owner', '{"enabled":false}');
+      const { result } = renderHook(useAgencyUserPreferences);
+      const expected = {
+        home,
+        showDiagnostics: true,
+        sidebarCollapsed: true,
+        assistantLauncherMode: 'hidden',
+        assistantLauncherIcon: 'initial',
+      };
+      expect(result.current.preferences).toEqual(expected);
+      expect(JSON.parse(localStorage.getItem(current)!)).toEqual(expected);
+      expect(readAgencyUserPreferences()).toBe(result.current.preferences);
+      expect(localStorage.getItem(previous)).toBe(old);
+      expect(localStorage.getItem('agency:voice:v1:owner')).toBe('{"enabled":false}');
+    }
+  );
 
-    await waitFor(() => expect(result.current.isLoaded).toBe(true));
-    act(() => result.current.setShowDiagnostics(true));
-
-    await waitFor(() => expect(result.current.preferences.showDiagnostics).toBe(true));
-    expect(JSON.parse(window.localStorage.getItem('agency:user-preferences:v1') ?? '{}')).toEqual({
-      interfaceMode: 'basic',
-      showDiagnostics: true,
-      sidebarCollapsed: false,
-      assistantLauncherMode: 'dock',
-      assistantLauncherIcon: 'bot',
-    });
-  });
-
-  it('defaults legacy preferences to Basic and restores a saved mode', () => {
-    window.localStorage.setItem('agency:user-preferences:v1', '{"showDiagnostics":true}');
-    const { result } = renderHook(() => useAgencyUserPreferences());
-    expect(result.current.preferences).toMatchObject({
-      interfaceMode: 'basic',
-      showDiagnostics: true,
-    });
-    act(() => result.current.setInterfaceMode('intermediate'));
-    expect(
-      JSON.parse(window.localStorage.getItem('agency:user-preferences:v1') ?? '{}').interfaceMode
-    ).toBe('intermediate');
-    act(() => {
-      window.localStorage.setItem('agency:user-preferences:v1', '{"interfaceMode":"advanced"}');
-      window.dispatchEvent(new StorageEvent('storage', { key: 'agency:user-preferences:v1' }));
-    });
-    expect(result.current.preferences.interfaceMode).toBe('advanced');
-  });
-
-  it('persists assistant placement and identity preferences', async () => {
-    const { result } = renderHook(() => useAgencyUserPreferences());
-
-    await waitFor(() => expect(result.current.isLoaded).toBe(true));
-    act(() => result.current.setAssistantLauncherMode('floating'));
+  it('keeps valid homes ahead of legacy settings and publishes local and cross-tab changes', () => {
+    localStorage.setItem(previous, '{"interfaceMode":"advanced"}');
+    localStorage.setItem(current, '{"home":"voice"}');
+    const { result } = renderHook(useAgencyUserPreferences);
+    expect(result.current.preferences.home).toBe('voice');
+    act(() => result.current.setHome('workspace'));
     act(() => result.current.setAssistantLauncherIcon('sparkles'));
+    expect(JSON.parse(localStorage.getItem(current)!)).toMatchObject({
+      home: 'workspace',
+      assistantLauncherIcon: 'sparkles',
+    });
+    act(() => {
+      localStorage.setItem(current, '{"home":"voice"}');
+      refresh();
+    });
+    expect(result.current.preferences.home).toBe('voice');
+    act(() => {
+      localStorage.clear();
+      window.dispatchEvent(new StorageEvent('storage', { key: null }));
+    });
+    expect(result.current.preferences).toEqual(defaultAgencyUserPreferences);
+  });
 
-    await waitFor(() =>
-      expect(result.current.preferences).toMatchObject({
-        assistantLauncherMode: 'floating',
-        assistantLauncherIcon: 'sparkles',
-      })
-    );
+  it.each([null, '{', '{"home":"broken"}'])('defaults %s to Voice', (raw) => {
+    if (raw) localStorage.setItem(current, raw);
+    expect(renderHook(useAgencyUserPreferences).result.current.preferences.home).toBe('voice');
+  });
+
+  it('falls back to a valid legacy home when the new record is corrupt', () => {
+    localStorage.setItem(previous, '{"interfaceMode":"advanced"}');
+    localStorage.setItem(current, '{');
+    expect(renderHook(useAgencyUserPreferences).result.current.preferences.home).toBe('workspace');
+  });
+
+  it('allows tab-local changes when storage is blocked', () => {
+    const blocked = () => {
+      throw new Error('blocked');
+    };
+    vi.spyOn(Storage.prototype, 'getItem').mockImplementation(blocked);
+    vi.spyOn(Storage.prototype, 'setItem').mockImplementation(blocked);
+    try {
+      const { result } = renderHook(useAgencyUserPreferences);
+      expect(result.current.preferences.home).toBe('voice');
+      act(() => result.current.setHome('workspace'));
+      expect(result.current.preferences.home).toBe('workspace');
+    } finally {
+      vi.restoreAllMocks();
+    }
   });
 });

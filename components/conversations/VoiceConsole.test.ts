@@ -7,15 +7,15 @@ const routes = [
   { name: 'Agents', path: '/agents', description: 'Agents' },
 ];
 
-it('limits previews and navigation to visible destinations for this mode', () => {
-  const shortcuts = consoleRoutes(routes, false);
+it('limits previews and navigation to visible destinations in either home', () => {
+  const shortcuts = consoleRoutes(routes);
   expect(spokenDestination('Show me the activity page.', shortcuts)).toMatchObject({
     open: false,
     route: { path: '/runs' },
   });
-  expect(spokenDestination('Open agents', shortcuts)).toBeUndefined();
-  expect(spokenDestination('Open smart home', consoleRoutes(routes, true))).toBeUndefined();
-  expect(spokenDestination('Please open agents.', consoleRoutes(routes, true))).toMatchObject({
+  expect(spokenDestination('Open agents', shortcuts)?.route.path).toBe('/agents');
+  expect(spokenDestination('Open smart home', consoleRoutes(routes))).toBeUndefined();
+  expect(spokenDestination('Please open agents.', consoleRoutes(routes))).toMatchObject({
     open: true,
     route: { path: '/agents' },
   });

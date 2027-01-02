@@ -17,12 +17,18 @@ import {
   Maximize2,
   Minus,
   Minimize2,
+  Volume2,
+  VolumeX,
   PanelsTopLeft,
   Plus,
   X,
 } from 'lucide-react';
 import { Button } from '@/components/library/shadcn/button';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/library/shadcn/popover';
+import { useQueryClient } from '@tanstack/react-query';
+import { queryKeys } from '@/lib/react-query/queryKeys';
+import type { AgentRun, ExecutionTimelineResponse } from '@/types/runtime';
+import { confirmPageExit } from '@/lib/assistant/confirmPageExit';
 import type { VoiceRoute } from './VoiceConsole';
 import type { VoiceControlPhase } from './VoiceHome';
 import { VoiceRing, type VoiceMeters } from './VoiceRing';
@@ -40,6 +46,13 @@ import {
 import styles from './windows.module.css';
 
 export function useVoiceWindows(enabled: boolean, destinations: VoiceRoute[], agent: string) {
+  const queryClient = useQueryClient();
+  const [clarification, setClarification] = useState('');
+  useEffect(() => {
+    if (!clarification) return;
+    const timer = window.setTimeout(() => setClarification(''), 6000);
+    return () => window.clearTimeout(timer);
+  }, [clarification]);
   const routes = useMemo(() => pageRoutes(destinations), [destinations]);
   const [items, setItems] = useState<PageWindow[]>([]);
   const [area, setArea] = useState<Size>({ width: 1000, height: 600 });
@@ -56,15 +69,48 @@ export function useVoiceWindows(enabled: boolean, destinations: VoiceRoute[], ag
   const current = topWindow(windows);
   const dispatch = useCallback(
     (action: WindowAction) => {
+      if (action.type === 'close' || action.type === 'closeAll') {
+        const closing = Array.from(
+          document.querySelectorAll<HTMLIFrameElement>('iframe[data-voice-page]')
+        ).filter(
+          (frame) =>
+            action.type === 'closeAll' ||
+            frame.dataset.voicePage === (('path' in action && action.path) || current?.route.path)
+        );
+        if (!confirmPageExit(closing)) return false;
+      }
+      setClarification('');
       setItems((previous) => updateWindows(previous, action, area));
+      return true;
     },
-    [area]
+    [area, current?.route.path]
   );
   const accept = (text: string, workflows?: { id: string; name?: string | null }[]) => {
     if (!enabled) return false;
-    const command = windowCommand(text, routes, windows, workflows, agent);
-    if (!command) return false;
-    dispatch(command);
+    // Use only previously delivered records. A spoken identifier never triggers a lookup.
+    const runs = new Map<string, AgentRun>();
+    for (const key of [
+      queryKeys.backendAgentRuns(),
+      [...queryKeys.backendAgentRuns(), 'voice-active'],
+    ]) {
+      const records = queryClient.getQueryData<AgentRun[]>(key);
+      if (Array.isArray(records)) for (const run of records) runs.set(run.id, run);
+    }
+    const known = Array.from(runs.values(), ({ id }) => {
+      const data = queryClient.getQueryData<ExecutionTimelineResponse>(
+        queryKeys.backendRunTimeline(id)
+      );
+      return { id, events: data?.execution?.id === id ? data.events : [] };
+    });
+    const command = windowCommand(text, routes, windows, workflows, agent, known);
+    if (!command) {
+      if (/^(?:please )?(open|show) /i.test(text.trim())) {
+        setClarification('Which page or run do you mean? Choose a page or say a visible run ID.');
+      }
+      return false;
+    }
+    // A canceled close is consumed locally. Do not dispatch it again as assistant work.
+    if (!dispatch(command)) return true;
     return windowReceipt(command, windows);
   };
   // A receipt may arrive after a different page was focused or the voice view was left.
@@ -72,7 +118,7 @@ export function useVoiceWindows(enabled: boolean, destinations: VoiceRoute[], ag
   useLayoutEffect(() => {
     latest.current = accept;
   });
-  return { routes, windows, current, dispatch, area, setArea, accept, latest };
+  return { routes, windows, current, clarification, dispatch, area, setArea, accept, latest };
 }
 type Desktop = ReturnType<typeof useVoiceWindows>;
 
@@ -212,10 +258,21 @@ function PageFrame({
         return;
       dispatch({ type: 'close', path });
     };
+    const edited = (event: Event) => {
+      const target = event.target as Element | null;
+      if (
+        frame.current &&
+        target?.matches('textarea,[contenteditable=true],form input:not([type=search]),form select')
+      ) {
+        frame.current.dataset.edited = 'true';
+      }
+    };
+    doc.addEventListener('input', edited);
     doc.addEventListener('pointerdown', raise, true);
     doc.addEventListener('focusin', raise);
     doc.addEventListener('keydown', escape);
     return () => {
+      doc.removeEventListener('input', edited);
       doc.removeEventListener('pointerdown', raise, true);
       doc.removeEventListener('focusin', raise);
       doc.removeEventListener('keydown', escape);
@@ -315,11 +372,13 @@ function PageFrame({
       )}
       <iframe
         ref={frame}
+        data-voice-page={path}
         data-assistant-focused={active}
         src={path}
         title={route.name}
         allow="microphone 'none'; camera 'none'"
         onLoad={() => {
+          if (frame.current) delete frame.current.dataset.edited;
           setLoading(false);
           loaded((v) => v + 1);
         }}
@@ -344,6 +403,7 @@ export function VoiceWindows({
   disabled,
   toggle,
   listen,
+  replies,
 }: {
   desktop: Desktop;
   agent: string;
@@ -352,6 +412,7 @@ export function VoiceWindows({
   disabled: boolean;
   toggle: () => void;
   listen: () => void;
+  replies?: { muted: boolean; toggle: () => void };
 }) {
   const { current, windows, dispatch, area, setArea } = desktop;
   const bounds = useRef<HTMLDivElement>(null);
@@ -396,7 +457,34 @@ export function VoiceWindows({
   }[phase];
   return (
     <>
-      <div className={styles.desktop} data-open={active}>
+      <div
+        className={styles.desktop}
+        data-open={active}
+        onKeyDown={(event) => {
+          if (!active || event.key !== 'Tab' || event.defaultPrevented) return;
+          // Include the parent audio dock in the window's keyboard loop.
+          const first = event.currentTarget.querySelector<HTMLButtonElement>(
+            '[data-active=true] button'
+          );
+          const controls = event.currentTarget.querySelectorAll<HTMLButtonElement>(
+            '[role=group] button:not(:disabled)'
+          );
+          const last = controls[controls.length - 1];
+          if (!first || !last) return;
+          if (
+            (event.shiftKey && event.target === first) ||
+            (!event.shiftKey && event.target === last)
+          ) {
+            event.preventDefault();
+            (event.shiftKey ? last : first).focus();
+          }
+        }}
+      >
+        {desktop.clarification && (
+          <p role="status" className={styles.notice}>
+            {desktop.clarification}
+          </p>
+        )}
         {active && <div className={styles.scrim} onClick={() => dispatch({ type: 'hideAll' })} />}
         <div className={styles.bounds} ref={bounds}>
           {windows.map((item) => (
@@ -429,6 +517,21 @@ export function VoiceWindows({
                   <small>{status}</small>
                 </span>
               </button>
+            )}
+            {active && phase === 'standby' && (
+              <Button variant="ghost" disabled={disabled} onClick={toggle}>
+                Turn voice off
+              </Button>
+            )}
+            {active && replies && (
+              <Button
+                variant="ghost"
+                size="icon"
+                onClick={replies.toggle}
+                aria-label={replies.muted ? 'Unmute voice replies' : 'Mute voice replies'}
+              >
+                {replies.muted ? <VolumeX aria-hidden /> : <Volume2 aria-hidden />}
+              </Button>
             )}
             <div className={styles.tabs}>
               {windows.map((w) => (

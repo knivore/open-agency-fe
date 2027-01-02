@@ -6,7 +6,6 @@ import { useState } from 'react';
 import { Clock3, RefreshCw, Pause, Play, Square } from 'lucide-react';
 import Link from 'next/link';
 import { useRunsModule } from '@/components/runs/context';
-import { useAgencyUserPreferences } from '@/lib/userPreferences';
 import { useRunDetailData } from '@/components/runs/hooks/useRunDetailData';
 import { useWorkflowRunLauncher } from '@/lib/workflows/useWorkflowRunLauncher';
 import { LoadingCard, ErrorAlert, EmptyCard } from '@/components/agent-app/StatePanels';
@@ -64,7 +63,6 @@ async function notifyRunAction(
 
 export default function RunDetailWorkspace({ runId }: { runId: string }) {
   const { api } = useRunsModule();
-  const { preferences } = useAgencyUserPreferences();
   const searchParams = useSearchParams();
   const [selectedRerunAdapterId, setSelectedRerunAdapterId] = useState('');
   const [eventViewMode, setEventViewMode] = useState<EventViewMode>('story');
@@ -286,13 +284,11 @@ export default function RunDetailWorkspace({ runId }: { runId: string }) {
                 Review approvals ({pendingApprovalCount})
               </Button>
             ) : null}
-            {preferences.interfaceMode === 'advanced' && (
               <Button asChild variant="outline">
                 <Link href={workspaceHref({ focus: 'run:' + run.id })}>
                   {canCancel ? 'Locate in workspace' : 'View replay in workspace'}
                 </Link>
               </Button>
-            )}
             {workflowBackHref ? (
               <Button asChild type="button" variant="outline">
                 <Link href={workflowBackHref}>Back to Workflow Runs</Link>

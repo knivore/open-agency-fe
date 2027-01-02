@@ -12,7 +12,7 @@ import {
   TooltipProvider,
 } from '@/components/library/shadcn/tooltip';
 import UserAvatar from '@/components/navbar/UserAvatar';
-import { useAgencyUserPreferences, type InterfaceMode } from '@/lib/userPreferences';
+import { useAgencyUserPreferences, type Home } from '@/lib/userPreferences';
 import { monitorPath } from './dashboard';
 import { useReviews } from './useDashboard';
 import styles from './workspace.module.css';
@@ -36,33 +36,11 @@ const voiceHome = {
   description: 'Talk to your main agent',
 };
 
-export function homeForMode(mode: InterfaceMode) {
-  return mode === 'advanced' ? workspaceHome : voiceHome;
+export function homeForMode(mode: Home) {
+  return mode === 'workspace' ? workspaceHome : voiceHome;
 }
 
 const shortcuts = ['/workflows', '/agents', '/runs', '/goals', '/memory-graph', '/integrations'];
-const everyday = ['/workflows', '/runs', monitorPath, '/profile', '/module-manager', '/docs'];
-const productivity = [
-  ...everyday,
-  '/agents',
-  '/goals',
-  '/integrations',
-  '/integrations/smart-home',
-  '/operations/devices',
-  '/persona',
-];
-
-// Start from AppShell's availability-filtered routes. Changing complexity only
-// changes discovery and can never grant a device or diagnostics capability.
-export function workspaceSections(sections: WorkspaceSection[], mode: InterfaceMode) {
-  const paths = mode === 'basic' ? everyday : productivity;
-  return sections
-    .map((section) => ({
-      ...section,
-      items: section.items.filter((item) => mode === 'advanced' || paths.includes(item.path)),
-    }))
-    .filter((group) => group.items.length);
-}
 
 function Notifications({ home }: { home: boolean }) {
   const [open, setOpen] = useState(false);
@@ -149,7 +127,7 @@ export function WorkspaceNavigation({
   onNavigate,
   compact = false,
 }: {
-  mode: InterfaceMode;
+  mode: Home;
   groups: WorkspaceSection[];
   current?: string;
   onNavigate?: () => void;
@@ -231,8 +209,8 @@ export function WorkspaceChrome({
   showRecent: (path: string) => boolean;
   groups: WorkspaceSection[];
   current?: string;
-  mode: InterfaceMode;
-  onChange: (mode: InterfaceMode) => void;
+  mode: Home;
+  onChange: (mode: Home) => void;
   menuRef: Ref<HTMLButtonElement>;
   openMobile: () => void;
 }) {
@@ -265,7 +243,7 @@ export function WorkspaceChrome({
         </div>
         <WorkspaceNavigation mode={mode} groups={groups} current={current} compact={compact} />
         <div className={styles.railFoot}>
-          {!compact && <InterfaceModeMenu mode={mode} onChange={onChange} />}
+          <InterfaceModeMenu mode={mode} onChange={onChange} compact={compact} />
           <div className={styles.avatar}>
             <UserAvatar rail />
           </div>

@@ -101,3 +101,26 @@ it('keeps the window controls reachable when bounds change', () => {
     height: 200,
   });
 });
+
+it('opens a single known run or its actual event without guessing IDs or leaking the query', () => {
+  const known = [{ id: 'Run-20', events: [{ id: 'evt-5', execution_id: 'Run-20', sequence: 5 }] }];
+  const resolve = (text: string) => windowCommand(text, routes, [], [], '', known);
+  expect(resolve('show run run-20')).toMatchObject({
+    type: 'open',
+    routes: [{ path: '/runs/Run-20' }],
+  });
+  const event = resolve('open run run-20 event 5');
+  expect(event).toMatchObject({ type: 'open', routes: [{ path: '/runs/Run-20?evidence=timeline&event=evt-5' }] });
+  expect(windowReceipt(event!, []).targets).toEqual([]);
+  expect(resolve('open run run-20 event 6')).toBeUndefined();
+  expect(resolve('open run unknown')).toBeUndefined();
+  expect(windowCommand('open run run-20', [], [], [], '', known)).toBeUndefined();
+  expect(
+    windowCommand('open run run-20', routes, [], [], '', [...known, ...known])
+  ).toBeUndefined();
+  expect(
+    windowCommand('open run run-20 event 5', routes, [], [], '', [
+      { id: 'Run-20', events: [{ ...known[0].events[0], execution_id: 'other' }] },
+    ])
+  ).toBeUndefined();
+});

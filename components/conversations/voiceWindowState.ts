@@ -1,3 +1,4 @@
+import { timelineHref } from '@/lib/executionLinks';
 import type { VoiceRoute } from './VoiceConsole';
 
 const common: VoiceRoute[] = [
@@ -17,7 +18,7 @@ const aliases: Record<string, string[]> = {
 };
 
 export function pageRoutes(routes: VoiceRoute[]) {
-  // AppShell has already filtered these destinations by availability and mode.
+  // AppShell has already filtered these destinations by availability and permissions.
   return [
     ...common,
     ...(routes.some((route) => route.path === '/docs')
@@ -92,7 +93,8 @@ export function windowCommand(
   routes: VoiceRoute[],
   windows: PageWindow[],
   workflows: { name?: string | null; id: string }[] = [],
-  agent = ''
+  agent = '',
+  runs: { id: string; events?: { id: string; execution_id: string; sequence: number }[] }[] = []
 ): WindowAction | undefined {
   let words = normalize(text);
   const name = normalize(agent);
@@ -117,6 +119,31 @@ export function windowCommand(
       / (?:in|as) (?:a |an )?(?:new |floating )?(?:window|modal|pop[- ]?up)$/,
       ''
     );
+    // A number is a recorded sequence, never an index into the events currently loaded.
+    const target = /^run ([a-z0-9_-]+)(?: event ([a-z0-9_-]+))?$/.exec(request);
+    if (target && routes.some((r) => r.path === '/runs')) {
+      const matches = runs.filter((run) => run.id.toLowerCase() === target[1]);
+      if (matches.length !== 1) return;
+      const [run] = matches;
+      const events = run.events?.filter(
+        (event) =>
+          event.execution_id === run.id &&
+          (event.id.toLowerCase() === target[2] || String(event.sequence) === target[2])
+      );
+      if (target[2] && events?.length !== 1) return;
+      const event = target[2] ? events?.[0] : undefined;
+      const path = event ? timelineHref(run.id, event.id) : '/runs/' + encodeURIComponent(run.id);
+      return {
+        type: 'open',
+        routes: [
+          {
+            name: 'Run ' + run.id + (event ? ' · Event ' + event.sequence : ''),
+            path,
+            description: 'Recorded activity',
+          },
+        ],
+      };
+    }
     const direct = findRoute(targetName(request), routes);
     if (direct) return { type: 'open', routes: [direct] };
     const pages = request

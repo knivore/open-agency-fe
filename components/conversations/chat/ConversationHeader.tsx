@@ -140,16 +140,13 @@ export function ConversationHeader({
 }) {
   const {
     voiceFirst,
-    interfaceMode,
     mainAgentName,
     voiceRoutes,
     desktop,
     voiceRetry,
-    voiceTextOpen,
     messages,
     transcriptVisible,
     voiceButtonRef,
-    setVoiceTextOpen,
     hasVoiceDrawer,
     setDrawerOpen,
     setVoiceTranscriptOpen,
@@ -220,7 +217,6 @@ export function ConversationHeader({
     <>
       {voiceFirst ? (
         <VoiceHome
-          mode={interfaceMode}
           agent={mainAgentName}
           always={always}
           meters={meters}
@@ -235,14 +231,13 @@ export function ConversationHeader({
           phase={voicePhase}
           status={voiceStatus || 'Microphone off'}
           transcriptPreview={transcriptPreview}
-          textOpen={voiceTextOpen}
-          hasTranscript={messages.length > 0}
+          textOpen={transcriptVisible}
           transcriptOpen={transcriptVisible}
           voiceButtonRef={voiceButtonRef}
           onToggleVoice={handleLiveVoiceToggle}
           onListenNow={listenNow}
           onCloseOptions={closeVoiceOptions}
-          onToggleText={() => (voiceTextOpen ? setVoiceTextOpen(false) : openVoiceText())}
+          onToggleText={() => (transcriptVisible ? setDrawerOpen(false) : openVoiceText())}
           onToggleTranscript={() =>
             hasVoiceDrawer
               ? setDrawerOpen((open) => !open)

@@ -2,7 +2,6 @@ import { type ReactNode, type Ref, useRef, useEffect, useState, useSyncExternalS
 import { VoiceConsole, type VoiceRoute } from './VoiceConsole';
 import { AudioLines, Ellipsis, History, MessageSquare, Maximize, Minimize } from 'lucide-react';
 import { Button } from '@/components/library/shadcn/button';
-import type { InterfaceMode } from '@/lib/userPreferences';
 import { VoiceRing, type VoiceMeters } from './VoiceRing';
 import styles from './voice.module.css';
 
@@ -25,7 +24,7 @@ function FullScreenControl() {
   const available = useSyncExternalStore(
     () => () => {},
     () => document.fullscreenEnabled,
-    () => false,
+    () => false
   );
   const [error, setError] = useState(false);
   useEffect(() => {
@@ -61,7 +60,6 @@ function FullScreenControl() {
 }
 
 export function VoiceHome({
-  mode,
   agent,
   always,
   meters,
@@ -77,7 +75,6 @@ export function VoiceHome({
   status,
   transcriptPreview,
   textOpen,
-  hasTranscript,
   transcriptOpen,
   voiceButtonRef,
   children,
@@ -87,7 +84,6 @@ export function VoiceHome({
   onToggleTranscript,
   onCloseOptions,
 }: {
-  mode: InterfaceMode;
   agent: string;
   always: boolean;
   meters: VoiceMeters;
@@ -103,7 +99,6 @@ export function VoiceHome({
   status: string;
   transcriptPreview: string | null;
   textOpen: boolean;
-  hasTranscript: boolean;
   transcriptOpen: boolean;
   voiceButtonRef: Ref<HTMLButtonElement>;
   children: ReactNode;
@@ -113,7 +108,6 @@ export function VoiceHome({
   onToggleTranscript: () => void;
   onCloseOptions?: () => void;
 }) {
-  const advanced = mode === 'advanced';
   const menu = useRef<HTMLDetailsElement>(null);
   const voiceAction = active ? 'End live voice' : 'Start live voice';
   const standby = phase === 'standby';
@@ -142,7 +136,7 @@ export function VoiceHome({
         aria-pressed={active}
       >
         <span data-voice-phase={phase}>
-          <VoiceRing phase={phase} advanced={advanced} meters={meters} />
+          <VoiceRing phase={phase} advanced meters={meters} />
           <span className={styles.label}>
             <AudioLines aria-hidden />
             <strong
@@ -161,7 +155,7 @@ export function VoiceHome({
   );
   const words = (
     <>
-      {caption && (mode !== 'intermediate' || standby || !showAnswer) && (
+      {caption && (
         <p
           className={styles.caption}
           aria-label={transcriptPreview ? 'Live transcript preview' : undefined}
@@ -192,7 +186,7 @@ export function VoiceHome({
     </>
   );
   return (
-    <section className={styles.stage} data-mode={mode}>
+    <section className={styles.stage}>
       <h1 className="sr-only">How can I help?</h1>
       <FullScreenControl />
       <details
@@ -212,60 +206,48 @@ export function VoiceHome({
           <Ellipsis aria-hidden="true" />
         </summary>
         <div>
-          {mode === 'basic' && (
-            <Button
-              variant="ghost"
-              aria-expanded={textOpen}
-              onClick={() => {
-                if (menu.current) menu.current.open = false;
-                onToggleText();
-              }}
-            >
-              <MessageSquare aria-hidden />
-              {textOpen ? 'Hide message input' : 'Type a message'}
-            </Button>
-          )}
-          {hasTranscript || mode !== 'basic' ? (
-            <Button
-              variant="ghost"
-              aria-expanded={transcriptOpen}
-              onClick={() => {
-                if (menu.current) menu.current.open = false;
-                onToggleTranscript();
-              }}
-            >
-              <History aria-hidden />
-              {transcriptOpen ? 'Hide transcript' : 'View transcript'}
-            </Button>
-          ) : null}
+          <Button
+            variant="ghost"
+            aria-expanded={textOpen}
+            onClick={() => {
+              if (menu.current) menu.current.open = false;
+              onToggleText();
+            }}
+          >
+            <MessageSquare aria-hidden />
+            {textOpen ? 'Hide message input' : 'Type a message'}
+          </Button>
+          <Button
+            variant="ghost"
+            aria-expanded={transcriptOpen}
+            onClick={() => {
+              if (menu.current) menu.current.open = false;
+              onToggleTranscript();
+            }}
+          >
+            <History aria-hidden />
+            {transcriptOpen ? 'Hide transcript' : 'View transcript'}
+          </Button>
           {children}
         </div>
       </details>
-      {mode === 'basic' ? (
-        <>
-          {ring}
-          {words}
-        </>
-      ) : (
-        <VoiceConsole
-          {...{
-            advanced,
-            agent,
-            question,
-            answer,
-            phase,
-            links,
-            routes,
-            approvals,
-            onOpenPage,
-            ring,
-            transcriptOpen,
-          }}
-          onTranscript={onToggleTranscript}
-        >
-          {words}
-        </VoiceConsole>
-      )}
+      <VoiceConsole
+        {...{
+          agent,
+          question,
+          answer,
+          phase,
+          links,
+          routes,
+          approvals,
+          onOpenPage,
+          ring,
+          transcriptOpen,
+        }}
+        onTranscript={onToggleTranscript}
+      >
+        {words}
+      </VoiceConsole>
     </section>
   );
 }

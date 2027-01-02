@@ -135,7 +135,7 @@ describe('DiagnosticsWorkspace', () => {
     await waitFor(() => {
       expect(screen.getByText('Operational Signals')).toBeInTheDocument();
     });
-    expect(window.localStorage.getItem('agency:user-preferences:v1')).toContain(
+    expect(window.localStorage.getItem('agency:user-preferences:v2')).toContain(
       '"showDiagnostics":true'
     );
   });

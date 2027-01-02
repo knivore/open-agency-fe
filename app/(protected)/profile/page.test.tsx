@@ -358,7 +358,7 @@ describe('ProfilePage', () => {
       'href',
       '/operations/diagnostics'
     );
-    expect(window.localStorage.getItem('agency:user-preferences:v1')).toContain(
+    expect(window.localStorage.getItem('agency:user-preferences:v2')).toContain(
       '"showDiagnostics":true'
     );
   });

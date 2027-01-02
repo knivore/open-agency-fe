@@ -1,4 +1,4 @@
-import { ChevronDown } from 'lucide-react';
+import { AudioLines, ChevronDown, PanelsTopLeft } from 'lucide-react';
 
 import { Button } from '@/components/library/shadcn/button';
 import {
@@ -8,20 +8,21 @@ import {
   DropdownMenuRadioItem,
   DropdownMenuTrigger,
 } from '@/components/library/shadcn/dropdown-menu';
-import { interfaceModes, type InterfaceMode } from '@/lib/userPreferences';
+import { homes, type Home } from '@/lib/userPreferences';
 
 const modeDetails = {
-  basic: { label: 'Basic', description: 'Voice with essential controls' },
-  intermediate: { label: 'Intermediate', description: 'Voice with workflows and agents' },
-  advanced: { label: 'Advanced', description: 'Workspace with voice in the corner' },
-} satisfies Record<InterfaceMode, { label: string; description: string }>;
+  voice: { label: 'Voice', description: 'Talk, type and open pages in windows' },
+  workspace: { label: 'Workspace', description: 'Browse pages with Voice in the corner' },
+} satisfies Record<Home, { label: string; description: string }>;
 
 export function InterfaceModeMenu({
   mode,
   onChange,
+  compact = false,
 }: {
-  mode: InterfaceMode;
-  onChange: (mode: InterfaceMode) => void;
+  mode: Home;
+  compact?: boolean;
+  onChange: (mode: Home) => void;
 }) {
   return (
     <DropdownMenu>
@@ -29,16 +30,26 @@ export function InterfaceModeMenu({
         <Button
           variant="outline"
           type="button"
-          aria-label={`Interface mode: ${modeDetails[mode].label}`}
+          aria-label={`Home: ${modeDetails[mode].label}`}
           className="h-11 gap-1.5 whitespace-nowrap border-(--agency-control-border) bg-(--agency-control-bg) px-2.5 text-(--agency-shell-text) sm:px-3"
         >
-          {modeDetails[mode].label}
-          <ChevronDown className="size-4" aria-hidden="true" />
+          {compact ? (
+            mode === 'voice' ? (
+              <AudioLines aria-hidden />
+            ) : (
+              <PanelsTopLeft aria-hidden />
+            )
+          ) : (
+            <>
+              {modeDetails[mode].label}
+              <ChevronDown className="size-4" aria-hidden="true" />
+            </>
+          )}
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="w-64 p-1.5">
-        <DropdownMenuRadioGroup value={mode} aria-label="Interface mode">
-          {interfaceModes.map((option) => (
+        <DropdownMenuRadioGroup value={mode} aria-label="Home">
+          {homes.map((option) => (
             <DropdownMenuRadioItem
               key={option}
               value={option}

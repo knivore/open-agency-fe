@@ -1,3 +1,4 @@
+import { writeBrowserHint } from '@/lib/browserStorage';
 import { useCallback, useEffect } from 'react';
 import { conversationsApi } from '@/lib/api/backend/conversations';
 import type { ConversationState } from './useConversationState';
@@ -87,7 +88,7 @@ export function useConversationNavigation(
     setCompactError(null);
     setHistoryOpen(false);
     if (typeof window !== 'undefined') {
-      window.localStorage.removeItem(activeConversationKey);
+      writeBrowserHint(activeConversationKey, null);
     }
   }, [
     activeConversationKey,
