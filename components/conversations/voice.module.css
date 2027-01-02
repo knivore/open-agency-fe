@@ -229,6 +229,10 @@
   background: none;
   gap: 10px;
 }
+/* Keep Chat usable above the non-modal task inspector without lifting the launcher over dialogs. */
+:global(#main-content:has(#workflow-graph-drawer-description)) .companion:has(> .panel) {
+  z-index: 51;
+}
 .companion[data-shortcuts] {
   bottom: calc(78px + env(safe-area-inset-bottom));
 }

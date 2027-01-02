@@ -20,6 +20,7 @@ import type { DocumentUploadMode } from '@/types/documents';
 import { useVoicePreferences } from '@/lib/voicePreferences';
 import { isRecord } from '@/lib/utils';
 import { capturePage } from '@/lib/assistant/visiblePage';
+import type { AssistantPageContextSnapshot } from '@/components/assistant/AssistantPageContext';
 import type { VoiceRoute } from '../VoiceConsole';
 import type { CompanionControls } from '../VoiceCompanion';
 import type { PendingAsyncTurn, ConversationTurnActivity } from './turns';
@@ -49,6 +50,8 @@ export interface ConversationWorkspaceProps {
   companion?: CompanionControls;
   voiceActivation?: Pick<CompanionControls,'manualOnly' | 'enableVoice'>;
   contextMetadata?: () => JsonObject;
+  chatSource?: AssistantPageContextSnapshot;
+  clearSource?: () => void;
   onOpenFullPage?: () => void;
 }
 
@@ -59,6 +62,8 @@ export function useConversationState({
   voiceActivation,
   companion,
   contextMetadata,
+  chatSource,
+  clearSource,
   codingWorkspace,
   onOpenFullPage,
 }: ConversationWorkspaceProps) {
@@ -244,6 +249,8 @@ export function useConversationState({
     pendingTurnNow,
     interruptedPendingTurnKey,
     contextMetadata,
+    chatSource,
+    clearSource,
     codingProject,
     historySearch,
     dismissedChannelTargetPromptKey,

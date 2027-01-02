@@ -45,6 +45,7 @@ import {
 } from '@/components/library/shadcn/sheet';
 import UserAvatar from '@/components/navbar/UserAvatar';
 import { assistantOpenEvent } from '@/lib/assistant/events';
+import { chatSource } from '@/components/assistant/ChatSource';
 import { physicalDevicesApi } from '@/lib/api/backend/physicalDevices';
 import { smartHomeApi } from '@/lib/api/backend/smartHome';
 import { confirmPageExit } from '@/lib/assistant/confirmPageExit';
@@ -324,6 +325,8 @@ function AppShellChrome({ children }: ShellProps) {
   const mobileMenuRef = useRef<HTMLButtonElement>(null);
   const [phone, setPhone] = useState<HTMLDivElement | null>(null);
   const [assistantOpen, setAssistantOpen] = useState(false);
+  // AppShellChrome is keyed by account. References never enter shared browser storage.
+  const [source, setSource] = useState<ReturnType<typeof chatSource>>();
   const {
     isLoaded,
     preferences: {
@@ -416,7 +419,11 @@ function AppShellChrome({ children }: ShellProps) {
       (carryingVoice && voiceSettings.enabled) ||
       (!dismissed && assistantLauncherMode !== 'hidden'));
   useEffect(() => {
-    const openAssistant = () => setAssistantOpen(true);
+    const openAssistant = (event: Event) => {
+      const selected = chatSource((event as CustomEvent).detail);
+      if (selected) setSource(selected);
+      setAssistantOpen(true);
+    };
     window.addEventListener(assistantOpenEvent, openAssistant);
     return () => window.removeEventListener(assistantOpenEvent, openAssistant);
   }, []);
@@ -634,6 +641,8 @@ function AppShellChrome({ children }: ShellProps) {
                 }}
                 voiceRoutes={commandPaletteRoutes}
                 contextMetadata={floating ? getAssistantContextMetadata : undefined}
+                chatSource={source}
+                clearSource={() => setSource((current) => current === source ? undefined : current)}
                 companion={
                   floating
                     ? {

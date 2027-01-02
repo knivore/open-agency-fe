@@ -7,6 +7,10 @@ The page is available at `/memory-graph` for compatibility, but the product surf
 
 ## What It Is For
 
+Open a cluster, choose a run and pin an event. The highlighted links describe that run. Select **Replay from here** to pause at the recorded event. **Back to map** restores the pin while the event remains visible. For a question, choose **Continue in Chat** on the pin or the current replay step. Check the run and event IDs on the reference before sending.
+
+A run without a recorded event can still open in Runs. Missing, filtered or inaccessible events cannot supply a reference. The map can show partial history while projection is offline. Use the timeline to check the available evidence.
+
 Use Agency Graph when you want to:
 
 - Inspect a failed run and see the surrounding workflow, runtime, container, event, and error records.

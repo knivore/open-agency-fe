@@ -1,4 +1,5 @@
 import { deskTaskTitle } from '@/lib/runs/runPresentation';
+import { safeRecordId } from '@/lib/executionLinks';
 import type { ExecutionEventRecord, AgentRun } from '@/types/runtime';
 import type { Workflow } from '@/types/workflows';
 import type { Progress, Work } from './activity';
@@ -22,6 +23,7 @@ const labels = new Map(
 );
 export const historyTypes = [...labels.keys()];
 export type Milestone = {
+  source?: { run: string; event: string };
   sequence: number;
   label: string;
   at?: string;
@@ -47,6 +49,11 @@ export function milestone(event: ExecutionEventRecord): Milestone | undefined {
   const at =
     event.timestamp && Number.isFinite(Date.parse(event.timestamp)) ? event.timestamp : undefined;
   return {
+    // Sequence is only an ordering hint. Never use it to reconstruct a replay URL.
+    source:
+      safeRecordId(event.execution_id) && safeRecordId(event.id)
+        ? { run: event.execution_id, event: event.id }
+        : undefined,
     sequence: event.sequence,
     label,
     at,

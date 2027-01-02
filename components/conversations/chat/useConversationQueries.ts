@@ -1,4 +1,5 @@
 import { useQuery, useMutation } from '@tanstack/react-query';
+import { assistantProviderMetadata } from '@/lib/assistant/providerManifest';
 import { useMemo, useState, useEffect } from 'react';
 import { toast } from 'sonner';
 import type { ConversationMessage, Conversation } from '@/types/conversations';
@@ -97,6 +98,9 @@ export function useConversationQueries(
   });
 
   function currentContextMetadata(): JsonObject {
+    // A typed question about a pinned record must not inherit another page's actions.
+    const source = sessionState.chatSource;
+    if (source) return { page_context: source, ...assistantProviderMetadata(source) };
     const metadata = contextMetadata?.() ?? {};
     const page = metadata.page_context;
     if (page && typeof page === 'object' && !Array.isArray(page)) {

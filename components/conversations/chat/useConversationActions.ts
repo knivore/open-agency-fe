@@ -211,6 +211,7 @@ export function useConversationActions(
             messageMetadata
           );
           optimisticMessageId = null;
+          sessionState.clearSource?.();
           const refreshed = await conversationsApi.getConversation(targetConversation.id);
           setConversation(refreshed);
           void conversationsQuery.refetch();

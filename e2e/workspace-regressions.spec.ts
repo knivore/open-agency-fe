@@ -28,6 +28,9 @@ test('cancelling an edit preserves the model preset across inventory tabs', asyn
   const original = await name.inputValue();
   await name.fill('Unsaved preset');
   await page.getByRole('button', { name: 'Cancel', exact: true }).click();
+  const discard = page.getByRole('alertdialog', { name: 'Discard model preset changes?' });
+  await discard.getByRole('button', { name: 'Discard changes' }).click();
+  await expect(discard).toBeHidden();
   await expect(name).toBeHidden();
   for (const label of [/^Available models/, /^Connections/, /^Model presets/]) {
     const tab = page.getByRole('tab', { name: label });

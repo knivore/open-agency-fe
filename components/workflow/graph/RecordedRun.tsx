@@ -6,6 +6,7 @@ import { useQuery } from '@tanstack/react-query';
 import { CirclePause, Play, StepBack, StepForward, ExternalLink } from 'lucide-react';
 import { Button } from '@/components/library/shadcn/button';
 import { Input } from '@/components/library/shadcn/input';
+import { ContinueInChat } from '@/components/assistant/ChatSource';
 import { NativeSelect } from '@/components/library/shadcn/select';
 import { logsApi } from '@/lib/api/backend/logs';
 import { workflowsApi } from '@/lib/api/backend/workflows';
@@ -143,6 +144,9 @@ export function ReplayStrip({
     >
       <div className="flex flex-wrap items-center gap-2">
         <strong className="mr-auto break-all">Replay · {run.id}</strong>
+        {event && event.execution_id === run.id && !player.missing && (
+          <ContinueInChat selection={{runId:run.id,eventId:event.id}} />
+        )}
         {showRun && (
           <Link
             className="inline-flex items-center gap-1 underline underline-offset-4"

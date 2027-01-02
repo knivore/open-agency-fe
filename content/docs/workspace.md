@@ -1,5 +1,17 @@
 ## Read your workspace
 
+Choose **Voice** to talk with the Main Agent or **Workspace** to work on a page with the assistant in the corner. Both homes use the same conversation. In Voice, choose **Open a page** from Voice options to inspect a page without leaving the call. Minimize the window to return to Voice.
+
+Voice starts in **Solo**. When you have access to workflow teams, **Teams** shows their members and links to available runs. A team member can appear on a workflow without working on its current step.
+
+### Follow work into Chat
+
+1. Select work at a desk and expand **Recent activity**. **Replay from here** opens a recorded event in Runs. Office playback only steps through the visible milestones.
+2. Choose **Continue in Chat** on a saved workflow task, pinned graph event or replay step. Inspect the source link beside your draft. In Voice, the page stays minimized in the dock.
+3. Type a question or choose **Remove reference** to keep writing without attaching that source. Selecting the source never sends a message or approves a request.
+
+Private desk messages stay in that desk conversation. **Assign task** creates a separate run with its own timeline. Idle activity has no execution history.
+
 Choose **Workspace** in the home menu or open [Observatory](/workspace) to see **Agents at work**. **On this floor** lists the agents currently on the visible floor and what they’re doing. Select a name to open the same view as selecting the agent in the office. Select **On this floor** to collapse the list and enlarge the canvas. Select it again above the canvas to reopen the list. On phones, the control stays below the office.
 
 Select the current work, an approval or **Next run** to focus its board and open the details. Close the board or press **Escape** to return to the whole floor.

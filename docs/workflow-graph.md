@@ -1,5 +1,9 @@
 # Workflow Graph
 
+Follow the detailed cards from left to right. The minimap and lower-left legend keep the viewport available for work. In view mode, open a saved task and select **Continue in Chat** for a task reference. Save a draft before sharing a changed task.
+
+For historical evidence, open **Run** and select a recorded step. Switch to **Sequence** to follow handoffs, or return to the graph with the same cursor. Choose **Continue in Chat** on the replay bar for an event reference. An absent transfer or unavailable payload stays unknown. **Design** shows the current definition, which can differ from the recorded revision.
+
 The workflow graph is the app-level graph experience for building, inspecting, running, importing, and exporting workflows. It is built on the reusable `modules/react-flow-graph` package, with workflow-specific behavior kept in adapters and wrapper components.
 
 This document is the working reference for the current implementation. The earlier roadmap and adoption checklists were completed and removed after their decisions were folded into this reference.

@@ -2,6 +2,14 @@
 
 ## Purpose
 
+Choose **Voice** or **Workspace** in the home menu. A new browser starts in Voice. Explicit page links keep their destination. Workspace has the corner companion, and Voice opens permitted pages in windows. Solo and Teams share one microphone and one conversation. Teams reuses the workflow catalog and active runs. Its roster describes membership, not execution ownership.
+
+**Continue in Chat** attaches an event or task to the next typed message. The shell rebuilds a local link from the record IDs. Voice minimizes its open pages without discarding them. Removing the reference keeps the draft. The reference is held in the signed-in shell and clears on successful submission or account change.
+
+### Upgrade and recovery
+
+The browser reads `agency:user-preferences:v2`. Existing Basic and Intermediate users enter Voice and Advanced users enter Workspace on migration. The previous v1 entry remains available to the older shell. Preserve it and the account-specific voice settings when rolling back. Restore the previous compatible frontend build for this edition, then check a bookmarked page, the desktop companion and Voice with a test account. Keep the current desk storage and asset catalog.
+
 The protected frontend now behaves like an authenticated application shell rather than a set of disconnected pages.
 
 ## Public Routes
@@ -66,8 +74,8 @@ With a title bar focused, use arrow keys to move and Shift + arrows to resize.
 Select an open page in the dock to focus or minimize it. On narrow screens,
 switch between pages in the dock. Select the dimmed background to return
 to Voice with the pages minimized. Save edits before closing a window or
-leaving Voice. Observatory shows the live view. Use **Customize Observatory**
-in Advanced mode to change the layout.
+leaving Voice. Observatory shows the live view. In Workspace, use **Customize Observatory**
+to change the layout when you have permission.
 
 The parent keeps the only live microphone session. Page windows load local
 routes with the usual authentication and feature permissions. A fresh user

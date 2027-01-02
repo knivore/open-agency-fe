@@ -35,6 +35,7 @@ import { VoiceRing, type VoiceMeters } from './VoiceRing';
 import {
   fit,
   pageRoutes,
+  voiceDestination,
   topWindow,
   updateWindows,
   windowCommand,
@@ -57,13 +58,7 @@ export function useVoiceWindows(enabled: boolean, destinations: VoiceRoute[], ag
   const [items, setItems] = useState<PageWindow[]>([]);
   const [area, setArea] = useState<Size>({ width: 1000, height: 600 });
   const windows = enabled
-    ? items.filter((w) =>
-        routes.some(
-          (r) =>
-            r.path === w.route.path ||
-            (['/runs', '/workflows'].includes(r.path) && w.route.path.startsWith(r.path + '/'))
-        )
-      )
+    ? items.filter((w) => voiceDestination(routes, w.route.path))
     : [];
   if (windows.length !== items.length) setItems(windows);
   const current = topWindow(windows);

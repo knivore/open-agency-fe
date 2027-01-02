@@ -2,6 +2,7 @@ import { render, screen, fireEvent } from '@testing-library/react';
 import { describe, it, expect, vi } from 'vitest';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { logsApi } from '@/lib/api/backend/logs';
+import { assistantOpenEvent } from '@/lib/assistant/events';
 import WorkflowInvestigation from './WorkflowInvestigation';
 import { RunSequence } from './RunSequence';
 import { projectRun } from './runProjection';
@@ -198,6 +199,10 @@ describe('recorded evidence', () => {
   });
   it('opens an older hold, scrubs to another event and updates the evidence link', () => {
     render(<Harness focus="e1" />);
+    const received: unknown[] = [];
+    window.addEventListener(assistantOpenEvent, (e) => received.push((e as CustomEvent).detail), {
+      once: true,
+    });
     expect(screen.getByRole('link', { name: 'Run details' })).toHaveAttribute(
       'href',
       '/runs/past?evidence=timeline&event=e1'
@@ -207,9 +212,12 @@ describe('recorded evidence', () => {
       'href',
       '/runs/past?evidence=timeline&event=e2'
     );
+    fireEvent.click(screen.getByRole('button', { name: 'Continue in Chat' }));
+    expect(received).toEqual([{ runId: 'past', eventId: 'e2' }]);
   });
   it('describes a missing event without selecting an unrelated step', () => {
     render(<Harness focus="missing" />);
+    expect(screen.queryByRole('button', { name: 'Continue in Chat' })).toBeNull();
     expect(screen.getByText(/event is unavailable/i)).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Run details' })).toHaveAttribute(
       'href',

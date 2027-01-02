@@ -1,6 +1,7 @@
 'use client';
 
 import Link from 'next/link';
+import { useEffect, useRef } from 'react';
 import { X, ChevronRight } from 'lucide-react';
 import { Button } from '@/components/library/shadcn/button';
 import { AssistantMarkdown } from '@/components/conversations/AssistantMarkdown';
@@ -31,6 +32,7 @@ import voiceStyles from './voice.module.css';
 import { VoiceCompanion } from './VoiceCompanion';
 import { ConversationPageContextRegistrar } from './chat/ConversationPageContext';
 import { VoiceWindows } from './VoiceWindows';
+import { voiceDestination } from './voiceWindowState';
 import { ConversationDocumentsDrawer } from './chat/ConversationDocumentsDrawer';
 
 export default function ConversationWorkspace(props: ConversationWorkspaceProps) {
@@ -76,17 +78,81 @@ export default function ConversationWorkspace(props: ConversationWorkspaceProps)
       voice={voice}
     />
   );
+  const { chatSource: source, clearSource } = props;
+  const openedSource = useRef<typeof source>(undefined);
+  const { dispatch, routes } = sessionState.desktop;
+  const { setHistoryOpen: showHistory, setDrawerOpen: showDrawer, messageInputRef } = sessionState;
+  useEffect(() => {
+    if (!source || openedSource.current === source) return;
+    openedSource.current = source;
+    showHistory(false);
+    if (!props.companion) {
+      // Hide, never close, the source window and any unsaved work alongside it.
+      dispatch({ type: 'hideAll' });
+      showDrawer(true);
+    }
+  }, [source, props.companion, dispatch, showHistory, showDrawer]);
+  useEffect(() => {
+    if (!source) return;
+    const frame = requestAnimationFrame(() => messageInputRef.current?.focus());
+    return () => cancelAnimationFrame(frame);
+  }, [source, messageInputRef]);
   const composer = (
-    <ConversationComposer
-      actions={actions}
-      sessionState={sessionState}
-      activity={activity}
-      queries={queries}
-      thread={thread}
-      voice={voice}
-      documents={documents}
-      voiceView={voiceView}
-    />
+    <>
+      {source && (
+        <div
+          data-assistant-ui
+          className="mx-auto flex w-full max-w-lg shrink-0 items-center gap-2 px-4 py-1 text-xs"
+        >
+          <span className="text-muted-foreground">Source</span>
+          <a
+            className="min-w-0 truncate font-medium text-primary underline underline-offset-4"
+            title={source.title ?? undefined}
+            href={source.route}
+            target="_blank"
+            rel="noopener noreferrer"
+            onClick={(event) => {
+              const parent = voiceDestination(routes, source.route);
+              if (
+                props.companion ||
+                !parent ||
+                event.ctrlKey ||
+                event.metaKey ||
+                event.shiftKey ||
+                event.altKey
+              )
+                return;
+              event.preventDefault();
+              dispatch({
+                type: 'open',
+                routes: [{ ...parent, path: source.route, name: source.title || parent.name }],
+              });
+            }}
+          >
+            {source.title}
+          </a>
+          <Button
+            type="button"
+            size="icon"
+            variant="ghost"
+            aria-label="Remove reference"
+            onClick={clearSource}
+          >
+            <X aria-hidden />
+          </Button>
+        </div>
+      )}
+      <ConversationComposer
+        actions={actions}
+        sessionState={sessionState}
+        activity={activity}
+        queries={queries}
+        thread={thread}
+        voice={voice}
+        documents={documents}
+        voiceView={voiceView}
+      />
+    </>
   );
 
   const {
@@ -309,10 +375,14 @@ export default function ConversationWorkspace(props: ConversationWorkspaceProps)
             disabled={!readyForVoice || (live === 'off' && Boolean(voiceRetry))}
             toggle={handleLiveVoiceToggle}
             listen={listenNow}
-            replies={sessionState.voiceSettings.spoken ? {
-              muted: activity.muted,
-              toggle: activity.toggleMute,
-            } : undefined}
+            replies={
+              sessionState.voiceSettings.spoken
+                ? {
+                    muted: activity.muted,
+                    toggle: activity.toggleMute,
+                  }
+                : undefined
+            }
           />
         </div>
       ) : (

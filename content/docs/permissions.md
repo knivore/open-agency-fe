@@ -7,7 +7,7 @@ Before connecting a resource, decide who should read it, what the model may see 
 3. **Tool visibility.** The Main Agent can discover authorized operations for the current request. Specialists use the tools assigned to their role. A personal module grant applies to the owner's Main Agent conversations.
 4. **Action approval.** An available tool can still require a decision about a particular resource, recipient or action. Review the actual request before allowing it.
 
-Changing the interface mode can reveal more navigation options. It cannot grant access to an account, a connected service or a physical device.
+Voice and Workspace use the same permissions. Opening a page window, switching to Teams or following a Chat reference still requires access to the underlying record. Replay cannot approve an action. Review pending requests on their live cards.
 
 ## Grant one sensor reading
 

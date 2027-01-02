@@ -77,6 +77,40 @@
   width: 100%;
   position: relative;
 }
+.constellation {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  color: hsl(var(--primary));
+  pointer-events: none;
+}
+.layouts {
+  display: flex;
+  border-radius: var(--agency-radius-control);
+  border: 1px solid var(--agency-shell-border);
+  padding: 3px;
+}
+.layouts button {
+  min-height: 36px;
+  padding-inline: 18px;
+  color: var(--agency-shell-muted);
+}
+.layouts button[aria-pressed='true'] {
+  background: var(--agency-active-bg);
+  color: hsl(var(--primary));
+}
+.teams {
+  max-height: 40dvh;
+  overflow-y: auto;
+}
+.teams li {
+  border-top: 1px solid var(--agency-shell-border);
+  padding-top: 10px;
+}
+.teams strong {
+  display: block;
+  padding: 0 10px;
+}
 .right {
   justify-self: end;
   width: min(100%, 260px);

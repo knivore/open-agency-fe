@@ -3,6 +3,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { ArrowLeft, Layers3, Play, LocateFixed, X } from 'lucide-react';
 import { Button } from '@/components/library/shadcn/button';
+import { ContinueInChat } from '@/components/assistant/ChatSource';
 import {
   activityGroups,
   activitySummary,
@@ -401,6 +402,7 @@ export function ActivityMap({
                     <Play size={12} />
                     {pin ? 'Replay from here' : 'Replay run'}
                   </Button>
+                  {pin && <ContinueInChat selection={{runId: run.id,eventId:pin.id}} />}
                   <div className="flex flex-wrap gap-3 text-primary">
                     <Link className="underline" href={timelineHref(run.id, pin?.id)}>
                       Run details

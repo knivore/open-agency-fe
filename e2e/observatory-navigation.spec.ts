@@ -7,8 +7,8 @@ test.setTimeout(300000);
 async function open(page: Page) {
   await page.addInitScript(() => {
     localStorage.setItem(
-      'agency:user-preferences:v1',
-      JSON.stringify({ interfaceMode: 'advanced' })
+      'agency:user-preferences:v2',
+      JSON.stringify({ home: 'workspace' })
     );
   });
   await page.goto('/login?callbackUrl=%2Fworkspace', { waitUntil: 'networkidle' });

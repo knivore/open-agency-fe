@@ -3,6 +3,8 @@ import { Button } from '@/components/library/shadcn/button';
 import type { Milestone } from './history';
 import { useQuery } from '@tanstack/react-query';
 import { executionsApi } from '@/lib/api/backend/executions';
+import { timelineHref } from '@/lib/executionLinks';
+import { WorkLink } from './WorkLink';
 import type { Work } from './activity';
 import { mergeHistory, milestone, historyTypes } from './history';
 import styles from './live.module.css';
@@ -49,6 +51,7 @@ export function WorkHistory({
   return (
     <Timeline
       key={JSON.stringify([accountId, runId])}
+      runId={runId}
       entries={entries}
       name={name}
       reduced={reduced}
@@ -66,12 +69,14 @@ export function WorkHistory({
 type Replay = { events: Milestone[]; index: number; playing: boolean };
 
 function Timeline({
+  runId,
   entries,
   name,
   reduced,
   empty,
 }: {
   entries: Milestone[];
+  runId?: string;
   name: (id: string) => string;
   reduced: boolean;
   empty: string;
@@ -133,6 +138,15 @@ function Timeline({
                       {e.from && name(e.from) + ' → '}
                       {name(e.agent)}
                     </span>
+                  )}
+                  {e.source && e.source.run === runId && (
+                    <WorkLink
+                      className="block text-xs text-primary underline underline-offset-2"
+                      href={timelineHref(runId, e.source.event)}
+                      aria-label={`Replay from here · ${e.label} · ${e.sequence}`}
+                    >
+                      Replay from here
+                    </WorkLink>
                   )}
                 </div>
                 {e.at && (

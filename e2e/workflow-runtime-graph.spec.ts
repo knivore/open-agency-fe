@@ -173,6 +173,15 @@ test.describe('workflow graph runtime overlay', () => {
       await page.locator('.react-flow__node').filter({ hasText: 'Prepare data' }).click();
       await expect(page.getByRole('dialog', { name: 'Selected Task' })).toBeVisible();
       await expect(page.getByLabel('Selected Task')).toContainText('Prepare the input package.');
+      await page.getByRole('button', { name: 'Continue in Chat' }).click();
+      const chat = page.getByRole('region', { name: 'Assistant chat' });
+      await expect(chat.getByRole('link', { name: /Task task-a/ })).toHaveAttribute(
+        'href',
+        `/workflows/${workflowId}?task=task-a`
+      );
+      // A keyboard action alone misses an inspector covering the companion.
+      await chat.getByRole('button', { name: 'Remove reference' }).click({ timeout: 5000 });
+      await chat.getByRole('button', { name: 'Collapse assistant' }).click();
       await page.getByRole('dialog').getByRole('button', { name: 'Close', exact: true }).click();
       await expect(page.getByLabel('Selected Task')).toBeHidden();
 

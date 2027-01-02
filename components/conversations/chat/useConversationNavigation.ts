@@ -15,6 +15,7 @@ export function useConversationNavigation(
 ) {
   const {
     conversation,
+    clearSource,
     user,
     codingProject,
     contextScopedConversationIdsRef,
@@ -71,6 +72,7 @@ export function useConversationNavigation(
   }
 
   const handleNewConversation = useCallback(() => {
+    clearSource?.();
     resetVoiceTurn();
     if (currentWorkflowContextId) {
       suppressedWorkflowAutoOpenRef.current.add(currentWorkflowContextId);
@@ -92,6 +94,7 @@ export function useConversationNavigation(
     }
   }, [
     activeConversationKey,
+    clearSource,
     currentWorkflowContextId,
     resetVoiceTurn,
     acknowledgedStopsRef,
@@ -158,6 +161,7 @@ export function useConversationNavigation(
     setError(null);
     try {
       await loadConversationThread(conversationId);
+      if (conversationId !== conversation?.id) clearSource?.();
       setCompactResult(null);
       setCompactError(null);
       setHistoryOpen(false);

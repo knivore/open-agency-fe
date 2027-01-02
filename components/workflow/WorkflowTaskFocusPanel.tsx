@@ -1,5 +1,6 @@
 'use client';
 import { ModelAdvice } from '@/components/agent-app/ModelAdvice';
+import { ContinueInChat } from '@/components/assistant/ChatSource';
 import { FormField, FormFieldGroup } from '@/components/app-shell/FormSection';
 
 import { useId } from 'react';
@@ -221,6 +222,7 @@ export default function WorkflowTaskFocusPanel({
         </CardHeader>
       ) : null}
       <CardContent className="space-y-4 p-4 sm:p-5">
+        {!isEditing && workflowId && <ContinueInChat selection={{workflowId,taskId:selectedTask.id}} />}
         <div className="grid gap-3 sm:grid-cols-2">
           <div className="workflow-drawer-fieldset workflow-drawer-section-agent rounded-xl border border-amber-200/60 bg-white/80 p-3 dark:border-amber-300/14">
             <TaskDrawerSectionHeader

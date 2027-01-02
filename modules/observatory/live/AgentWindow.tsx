@@ -234,6 +234,7 @@ export function AgentWindow({
           </div>
         ) : (
           <form
+            data-assistant-private
             className={styles.composer}
             onSubmit={(e) => {
               e.preventDefault();
@@ -381,7 +382,7 @@ export function AgentWindow({
           </p>
         )}
       </section>
-      <section>
+      <section data-assistant-private>
         <h3>
           {latest?.unavailable_reason ? 'Chat history' : 'Chat with ' + name}
         </h3>

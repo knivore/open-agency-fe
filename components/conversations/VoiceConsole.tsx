@@ -1,4 +1,6 @@
-import { useState, type ReactNode } from 'react';
+import { useMemo, useState, type ReactNode } from 'react';
+import { teamDestinations, VoiceTeams } from './VoiceTeams';
+import { voiceDestination } from './voiceWindowState';
 import Link from 'next/link';
 import { useQuery } from '@tanstack/react-query';
 import {
@@ -117,13 +119,14 @@ export function VoiceConsole({
   onTranscript: () => void;
 }) {
   const [contextOpen, setContextOpen] = useState(true);
+  const [teams, setTeams] = useState(false);
   const [selected, setSelected] = useState<VoiceRoute>();
   const [dismissed, setDismissed] = useState<string>();
 
   const runs = useQuery({
     queryKey: [...queryKeys.backendAgentRuns(), 'voice-active'],
     queryFn: () => runsApi.listActiveRuns(),
-    enabled: routes.some(route => route.path === '/runs'),
+    enabled: routes.some((route) => route.path === '/runs'),
     refetchInterval: 20000,
     staleTime: 12000,
     retry: false,
@@ -131,12 +134,21 @@ export function VoiceConsole({
   const workflows = useQuery({
     queryKey: queryKeys.backendWorkflowList(),
     queryFn: () => workflowsApi.listWorkflows(),
-    enabled: routes.some(route => route.path === '/workflows'),
+    enabled: routes.some((route) => route.path === '/workflows'),
     staleTime: 60000,
     retry: false,
   });
-  const activeRuns = runs.data ?? [];
-  const names = new Map(workflows.data?.items.map((w) => [w.id, w.name]));
+  // Disabled queries can still hold cached data after a permission change.
+  const availableRuns = runs.isEnabled && !runs.isError ? runs.data : undefined;
+  const availableWorkflows =
+    workflows.isEnabled && !workflows.isError ? workflows.data?.items : undefined;
+  const activeRuns = availableRuns ?? [];
+  const names = new Map(availableWorkflows?.map((w) => [w.id, w.name]));
+  const groups = useMemo(
+    () => teamDestinations(availableWorkflows, availableRuns),
+    [availableWorkflows, availableRuns]
+  );
+  const showTeams = teams && groups.length > 0;
   const menu = consoleRoutes(routes);
   const result = links.find((link) => link.href.startsWith('/'));
   const focusKey = result?.href;
@@ -152,8 +164,8 @@ export function VoiceConsole({
   };
   const details =
     focus?.path === '/workflows'
-      ? workflows.data?.items
-          .slice(0, 3)
+      ? availableWorkflows
+          ?.slice(0, 3)
           .map((w) => ({ href: '/workflows/' + encodeURIComponent(w.id), title: w.name }))
       : focus?.path === '/runs'
         ? activeRuns.slice(0, 3).map((run) => ({
@@ -170,11 +182,14 @@ export function VoiceConsole({
         const link = (event.target as Element).closest('a');
         const path = link?.getAttribute('href');
         if (!link || !path || !path.startsWith('/')) return;
-        const parent = routes.find(route => route.path === path ||
-          (['/runs', '/workflows'].includes(route.path) && path.startsWith(route.path + '/')));
+        const parent = voiceDestination(routes, path);
         if (!parent) return;
         event.preventDefault();
-        onOpenPage(path === parent.path ? parent : {...parent, path, name: link.textContent?.trim() || parent.name});
+        onOpenPage(
+          path === parent.path
+            ? parent
+            : { ...parent, path, name: link.textContent?.trim() || parent.name }
+        );
         close();
       }}
       onKeyDown={(e) => {
@@ -206,8 +221,27 @@ export function VoiceConsole({
         </nav>
       </div>
       <div className={styles.center}>
+        {groups.length > 0 && (
+          <div className={styles.layouts} role="group" aria-label="Voice layout">
+            {['Solo', 'Teams'].map((name) => (
+              <button
+                key={name}
+                type="button"
+                aria-pressed={showTeams === (name === 'Teams')}
+                onClick={() => {
+                  setTeams(name === 'Teams');
+                  setContextOpen(true);
+                  close();
+                }}
+              >
+                {name}
+              </button>
+            ))}
+          </div>
+        )}
         <div className={styles.core}>
           {ring}
+          {showTeams && <VoiceTeams groups={groups} orbit />}
           {expanded && (
             <section aria-label="Voice preview" className={styles.preview}>
               <button type="button" aria-label="Close preview" onClick={close}>
@@ -240,17 +274,17 @@ export function VoiceConsole({
       </div>
       <div className={styles.right}>
         <button
-            className={styles.toggle}
-            type="button"
-            aria-label={contextOpen ? 'Hide task panel' : 'Show task panel'}
-            aria-expanded={contextOpen}
-            onClick={() => setContextOpen(!contextOpen)}
-          >
-            <PanelRight size={18} />
-          </button>
+          className={styles.toggle}
+          type="button"
+          aria-label={contextOpen ? 'Hide task panel' : 'Show task panel'}
+          aria-expanded={contextOpen}
+          onClick={() => setContextOpen(!contextOpen)}
+        >
+          <PanelRight size={18} />
+        </button>
         {contextOpen ? (
           <section className={styles.activity}>
-            <h2>Current activity</h2>
+            <h2>{showTeams ? 'Workflow teams' : 'Current activity'}</h2>
             {approvals > 0 && (
               <a href="#voice-approvals" className={styles.review}>
                 Review {approvals} pending {approvals === 1 ? 'request' : 'requests'}{' '}
@@ -265,53 +299,57 @@ export function VoiceConsole({
                   <ArrowUpRight size={16} />
                 </Link>
               ))}
-            {menu.some((route) => route.path === '/runs') && (
-              <>
-                <Link href="/runs">
-                  Active runs <b>{runs.data ? activeRuns.length : '—'}</b>
-                </Link>
-                {runs.isError && <p>Run history unavailable.</p>}
-                {activeRuns.slice(0, 3).map((run) => (
-                  <Link
-                    className={styles.run}
-                    href={'/runs/' + encodeURIComponent(run.id)}
-                    key={run.id}
-                  >
-                    <span>{names.get(run.workflowId ?? '') || run.workflowId || run.id}</span>
-                    <small>{run.status.replaceAll('_', ' ')}</small>
+            {showTeams ? (
+              <VoiceTeams groups={groups} />
+            ) : (
+              menu.some((route) => route.path === '/runs') && (
+                <>
+                  <Link href="/runs">
+                    Active runs <b>{runs.data ? activeRuns.length : '—'}</b>
                   </Link>
-                ))}
-              </>
+                  {runs.isError && <p>Run history unavailable.</p>}
+                  {activeRuns.slice(0, 3).map((run) => (
+                    <Link
+                      className={styles.run}
+                      href={'/runs/' + encodeURIComponent(run.id)}
+                      key={run.id}
+                    >
+                      <span>{names.get(run.workflowId ?? '') || run.workflowId || run.id}</span>
+                      <small>{run.status.replaceAll('_', ' ')}</small>
+                    </Link>
+                  ))}
+                </>
+              )
             )}
-            {menu.some((route) => route.path === '/workflows') && (
+            {!showTeams && menu.some((route) => route.path === '/workflows') && (
               <Link href="/workflows">
                 Workflows <b>{workflows.data?.items.length ?? '—'}</b>
               </Link>
             )}
           </section>
         ) : (
-            <section className={styles.exchange}>
-              <h2>Latest exchange</h2>
-              {question && (
-                <div>
-                  <small>You</small>
-                  <p>{question}</p>
-                </div>
-              )}
-              {answer && (
-                <div>
-                  <small>{agent}</small>
-                  <p>{answer}</p>
-                </div>
-              )}
-              {!question && !answer && <p>Your conversation will appear here.</p>}
-              {links.map((link) => (
-                <Link key={link.href} href={link.href}>
-                  {link.title}
-                  <ArrowUpRight size={16} />
-                </Link>
-              ))}
-            </section>
+          <section className={styles.exchange}>
+            <h2>Latest exchange</h2>
+            {question && (
+              <div>
+                <small>You</small>
+                <p>{question}</p>
+              </div>
+            )}
+            {answer && (
+              <div>
+                <small>{agent}</small>
+                <p>{answer}</p>
+              </div>
+            )}
+            {!question && !answer && <p>Your conversation will appear here.</p>}
+            {links.map((link) => (
+              <Link key={link.href} href={link.href}>
+                {link.title}
+                <ArrowUpRight size={16} />
+              </Link>
+            ))}
+          </section>
         )}
         <button
           type="button"

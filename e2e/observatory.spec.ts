@@ -17,7 +17,7 @@ async function open(
 ) {
   if (path === '/observatory' || path.startsWith('/workspace')) {
     await page.addInitScript(() => {
-      localStorage.setItem('agency:user-preferences:v1', JSON.stringify({ interfaceMode: 'advanced' }));
+      localStorage.setItem('agency:user-preferences:v2', JSON.stringify({ home: 'workspace' }));
     });
   }
   // Exercise the real canvas against known furniture without publishing a test layout.
@@ -283,7 +283,10 @@ test.describe('indoor lamps and outdoor weather', () => {
     await expect(grid).toBeVisible();
     await expect(grid).not.toHaveAttribute('viewBox', enlarged!);
     await page.mouse.wheel(0, 340);
-    await expect(grid).toHaveAttribute('viewBox', initial!);
+    // Fitting the garden after a wheel gesture can differ by a few floating-point bits.
+    const fitted = initial!.split(' ').map(Number);
+    await expect.poll(async () => (await grid.getAttribute('viewBox'))?.split(' ').map(Number))
+      .toEqual(fitted.map((value) => expect.closeTo(value, 8)));
     await studio.click();
     await expect(camera).toHaveAttribute('data-floor', 'map:level-2');
     await expect(door).toHaveCount(0);

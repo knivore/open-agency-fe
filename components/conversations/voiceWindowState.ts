@@ -30,6 +30,15 @@ export function pageRoutes(routes: VoiceRoute[]) {
   ];
 }
 
+// Only run and workflow list permissions extend to a record in a Voice window.
+export function voiceDestination(routes: VoiceRoute[], path: string) {
+  return routes.find(
+    (route) =>
+      route.path === path ||
+      (['/runs', '/workflows'].includes(route.path) && path.startsWith(route.path + '/'))
+  );
+}
+
 export type Size = { width: number; height: number };
 export type Box = Size & { x: number; y: number };
 export type PageWindow = {
