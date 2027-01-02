@@ -3,6 +3,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { afterEach, expect, it, vi } from 'vitest';
 import { queryKeys } from '@/lib/react-query/queryKeys';
 import { VoiceConsole } from './VoiceConsole';
+import { identifySpeaker } from './voiceSpeaker';
 import {
   recordedActivity,
   VoiceConstellation,
@@ -10,6 +11,64 @@ import {
 } from './VoiceTeams';
 
 afterEach(cleanup);
+
+it('attributes only the exact spoken assistant message, never a progress cue or inferred agent', () => {
+  const reply = {
+    id: 'saved',
+    conversation_id: 'c',
+    role: 'assistant' as const,
+    message_type: 'assistant_text' as const,
+    created_at: '',
+    metadata: { agent_id: 'b', persona_slug: 'leo' },
+  };
+  const playing = { conversationId: 'c', messageId: 'saved' };
+  const messages = [
+    reply,
+    { ...reply, id: 'new', metadata: { agent_id: 'a' } },
+  ];
+  expect(
+    identifySpeaker(playing, messages, 'c', 'main')?.speaker
+  ).toMatchObject({ id: 'b', name: 'leo' });
+  expect(identifySpeaker(playing, messages, 'other', 'main')).toBeUndefined();
+  expect(identifySpeaker(playing, messages, 'c', 'b')?.speaker).toBeUndefined();
+  expect(
+    identifySpeaker(
+      { ...playing, mode: { workflowApprovalId: 'x' } },
+      messages,
+      'c',
+      'main'
+    )
+  ).toBeUndefined();
+  for (const metadata of [
+    {},
+    { agent_id: 'a', speaker_agent_id: 'b' },
+    { agent_id: '../a' },
+  ]) {
+    expect(
+      identifySpeaker(playing, [{ ...reply, metadata }], 'c', 'main')?.speaker
+    ).toBeUndefined();
+  }
+});
+
+it('pins only the speaking member, with independent signals even in a crowded team', () => {
+  const [group] = teamDestinations([
+    {
+      id: 'team',
+      name: 'Team',
+      agent_definitions: Array.from({ length: 9 }, (_, i) => ({
+        id: String(i),
+        name: 'Member ' + i,
+      })),
+    },
+  ]);
+  const page = render(<VoiceConstellation group={group} speaking={8} />);
+  expect(
+    screen.getByRole('button', { name: /Member 8.*Speaking/ })
+  ).toBeVisible();
+  expect(page.container.querySelectorAll('canvas')).toHaveLength(6);
+  page.rerender(<VoiceConstellation group={group} />);
+  expect(screen.queryByRole('button', { name: /Speaking/ })).toBeNull();
+});
 
 it('keeps the current participants in a crowded team and discloses the rest', () => {
   const [group] = teamDestinations([
@@ -36,6 +95,90 @@ it('keeps the current participants in a crowded team and discloses the rest', ()
   expect(screen.getByText('Agent 6')).toBeVisible();
   page.rerender(<VoiceConstellation group={group} />);
   expect(screen.queryByText(/Received/)).toBeNull();
+});
+
+it('keeps the voice session and separates recorded work from playback and name lookups', () => {
+  const client = new QueryClient();
+  const roster = {
+    id: 'first',
+    name: 'First',
+    agent_definitions: [
+      { id: 'a', name: 'Ari' },
+      { id: 'b', name: 'Leo' },
+    ],
+  };
+  client.setQueryData(queryKeys.backendWorkflowList(), {
+    items: [roster, { ...roster, id: 'second', name: 'Second' }],
+  });
+  client.setQueryData(
+    [...queryKeys.backendAgentRuns(), 'voice-active'],
+    [{ id: 'run', workflowId: 'first', status: 'running' }]
+  );
+  client.setQueryData(queryKeys.backendRunTimeline('run'), {
+    execution: { id: 'run', workflow_id: 'first', status: 'running' },
+    events: [
+      {
+        execution_id: 'run',
+        id: 'e1',
+        sequence: 1,
+        event_type: 'handoff.completed',
+        payload: {
+          edge_id: 'edit',
+          source_agent_id: 'a',
+          target_agent_id: 'b',
+        },
+      },
+      {
+        execution_id: 'run',
+        id: 'e2',
+        sequence: 2,
+        event_type: 'task.started',
+        agent_id: 'b',
+      },
+    ],
+  });
+  const routes = ['/runs', '/workflows'].map((path) => ({
+    path,
+    name: path,
+    description: '',
+  }));
+  const close = vi.fn();
+  const view = (
+    panel: import('./VoiceConsole').VoicePanel,
+    allowed = routes
+  ) => (
+    <QueryClientProvider client={client}>
+      <VoiceConsole
+        routes={allowed}
+        panel={panel}
+        links={[]}
+        phase="speaking"
+        speaker={{ id: 'a', runId: 'run' }}
+        ring={<button>Microphone</button>}
+        onClosePanel={close}
+        approvals={0}
+      >
+        {(name) => <span>Reply by {name}</span>}
+      </VoiceConsole>
+    </QueryClientProvider>
+  );
+  const page = render(view('activity'));
+  const mic = screen.getByText('Microphone');
+  expect(screen.getByRole('button', { name: /Ari.*Speaking/ })).toBeVisible();
+  expect(screen.getByRole('button', { name: /Leo.*Working/ })).toBeVisible();
+  expect(screen.getByText('Reply by Ari')).toBeVisible();
+  page.rerender(view({ kind: 'handoff' }));
+  expect(screen.getByRole('dialog')).toHaveTextContent('edit');
+  fireEvent.click(screen.getByRole('button', { name: 'Close window' }));
+  expect(close).toHaveBeenCalledOnce();
+  page.rerender(view({ kind: 'agent', name: 'leo' }));
+  expect(screen.getByRole('dialog')).toHaveTextContent('Choose a workflow');
+  fireEvent.click(screen.getByRole('button', { name: 'First' }));
+  expect(screen.getByRole('dialog')).toHaveTextContent('Working');
+  page.rerender(view({ kind: 'handoff' }, []));
+  expect(screen.getByRole('dialog')).not.toHaveTextContent('edit');
+  expect(screen.getByText('Microphone')).toBe(mic);
+  client.clear();
 });
 
 it('lights a transfer only for the latest verified handoff within that run and roster', () => {

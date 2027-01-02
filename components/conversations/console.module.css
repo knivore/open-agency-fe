@@ -42,7 +42,7 @@
   min-height: 0;
 }
 .console .core[data-team] {
-  --orbit-height: clamp(258px, 38dvh, 365px);
+  --orbit-height: clamp(282px, 40dvh, 375px);
   width: min(100%, 720px);
   display: grid;
   grid-template-columns: minmax(0, 1fr);
@@ -64,7 +64,7 @@
   position: relative;
   width: 100%;
   height: var(--orbit-height);
-  margin-block: 46px;
+  margin-block: 56px;
   color: hsl(var(--primary));
   background: radial-gradient(
     ellipse closest-side,
@@ -72,14 +72,14 @@
     transparent
   );
 }
-.constellation svg {
+.constellation > svg {
   position: absolute;
   inset: 0;
   width: 100%;
   height: 100%;
   pointer-events: none;
 }
-.constellation :is(ellipse, line, path) {
+.constellation > svg :is(ellipse, line, path) {
   stroke: currentColor;
   stroke-width: 1;
   vector-effect: non-scaling-stroke;
@@ -88,10 +88,10 @@
 .constellation ellipse {
   opacity: 0.4;
 }
-.constellation line {
-  opacity: 0.16;
+.constellation > svg line {
+  opacity: 0.08;
 }
-.constellation path {
+.constellation > svg path {
   stroke-width: 2;
   stroke-linejoin: round;
   filter: drop-shadow(0 0 4px var(--agency-wave));
@@ -102,7 +102,8 @@
   display: grid;
   place-items: center;
   z-index: 2;
-  height: 44px;
+  --agent-size: min(104px, clamp(54px, 17vw, 12dvh));
+  height: var(--agent-size);
   width: min(27%, 154px);
   color: var(--agency-shell-text);
   cursor: pointer;
@@ -110,41 +111,88 @@
   border-radius: 14px;
   gap: 2px;
 }
-.member > span[aria-hidden] {
-  display: grid;
-  place-items: center;
-  width: clamp(32px, 5cqw, 42px);
+.signal {
+  --tint: light-dark(#145fbe, #83c5ff);
+  width: var(--agent-size, 86px);
+  max-width: 100%;
   aspect-ratio: 1;
   border-radius: 50%;
-  color: hsl(var(--primary));
-  background: var(--agency-shell-panel-strong);
-  border: 1px solid hsl(var(--primary) / 0.35);
-  box-shadow: 0 0 0 4px hsl(var(--primary) / 0.07);
-  font-size: 15px;
-  font-weight: 650;
+  position: relative;
+  display: grid;
+  place-items: center;
+  color: var(--tint);
+  background: radial-gradient(
+    closest-side,
+    color-mix(in srgb, currentColor 10%, var(--agency-shell-panel-strong)) 20%,
+    var(--agency-shell-panel-strong) 78%,
+    transparent 84%
+  );
+  color-scheme: light;
 }
-.member[data-active] > span[aria-hidden] {
-  background: hsl(var(--primary));
-  color: hsl(var(--primary-foreground));
-  box-shadow:
-    0 0 0 4px hsl(var(--primary) / 0.16),
-    0 0 26px hsl(var(--primary) / 0.32);
+:global([data-agency-theme='dark']) .signal,
+:global(.dark) .signal {
+  color-scheme: dark;
 }
-.member:is(:hover, [aria-pressed='true']) > span[aria-hidden] {
-  outline: 2px solid hsl(var(--primary));
-  outline-offset: 4px;
+.signal[data-color='1'] {
+  --tint: light-dark(#9b5700, #ffcb78);
+}
+.signal[data-color='2'] {
+  --tint: light-dark(#7335c5, #b59bff);
+}
+.signal[data-color='3'] {
+  --tint: light-dark(#ae3f24, #ff9b7b);
+}
+.signal[data-color='4'] {
+  --tint: light-dark(#006a78, #54dcef);
+}
+.signal[data-color='5'] {
+  --tint: light-dark(#a5206b, #ff99ce);
+}
+.signal[data-color='6'] {
+  --tint: light-dark(#13694b, #7be2ad);
+}
+.signal[data-color='7'] {
+  --tint: light-dark(#577100, #cae277);
+}
+.signal > svg {
+  width: 25%;
+  height: 25%;
+}
+.signal canvas {
+  color: inherit;
+}
+.signal[data-state='Awaiting approval'] {
+  outline: 1px dashed currentColor;
+  outline-offset: -3px;
+}
+.signal:not([data-state='Assigned']) canvas {
+  filter: drop-shadow(
+    0 0 4px color-mix(in srgb, currentColor 56%, transparent)
+  );
+}
+.signal[data-state='Speaking'] {
+  background: radial-gradient(
+    closest-side,
+    color-mix(in srgb, currentColor 16%, var(--agency-shell-panel-strong)) 20%,
+    var(--agency-shell-panel-strong) 76%,
+    transparent 84%
+  );
+}
+.member:is(:hover, [aria-pressed='true']) .signal {
+  outline: 1px solid currentColor;
+  outline-offset: -2px;
 }
 .identity {
   position: absolute;
   width: 100%;
-  top: calc(100% + 5px);
+  top: calc(100% + 1px);
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: 2px;
 }
 .member[data-above] .identity {
   top: auto;
-  bottom: calc(100% + 5px);
+  bottom: calc(100% + 1px);
 }
 .identity small {
   overflow: hidden;
@@ -169,6 +217,23 @@
   color: var(--agency-shell-muted);
   overflow-wrap: anywhere;
   max-width: 100%;
+}
+.inspect {
+  display: inline-flex;
+  align-items: center;
+  padding: 0 8px;
+  gap: 4px;
+  font-weight: 550;
+  color: hsl(var(--primary));
+}
+.inspect:hover {
+  text-decoration: underline;
+}
+/* Keep the selected team mounted behind the dialog without a duplicate
+   list of links or a second call to open the same details. */
+.console[data-inspecting] > :is(.preview, .teams, .result),
+.console[data-inspecting] .inspect {
+  display: none;
 }
 .readout strong {
   color: var(--agency-shell-text);
@@ -300,10 +365,24 @@
 .result {
   max-width: 100%;
 }
+@media (min-width: 1000px) {
+  .console[data-inspecting] {
+    padding-right: min(46vw, 540px);
+  }
+}
 @media (max-height: 700px), (max-width: 560px) {
   .console {
     gap: 10px;
     padding-inline: 8px;
+  }
+  .console .core[data-team] {
+    --orbit-height: clamp(310px, 43dvh, 366px);
+  }
+  .member .identity small {
+    font-size: 12px;
+  }
+  .core[data-team] .beacon {
+    width: min(40%, calc(var(--orbit-height) * 0.62));
   }
   .words {
     min-height: 86px;

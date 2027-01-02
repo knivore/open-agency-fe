@@ -444,8 +444,10 @@ export function useVoiceSubmission(
       else clearQueuedLiveRecordings();
       return true;
     }
-    if (command !== 'hideTranscript') desktop.dispatch({ type: 'hideAll' });
-    desktop.setPanel(command === 'activity' ? 'activity' : undefined);
+    if (command !== 'hideTranscript') {
+      desktop.dispatch({ type: 'hideAll' }, typeof command === 'object' ? command : undefined);
+    }
+    if (typeof command !== 'object') desktop.setPanel(command === 'activity' ? command : undefined);
     const open = command === 'transcript';
     if (hasVoiceDrawer) setDrawerOpen(open);
     else setVoiceTranscriptOpen(open);

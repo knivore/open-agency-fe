@@ -7,6 +7,9 @@ import type { Workflow } from '@/types/workflows';
 import { orderedEvents, safeRecordId } from '@/lib/executionLinks';
 import { runPath } from '@/components/workspace/dashboard';
 import styles from './console.module.css';
+import { AgentSignal, signalColors } from './AgentSignal';
+import type { VoiceMeters } from './VoiceRing';
+import type { InsightRequest } from './voiceWindowState';
 
 // These are workflow rosters, not claims that each member is executing the current step.
 export function teamDestinations(
@@ -38,6 +41,7 @@ export function teamDestinations(
           members,
           roles: roster.map((a) => a.role?.trim()),
           ids: roster.map((a) => a.id),
+          colors: signalColors(roster.map((a) => a.id)),
           runs: active.get(workflow.id) ?? [],
         },
       ];
@@ -88,12 +92,25 @@ function recordedHandoff(
   return { key: runId + ':' + event.id, from, to };
 }
 
-type Team = ReturnType<typeof teamDestinations>[number];
+export type Team = ReturnType<typeof teamDestinations>[number];
 type Handoff = ReturnType<typeof recordedHandoff>;
 type Activity = {
+  speaking?: number;
   handoff?: Handoff;
   current?: { index: number; label: string };
 };
+
+export function latestHandoff(
+  group: Team,
+  runId: string,
+  events: ExecutionEventRecord[]
+) {
+  for (const event of orderedEvents(runId, events).reverse()) {
+    if (event.workflow_id && event.workflow_id !== group.id) continue;
+    const pair = recordedHandoff(group, runId, event);
+    if (pair) return { ...pair, event };
+  }
+}
 
 export function recordedActivity(
   group: Pick<Team, 'id' | 'ids'>,
@@ -128,13 +145,14 @@ export function recordedActivity(
 
 // Keep each name in a fixed slot as the timeline updates. Only displace
 // a visible participant when a recorded event concerns someone off screen.
-function participants(count: number, { handoff, current }: Activity) {
+function participants(count: number, { handoff, current, speaking }: Activity) {
   const slots = Array.from({ length: Math.min(count, 6) }, (_, i) => i);
   const pinned = handoff
     ? [handoff.from, handoff.to]
     : current
       ? [current.index]
       : [];
+  if (speaking !== undefined) pinned.push(speaking);
   for (const index of pinned) {
     if (!slots.includes(index))
       slots[slots.findLastIndex((i) => !pinned.includes(i))] = index;
@@ -148,13 +166,15 @@ function participants(count: number, { handoff, current }: Activity) {
           ? -Math.PI / 2
           : 0);
     const state =
-      index === handoff?.from
-        ? 'Sent'
-        : index === handoff?.to
-          ? 'Received'
-          : index === current?.index
-            ? current.label
-            : 'Assigned';
+      index === speaking
+        ? 'Speaking'
+        : index === handoff?.from
+          ? 'Sent'
+          : index === handoff?.to
+            ? 'Received'
+            : index === current?.index
+              ? current.label
+              : 'Assigned';
     return {
       index,
       state,
@@ -168,9 +188,20 @@ export function VoiceConstellation({
   group,
   handoff,
   current,
-}: Activity & { group: Team }) {
+  speaking,
+  meters,
+  onInspect,
+}: Activity & {
+  group: Team;
+  meters?: VoiceMeters;
+  onInspect?: (request: InsightRequest) => void;
+}) {
   const [selected, setSelected] = useState<string>();
-  const points = participants(group.members.length, { handoff, current });
+  const points = participants(group.members.length, {
+    handoff,
+    current,
+    speaking,
+  });
   const chosen = points.find((p) => group.ids[p.index] === selected);
   const from = points.findIndex((p) => p.index === handoff?.from);
   const to = points.findIndex((p) => p.index === handoff?.to);
@@ -186,7 +217,7 @@ export function VoiceConstellation({
     const { x, y } = points[i];
     return [50 + (x - 50) * scale, 50 + (y - 50) * scale].join(' ');
   };
-  const inset = 0.78;
+  const inset = 0.71;
   return (
     <>
       <div
@@ -236,7 +267,12 @@ export function VoiceConstellation({
               style={{ left: x + '%', top: y + '%' }}
               onClick={() => setSelected(selected === id ? undefined : id)}
             >
-              <span aria-hidden>{Array.from(name)[0].toUpperCase()}</span>
+              <AgentSignal
+                color={group.colors[index]}
+                role={group.roles[index]}
+                state={state}
+                meters={meters}
+              />
               <span className={styles.identity}>
                 <strong>{name}</strong>
                 <small>
@@ -269,6 +305,22 @@ export function VoiceConstellation({
             </>
           )}
         </p>
+        {onInspect && (chosen || handoff || group.runs.length > 0) && (
+          <button
+            type="button"
+            className={styles.inspect}
+            onClick={() =>
+              onInspect(
+                chosen
+                  ? { kind: 'agent', name: group.members[chosen.index] }
+                  : { kind: handoff ? 'handoff' : 'progress' }
+              )
+            }
+          >
+            {chosen ? 'View agent' : handoff ? 'View handoff' : 'View progress'}
+            <ArrowUpRight size={14} aria-hidden />
+          </button>
+        )}
         {remaining.length > 0 && (
           <details>
             <summary>

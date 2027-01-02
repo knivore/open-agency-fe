@@ -33,6 +33,7 @@ interface DialogContentProps extends React.ComponentPropsWithoutRef<
   typeof DialogPrimitive.Content
 > {
   hideCloseButton?: boolean;
+  overlayClassName?: string;
   closeButtonDisabled?: boolean;
 }
 
@@ -41,11 +42,11 @@ const DialogContent = React.forwardRef<
   DialogContentProps
 >(
   (
-    { className, children, hideCloseButton = false, closeButtonDisabled = false, ...props },
+    { className, children, hideCloseButton = false, closeButtonDisabled = false, overlayClassName, ...props },
     ref
   ) => (
     <DialogPortal>
-      <DialogOverlay />
+      <DialogOverlay className={overlayClassName} />
       <DialogPrimitive.Content
         ref={ref}
         className={cn(

@@ -4,6 +4,8 @@
 
 Select **Voice** or **Workspace** in the top navigation to switch homes. The label names the destination. A new browser starts in Voice. Explicit page links keep their destination. Workspace has the corner companion, and Voice opens permitted pages in windows. Voice uses one microphone and conversation. Choose **Voice options → Activity and teams** for workflow rosters and runs. Linked results can show named agents around the microphone. Select an agent to inspect their role. Only one unambiguous, permitted run can supply live activity. An animated handoff requires a recorded transfer with both participants identified.
 
+Voice uses one output analyser. Only a playing assistant message with a matching conversation, message ID and explicit agent identity can activate a member’s speaking ring. Progress prompts, approvals and recorded handoffs cannot identify a speaker. Local voice commands open read-only activity, handoff, agent and reply details using the current conversation and available roster. Only the selected run supplies events. A client receipt never replaces the reply in the result window.
+
 **Continue in Chat** attaches an event or task to the next typed message. The shell rebuilds a local link from the record IDs. Voice minimizes its open pages without discarding them. Removing the reference keeps the draft. The reference is held in the signed-in shell and clears on successful submission or account change.
 
 ### Upgrade and recovery

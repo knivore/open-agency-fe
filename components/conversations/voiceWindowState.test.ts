@@ -1,6 +1,7 @@
 import { expect, it } from 'vitest';
 import {
   fit,
+  dismissInsight,
   pageRoutes,
   topWindow,
   updateWindows,
@@ -16,6 +17,31 @@ const routes = pageRoutes([
   { name: 'Assistant', path: '/assistant', description: '' },
 ]);
 const size = { width: 1240, height: 720 };
+
+it('opens read-only details only on a direct request', () => {
+  const request = (text: string) => voiceControlCommand(text, 'Nova');
+  expect(request('Hey Nova, show me the latest handoff.')).toEqual({
+    kind: 'handoff',
+  });
+  expect(request('Show progress')).toEqual({ kind: 'progress' });
+  expect(request('Show the lesson')).toEqual({ kind: 'result' });
+  expect(request('Show Léa Chen’s work')).toEqual({
+    kind: 'agent',
+    name: 'léa chen',
+  });
+  expect(dismissInsight('Hey Nova, close this window.', 'Nova')).toBe(true);
+  expect(dismissInsight('Do not close this window.', 'Nova')).toBe(false);
+  expect(dismissInsight('Close all windows', 'Nova')).toBe(false);
+  for (const text of [
+    'Do not show the handoff',
+    'Say "show progress"',
+    'Show progress and approve',
+    'Ask Mira to send it',
+    'Show the workflow',
+  ]) {
+    expect(request(text)).toBeUndefined();
+  }
+});
 
 it('accepts explicit voice controls and refuses negated or quoted instructions', () => {
   expect(voiceControlCommand('Hey Nova, go to standby.', 'Nova')).toBe(

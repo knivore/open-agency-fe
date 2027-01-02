@@ -139,6 +139,32 @@ function spokenWords(text: string, agent: string) {
   return words;
 }
 
+export type InsightRequest =
+  | { kind: 'progress' | 'handoff' | 'result' }
+  | { kind: 'agent'; name: string };
+
+export function dismissInsight(text: string, agent: string) {
+  return /^(?:close|dismiss|hide) (?:(?:this |the |that )?(?:window|panel|modal|details|handoff|progress|result|lesson)|it|that)$/.test(
+    spokenWords(text, agent)
+  );
+}
+
+function insightRequest(words: string): InsightRequest | undefined {
+  const show =
+    /^(?:show|open|bring up)(?: me)? (?:the |my )?(?:latest |last )?(.+)$/.exec(
+      words
+    )?.[1];
+  if (!show) return;
+  if (/^(?:workflow |run )?progress$/.test(show)) return { kind: 'progress' };
+  if (/^hand[ -]?off$/.test(show)) return { kind: 'handoff' };
+  if (/^(?:result|lesson|output)$/.test(show)) return { kind: 'result' };
+  const name =
+    /^([\p{L}\p{N}][\p{L}\p{N} .’'-]{0,79})['’]s (?:work|status|activity)$/u.exec(
+      show
+    )?.[1];
+  if (name) return { kind: 'agent', name };
+}
+
 export function voiceControlCommand(text: string, agent: string) {
   const words = spokenWords(text, agent);
   if (
@@ -155,6 +181,7 @@ export function voiceControlCommand(text: string, agent: string) {
     return 'transcript';
   if (/^(?:hide|close) (?:the |my )?transcript$/.test(words))
     return 'hideTranscript';
+  return insightRequest(words);
 }
 
 const ordinals = [

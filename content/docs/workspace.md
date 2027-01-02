@@ -4,6 +4,8 @@ Choose **Voice** to talk with the Main Agent or **Workspace** to work on a page 
 
 Voice keeps one conversation with your Main Agent. Choose **Voice options → Activity and teams** or say “Show my team” to see the available workflows, members and runs. When a reply links to a workflow, its agents appear around the microphone. Select a name to see their role. **Assigned** means the agent belongs to that workflow. **Working** and handoffs appear only when confirmed by the run. If several teams are listed, choose a workflow name to see its agents.
 
+Each agent has a colored ring. **Speaking** follows the recorded author of the reply playing now. A working agent can stay active while another speaks. To inspect details, say “Show progress”, “Show the handoff”, “Show the result” or “Show Nora’s work” using a team member’s name. You can also select a member and choose **View agent**. Say “Close window” or press Escape to go back. These requests leave the call running.
+
 Under **Profile → Browser preferences → Hands-free voice**, enable spoken replies and interruptions if you want to talk while the agent answers. With wake mode enabled, say “Hey” and your Main Agent’s name, then your request. You can continue without repeating the name for 10, 30 or 60 seconds. The microphone checks for the wake name on this device during standby. Hiding the tab pauses listening.
 
 In Voice, try “Show the transcript”, “Open Workflows”, “Go to event 2” in an open recorded replay, or “Close everything” to dismiss page windows. An event number refers to the recorded sequence. A request to leave unsaved work can still require confirmation.

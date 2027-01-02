@@ -218,6 +218,8 @@ export function ConversationHeader({
       {voiceFirst ? (
         <VoiceHome
           agent={mainAgentName}
+          speaker={voiceView.speaker}
+          result={voiceAnswer(voiceView.latestReply)}
           always={always}
           meters={meters}
           links={voiceLinks}

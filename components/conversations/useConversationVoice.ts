@@ -4,6 +4,7 @@ import {useCallback, useEffect, useRef, useState} from 'react';
 import {conversationsApi} from '@/lib/api/backend/conversations';
 import {isApiError} from '@/lib/api/errors';
 import type {ConversationSpeechMode} from '@/types/conversations';
+import type {PlayingMessage} from './voiceSpeaker';
 import type {LiveRecording, LiveReview} from './chat/voiceUploads';
 import {liveVoicePcm, liveVoiceRecording} from './liveVoiceRecording';
 import {streamPcmSpeech} from './streamPcmSpeech';
@@ -60,7 +61,10 @@ const REVIEW_REPLY_MS = 20_000;
 export function useConversationVoice(microphoneId = '', spokenReplies = true, working?: VoiceContext) {
   const [live, setLive] = useState<'off' | 'opening' | 'standby' | 'listening' | 'speaking'>('off');
   const [transcriptPreview, setTranscriptPreview] = useState<string | null>(null);
-  const [playback, setPlayback] = useState<'idle' | 'loading' | 'playing'>('idle');
+  // Keep identity and playback atomic through interruption, PCM fallback and replay.
+  const [source, setPlayback] = useState<'idle' | 'loading' | PlayingMessage>('idle');
+  const playing = typeof source === 'object' ? source : undefined;
+  const playback = typeof source === 'object' ? 'playing' : source;
   const [muted, setMuted] = useState(false);
   const audibleWake = useRef(spokenReplies && !muted);
   const [captureError, setCaptureError] = useState<string | null>(null);
@@ -544,7 +548,7 @@ export function useConversationVoice(microphoneId = '', spokenReplies = true, wo
         };
         node.start(start);
         scheduled = true;
-        if (!sources.current.size) setPlayback('playing');
+        if (!sources.current.size) setPlayback({conversationId, messageId, mode});
         sources.current.add(node);
       };
       if (response.headers.get('content-type')?.startsWith('audio/pcm')) {
@@ -627,6 +631,6 @@ export function useConversationVoice(microphoneId = '', spokenReplies = true, wo
 
   return {live, meters, enterStandby: () => liveSession.current?.standby() ?? false, listenNow: () => liveSession.current?.wake(true), wakeTest, startWakeTest, cancelWakeTest,
     wakeTraining, startWakeTraining, cancelWakeTraining,
-    transcriptPreview, toggleLive, playback, muted, captureError, playbackError, cancelVoice,
+    transcriptPreview, toggleLive, playback, playing, muted, captureError, playbackError, cancelVoice,
     clearVoiceErrors, preparePlayback, play, prepareContinuation, playOnClick, stopPlayback, stopClosedReview, canRespondToReview, toggleMute};
 }

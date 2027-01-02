@@ -6,6 +6,7 @@ import type { ConversationState } from './useConversationState';
 import type { VoiceSubmission } from './useVoiceSubmission';
 import { executionPayloadFromMessage, toolPayloadFromMessage } from './toolCalls';
 import { VoiceInput, LearnWakePhrase, WakePronunciation } from '../VoiceInput';
+import { identifySpeaker, replyAgent } from '../voiceSpeaker';
 
 export function buildVoicePresentation(
   activity: ConversationActivity,
@@ -114,20 +115,31 @@ export function buildVoicePresentation(
   // Link only resources named by structured results in this turn. A sentence
   // in a transcript isn't evidence of a run or permission to perform an action.
   const voiceLinks: VoiceLink[] = [];
+  // Local window commands append a user message and an “Okay” receipt.
+  // Keep the last substantive turn as the source of the requested details.
+  const subject = latestUserTurn?.metadata?.client_handled === true
+    ? messages.findLast(message => message.role === 'user' && message.metadata?.client_handled !== true)
+    : latestUserTurn;
   const currentTurn =
-    voiceFirst && latestUserTurn
+    voiceFirst && subject
       ? messages
-          .slice(messages.lastIndexOf(latestUserTurn) + 1)
+          .slice(messages.lastIndexOf(subject) + 1)
           .filter(
             (message) =>
-              !message.metadata?.turn_id || message.metadata.turn_id === `turn:${latestUserTurn.id}`
+              message.metadata?.client_handled !== true &&
+              (!message.metadata?.turn_id || message.metadata.turn_id === `turn:${subject.id}`)
           )
       : [];
-  const captionReply = currentTurn.findLast(
+  const spoken = identifySpeaker(activity.playing, messages, sessionState.conversation?.id, mainAgentId);
+  const latestReply = currentTurn.findLast(
     (message) =>
       message.message_type === 'assistant_text' || message.message_type === 'execution_completed'
   );
-  for (const message of [...currentTurn].reverse()) {
+  const captionReply = spoken?.message.metadata?.client_handled ? undefined : spoken?.message ?? latestReply;
+  const speaker = playback === 'playing' ? spoken?.speaker : replyAgent(latestReply, mainAgentId);
+  // Replaying an earlier message must not associate its speaker with a newer run.
+  const linked = spoken && captionReply && !currentTurn.includes(spoken.message) ? [spoken.message] : currentTurn;
+  for (const message of [...linked].reverse()) {
     const execution = executionPayloadFromMessage(message);
     const tool =
       message.message_type === 'tool_result'
@@ -206,6 +218,8 @@ export function buildVoicePresentation(
   return {
     voiceLinks,
     captionReply,
+    latestReply,
+    speaker,
     voicePhase,
     voiceStatus,
     closeVoiceOptions,

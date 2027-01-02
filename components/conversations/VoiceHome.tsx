@@ -20,6 +20,7 @@ import {
 } from 'lucide-react';
 import { Button } from '@/components/library/shadcn/button';
 import { VoiceRing, type VoiceMeters } from './VoiceRing';
+import type { VoiceSpeaker } from './voiceSpeaker';
 import styles from './voice.module.css';
 
 const labels = {
@@ -78,6 +79,7 @@ function FullScreenControl() {
 
 export function VoiceHome({
   agent,
+  speaker,
   always,
   panel,
   setPanel,
@@ -89,6 +91,7 @@ export function VoiceHome({
   onOpenPage,
   links,
   question,
+  result,
   turnId,
   answer,
   active,
@@ -107,6 +110,7 @@ export function VoiceHome({
   onCloseOptions,
 }: {
   agent: string;
+  speaker?: VoiceSpeaker;
   always: boolean;
   panel?: VoicePanel;
   setPanel: (panel?: VoicePanel) => void;
@@ -118,6 +122,7 @@ export function VoiceHome({
   approvals?: number;
   onOpenPage?: (route: VoiceRoute) => void;
   question?: string;
+  result?: string;
   turnId?: string;
   answer?: string;
   active: boolean;
@@ -150,7 +155,8 @@ export function VoiceHome({
   // When inspecting agents, keep the last exchange in Transcript. Live
   // speech and wake guidance still belong on the microphone screen.
   const reviewing =
-    panel === 'activity' && (phase === 'idle' || phase === 'listening');
+    (panel === 'activity' || typeof panel === 'object') &&
+    (phase === 'idle' || phase === 'listening');
   const caption =
     transcriptPreview ||
     (reviewing
@@ -169,50 +175,60 @@ export function VoiceHome({
     'Speaking…',
     'Standby',
   ].includes(status);
-  const ring = (
-    <div className={styles.orbit}>
-      <button
-        type="button"
-        ref={voiceButtonRef}
-        className={styles.ring}
-        onClick={onToggleVoice}
-        disabled={disabled}
-        aria-label={voiceAction}
-        title={voiceAction}
-        aria-pressed={active}
-      >
-        <span data-voice-phase={phase}>
-          <VoiceRing phase={phase} advanced meters={meters} />
-          <span className={styles.label}>
-            <AudioLines aria-hidden />
-            <strong
-              title={agent}
-              style={{
-                fontSize:
-                  Math.max(4.2, Math.min(11.6, 72 / Array.from(agent).length)) +
-                  'cqw',
-              }}
-            >
-              {agent}
-            </strong>
-            <span>
-              {approvals && phase === 'working'
-                ? 'Needs approval'
-                : labels[phase]}
+  const ring = (name = agent, inOrbit = false) => {
+    const lead = phase === 'speaking' && !inOrbit ? name : agent;
+    const center = inOrbit ? 'standby' : phase;
+    return (
+      <div className={styles.orbit}>
+        <button
+          type="button"
+          ref={voiceButtonRef}
+          className={styles.ring}
+          onClick={onToggleVoice}
+          disabled={disabled}
+          aria-label={voiceAction}
+          title={voiceAction}
+          aria-pressed={active}
+        >
+          <span data-voice-phase={center}>
+            <VoiceRing
+              phase={inOrbit ? 'idle' : center}
+              advanced
+              meters={meters}
+            />
+            <span className={styles.label}>
+              <AudioLines aria-hidden />
+              <strong
+                title={lead}
+                style={{
+                  fontSize:
+                    Math.max(
+                      4.2,
+                      Math.min(11.6, 72 / Array.from(lead).length)
+                    ) + 'cqw',
+                }}
+              >
+                {lead}
+              </strong>
+              <span>
+                {approvals && phase === 'working'
+                  ? 'Needs approval'
+                  : labels[center]}
+              </span>
             </span>
           </span>
-        </span>
-      </button>
-    </div>
-  );
-  const tell = (next: VoicePanel) => {
+        </button>
+      </div>
+    );
+  };
+  const tell = (next?: VoicePanel) => {
     if (menu.current) menu.current.open = false;
     setPanel(next);
   };
-  const words = (
+  const words = (name = agent) => (
     <>
       {caption && !standby && (
-        <span className={styles.speaker}>{showAnswer ? agent : 'You'}</span>
+        <span className={styles.speaker}>{showAnswer ? name : 'You'}</span>
       )}
       {caption && (
         <p
@@ -320,7 +336,11 @@ export function VoiceHome({
         </div>
       </details>
       <VoiceConsole
-        {...{ panel, phase, routes, approvals, onOpenPage, ring }}
+        {...{ panel, phase, routes, approvals, onOpenPage, ring, meters }}
+        speaker={showAnswer || phase === 'speaking' ? speaker : undefined}
+        answer={result ?? answer}
+        onInspect={tell}
+        onStop={active ? onToggleVoice : undefined}
         links={freshWake || standby ? [] : links}
         onClosePanel={() => setPanel()}
         actions={

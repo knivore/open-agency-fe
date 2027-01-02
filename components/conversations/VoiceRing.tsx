@@ -12,10 +12,12 @@ export function VoiceRing({
   phase,
   advanced,
   meters,
+  signalSeed,
 }: {
   phase: VoiceControlPhase;
   advanced: boolean;
-  meters: VoiceMeters;
+  meters?: VoiceMeters;
+  signalSeed?: number;
 }) {
   const canvas = useRef<HTMLCanvasElement>(null);
   useEffect(() => {
@@ -33,11 +35,13 @@ export function VoiceRing({
     const measureInput = createVoiceActivity();
     const tau = Math.PI * 2;
     const speaking = phase === 'speaking';
+    const member = signalSeed !== undefined;
     const monitor =
-      phase === 'standby' ||
-      phase === 'listening' ||
-      phase === 'hearing' ||
-      phase === 'working';
+      !member &&
+      (phase === 'standby' ||
+        phase === 'listening' ||
+        phase === 'hearing' ||
+        phase === 'working');
     const still = phase === 'idle' || phase === 'standby';
     let reacting = false;
     let ink = '',
@@ -47,7 +51,7 @@ export function VoiceRing({
     // on audio, so standby does not need to sample thousands of points per frame.
     let contours: Path2D[] = [];
     function makeContours() {
-      const count = compact ? 6 : 25;
+      const count = member ? 11 : compact ? 6 : 25;
       return Array.from({ length: count }, (_, index) => {
         const path = new Path2D();
         const blend = index / (count - 1);
@@ -57,8 +61,8 @@ export function VoiceRing({
           const radius =
             184 +
             19 * blend +
-            (still ? 0.33 : 1) *
-              (21 * Math.sin(3 * a + 1.45 * blend) +
+            (still ? (member ? 0.68 : 0.33) : 1) *
+              (21 * Math.sin((3 + ((signalSeed ?? 0) % 3)) * a + 1.45 * blend) +
                 12 * Math.sin(5 * a + 3.6 * blend) +
                 9 * Math.cos(2 * a + blend)) +
             6 * Math.sin(4 * a + 5 * blend);
@@ -112,8 +116,8 @@ export function VoiceRing({
         ctx.strokeStyle = color;
         ctx.stroke();
       };
-      const input = monitor ? meters.current?.input : undefined;
-      const analyser = speaking ? meters.current?.output : input;
+      const input = monitor ? meters?.current?.input : undefined;
+      const analyser = speaking ? meters?.current?.output : input;
       if (input) input.getFloatTimeDomainData(waveform);
       const activity = input ? measureInput(waveform) : undefined;
       const strength = activity?.strength ?? 0;
@@ -133,6 +137,55 @@ export function VoiceRing({
           : strength;
       const angle =
         t * (phase === 'working' || phase === 'opening' ? 1.2 : 0.075);
+      if (member) {
+        // Rotate cached layers at slightly different rates. Only the speaker
+        // reads output levels. Background work never samples the microphone.
+        const drift = signalSeed + t * (still ? 0.18 : speaking ? 0.55 : 0.85);
+        ctx.globalAlpha = still ? 0.38 : 0.74;
+        arc(246, 4, ink);
+        arc(115, 3, ink);
+        if (!still) {
+          for (let i = 0; i < 72; i++) {
+            const a = (i * tau) / 72;
+            tick(
+              a,
+              259,
+              9 + 16 * Math.pow(Math.cos(a - drift), 6) + 14 * levels[i],
+              ink,
+              5
+            );
+          }
+        }
+        ctx.save();
+        const expansion = 1 + pulse * 0.09;
+        ctx.scale(expansion, expansion);
+        ctx.strokeStyle = ink;
+        ctx.lineWidth = 4;
+        contours.forEach((path, i) => {
+          ctx.globalAlpha =
+            (still ? 0.28 : 0.56) + 0.16 * Math.cos(drift + i * 0.4);
+          ctx.save();
+          ctx.rotate(drift * 0.4 + 0.26 * Math.sin(drift + i * 0.34));
+          ctx.stroke(path);
+          ctx.restore();
+        });
+        ctx.restore();
+        if (speaking) {
+          ctx.globalAlpha = 1;
+          ctx.lineCap = 'round';
+          for (let i = -3; i <= 3; i++) {
+            const h = 10 + (3 - Math.abs(i)) * 5 + 40 * levels[(i + 3) * 9];
+            ctx.beginPath();
+            ctx.moveTo(i * 24, -h);
+            ctx.lineTo(i * 24, h);
+            ctx.lineWidth = 14;
+            ctx.strokeStyle = ink;
+            ctx.stroke();
+          }
+          ctx.lineCap = 'butt';
+        }
+        return;
+      }
       ctx.globalAlpha = 0.28;
       arc(259, compact ? 9 : 1.5, ink);
       ctx.globalAlpha = 0.85;
@@ -201,14 +254,14 @@ export function VoiceRing({
     function resize() {
       if (!node) return;
       cancelAnimationFrame(frame);
-      compact = !advanced && node.clientWidth <= 60;
+      compact = member || (!advanced && node.clientWidth <= 60);
       const style = getComputedStyle(node);
       ink = style.color;
       wave = style.getPropertyValue('--agency-wave').trim();
       light = style.getPropertyValue('--agency-wave-light').trim();
       contours = makeContours();
       node.width = node.height = Math.round(
-        node.clientWidth * Math.min(devicePixelRatio, 2)
+        node.clientWidth * (member ? 2 : Math.min(devicePixelRatio, 2))
       );
       draw(0);
     }
@@ -227,7 +280,7 @@ export function VoiceRing({
       cancelAnimationFrame(frame);
       reduced.removeEventListener('change', resize);
     };
-  }, [phase, advanced, meters]);
+  }, [phase, advanced, meters, signalSeed]);
   return (
     <canvas
       ref={canvas}

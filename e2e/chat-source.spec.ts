@@ -81,6 +81,13 @@ for (const home of ['Workspace', 'Voice']) {
       const member = page.getByRole('button', { name: /Lesson editor.*Awaiting approval/ });
       await member.click();
       await expect(member).toHaveAttribute('aria-pressed', 'true');
+      await page.getByRole('button', { name: 'View agent' }).click();
+      const detail = page.getByRole('dialog', { name: 'Agent activity' });
+      await expect(detail).toContainText('Awaiting approval');
+      await expect(detail.getByRole('link', { name: 'Open run' })).toHaveAttribute('href', '/runs/lesson-run');
+      await page.keyboard.press('Escape');
+      await expect(detail).toHaveCount(0);
+      await expect(member).toHaveAttribute('aria-pressed', 'true');
       await expect(page.getByRole('link', { name: /Lesson editor/ })).toHaveAttribute(
         'href',
         '/runs/lesson-run'

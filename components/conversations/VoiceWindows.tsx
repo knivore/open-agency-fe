@@ -34,6 +34,7 @@ import type { VoiceControlPhase } from './VoiceHome';
 import { VoiceRing, type VoiceMeters } from './VoiceRing';
 import {
   fit,
+  dismissInsight,
   pageRoutes,
   voiceDestination,
   topWindow,
@@ -41,6 +42,7 @@ import {
   windowCommand,
   windowReceipt,
   type PageWindow,
+  type InsightRequest,
   type WindowAction,
   type Size,
 } from './voiceWindowState';
@@ -64,7 +66,7 @@ export function useVoiceWindows(enabled: boolean, destinations: VoiceRoute[], ag
   if (windows.length !== items.length) setItems(windows);
   const current = topWindow(windows);
   const dispatch = useCallback(
-    (action: WindowAction) => {
+    (action: WindowAction, detail?: InsightRequest) => {
       if (action.type === 'close' || action.type === 'closeAll') {
         const closing = Array.from(
           document.querySelectorAll<HTMLIFrameElement>('iframe[data-voice-page]')
@@ -75,7 +77,13 @@ export function useVoiceWindows(enabled: boolean, destinations: VoiceRoute[], ag
         );
         if (!confirmPageExit(closing)) return false;
       }
-      setPanel(undefined);
+      // A finalized utterance can arrive after the user chose a team. Read
+      // the latest preview here, not the one captured at recording start.
+      setPanel(previous => {
+        if (!detail) return;
+        const returnTo = typeof previous === 'object' ? previous.returnTo : previous;
+        return { ...detail, returnTo: returnTo === 'activity' ? returnTo : undefined };
+      });
       setClarification('');
       setItems((previous) => updateWindows(previous, action, area));
       return true;
@@ -84,6 +92,12 @@ export function useVoiceWindows(enabled: boolean, destinations: VoiceRoute[], ag
   );
   const accept = (text: string, workflows?: { id: string; name?: string | null }[]) => {
     if (!enabled) return false;
+    // A detail sheet sits above any workspace pages. Dismissing it must
+    // never close an underlying editor, even if the editor has focus.
+    if (typeof panel === 'object' && dismissInsight(text, agent)) {
+      setPanel(panel.returnTo);
+      return true;
+    }
     // Use only previously delivered records. A spoken identifier never triggers a lookup.
     const runs = new Map<string, AgentRun>();
     for (const key of [
