@@ -308,6 +308,71 @@ describe('AgencyGraphPanel', () => {
     expect(await screen.findByRole('button', { name: /run-2 · completed/ })).toBeVisible();
   });
 
+  it.each([
+    ['run-1', 'run-2'],
+    ['run-2', 'run-1'],
+  ])('counts only events shown for %s and leaves %s available for replay', async (first, other) => {
+    const items = [first, other].map(id => ({
+      id, workflow_id: 'workflow-1', status: 'completed',
+    }));
+    listExecutionsMock.mockResolvedValue({ items });
+    listExecutionEventsMock.mockResolvedValue({
+      items: [{
+        id: 'step', execution_id: first, workflow_id: 'workflow-1',
+        event_type: 'task.started', sequence: 1, status: 'running',
+      }],
+    });
+    renderPanel();
+    fireEvent.click(await screen.findByRole('button', { name: '2 runs · 1 event shown' }));
+    const row = (id: string) => screen.getByRole('button', { name: new RegExp(id + ' · completed') });
+    expect(await screen.findByRole('region', { name: 'Activity' })).toHaveTextContent(
+      '2 runs · 1 event shown'
+    );
+    expect(row(first)).toHaveTextContent('1 event shown');
+    expect(row(other)).toHaveTextContent('Events not loaded');
+    fireEvent.click(row(other));
+    expect(screen.getByRole('button', { name: 'Replay run' })).toBeVisible();
+    expect(listExecutionEventsMock).toHaveBeenCalledTimes(1);
+    expect(getExecutionTimelineMock).toHaveBeenCalledTimes(1);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Close activity' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Open agency graph filters' }));
+    fireEvent.change(screen.getByLabelText('Agency graph node status filter'), {
+      target: { value: 'completed' },
+    });
+    fireEvent.click(await screen.findByRole('button', { name: '2 runs · 0 events shown' }));
+    expect(row(first)).toHaveTextContent('0 events shown');
+    expect(screen.queryByRole('button', { name: /Pin step/ })).toBeNull();
+  });
+
+  it('reports an empty run only after both fallback reads settle for that run', async () => {
+    const execution = { id: 'solo', workflow_id: 'workflow-1', status: 'completed' };
+    listExecutionsMock.mockResolvedValue({ items: [execution] });
+    let finish!: () => void;
+    getExecutionTimelineMock.mockReturnValueOnce(new Promise(resolve => {
+      finish = () => resolve({ execution, events: [] });
+    }));
+    renderPanel();
+    fireEvent.click(await screen.findByRole('button', { name: /1 run · 0 events/ }));
+    const row = await screen.findByRole('button', { name: /solo · completed/ });
+    expect(row).toHaveTextContent('Events not loaded');
+    finish();
+    await waitFor(() => expect(row).toHaveTextContent(/0 events$/));
+  });
+
+  it.each(['failed', 'mismatched'])('does not report an empty history after a %s read', async (kind) => {
+    listExecutionsMock.mockResolvedValue({
+      items: [{ id: 'solo', workflow_id: 'workflow-1', status: 'completed' }],
+    });
+    if (kind === 'failed') listExecutionEventsMock.mockRejectedValueOnce(new Error('Events unavailable'));
+    else getExecutionTimelineMock.mockResolvedValueOnce({ execution: { id: 'another' }, events: [] });
+    renderPanel();
+    await waitFor(() => expect(getExecutionTimelineMock).toHaveBeenCalledTimes(1));
+    fireEvent.click(await screen.findByRole('button', { name: /1 run · 0 events/ }));
+    const row = await screen.findByRole('button', { name: /solo · completed/ });
+    expect(row).toHaveTextContent('Events not loaded');
+  });
+
   it('distinguishes loading memory roots from empty memory roots', () => {
     renderPanel([], {
       isRootOptionsLoading: true,
@@ -1300,6 +1365,7 @@ describe('AgencyGraphPanel', () => {
     expect(screen.queryByText('180 events')).not.toBeInTheDocument();
     expect(screen.getByText(/Truncated to \d+ nodes/)).toBeInTheDocument();
     expect(screen.queryByText('120 condensed events')).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: '1 run · 120 events shown' })).toBeVisible();
     expect(screen.getByTestId('memory-sigma-graph-canvas')).not.toHaveTextContent('180 nodes');
   });
 

@@ -82,7 +82,8 @@ it('offers run-only navigation when all we have is an aggregate', () => {
       }}
     />
   );
-  expect(screen.getByText(/1 run · 0 events/)).toBeVisible();
+  expect(screen.getByText(/1 run · 0 events shown/)).toBeVisible();
+  expect(button(/solo · Status unknown/)).toHaveTextContent('Events not loaded');
   fireEvent.click(button(/solo · Status unknown/));
   expect(button('Replay run')).toBeVisible();
   expect(screen.queryByRole('button', { name: /Pin / })).toBeNull();

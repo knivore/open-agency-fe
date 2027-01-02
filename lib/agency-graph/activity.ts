@@ -14,6 +14,16 @@ export type ActivityRun = {
   time?: string;
   events: Point[];
 };
+
+export function eventsShown(count: number) {
+  return `${count} ${count === 1 ? 'event' : 'events'} shown`;
+}
+
+export function activitySummary(runs: ActivityRun[]) {
+  const count = runs.reduce((sum, run) => sum + run.events.length, 0);
+  return `${runs.length} ${runs.length === 1 ? 'run' : 'runs'} · ${eventsShown(count)}`;
+}
+
 const str = (value: unknown) => (typeof value === 'string' && value.trim() ? value : undefined);
 export function identity(node: SigmaGraphNode) {
   const d = node.data;

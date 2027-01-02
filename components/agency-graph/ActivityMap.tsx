@@ -3,7 +3,12 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { ArrowLeft, Layers3, Play, LocateFixed, X } from 'lucide-react';
 import { Button } from '@/components/library/shadcn/button';
-import { activityGroups, type ActivityRun } from '@/lib/agency-graph/activity';
+import {
+  activityGroups,
+  activitySummary,
+  eventsShown,
+  type ActivityRun,
+} from '@/lib/agency-graph/activity';
 import { timelineHref, safeRecordId, eventTask } from '@/lib/executionLinks';
 import type { SigmaGraphDocument } from '@/modules/sigma-graph/types';
 import { RunExplorer } from '@/components/workflow/graph/RunExplorer';
@@ -24,6 +29,8 @@ type Props = {
   graph: SigmaGraphDocument;
   names: Map<string, { name: string }>;
   summaries?: Parameters<typeof activityGroups>[1];
+  loadedHistory?: { id: string; empty: boolean };
+  filtered?: boolean;
   state: MapState;
   set: (state: MapState) => void;
   coverage: string;
@@ -152,6 +159,8 @@ export function ActivityMap({
   graph,
   names,
   summaries,
+  loadedHistory,
+  filtered,
   state,
   set,
   coverage,
@@ -182,7 +191,12 @@ export function ActivityMap({
   }, [graph, summaries, state.members]);
   const connections = useMemo(() => clusterLinks(groups, graph.edges), [groups, graph.edges]);
   const runs = groups.flatMap((g) => g.runs);
-  const eventCount = runs.reduce((sum, r) => sum + r.events.length, 0);
+  const summary = activitySummary(runs);
+  function eventLabel(id: string, count: number) {
+    if (count) return eventsShown(count);
+    if (loadedHistory?.id === id) return loadedHistory.empty ? '0 events' : eventsShown(0);
+    return filtered ? eventsShown(0) : 'Events not loaded';
+  }
   const run = runs.find((r) => r.id === state.run);
   const selected = run
     ? groups.find((g) => g.runs.includes(run))
@@ -235,8 +249,7 @@ export function ActivityMap({
           <div className={styles.bar}>
             <span className="mr-auto flex items-center gap-2">
               <Layers3 size={15} />
-              <strong>Activity</strong> · {runs.length} {runs.length === 1 ? 'run' : 'runs'} ·{' '}
-              {eventCount} {eventCount === 1 ? 'event' : 'events'}
+              <strong>Activity</strong> · {summary}
             </span>
             {onClose && (
               <Button
@@ -434,7 +447,7 @@ export function ActivityMap({
                       >
                         <strong>{r.id}</strong> · {r.status ?? 'Status unknown'}
                         <br />
-                        {stamp(r.time)} · {r.events.length} events
+                        {stamp(r.time)} · {eventLabel(r.id, r.events.length)}
                       </button>
                       {r.events.map((p) => (
                         <button

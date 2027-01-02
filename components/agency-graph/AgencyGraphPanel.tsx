@@ -2,7 +2,7 @@
 
 import {lazy,Suspense} from 'react';
 import type {MapState} from './ActivityMap';
-import {activityGroups, inputEdges, identity} from '@/lib/agency-graph/activity';
+import {activityGroups, activitySummary, inputEdges, identity} from '@/lib/agency-graph/activity';
 import {timelineHref,safeRecordId} from '@/lib/executionLinks';
 import {useGraphMotion, useGraphVisibility} from '@/lib/useGraphMotion';
 import { useOptionalAgencyTheme } from '@/app/providers';
@@ -477,6 +477,24 @@ function AccountGraph({
   );
   const eventFallbackTruncated = fallbackEventsForGraph.length < fallbackEvents.length;
   const fallbackExecution = runTimelineQuery.data?.execution || eventFallbackExecution;
+  // Only the selected run has a fallback history. A filtered or sampled map
+  // cannot establish that a recording is empty.
+  const loadedHistory =
+    supportsRunFallback &&
+    eventFallbackExecution &&
+    runEventsQuery.isSuccess &&
+    !runEventsQuery.isFetching &&
+    runTimelineQuery.isSuccess &&
+    !runTimelineQuery.isFetching &&
+    runTimelineQuery.data.execution?.id === eventFallbackExecution.id
+      ? {
+          id: eventFallbackExecution.id,
+          empty:
+            runEventsQuery.data.items?.length === 0 &&
+            !runEventsQuery.data.total &&
+            runTimelineQuery.data.events?.length === 0,
+        }
+      : undefined;
 
   const runFallbackDocument = useMemo(() => {
     if (!fallbackExecution || fallbackEventsForGraph.length === 0) {
@@ -810,7 +828,7 @@ function AccountGraph({
       }
       for (const point of run.events) records.set(point.node.id, {run: run.id, event: point.id});
     }
-    return {records, markers, groups, runs: runs.length, events: runs.reduce((sum, r) => sum + r.events.length, 0)};
+    return {records, markers, groups, runs: runs.length, summary: activitySummary(runs)};
   }, [activityDocument, executionOptions, workflowLookup]);
   const closeActivity = useCallback(() => {
     setMapState({});
@@ -1705,8 +1723,7 @@ function AccountGraph({
               }}
             >
               <Activity className="h-4 w-4" />
-              {activityIndex.runs} {activityIndex.runs === 1 ? 'run' : 'runs'} ·{' '}
-              {activityIndex.events} {activityIndex.events === 1 ? 'event' : 'events'}
+              {activityIndex.summary}
             </Button>
           )}
           {activity ? null : graphRenderMode === '2d' ? (
@@ -1810,6 +1827,8 @@ function AccountGraph({
           <ActivityMap
             key={user?.id}
             graph={activityDocument}
+            loadedHistory={loadedHistory}
+            filtered={activeFilterSummaryCount > 0}
             names={workflowLookup}
             summaries={executionOptions}
             state={mapState}
