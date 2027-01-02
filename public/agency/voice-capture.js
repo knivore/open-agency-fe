@@ -25,7 +25,9 @@ class AgencyVoiceCapture extends AudioWorkletProcessor {
     this.timeout = options?.processorOptions?.wakeSeconds * 25 || 0;
     this.standby = Boolean(this.timeout);
     this.port.onmessage = ({data}) => {
-      if (data.type === 'wake' && this.standby) {
+      if (data.type === 'standby' && this.timeout) {
+        this.enterStandby();
+      } else if (data.type === 'wake' && this.standby) {
         this.standby = false;
         this.remaining = this.timeout;
         // Retain only the end of the detection latency, so a question can
@@ -42,6 +44,17 @@ class AgencyVoiceCapture extends AudioWorkletProcessor {
         if (!this.standby) this.remaining = this.timeout;
       }
     };
+  }
+
+  enterStandby() {
+    // A spoken command may arrive while a second sentence is already in the buffer.
+    this.standby = true;
+    this.frames = null;
+    this.discarding = false;
+    this.duringPlayback = false;
+    this.loud = this.quiet = this.offset = 0;
+    this.preRoll = [];
+    this.port.postMessage({type: 'standby'});
   }
 
   process(inputs) {
@@ -65,10 +78,7 @@ class AgencyVoiceCapture extends AudioWorkletProcessor {
     // Fail closed before speech segmentation. No partial transcript, queued
     // recording or speech-start event may be emitted from the standby state.
     if (this.timeout && !this.standby && !this.playing && !this.frames && --this.remaining <= 0) {
-      this.standby = true;
-      this.loud = 0;
-      this.preRoll = [];
-      this.port.postMessage({type: 'standby'});
+      this.enterStandby();
     }
     let power = 0;
     for (const sample of frame) power += sample * sample;

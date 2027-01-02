@@ -22,6 +22,8 @@ import {
   canRetryVoiceUpload,
   MAX_QUEUED_LIVE_RECORDINGS,
 } from './voiceUploads';
+import { spokenSequence, voiceControlCommand } from '../voiceWindowState';
+import { focusedReplay, seekFocusedReplay } from '@/lib/assistant/events';
 import { spokenDestination, consoleRoutes } from '../VoiceConsole';
 import { useApprovalDecision } from './useApprovalDecision';
 
@@ -166,6 +168,7 @@ export function useVoiceSubmission(
           viaLive: Boolean(clip),
           pageContext,
           review: clip?.review,
+          replay: clip?.replay,
         };
       }
       const {
@@ -180,7 +183,7 @@ export function useVoiceSubmission(
       const recording = upload;
       const routeTranscript = (text: string) => {
         if (
-          !isCurrent() ||
+          document.hidden || !isCurrent() ||
           activeConversationIdRef.current !== conversationId ||
           liveVoiceTurnIdsRef.current !== liveVoiceTurnIds
         )
@@ -194,7 +197,19 @@ export function useVoiceSubmission(
         const catalog = queryClient.getQueryData<
           Awaited<ReturnType<typeof workflowsApi.listWorkflows>>
         >(queryKeys.backendWorkflowList());
-        const result = desktop.latest.current(text, catalog?.items);
+        // Route only a finalized, current live utterance, never a partial preview,
+        // an assistant reply, an uploaded recording or a pending approval.
+        const command = recording.review ? undefined : voiceControlCommand(text, mainAgentName);
+        const sequence = !recording.review && spokenSequence(text, mainAgentName);
+        let result;
+        if (sequence) {
+          if (!seekFocusedReplay(recording.replay, sequence)) {
+            setLiveRecordingError('Open the recorded run and ask for an available event number.');
+          }
+          result = true;
+        } else {
+          result = command ? handleControl(command) : desktop.latest.current(text, catalog?.items);
+        }
         recording.clientDecision = { text, result };
         return result;
       };
@@ -331,7 +346,7 @@ export function useVoiceSubmission(
       setLiveQueueFull(true);
       return;
     }
-    queue.push({ ...recording, pageContext: pageSnapshot.current() });
+    queue.push({ ...recording, pageContext: pageSnapshot.current(), replay: focusedReplay() });
     setLiveFollowupCount(queue.length);
     setLiveQueueFull(false);
     setLiveRecordingError(null);
@@ -414,12 +429,34 @@ export function useVoiceSubmission(
     });
   }
 
+  function endVoice() {
+    liveVoiceTurnIdsRef.current = new Set();
+    clearQueuedLiveRecordings();
+    cancelVoice();
+    updateVoice({ enabled: false });
+  }
+
+  function handleControl(command: NonNullable<ReturnType<typeof voiceControlCommand>>) {
+    if (command === 'off' || command === 'standby') {
+      // Continuous capture has no wake detector. Stop completely rather than
+      // leaving a hot microphone after a request for standby.
+      if (command === 'off' || !activity.enterStandby()) endVoice();
+      else clearQueuedLiveRecordings();
+      return true;
+    }
+    if (command !== 'hideTranscript') desktop.dispatch({ type: 'hideAll' });
+    desktop.setPanel(command === 'activity' ? 'activity' : undefined);
+    const open = command === 'transcript';
+    if (hasVoiceDrawer) setDrawerOpen(open);
+    else setVoiceTranscriptOpen(open);
+    return true;
+  }
+
   function handleLiveVoiceToggle() {
     if (!voiceFirst) return;
     setError(null);
     setLiveRecordingError(null);
-    if (live !== 'off') clearQueuedLiveRecordings();
-    if (live !== 'off') updateVoice({ enabled: false });
+    if (live !== 'off') endVoice();
     else if (voiceActivation?.manualOnly) {
       // The activation effect starts capture once, after this tab owns the session.
       voiceActivation.enableVoice?.();

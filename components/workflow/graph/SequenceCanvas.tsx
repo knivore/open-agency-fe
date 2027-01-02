@@ -7,6 +7,7 @@ import styles from './workflowGraph.module.css';
 
 type Props = {
   recorded: boolean;
+  revealOnOpen?: boolean;
   children: ReactNode;
   onBack: () => void;
   onZoomOut?: () => void;
@@ -67,10 +68,18 @@ function moveCards(stage: HTMLElement) {
   return () => animations.forEach((a) => a.cancel());
 }
 
-export function SequenceCanvas({ recorded, children, onBack, onZoomOut }: Props) {
+export function SequenceCanvas({ recorded, revealOnOpen, children, onBack, onZoomOut }: Props) {
   const stage = useRef<HTMLElement>(null);
   const present = useIsPresent();
   const animate = useGraphMotion();
+  // On short screens the replay controls can fill the viewport. Reveal an explicitly
+  // opened sequence once, without moving the page on graph zoom or each replay tick.
+  useLayoutEffect(() => {
+    const el = stage.current;
+    if (revealOnOpen && el && el.getBoundingClientRect().top > window.innerHeight / 2) {
+      el.scrollIntoView({ block: 'start', inline: 'nearest' });
+    }
+  }, [revealOnOpen]);
   useLayoutEffect(() => {
     const el = stage.current;
     if (!el) return;
@@ -127,7 +136,7 @@ export function SequenceCanvas({ recorded, children, onBack, onZoomOut }: Props)
       data-assistant-private=""
       aria-hidden={!present}
       tabIndex={-1}
-      className={styles.sequenceCanvas}
+      className={`${styles.sequenceCanvas} scroll-mt-36 lg:scroll-mt-20`}
       initial={animate ? { opacity: 0 } : false}
       animate={{ opacity: 1 }}
       exit={{ opacity: 0, transition: { duration: animate ? transition.duration / 2 : 0 } }}

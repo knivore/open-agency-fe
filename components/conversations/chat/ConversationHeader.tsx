@@ -220,11 +220,16 @@ export function ConversationHeader({
           agent={mainAgentName}
           always={always}
           meters={meters}
-          links={voiceLinks.slice(0, 2)}
+          links={voiceLinks}
+          panel={desktop.panel}
+          setPanel={desktop.setPanel}
+          interrupt={voiceSettings.interrupt}
+          followupSeconds={voiceSettings.seconds}
           routes={voiceRoutes}
           onOpenPage={(route) => desktop.dispatch({ type: 'open', routes: [route] })}
           approvals={approvalItems.filter((item) => item.status === 'pending').length}
           question={latestUserTurn?.plain_text?.trim()}
+          turnId={latestUserTurn?.id}
           answer={voiceAnswer(captionReply)}
           active={live !== 'off'}
           disabled={!readyForVoice || (live === 'off' && Boolean(voiceRetry))}

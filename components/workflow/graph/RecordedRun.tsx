@@ -7,6 +7,7 @@ import { CirclePause, Play, StepBack, StepForward, ExternalLink } from 'lucide-r
 import { Button } from '@/components/library/shadcn/button';
 import { Input } from '@/components/library/shadcn/input';
 import { ContinueInChat } from '@/components/assistant/ChatSource';
+import { voiceSeekEvent } from '@/lib/assistant/events';
 import { NativeSelect } from '@/components/library/shadcn/select';
 import { logsApi } from '@/lib/api/backend/logs';
 import { workflowsApi } from '@/lib/api/backend/workflows';
@@ -126,6 +127,21 @@ export function ReplayStrip({
   const href = workflowTraceHref(run, event, definition);
   const element = useRef<HTMLDivElement>(null);
   useEffect(() => {
+    const node = element.current;
+    if (!node) return;
+    const seek = (request: Event) => {
+      const detail = (request as CustomEvent).detail;
+      if (detail?.runId !== run.id || !Number.isSafeInteger(detail.sequence)) return;
+      const matches = events.filter(item => item.execution_id === run.id && item.sequence === detail.sequence);
+      if (matches.length !== 1) return;
+      request.preventDefault();
+      player.seek(events.indexOf(matches[0]) + 1);
+      node.scrollIntoView?.({block: 'nearest'});
+    };
+    node.addEventListener(voiceSeekEvent, seek);
+    return () => node.removeEventListener(voiceSeekEvent, seek);
+  }, [events, player, run.id]);
+  useEffect(() => {
     if (focus && element.current) {
       element.current.focus({ preventScroll: true });
       element.current.scrollIntoView?.({ block: 'nearest' });
@@ -137,6 +153,7 @@ export function ReplayStrip({
   return (
     <div
       ref={element}
+      data-voice-replay={run.id}
       tabIndex={-1}
       aria-label="Run replay"
       role="group"

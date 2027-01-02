@@ -1254,7 +1254,7 @@ function AccountGraph({
       <TooltipProvider delayDuration={150}>
         <div
           data-graph-overlay=""
-          className={`absolute left-2 right-2 top-2 z-20 flex flex-wrap items-center justify-end gap-1 rounded-xl p-1 backdrop-blur sm:left-auto sm:right-4 sm:top-4 sm:flex-nowrap ${graphThemeChrome.toolbar}`}
+          className={`absolute left-2 right-2 top-2 z-20 flex flex-wrap items-center justify-end gap-0.5 rounded-xl p-1 backdrop-blur sm:left-auto sm:right-4 sm:top-4 sm:flex-nowrap sm:gap-1 ${graphThemeChrome.toolbar}`}
         >
           <Tooltip>
             <TooltipTrigger asChild>
@@ -1712,7 +1712,7 @@ function AccountGraph({
               type="button"
               variant="ghost"
               size="sm"
-              className="gap-1.5 rounded-lg bg-primary/10 px-2 text-xs tabular-nums text-primary"
+              className="gap-1.5 rounded-lg bg-primary/10 px-2 text-xs tabular-nums text-primary max-sm:h-auto max-sm:min-h-11 max-sm:w-24 max-sm:flex-auto max-sm:whitespace-normal max-sm:text-balance max-sm:leading-tight"
               aria-expanded={activity}
               onClick={() => {
                 if (activity) closeActivity();
@@ -1722,7 +1722,7 @@ function AccountGraph({
                 }
               }}
             >
-              <Activity className="h-4 w-4" />
+              <Activity className="hidden h-4 w-4 sm:block" />
               {activityIndex.summary}
             </Button>
           )}

@@ -1,3 +1,4 @@
+import { useEffect, useRef } from 'react';
 import { MessageSquare, Table2, User, ListChecks } from 'lucide-react';
 import {
   Card,
@@ -115,14 +116,35 @@ export function RunEvidence({
 }) {
   const { eventsQuery, artifactsQuery, logsQuery } = data;
   const { run, executionEvents, pendingApprovalCount } = view;
+  const tabStrip = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const strip = tabStrip.current;
+    if (!strip) return;
+    // A deep link selects a tab without focusing it. Scroll horizontally only,
+    // so the event selected in the replay keeps its vertical position.
+    const revealTab = () => {
+      const tab = strip.querySelector('[role="tab"][aria-selected="true"]');
+      if (!tab) return;
+      const bounds = strip.getBoundingClientRect();
+      const selected = tab.getBoundingClientRect();
+      if (selected.left < bounds.left || selected.right > bounds.right) {
+        strip.scrollLeft += selected.left - bounds.left - (bounds.width - selected.width) / 2;
+      }
+    };
+    revealTab();
+    if (typeof ResizeObserver === 'undefined') return;
+    const observer = new ResizeObserver(revealTab);
+    observer.observe(strip);
+    return () => observer.disconnect();
+  }, [evidenceTab]);
   return (
     <Tabs
       id="run-evidence"
       value={evidenceTab}
       onValueChange={(value) => setEvidenceTab(value as RunEvidenceTab)}
     >
-      <div className="overflow-x-auto pb-1">
-        <TabsList className="w-max min-w-full justify-start" aria-label="Run evidence sections">
+      <div className="pb-1">
+        <TabsList ref={tabStrip} className="w-full" aria-label="Run evidence sections">
           <TabsTrigger value="overview">Overview</TabsTrigger>
           <TabsTrigger value="agents">Agents</TabsTrigger>
           <TabsTrigger value="tasks">Tasks</TabsTrigger>

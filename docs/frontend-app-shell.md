@@ -2,7 +2,7 @@
 
 ## Purpose
 
-Choose **Voice** or **Workspace** in the home menu. A new browser starts in Voice. Explicit page links keep their destination. Workspace has the corner companion, and Voice opens permitted pages in windows. Solo and Teams share one microphone and one conversation. Teams reuses the workflow catalog and active runs. Its roster describes membership, not execution ownership.
+Select **Voice** or **Workspace** in the top navigation to switch homes. The label names the destination. A new browser starts in Voice. Explicit page links keep their destination. Workspace has the corner companion, and Voice opens permitted pages in windows. Voice uses one microphone and conversation. Choose **Voice options → Activity and teams** for workflow rosters and runs. Linked results can show named agents around the microphone. Select an agent to inspect their role. Only one unambiguous, permitted run can supply live activity. An animated handoff requires a recorded transfer with both participants identified.
 
 **Continue in Chat** attaches an event or task to the next typed message. The shell rebuilds a local link from the record IDs. Voice minimizes its open pages without discarding them. Removing the reference keeps the draft. The reference is held in the signed-in shell and clears on successful submission or account change.
 

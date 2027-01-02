@@ -5,6 +5,8 @@ import Link from 'next/link';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import {
   Activity,
+  AudioLines,
+  LayoutGrid,
   Layers,
   Sparkle,
   Puzzle,
@@ -65,7 +67,6 @@ import {
   WorkspaceNavigation,
 } from '@/components/workspace/WorkspaceChrome';
 import workspaceStyles from '@/components/workspace/workspace.module.css';
-import { InterfaceModeMenu } from './InterfaceModeMenu';
 import { useVoicePreferences } from '@/lib/voicePreferences';
 import { rememberWorkspaceItem } from '@/lib/workspaceHistory';
 
@@ -474,6 +475,30 @@ function AppShellChrome({ children }: ShellProps) {
 
   if (!isLoaded && homeRoute) return null;
   const resume = workspaceHome && returnTo && returnPage(returnTo.href, groups);
+  // An explicit conversation or office link can show a different home from the saved one.
+  const toVoice = workspaceHome || (!assistantHome && shownHome === 'workspace');
+  const destinationLabel = toVoice ? 'Voice' : 'Workspace';
+  const DestinationIcon = toVoice ? AudioLines : LayoutGrid;
+  const homeSwitch = (
+    <div className={workspaceStyles.homeSwitch}>
+      <Button
+        type="button"
+        variant="ghost"
+        aria-label={`Switch to ${destinationLabel}`}
+        title={`Switch to ${destinationLabel}`}
+        className="h-11 gap-2 rounded-full px-3 text-sm font-medium text-primary sm:px-4"
+        onClick={() => changeMode(toVoice ? 'voice' : 'workspace')}
+      >
+        <DestinationIcon className="size-5" aria-hidden />
+        {destinationLabel}
+      </Button>
+    </div>
+  );
+  const profile = (
+    <div title={user?.name || 'Your profile'}>
+      <UserAvatar />
+    </div>
+  );
 
   return (
     <div
@@ -526,8 +551,7 @@ function AppShellChrome({ children }: ShellProps) {
           <div className="border-t px-4 pt-3">
             <AppearancePicker />
           </div>
-          <div className="flex shrink-0 items-center justify-between gap-2 p-4">
-            <InterfaceModeMenu mode={shownHome} onChange={changeMode} />
+          <div className="flex shrink-0 items-center justify-end p-4">
             <div
               onClick={(event) => {
                 if ((event.target as Element).closest('a')) setMobileOpen(false);
@@ -557,17 +581,11 @@ function AppShellChrome({ children }: ShellProps) {
             >
               <Menu />
             </Button>
-            <Link href={home.path} className="voice-brand mr-auto flex">
+            <Link href={home.path} className="voice-brand hidden sm:mr-4 sm:flex">
               <AgencyWordmark />
             </Link>
-            <div className="flex shrink-0 items-center gap-2">
-              <div className="hidden sm:block">
-                <InterfaceModeMenu mode={shownHome} onChange={changeMode} />
-              </div>
-              <div title={user?.name || 'Your profile'}>
-                <UserAvatar />
-              </div>
-            </div>
+            {homeSwitch}
+            {profile}
           </header>
         ) : (
           <WorkspaceChrome
@@ -575,7 +593,8 @@ function AppShellChrome({ children }: ShellProps) {
             groups={groups}
             showRecent={showRecent}
             mode={shownHome}
-            onChange={changeMode}
+            homeSwitch={homeSwitch}
+            profile={profile}
             menuRef={mobileMenuRef}
             openMobile={() => setMobileOpen(true)}
           />

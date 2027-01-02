@@ -2,7 +2,13 @@
 
 Choose **Voice** to talk with the Main Agent or **Workspace** to work on a page with the assistant in the corner. Both homes use the same conversation. In Voice, choose **Open a page** from Voice options to inspect a page without leaving the call. Minimize the window to return to Voice.
 
-Voice starts in **Solo**. When you have access to workflow teams, **Teams** shows their members and links to available runs. A team member can appear on a workflow without working on its current step.
+Voice keeps one conversation with your Main Agent. Choose **Voice options → Activity and teams** or say “Show my team” to see the available workflows, members and runs. When a reply links to a workflow, its agents appear around the microphone. Select a name to see their role. **Assigned** means the agent belongs to that workflow. **Working** and handoffs appear only when confirmed by the run. If several teams are listed, choose a workflow name to see its agents.
+
+Under **Profile → Browser preferences → Hands-free voice**, enable spoken replies and interruptions if you want to talk while the agent answers. With wake mode enabled, say “Hey” and your Main Agent’s name, then your request. You can continue without repeating the name for 10, 30 or 60 seconds. The microphone checks for the wake name on this device during standby. Hiding the tab pauses listening.
+
+In Voice, try “Show the transcript”, “Open Workflows”, “Go to event 2” in an open recorded replay, or “Close everything” to dismiss page windows. An event number refers to the recorded sequence. A request to leave unsaved work can still require confirmation.
+
+Say “Go to standby” to return to wake detection. In continuous mode there is no wake detector, so this turns voice off. Say “Turn voice off” or use the visible control to release the microphone. Starting again requires an explicit action.
 
 ### Follow work into Chat
 
@@ -12,7 +18,7 @@ Voice starts in **Solo**. When you have access to workflow teams, **Teams** show
 
 Private desk messages stay in that desk conversation. **Assign task** creates a separate run with its own timeline. Idle activity has no execution history.
 
-Choose **Workspace** in the home menu or open [Observatory](/workspace) to see **Agents at work**. **On this floor** lists the agents currently on the visible floor and what they’re doing. Select a name to open the same view as selecting the agent in the office. Select **On this floor** to collapse the list and enlarge the canvas. Select it again above the canvas to reopen the list. On phones, the control stays below the office.
+Choose **Workspace** in the top navigation or open [Observatory](/workspace) to see **Agents at work**. **On this floor** lists the agents currently on the visible floor and what they’re doing. Select a name to open the same view as selecting the agent in the office. Select **On this floor** to collapse the list and enlarge the canvas. Select it again above the canvas to reopen the list. On phones, the control stays below the office.
 
 Select the current work, an approval or **Next run** to focus its board and open the details. Close the board or press **Escape** to return to the whole floor.
 

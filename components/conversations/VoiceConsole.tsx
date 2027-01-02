@@ -1,20 +1,15 @@
 import { useMemo, useState, type ReactNode } from 'react';
-import { teamDestinations, VoiceTeams } from './VoiceTeams';
+import {
+  recordedActivity,
+  teamDestinations,
+  VoiceConstellation,
+  VoiceTeams,
+} from './VoiceTeams';
+import { logsApi } from '@/lib/api/backend/logs';
 import { voiceDestination } from './voiceWindowState';
 import Link from 'next/link';
 import { useQuery } from '@tanstack/react-query';
-import {
-  ArrowUpRight,
-  ChevronRight,
-  History,
-  Inbox,
-  Layers,
-  Activity,
-  Sparkle,
-  Puzzle,
-  PanelRight,
-  X,
-} from 'lucide-react';
+import { ArrowUpRight, X } from 'lucide-react';
 import { runsApi } from '@/lib/api/backend/runs';
 import { workflowsApi } from '@/lib/api/backend/workflows';
 import { queryKeys } from '@/lib/react-query/queryKeys';
@@ -58,11 +53,14 @@ export function spokenDestination(
   routes: VoiceRoute[],
   workflows: { id: string; name?: string | null }[] = []
 ) {
-  const match = /^(?:please )?(open|show)(?: me)? (?:the )?(.+?)(?: page)?[.!?]*$/i.exec(
-    text.trim()
-  );
+  const match =
+    /^(?:please )?(open|show)(?: me)? (?:the )?(.+?)(?: page)?[.!?]*$/i.exec(
+      text.trim()
+    );
   if (!match) return;
-  const route = routes.find((item) => item.name.toLowerCase() === match[2].toLowerCase());
+  const route = routes.find(
+    (item) => item.name.toLowerCase() === match[2].toLowerCase()
+  );
   const open = match[1].toLowerCase() === 'open';
   if (route) return { route, open };
   // A workflow name can resolve to a page, never an execution. Avoid guessing
@@ -83,18 +81,11 @@ export function spokenDestination(
   }
 }
 
-const shortcutIcons: Record<string, typeof Activity> = {
-  '/workflows': Layers,
-  '/runs': Activity,
-  '/operations/main-agent-monitor': Inbox,
-  '/agents': Sparkle,
-  '/integrations': Puzzle,
-};
+export type VoicePanel = 'activity' | 'workflows';
 
 export function VoiceConsole({
-  agent,
-  question,
-  answer,
+  panel,
+  onClosePanel,
   phase,
   links,
   routes,
@@ -102,12 +93,10 @@ export function VoiceConsole({
   onOpenPage,
   ring,
   children,
-  transcriptOpen,
-  onTranscript,
+  actions,
 }: {
-  agent: string;
-  question?: string;
-  answer?: string;
+  panel?: VoicePanel;
+  onClosePanel: () => void;
   phase: VoiceControlPhase;
   links: VoiceLink[];
   routes: VoiceRoute[];
@@ -115,19 +104,17 @@ export function VoiceConsole({
   onOpenPage?: (route: VoiceRoute) => void;
   ring: ReactNode;
   children: ReactNode;
-  transcriptOpen: boolean;
-  onTranscript: () => void;
+  actions?: ReactNode;
 }) {
-  const [contextOpen, setContextOpen] = useState(true);
-  const [teams, setTeams] = useState(false);
-  const [selected, setSelected] = useState<VoiceRoute>();
-  const [dismissed, setDismissed] = useState<string>();
-
   const runs = useQuery({
     queryKey: [...queryKeys.backendAgentRuns(), 'voice-active'],
     queryFn: () => runsApi.listActiveRuns(),
     enabled: routes.some((route) => route.path === '/runs'),
-    refetchInterval: 20000,
+    refetchInterval:
+      panel === 'activity' ||
+      links.some((link) => link.href.startsWith('/runs/'))
+        ? 20000
+        : false,
     staleTime: 12000,
     retry: false,
   });
@@ -141,44 +128,102 @@ export function VoiceConsole({
   // Disabled queries can still hold cached data after a permission change.
   const availableRuns = runs.isEnabled && !runs.isError ? runs.data : undefined;
   const availableWorkflows =
-    workflows.isEnabled && !workflows.isError ? workflows.data?.items : undefined;
+    workflows.isEnabled && !workflows.isError
+      ? workflows.data?.items
+      : undefined;
   const activeRuns = availableRuns ?? [];
   const names = new Map(availableWorkflows?.map((w) => [w.id, w.name]));
   const groups = useMemo(
     () => teamDestinations(availableWorkflows, availableRuns),
     [availableWorkflows, availableRuns]
   );
-  const showTeams = teams && groups.length > 0;
-  const menu = consoleRoutes(routes);
-  const result = links.find((link) => link.href.startsWith('/'));
-  const focusKey = result?.href;
-
-  const focus = menu.find((route) => route.path === selected?.path);
-  const showResult =
-    !focus && result && dismissed !== focusKey && (phase === 'speaking' || phase === 'listening');
-  const focusedPath = focus?.path ?? (showResult ? result.href : undefined);
+  const results = links.filter((link) => voiceDestination(routes, link.href));
+  // Only structured links from the latest turn can identify a team. A roster is
+  // evidence of assignment, never proof that a particular member ran a step.
+  const context =
+    phase === 'speaking' || phase === 'listening'
+      ? groups.flatMap((group) => {
+          const linkedRuns = group.runs.filter((run) =>
+            results.some(
+              (item) => item.href === '/runs/' + encodeURIComponent(run.id)
+            )
+          );
+          if (linkedRuns.length) return [{ ...group, runs: linkedRuns }];
+          return results.some(
+            (item) => item.href === '/workflows/' + encodeURIComponent(group.id)
+          )
+            ? [{ ...group, runs: [] }]
+            : [];
+        })
+      : [];
+  const teams = panel === 'activity' ? groups : panel ? [] : context;
+  const [selection, setSelection] = useState<{
+    id: string;
+    panel?: VoicePanel;
+  }>();
+  // A panel choice belongs to that preview. New turns must not inherit it.
+  const selected =
+    selection?.panel === panel
+      ? teams.find((group) => group.id === selection?.id)
+      : undefined;
+  const activeTeams = teams.filter((group) => group.runs.length);
+  const focus =
+    selected ??
+    (context.length === 1 && teams.length
+      ? context[0]
+      : activeTeams.length === 1
+        ? activeTeams[0]
+        : teams.length === 1
+          ? teams[0]
+          : undefined);
+  // Read at most one timeline, and only for an unambiguous permitted run.
+  const run = focus?.runs.length === 1 ? focus.runs[0] : undefined;
+  const id = run?.id ?? '';
+  const trace = useQuery({
+    queryKey: queryKeys.backendRunTimeline(id),
+    queryFn: () => logsApi.getRunTimeline(id),
+    enabled: !!id,
+    staleTime: 10000,
+    refetchInterval: id ? 10000 : false,
+    retry: false,
+  });
+  const activity =
+    focus &&
+    run &&
+    !trace.isError &&
+    trace.data?.execution?.id === id &&
+    trace.data.execution.workflow_id === focus.id &&
+    trace.data.execution.status === run.status
+      ? recordedActivity(focus, run, trace.data.events ?? [])
+      : {};
   const close = () => {
-    setSelected(undefined);
-
-    setDismissed(focusKey);
+    setSelection(undefined);
+    onClosePanel();
   };
-  const details =
-    focus?.path === '/workflows'
-      ? availableWorkflows
-          ?.slice(0, 3)
-          .map((w) => ({ href: '/workflows/' + encodeURIComponent(w.id), title: w.name }))
-      : focus?.path === '/runs'
-        ? activeRuns.slice(0, 3).map((run) => ({
-            href: '/runs/' + encodeURIComponent(run.id),
-            title: names.get(run.workflowId ?? '') || run.workflowId || run.id,
-          }))
-        : undefined;
-  const expanded = focus || showResult;
+  const roster = teams.length > 0 && (
+    <VoiceTeams
+      groups={teams}
+      focus={focus}
+      onSelect={(id) => setSelection({ id, panel })}
+    />
+  );
+  const canRun = routes.some((route) => route.path === '/runs');
+  const canBrowse = routes.some((route) => route.path === '/workflows');
+  const waiting = activeRuns.filter(
+    (run) => run.status === 'waiting_for_approval'
+  ).length;
   return (
     <div
       className={styles.console}
       onClickCapture={(event) => {
-        if (!onOpenPage || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+        if (
+          !onOpenPage ||
+          event.ctrlKey ||
+          event.metaKey ||
+          event.shiftKey ||
+          event.altKey
+        )
+          return;
         const link = (event.target as Element).closest('a');
         const path = link?.getAttribute('href');
         if (!link || !path || !path.startsWith('/')) return;
@@ -193,174 +238,102 @@ export function VoiceConsole({
         close();
       }}
       onKeyDown={(e) => {
-        if (e.key === 'Escape' && expanded) close();
+        if (e.key === 'Escape' && panel) close();
       }}
     >
-      <div className={styles.left}>
-        <h2>Shortcuts</h2>
-        <nav aria-label="Voice workspace" className={styles.menu}>
-          {menu
-            .filter((route) => shortcutIcons[route.path])
-            .map((route) => {
-              const Icon = shortcutIcons[route.path];
-              return (
-                <button
-                  type="button"
-                  key={route.path}
-                  aria-expanded={focusedPath === route.path}
-                  onClick={() => (focus?.path === route.path ? close() : setSelected(route))}
-                >
-                  <Icon size={18} aria-hidden />
-                  {route.name}
-                  {route.name === 'Approvals' && approvals > 0 && (
-                    <span aria-hidden>{approvals}</span>
-                  )}
-                </button>
-              );
-            })}
-        </nav>
+      <div className={styles.core} data-team={!!focus || undefined}>
+        <div className={styles.beacon}>{ring}</div>
+        {focus && (
+          <VoiceConstellation
+            key={JSON.stringify([focus.id, id])}
+            group={focus}
+            {...activity}
+          />
+        )}
       </div>
-      <div className={styles.center}>
-        {groups.length > 0 && (
-          <div className={styles.layouts} role="group" aria-label="Voice layout">
-            {['Solo', 'Teams'].map((name) => (
-              <button
-                key={name}
-                type="button"
-                aria-pressed={showTeams === (name === 'Teams')}
-                onClick={() => {
-                  setTeams(name === 'Teams');
-                  setContextOpen(true);
-                  close();
-                }}
-              >
-                {name}
-              </button>
-            ))}
+      <div className={styles.words}>{children}</div>
+      {approvals > 0 && (
+        <a href="#voice-approvals" className={styles.review}>
+          Review {approvals} pending {approvals === 1 ? 'request' : 'requests'}
+        </a>
+      )}
+      {actions}
+      {panel ? (
+        <section aria-label="Voice preview" className={styles.preview}>
+          <div className={styles.heading}>
+            <h2>{panel === 'workflows' ? 'Workflows' : 'Current activity'}</h2>
+            <button type="button" aria-label="Close preview" onClick={close}>
+              <X size={18} />
+            </button>
           </div>
-        )}
-        <div className={styles.core}>
-          {ring}
-          {showTeams && <VoiceTeams groups={groups} orbit />}
-          {expanded && (
-            <section aria-label="Voice preview" className={styles.preview}>
-              <button type="button" aria-label="Close preview" onClick={close}>
-                <X size={17} />
-              </button>
-              <small>{focus?.name || result?.label}</small>
-              <strong>
-                {focus
-                  ? focus.path === '/runs' && runs.data
-                    ? activeRuns.length + ' active runs'
-                    : focus.path === '/workflows' && workflows.data
-                      ? names.size + ' workflows'
-                      : focus.path === '/operations/main-agent-monitor'
-                        ? approvals + ' pending in this chat'
-                        : focus.description
-                  : result?.title}
-              </strong>
-              {details?.map((detail) => (
-                <Link key={detail.href} href={detail.href}>
-                  {detail.title}
-                </Link>
-              ))}
-              <Link className={styles.go} href={focus?.path || result?.href || '/runs'}>
-                Open {focus?.name || result?.label} <ArrowUpRight size={16} />
+          {roster}
+          {panel === 'activity' && canRun && (
+            <>
+              <Link href="/runs">
+                Activity{' '}
+                <span>
+                  {availableRuns
+                    ? `${activeRuns.length - waiting} active · ${waiting} awaiting approval`
+                    : runs.isError
+                      ? 'Unavailable'
+                      : 'Loading…'}
+                </span>
               </Link>
-            </section>
-          )}
-        </div>
-        <div className={styles.words}>{children}</div>
-      </div>
-      <div className={styles.right}>
-        <button
-          className={styles.toggle}
-          type="button"
-          aria-label={contextOpen ? 'Hide task panel' : 'Show task panel'}
-          aria-expanded={contextOpen}
-          onClick={() => setContextOpen(!contextOpen)}
-        >
-          <PanelRight size={18} />
-        </button>
-        {contextOpen ? (
-          <section className={styles.activity}>
-            <h2>{showTeams ? 'Workflow teams' : 'Current activity'}</h2>
-            {approvals > 0 && (
-              <a href="#voice-approvals" className={styles.review}>
-                Review {approvals} pending {approvals === 1 ? 'request' : 'requests'}{' '}
-                <ChevronRight size={16} />
-              </a>
-            )}
-            {links
-              .filter((link) => link.href.startsWith('/'))
-              .map((link) => (
-                <Link key={link.href} href={link.href}>
-                  {link.title}
-                  <ArrowUpRight size={16} />
-                </Link>
-              ))}
-            {showTeams ? (
-              <VoiceTeams groups={groups} />
-            ) : (
-              menu.some((route) => route.path === '/runs') && (
-                <>
-                  <Link href="/runs">
-                    Active runs <b>{runs.data ? activeRuns.length : '—'}</b>
+              {activeRuns
+                .filter(
+                  (run) => !teams.some((group) => group.id === run.workflowId)
+                )
+                .slice(0, 3)
+                .map((run) => (
+                  <Link
+                    key={run.id}
+                    href={'/runs/' + encodeURIComponent(run.id)}
+                  >
+                    {names.get(run.workflowId ?? '') ||
+                      run.workflowId ||
+                      run.id}
+                    <small>{run.status.replaceAll('_', ' ')}</small>
                   </Link>
-                  {runs.isError && <p>Run history unavailable.</p>}
-                  {activeRuns.slice(0, 3).map((run) => (
-                    <Link
-                      className={styles.run}
-                      href={'/runs/' + encodeURIComponent(run.id)}
-                      key={run.id}
-                    >
-                      <span>{names.get(run.workflowId ?? '') || run.workflowId || run.id}</span>
-                      <small>{run.status.replaceAll('_', ' ')}</small>
-                    </Link>
-                  ))}
-                </>
-              )
-            )}
-            {!showTeams && menu.some((route) => route.path === '/workflows') && (
-              <Link href="/workflows">
-                Workflows <b>{workflows.data?.items.length ?? '—'}</b>
-              </Link>
-            )}
-          </section>
-        ) : (
-          <section className={styles.exchange}>
-            <h2>Latest exchange</h2>
-            {question && (
-              <div>
-                <small>You</small>
-                <p>{question}</p>
-              </div>
-            )}
-            {answer && (
-              <div>
-                <small>{agent}</small>
-                <p>{answer}</p>
-              </div>
-            )}
-            {!question && !answer && <p>Your conversation will appear here.</p>}
-            {links.map((link) => (
-              <Link key={link.href} href={link.href}>
-                {link.title}
-                <ArrowUpRight size={16} />
+                ))}
+            </>
+          )}
+          {panel === 'workflows' &&
+            canBrowse &&
+            availableWorkflows?.slice(0, 4).map((w) => (
+              <Link key={w.id} href={'/workflows/' + encodeURIComponent(w.id)}>
+                {w.name}
               </Link>
             ))}
-          </section>
-        )}
-        <button
-          type="button"
-          className={styles.transcript}
-          aria-expanded={transcriptOpen}
-          onClick={onTranscript}
-        >
-          <History size={16} />
-          {transcriptOpen ? 'Close transcript' : 'Transcript'}
-        </button>
-      </div>
+          {canBrowse && (
+            <Link href="/workflows">
+              Open Workflows <ArrowUpRight size={16} />
+            </Link>
+          )}
+        </section>
+      ) : (
+        <>
+          {roster}
+          {results
+            .filter(
+              (item) =>
+                !teams.some(
+                  (group) =>
+                    group.runs.some(
+                      (run) =>
+                        item.href === '/runs/' + encodeURIComponent(run.id)
+                    ) ||
+                    (!group.runs.length &&
+                      item.href ===
+                        '/workflows/' + encodeURIComponent(group.id))
+                )
+            )
+            .map((link) => (
+              <Link key={link.href} className={styles.result} href={link.href}>
+                {link.title} <ArrowUpRight size={15} />
+              </Link>
+            ))}
+        </>
+      )}
     </div>
   );
 }

@@ -28,6 +28,22 @@ function createCapture(wakeSeconds = 0) {
   return {event: event!, frames, messages, types: () => messages.map(({type}) => type)};
 }
 
+it('discards even a partially captured follow-up on explicit standby', () => {
+  const { frames, event, types, messages } = createCapture(30);
+  event({type: 'wake'});
+  frames(6, 0.4);
+  event({type: 'standby'});
+  frames(30, 0.2);
+  frames(28);
+  expect(types()).toContain('standby');
+  expect(types()).not.toContain('utterance');
+  messages.length = 0;
+  event({type: 'wake', manual: true});
+  frames(6, 0.5);
+  frames(20);
+  expect(types().filter(t => t === 'utterance')).toHaveLength(1);
+});
+
 it('delivers finite normalized wake frames even if the microphone clips', () => {
   const {frames, messages} = createCapture(10);
   for (const sample of [1.1, -1.5, NaN, Infinity, 0.25]) frames(1, sample);

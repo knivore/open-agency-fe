@@ -7,17 +7,12 @@ const current = 'agency:user-preferences:v2';
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true });
 
 async function switchHome(page: Page, from: 'Voice' | 'Workspace') {
-  const trigger = button(page, 'Home: ' + from);
-  if (
-    page.viewportSize()!.width < 640 ||
-    (from === 'Workspace' && page.viewportSize()!.width < 1024)
-  ) {
-    await button(page, 'Open navigation menu').click();
-  }
-  await trigger.click();
-  await expect(page.getByRole('menuitemradio')).toHaveCount(2);
   const to = from === 'Voice' ? 'Workspace' : 'Voice';
-  await page.getByRole('menuitemradio', { name: new RegExp('^' + to) }).click();
+  const target = button(page, 'Switch to ' + to);
+  await expect(target).toBeInViewport({ ratio: 1 });
+  await expect(target.locator('svg')).toBeVisible();
+  await expect(target).toHaveText(to);
+  await target.click();
   await expect(page).toHaveURL(from === 'Voice' ? /\/workspace$/ : /\/assistant$/);
 }
 
@@ -163,5 +158,5 @@ test('Workspace can continue a minimized Voice page without embedding the assist
   await expect(page).toHaveURL(/\/workflows$/);
   await expect(page.getByPlaceholder('Search workflows')).toBeVisible();
   await expect(page.locator('iframe[title="Workflows"]')).toHaveCount(0);
-  await expect(button(page, 'Home: Workspace')).toBeVisible();
+  await expect(button(page, 'Switch to Voice')).toBeVisible();
 });

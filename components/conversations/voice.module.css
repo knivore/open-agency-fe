@@ -48,6 +48,11 @@
 .ring:disabled {
   cursor: default;
 }
+.ring > [data-voice-phase] {
+  display: block;
+  position: absolute;
+  inset: 0;
+}
 .label {
   position: absolute;
   inset: 32% 29%;
@@ -90,11 +95,22 @@
   border-radius: 50%;
   flex: none;
 }
+@container (max-width: 180px) {
+  .label {
+    inset: 29% 20%;
+    font-size: 11px;
+  }
+  .label svg,
+  .label > span::before {
+    display: none;
+  }
+}
 .caption {
-  max-width: min(92%, 42ch);
-  margin-top: 16px;
-  font-size: 16px;
-  line-height: 1.55;
+  max-width: min(100%, 42ch);
+  margin-top: 5px;
+  font-size: clamp(20px, 3.2cqw, 28px);
+  line-height: 1.3;
+  letter-spacing: -0.02em;
   text-wrap: balance;
   overflow-wrap: anywhere;
   display: -webkit-box;
@@ -190,6 +206,37 @@
 .stage .caption {
   font-weight: 550;
 }
+.speaker {
+  font-size: 14px;
+  color: var(--voice-ink);
+  font-weight: 600;
+}
+.actions {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  color: var(--agency-shell-muted);
+  padding-bottom: env(safe-area-inset-bottom);
+}
+.actions .off {
+  color: var(--agency-danger-text, hsl(var(--destructive)));
+  background: var(--agency-danger-bg, hsl(var(--destructive) / 0.1));
+  border-radius: 48px;
+}
+.actions .off:hover {
+  background: var(--agency-active-bg);
+  color: var(--agency-shell-text);
+}
+@media (max-width: 360px) {
+  .actions {
+    gap: 6px;
+  }
+  .actions button {
+    padding-inline: 8px;
+  }
+}
 .line > div {
   background: transparent;
   color: var(--agency-shell-text);
@@ -230,7 +277,8 @@
   gap: 10px;
 }
 /* Keep Chat usable above the non-modal task inspector without lifting the launcher over dialogs. */
-:global(#main-content:has(#workflow-graph-drawer-description)) .companion:has(> .panel) {
+:global(#main-content:has(#workflow-graph-drawer-description))
+  .companion:has(> .panel) {
   z-index: 51;
 }
 .companion[data-shortcuts] {
@@ -461,7 +509,7 @@
 .mini:hover,
 .dismiss:hover,
 .panelHeader a:hover,
-.panelHeader button[aria-pressed=true],
+.panelHeader button[aria-pressed='true'],
 .panelHeader button:hover,
 .controls button:hover {
   background: var(--agency-active-bg);

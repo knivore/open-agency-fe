@@ -32,12 +32,12 @@ function releaseMicrophone(stream: MediaStream) {
   stream.getTracks().forEach((track) => track.stop());
 }
 
-function playWakeCue(context: AudioContext) {
+function playWakeCue(context: AudioContext, frequency = 700) {
   const start = context.currentTime;
   const end = start + 0.06;
   const tone = context.createOscillator();
   const gain = context.createGain();
-  tone.frequency.value = 700;
+  tone.frequency.value = frequency;
   gain.gain.setValueAtTime(0, start);
   gain.gain.linearRampToValueAtTime(0.09, start + 0.008);
   gain.gain.linearRampToValueAtTime(0, end);
@@ -80,6 +80,7 @@ export function useConversationVoice(microphoneId = '', spokenReplies = true, wo
     close: () => void;
     playback: (active: boolean) => void;
     wake: (manual?: boolean) => void;
+    standby: () => boolean;
     startTraining: (update: (status: WakeTrainingUpdate) => void) => void;
     cancelTraining: () => void;
   } | null>(null);
@@ -236,6 +237,16 @@ export function useConversationVoice(microphoneId = '', spokenReplies = true, wo
       cancelTraining() {
         detector?.cancelTraining();
       },
+      standby() {
+        if (!options.wakeName || !capture || liveSession.current !== session) return false;
+        // Ignore pending uplink frames immediately, before the worklet acknowledges the gate.
+        standby = true;
+        screening?.abort();
+        overlap = undefined;
+        clearPreview();
+        capture.port.postMessage({type: 'standby'});
+        return true;
+      },
       wake(manual = false) {
         if (!standby || !capture || liveSession.current !== session) return;
         if (!manual && wakeTestTimer.current !== null) {
@@ -336,6 +347,7 @@ export function useConversationVoice(microphoneId = '', spokenReplies = true, wo
           detector?.reset();
           clearPreview();
           setLive('standby');
+          if (audibleWake.current && context?.state === 'running') playWakeCue(context, 420);
           return;
         }
         if (data.type === 'wake-audio') {
@@ -613,7 +625,7 @@ export function useConversationVoice(microphoneId = '', spokenReplies = true, wo
     });
   }
 
-  return {live, meters, listenNow: () => liveSession.current?.wake(true), wakeTest, startWakeTest, cancelWakeTest,
+  return {live, meters, enterStandby: () => liveSession.current?.standby() ?? false, listenNow: () => liveSession.current?.wake(true), wakeTest, startWakeTest, cancelWakeTest,
     wakeTraining, startWakeTraining, cancelWakeTraining,
     transcriptPreview, toggleLive, playback, muted, captureError, playbackError, cancelVoice,
     clearVoiceErrors, preparePlayback, play, prepareContinuation, playOnClick, stopPlayback, stopClosedReview, canRespondToReview, toggleMute};

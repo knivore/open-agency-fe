@@ -20,9 +20,11 @@ export type LiveRecording = {
   review?: LiveReview;
 };
 
-export type QueuedRecording = LiveRecording & { pageContext?: JsonObject };
+type ReplayTarget = ReturnType<typeof import('@/lib/assistant/events').focusedReplay>;
+export type QueuedRecording = LiveRecording & { pageContext?: JsonObject; replay?: ReplayTarget };
 
 export type VoiceUpload = {
+  replay?: ReplayTarget;
   review?: LiveReview;
   clientDecision?: { text: string; result: TranscriptDecision };
   pageContext?: JsonObject;

@@ -276,6 +276,7 @@ export default function WorkflowGraphCanvas(props: WorkflowGraphCanvasProps) {
         <SequenceCanvas
           key={scope + (props.runSequence ? 'run' : 'step')}
           recorded={!!props.runSequence || !!props.recordedSequence}
+          revealOnOpen={!!props.runSequence}
           onBack={closeSequence}
           onZoomOut={
             sequence?.automatic && !props.runSequence

@@ -2,7 +2,11 @@ import { timelineHref } from '@/lib/executionLinks';
 import type { VoiceRoute } from './VoiceConsole';
 
 const common: VoiceRoute[] = [
-  { name: 'Observatory', path: '/observatory/embed', description: 'Live runtime visualization' },
+  {
+    name: 'Observatory',
+    path: '/observatory/embed',
+    description: 'Live runtime visualization',
+  },
 ];
 
 const aliases: Record<string, string[]> = {
@@ -22,10 +26,19 @@ export function pageRoutes(routes: VoiceRoute[]) {
   return [
     ...common,
     ...(routes.some((route) => route.path === '/docs')
-      ? [{ name: 'FAQ', path: '/docs/faq', description: 'Frequently asked questions' }]
+      ? [
+          {
+            name: 'FAQ',
+            path: '/docs/faq',
+            description: 'Frequently asked questions',
+          },
+        ]
       : []),
     ...routes.filter(
-      (r) => r.path !== '/assistant' && /^\/[a-z0-9/-]+$/.test(r.path) && !r.path.startsWith('//')
+      (r) =>
+        r.path !== '/assistant' &&
+        /^\/[a-z0-9/-]+$/.test(r.path) &&
+        !r.path.startsWith('//')
     ),
   ];
 }
@@ -35,7 +48,8 @@ export function voiceDestination(routes: VoiceRoute[], path: string) {
   return routes.find(
     (route) =>
       route.path === path ||
-      (['/runs', '/workflows'].includes(route.path) && path.startsWith(route.path + '/'))
+      (['/runs', '/workflows'].includes(route.path) &&
+        path.startsWith(route.path + '/'))
   );
 }
 
@@ -70,12 +84,21 @@ export type WindowAction =
 // Dispatch does not prove the page loaded. Omit external URLs and query data.
 export function windowReceipt(command: WindowAction, windows: PageWindow[]) {
   let paths: (string | undefined)[];
-  if (command.type === 'open') paths = command.routes.map((route) => route.path);
-  else if (command.type === 'closeAll' || command.type === 'hideAll' || command.type === 'tile')
+  if (command.type === 'open')
+    paths = command.routes.map((route) => route.path);
+  else if (
+    command.type === 'closeAll' ||
+    command.type === 'hideAll' ||
+    command.type === 'tile'
+  )
     paths = windows.map((item) => item.route.path);
-  else paths = [('path' in command && command.path) || topWindow(windows)?.route.path];
+  else
+    paths = [
+      ('path' in command && command.path) || topWindow(windows)?.route.path,
+    ];
   const targets = paths.filter(
-    (path): path is string => !!path && /^\/[a-zA-Z0-9_-][a-zA-Z0-9_/-]{0,158}$/.test(path)
+    (path): path is string =>
+      !!path && /^\/[a-zA-Z0-9_-][a-zA-Z0-9_/-]{0,158}$/.test(path)
   );
   return { action: command.type, targets: targets.slice(0, 16) };
 }
@@ -87,24 +110,18 @@ const normalize = (value: string) =>
     .replace(/\s+/g, ' ')
     .replace(/[,.!?]+$/, '');
 const targetName = (value: string) =>
-  value.replace(/^(?:the |my )/, '').replace(/ (?:page|window|modal|pop[- ]?up|screen|tab)$/, '');
+  value
+    .replace(/^(?:the |my )/, '')
+    .replace(/ (?:page|window|modal|pop[- ]?up|screen|tab)$/, '');
 function findRoute(value: string, routes: VoiceRoute[]) {
   const matches = routes.filter(
-    (route) => normalize(route.name) === value || aliases[route.path]?.includes(value)
+    (route) =>
+      normalize(route.name) === value || aliases[route.path]?.includes(value)
   );
   if (matches.length === 1) return matches[0];
 }
 
-// Only a submitted user utterance can produce an action. Never interpret a
-// model reply, a partial transcript, or user-supplied text as an iframe URL.
-export function windowCommand(
-  text: string,
-  routes: VoiceRoute[],
-  windows: PageWindow[],
-  workflows: { name?: string | null; id: string }[] = [],
-  agent = '',
-  runs: { id: string; events?: { id: string; execution_id: string; sequence: number }[] }[] = []
-): WindowAction | undefined {
+function spokenWords(text: string, agent: string) {
   let words = normalize(text);
   const name = normalize(agent);
   if (name) {
@@ -119,6 +136,80 @@ export function windowCommand(
     .replace(/^(?:(?:can|could|would|will) you |(?:i'd like|i want) to )?/, '')
     .replace(/^please /, '')
     .replace(/,? please$/, '');
+  return words;
+}
+
+export function voiceControlCommand(text: string, agent: string) {
+  const words = spokenWords(text, agent);
+  if (
+    /^(?:turn (?:voice|the microphone) off|turn off (?:voice|the microphone)|stop listening)$/.test(
+      words
+    )
+  )
+    return 'off';
+  if (/^(?:go (?:back )?to standby|return to standby|stand by)$/.test(words))
+    return 'standby';
+  if (/^show(?: me)? (?:the |my )?(?:workflow )?teams?$/.test(words))
+    return 'activity';
+  if (/^(?:show|open)(?: me)? (?:the |my )?transcript$/.test(words))
+    return 'transcript';
+  if (/^(?:hide|close) (?:the |my )?transcript$/.test(words))
+    return 'hideTranscript';
+}
+
+const ordinals = [
+  'first',
+  'second',
+  'third',
+  'fourth',
+  'fifth',
+  'sixth',
+  'seventh',
+  'eighth',
+  'ninth',
+  'tenth',
+];
+export function spokenSequence(text: string, agent = '') {
+  const words = spokenWords(text, agent);
+  const match =
+    /^(?:go (?:back )?to|show(?: me)?|jump to|replay) (?:the )?(?:(?:step|event) (\d+)|([a-z]+) (?:step|event))$/.exec(
+      words
+    );
+  if (!match) return;
+  const sequence = match[1] ? Number(match[1]) : ordinals.indexOf(match[2]) + 1;
+  return Number.isSafeInteger(sequence) && sequence > 0 ? sequence : undefined;
+}
+
+// Only a submitted user utterance can produce an action. Never interpret a
+// model reply, a partial transcript, or user-supplied text as an iframe URL.
+export function windowCommand(
+  text: string,
+  routes: VoiceRoute[],
+  windows: PageWindow[],
+  workflows: { name?: string | null; id: string }[] = [],
+  agent = '',
+  runs: {
+    id: string;
+    events?: { id: string; execution_id: string; sequence: number }[];
+  }[] = []
+): WindowAction | undefined {
+  const words = spokenWords(text, agent);
+  const sequence = spokenSequence(words);
+  if (sequence) {
+    const path = topWindow(windows)?.route.path.split('?')[0];
+    const run = runs.find(
+      (candidate) => path === '/runs/' + encodeURIComponent(candidate.id)
+    );
+    if (!run) return;
+    return windowCommand(
+      'open run ' + run.id + ' event ' + sequence,
+      routes,
+      windows,
+      workflows,
+      '',
+      runs
+    );
+  }
   const open =
     /^(?:open(?: up)?|show(?: me)?|pull up|bring up|display|let me see|see|go to|take me to|can i see|could i see) (.+)$/.exec(
       words
@@ -137,11 +228,14 @@ export function windowCommand(
       const events = run.events?.filter(
         (event) =>
           event.execution_id === run.id &&
-          (event.id.toLowerCase() === target[2] || String(event.sequence) === target[2])
+          (event.id.toLowerCase() === target[2] ||
+            String(event.sequence) === target[2])
       );
       if (target[2] && events?.length !== 1) return;
       const event = target[2] ? events?.[0] : undefined;
-      const path = event ? timelineHref(run.id, event.id) : '/runs/' + encodeURIComponent(run.id);
+      const path = event
+        ? timelineHref(run.id, event.id)
+        : '/runs/' + encodeURIComponent(run.id);
       return {
         type: 'open',
         routes: [
@@ -158,10 +252,18 @@ export function windowCommand(
     const pages = request
       .split(/(?:, | and (?:open )?)/)
       .map((part) => findRoute(targetName(part), routes));
-    if (pages.length > 1 && pages.every((route): route is VoiceRoute => !!route))
+    if (
+      pages.length > 1 &&
+      pages.every((route): route is VoiceRoute => !!route)
+    )
       return { type: 'open', routes: pages };
-    if (routes.some((route) => route.path === '/workflows') && words.startsWith('open ')) {
-      const matches = workflows.filter((w) => w.name && normalize(w.name) === request);
+    if (
+      routes.some((route) => route.path === '/workflows') &&
+      words.startsWith('open ')
+    ) {
+      const matches = workflows.filter(
+        (w) => w.name && normalize(w.name) === request
+      );
       if (matches.length === 1 && !['.', '..', ''].includes(matches[0].id))
         return {
           type: 'open',
@@ -176,7 +278,12 @@ export function windowCommand(
     }
   }
   if (!windows.length) return;
-  if (/^(?:close|dismiss) all (?:the )?(?:windows|pages|modals|pop[- ]?ups)$/.test(words))
+  if (words === 'close everything') return { type: 'closeAll' };
+  if (
+    /^(?:close|dismiss) all (?:the )?(?:windows|pages|modals|pop[- ]?ups)$/.test(
+      words
+    )
+  )
     return { type: 'closeAll' };
   if (
     /^(?:minimi[sz]e|hide) all(?: windows| pages)?$|^(?:show (?:me )?|go back to |return to )(?:the )?voice(?: page)?$/.test(
@@ -190,9 +297,10 @@ export function windowCommand(
     )
   )
     return { type: 'tile' };
-  const move = /^(?:move|shift|snap|put) (.+?) (?:to (?:the )?)?(left|right|cent(?:er|re))$/.exec(
-    words
-  );
+  const move =
+    /^(?:move|shift|snap|put) (.+?) (?:to (?:the )?)?(left|right|cent(?:er|re))$/.exec(
+      words
+    );
   const resize = /^(?:make|resize) (.+?) (bigger|larger|smaller)$/.exec(words);
   const change =
     /^(close|dismiss|hide|minimi[sz]e|maximi[sz]e|expand|restore|focus|switch to|bring to front) (.+)$/.exec(
@@ -211,19 +319,27 @@ export function windowCommand(
   if (!current && !route) return;
   const path = current ? undefined : route?.path;
   if (move)
-    return { type: move[2] === 'left' ? 'left' : move[2] === 'right' ? 'right' : 'center', path };
-  if (resize) return { type: resize[2] === 'smaller' ? 'smaller' : 'larger', path };
+    return {
+      type:
+        move[2] === 'left' ? 'left' : move[2] === 'right' ? 'right' : 'center',
+      path,
+    };
+  if (resize)
+    return { type: resize[2] === 'smaller' ? 'smaller' : 'larger', path };
   const verb = change![1];
   if (verb === 'close' || verb === 'dismiss') return { type: 'close', path };
   if (verb === 'hide' || verb.startsWith('mini')) return { type: 'hide', path };
-  if (verb === 'expand' || verb.startsWith('maxi')) return { type: 'maximize', path };
+  if (verb === 'expand' || verb.startsWith('maxi'))
+    return { type: 'maximize', path };
   return { type: verb === 'restore' ? 'restore' : 'focus', path };
 }
 
 export function topWindow(windows: PageWindow[]) {
   return windows
     .filter((w) => !w.hidden)
-    .reduce<PageWindow | undefined>((top, w) => (!top || w.layer > top.layer ? w : top), undefined);
+    .reduce<
+      PageWindow | undefined
+    >((top, w) => (!top || w.layer > top.layer ? w : top), undefined);
 }
 
 const clamp = (n: number, max: number) => Math.min(max, Math.max(0, n));
@@ -277,11 +393,15 @@ export function updateWindows(
     }, windows);
   }
   if (action.type === 'closeAll') return [];
-  if (action.type === 'hideAll') return windows.map((w) => ({ ...w, hidden: true }));
+  if (action.type === 'hideAll')
+    return windows.map((w) => ({ ...w, hidden: true }));
   if (action.type === 'tile') {
     const cols = Math.max(
       1,
-      Math.min(Math.floor(area.width / 328), Math.ceil(Math.sqrt(windows.length)))
+      Math.min(
+        Math.floor(area.width / 328),
+        Math.ceil(Math.sqrt(windows.length))
+      )
     );
     const rows = Math.max(1, Math.ceil(windows.length / cols));
     const width = (area.width + 8) / cols - 8,
@@ -301,8 +421,10 @@ export function updateWindows(
       ),
     }));
   }
-  const path = ('path' in action && action.path) || topWindow(windows)?.route.path;
-  if (action.type === 'close') return windows.filter((w) => w.route.path !== path);
+  const path =
+    ('path' in action && action.path) || topWindow(windows)?.route.path;
+  if (action.type === 'close')
+    return windows.filter((w) => w.route.path !== path);
   // Changing the DOM order of mounted iframes would reload them and lose edits.
   return windows.map((w) => {
     if (w.route.path !== path) return w;
@@ -325,7 +447,12 @@ export function updateWindows(
           ...next,
           full: false,
           box: fit(
-            { width, height: area.height, x: action.type === 'left' ? 0 : width + 8, y: 0 },
+            {
+              width,
+              height: area.height,
+              x: action.type === 'left' ? 0 : width + 8,
+              y: 0,
+            },
             area
           ),
         };
@@ -333,11 +460,15 @@ export function updateWindows(
       case 'larger':
       case 'smaller':
       case 'center': {
-        const factor = action.type === 'larger' ? 1.2 : action.type === 'smaller' ? 0.8 : 1;
+        const factor =
+          action.type === 'larger' ? 1.2 : action.type === 'smaller' ? 0.8 : 1;
         return {
           ...next,
           full: false,
-          box: centered({ width: box.width * factor, height: box.height * factor }, area),
+          box: centered(
+            { width: box.width * factor, height: box.height * factor },
+            area
+          ),
         };
       }
       default:

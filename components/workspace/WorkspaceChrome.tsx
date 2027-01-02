@@ -1,9 +1,8 @@
 import { AgencyWordmark } from '@/components/app-shell/PublicBrand';
-import { createContext, useEffect, useRef, useState, type Ref } from 'react';
+import { createContext, useEffect, useRef, useState, type ReactNode, type Ref } from 'react';
 import Link from 'next/link';
 import { AudioLines, Bell, Menu, PanelLeftClose, PanelLeftOpen, Telescope } from 'lucide-react';
 import CommandPalette, { type CommandPaletteRoute } from '@/components/app-shell/CommandPalette';
-import { InterfaceModeMenu } from '@/components/app-shell/InterfaceModeMenu';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/library/shadcn/popover';
 import {
   Tooltip,
@@ -11,7 +10,6 @@ import {
   TooltipTrigger,
   TooltipProvider,
 } from '@/components/library/shadcn/tooltip';
-import UserAvatar from '@/components/navbar/UserAvatar';
 import { useAgencyUserPreferences, type Home } from '@/lib/userPreferences';
 import { monitorPath } from './dashboard';
 import { useReviews } from './useDashboard';
@@ -202,7 +200,8 @@ export function WorkspaceChrome({
   groups,
   current,
   mode,
-  onChange,
+  homeSwitch,
+  profile,
   menuRef,
   openMobile,
 }: {
@@ -210,7 +209,8 @@ export function WorkspaceChrome({
   groups: WorkspaceSection[];
   current?: string;
   mode: Home;
-  onChange: (mode: Home) => void;
+  homeSwitch: ReactNode;
+  profile: ReactNode;
   menuRef: Ref<HTMLButtonElement>;
   openMobile: () => void;
 }) {
@@ -242,12 +242,6 @@ export function WorkspaceChrome({
           </button>
         </div>
         <WorkspaceNavigation mode={mode} groups={groups} current={current} compact={compact} />
-        <div className={styles.railFoot}>
-          <InterfaceModeMenu mode={mode} onChange={onChange} compact={compact} />
-          <div className={styles.avatar}>
-            <UserAvatar rail />
-          </div>
-        </div>
       </aside>
       <header className={styles.top}>
         <button
@@ -263,10 +257,12 @@ export function WorkspaceChrome({
             <AgencyWordmark />
           </Link>
         )}
+        {homeSwitch}
         <div className={styles.search}>
           <CommandPalette workspace routes={routes} showRecent={showRecent} />
         </div>
         <Notifications home={current === '/workspace'} />
+        {profile}
       </header>
     </>
   );

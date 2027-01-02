@@ -246,7 +246,13 @@ export default function WorkflowGraphToolbar({ actions, onAction }: GraphToolbar
         {overflowActions.length > 0 ? (
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
-              <Button type="button" variant="outline" size="sm" className="gap-2">
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                className="gap-2"
+                aria-label="More graph actions"
+              >
                 <MoreHorizontal className="h-4 w-4" />
                 <span className="hidden sm:inline">More</span>
               </Button>

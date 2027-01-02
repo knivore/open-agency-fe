@@ -45,16 +45,13 @@
   letter-spacing: -0.035em;
   line-height: 1.09;
 }
-.railHead,
-.railFoot {
+.railHead {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 6px;
   flex: none;
   padding: 0 14px;
-}
-.railHead {
   height: var(--bar);
   border-bottom: 1px solid var(--rule);
 }
@@ -69,12 +66,7 @@
   margin: 0;
   white-space: nowrap;
 }
-.railFoot {
-  border-top: 1px solid var(--rule);
-  padding: 12px 16px 16px;
-}
 .railHead button,
-.railFoot > button,
 .top > button {
   display: flex;
   align-items: center;
@@ -85,40 +77,20 @@
   border-radius: 12px;
   position: relative;
 }
-.railFoot > button {
-  font-weight: 500;
-  padding: 6px 10px;
-}
 .railHead button:hover,
-.railFoot > button:hover,
-.top button:hover,
+.top > button:hover,
 .navLink:hover {
   background: color-mix(in srgb, var(--agency-active-bg) 60%, transparent);
 }
 .railHead button svg,
-.railFoot > button svg,
-.top button svg,
+.top > button svg,
 .navLink svg {
   width: 18px;
   height: auto;
   stroke-width: 1.7;
 }
-.rail[data-compact='true'] :is(.railHead, .railFoot) {
+.rail[data-compact='true'] .railHead {
   justify-content: center;
-}
-.rail[data-compact='true'] .railFoot {
-  flex-direction: column;
-  gap: 14px;
-}
-.rail[data-compact='true'] .railFoot > button {
-  padding: 0;
-}
-.avatar button > img,
-.avatar button > span[aria-hidden] {
-  width: 38px;
-  height: auto;
-  aspect-ratio: 1;
-  font-size: 14px;
 }
 .groups,
 .pinned {
@@ -232,19 +204,26 @@
   --wordmark-size: 22px;
   margin-right: 1vw;
 }
-.search {
-  margin-left: auto;
+.homeSwitch {
+  flex: none;
+  margin-inline-end: auto;
 }
-.search button,
-.top .bell {
+.homeSwitch button {
+  border: 1px solid hsl(var(--primary) / 0.2);
+  background: hsl(var(--primary) / 0.065);
+}
+.homeSwitch button:hover {
+  color: hsl(var(--primary));
+  border-color: hsl(var(--primary) / 0.44);
+  background: hsl(var(--primary) / 0.12);
+}
+.search button {
   border-radius: 13px;
   height: clamp(40px, 3.15vw, 48px);
   border: 1px solid var(--rule);
   background: color-mix(in srgb, var(--ink) 2%, transparent);
   color: var(--ink);
   box-shadow: none;
-}
-.search button {
   width: clamp(235px, 24vw, 360px);
   padding: 0 16px;
   font-size: inherit;
@@ -256,11 +235,13 @@
 .search button > span > span {
   opacity: 0.68;
 }
-.top button svg {
-  width: clamp(21px, 1.75vw, 27px);
+.top > button svg,
+.search button svg {
+  width: 21px;
 }
-.bell {
-  aspect-ratio: 1;
+.top .bell {
+  width: 44px;
+  height: 44px;
 }
 .bell[data-pending]:after {
   position: absolute;
@@ -849,9 +830,14 @@
   }
   .search button {
     min-width: 0;
-    width: 42px;
+    width: 44px;
     justify-content: center;
+    background: transparent;
+    border: none;
     padding: 0;
+  }
+  .search button:hover {
+    background: var(--selected-surface);
   }
   .top {
     gap: 14px;
@@ -886,13 +872,8 @@
   }
   .top .mobile {
     display: grid;
-    width: 34px;
-    height: 42px;
-  }
-  .search button,
-  .top .bell {
-    width: 36px;
-    height: 38px;
+    width: 44px;
+    height: 44px;
   }
   .home .title {
     min-height: 80px;

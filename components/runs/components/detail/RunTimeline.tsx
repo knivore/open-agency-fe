@@ -120,8 +120,9 @@ export function RunTimeline({
   );
 
   return (
-    <TabsContent id="run-timeline" value="timeline">
-      <Card>
+    <TabsContent value="timeline">
+      {/* Keep the recovery anchor without replacing the panel ID used by its tab. */}
+      <Card id="run-timeline">
         <CardHeader>
           <CardTitle>Observability Timeline</CardTitle>
           <CardDescription>

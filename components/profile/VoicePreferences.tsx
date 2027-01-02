@@ -20,7 +20,7 @@ export default function VoicePreferences({ userId }: { userId: string }) {
   return (
     <FormSection
       title="Hands-free voice"
-      description="Advanced resumes wake-name standby when you open Workspace in this browser. Hiding the tab pauses listening. Turn voice off to stop automatic standby."
+      description="Voice and Workspace can resume wake-name standby in this browser. Hiding the tab pauses listening. Turn voice off to stop automatic standby."
     >
       <div className="space-y-5">
         {(

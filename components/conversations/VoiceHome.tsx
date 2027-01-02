@@ -1,6 +1,23 @@
-import { type ReactNode, type Ref, useRef, useEffect, useState, useSyncExternalStore } from 'react';
-import { VoiceConsole, type VoiceRoute } from './VoiceConsole';
-import { AudioLines, Ellipsis, History, MessageSquare, Maximize, Minimize } from 'lucide-react';
+import {
+  type ReactNode,
+  type Ref,
+  useRef,
+  useEffect,
+  useState,
+  useSyncExternalStore,
+} from 'react';
+import { VoiceConsole, type VoicePanel, type VoiceRoute } from './VoiceConsole';
+import {
+  AudioLines,
+  Ellipsis,
+  History,
+  Activity,
+  Layers,
+  MicOff,
+  MessageSquare,
+  Maximize,
+  Minimize,
+} from 'lucide-react';
 import { Button } from '@/components/library/shadcn/button';
 import { VoiceRing, type VoiceMeters } from './VoiceRing';
 import styles from './voice.module.css';
@@ -62,12 +79,17 @@ function FullScreenControl() {
 export function VoiceHome({
   agent,
   always,
+  panel,
+  setPanel,
+  followupSeconds,
+  interrupt,
   meters,
   routes = [],
   approvals = 0,
   onOpenPage,
   links,
   question,
+  turnId,
   answer,
   active,
   disabled,
@@ -86,12 +108,17 @@ export function VoiceHome({
 }: {
   agent: string;
   always: boolean;
+  panel?: VoicePanel;
+  setPanel: (panel?: VoicePanel) => void;
+  followupSeconds: number;
+  interrupt: boolean;
   meters: VoiceMeters;
   links: VoiceLink[];
   routes?: VoiceRoute[];
   approvals?: number;
   onOpenPage?: (route: VoiceRoute) => void;
   question?: string;
+  turnId?: string;
   answer?: string;
   active: boolean;
   disabled: boolean;
@@ -111,11 +138,30 @@ export function VoiceHome({
   const menu = useRef<HTMLDetailsElement>(null);
   const voiceAction = active ? 'End live voice' : 'Start live voice';
   const standby = phase === 'standby';
+  // Keep the previous exchange in Transcript, but don't present it as the answer
+  // to a new wake. A live preview always belongs to the current utterance.
+  const [previousTurn, setPreviousTurn] = useState(turnId);
+  if ((standby || !active) && previousTurn !== turnId) setPreviousTurn(turnId);
+  const freshWake =
+    (phase === 'opening' || phase === 'listening') && previousTurn === turnId;
   const inTurn = phase === 'working' || phase === 'hearing';
-  const showAnswer = !standby && !inTurn && !transcriptPreview && Boolean(answer);
+  const showAnswer =
+    !freshWake && !standby && !inTurn && !transcriptPreview && Boolean(answer);
+  // When inspecting agents, keep the last exchange in Transcript. Live
+  // speech and wake guidance still belong on the microphone screen.
+  const reviewing =
+    panel === 'activity' && (phase === 'idle' || phase === 'listening');
   const caption =
     transcriptPreview ||
-    (standby ? `Say “Hey ${agent}”` : showAnswer ? answer : phase === 'hearing' ? '' : question);
+    (reviewing
+      ? ''
+      : standby
+        ? `Say “Hey ${agent}”`
+        : showAnswer
+          ? answer
+          : phase === 'hearing' || freshWake
+            ? ''
+            : question);
   const showStatus = ![
     'Microphone off',
     'Listening…',
@@ -142,19 +188,32 @@ export function VoiceHome({
             <strong
               title={agent}
               style={{
-                fontSize: Math.max(4.2, Math.min(11.6, 72 / Array.from(agent).length)) + 'cqw',
+                fontSize:
+                  Math.max(4.2, Math.min(11.6, 72 / Array.from(agent).length)) +
+                  'cqw',
               }}
             >
               {agent}
             </strong>
-            <span>{approvals && phase === 'working' ? 'Needs approval' : labels[phase]}</span>
+            <span>
+              {approvals && phase === 'working'
+                ? 'Needs approval'
+                : labels[phase]}
+            </span>
           </span>
         </span>
       </button>
     </div>
   );
+  const tell = (next: VoicePanel) => {
+    if (menu.current) menu.current.open = false;
+    setPanel(next);
+  };
   const words = (
     <>
+      {caption && !standby && (
+        <span className={styles.speaker}>{showAnswer ? agent : 'You'}</span>
+      )}
       {caption && (
         <p
           className={styles.caption}
@@ -165,6 +224,7 @@ export function VoiceHome({
       )}
       {standby && (
         <div className={styles.standbyControls}>
+          <p>Standby audio stays on this device.</p>
           <Button variant="ghost" disabled={disabled} onClick={onListenNow}>
             Listen now
           </Button>
@@ -173,7 +233,21 @@ export function VoiceHome({
       {phase === 'listening' && !showAnswer && !transcriptPreview && (
         <p className={styles.hint}>Speak now, then pause to send.</p>
       )}
-      {phase === 'idle' && !disabled && (
+      {phase === 'speaking' && active && interrupt && (
+        <p className={styles.hint}>You can interrupt me.</p>
+      )}
+      {phase === 'listening' && showAnswer && !always && (
+        <p className={styles.hint}>
+          Ask a follow-up. After {followupSeconds} seconds of silence, say “Hey{' '}
+          {agent}” again.
+        </p>
+      )}
+      {active && always && (
+        <p className={styles.hint}>
+          Always listening · Nearby speech can become a request.
+        </p>
+      )}
+      {phase === 'idle' && !disabled && !reviewing && (
         <p className={styles.hint}>
           {always
             ? 'Always listen is on. Nearby speech can become a request.'
@@ -228,23 +302,49 @@ export function VoiceHome({
             <History aria-hidden />
             {transcriptOpen ? 'Hide transcript' : 'View transcript'}
           </Button>
+          {routes.some((route) =>
+            ['/runs', '/workflows'].includes(route.path)
+          ) && (
+            <Button variant="ghost" onClick={() => tell('activity')}>
+              <Activity aria-hidden />
+              Activity and teams
+            </Button>
+          )}
+          {routes.some((route) => route.path === '/workflows') && (
+            <Button variant="ghost" onClick={() => tell('workflows')}>
+              <Layers aria-hidden />
+              Workflows
+            </Button>
+          )}
           {children}
         </div>
       </details>
       <VoiceConsole
-        {...{
-          agent,
-          question,
-          answer,
-          phase,
-          links,
-          routes,
-          approvals,
-          onOpenPage,
-          ring,
-          transcriptOpen,
-        }}
-        onTranscript={onToggleTranscript}
+        {...{ panel, phase, routes, approvals, onOpenPage, ring }}
+        links={freshWake || standby ? [] : links}
+        onClosePanel={() => setPanel()}
+        actions={
+          <div className={styles.actions}>
+            <Button
+              variant="ghost"
+              aria-expanded={transcriptOpen}
+              onClick={onToggleTranscript}
+            >
+              <History aria-hidden />
+              {transcriptOpen ? 'Close transcript' : 'Transcript'}
+            </Button>
+            {active && (
+              <Button
+                variant="ghost"
+                className={styles.off}
+                onClick={onToggleVoice}
+              >
+                <MicOff aria-hidden />
+                Turn voice off
+              </Button>
+            )}
+          </div>
+        }
       >
         {words}
       </VoiceConsole>

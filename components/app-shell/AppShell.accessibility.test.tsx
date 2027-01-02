@@ -518,12 +518,13 @@ describe('AppShell accessibility', () => {
       </AppShell>
     );
     expect(screen.getByText('Office replay')).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Switch to Voice' })).toBeVisible();
     expect(screen.getAllByText('Assistant conversation')).toHaveLength(1);
     expect(navigation.replace).not.toHaveBeenCalled();
     expect(document.cookie).toContain('agency.home=assistant');
   });
 
-  it('offers only two homes and leaves the current page alone if leaving is cancelled', async () => {
+  it('offers one direct switch and leaves the current page alone if leaving is cancelled', () => {
     navigation.pathname = '/workflows/example';
     interfacePreference.mode = 'workspace';
     const prevent = (event: Event) => event.preventDefault();
@@ -535,12 +536,10 @@ describe('AppShell accessibility', () => {
           <p>Unsaved edit</p>
         </AppShell>
       );
-      fireEvent.keyDown(screen.getAllByRole('button', { name: 'Home: Workspace' })[0], {
-        key: 'ArrowDown',
-      });
-      const choices = await screen.findAllByRole('menuitemradio');
-      expect(choices).toHaveLength(2);
-      fireEvent.click(screen.getByRole('menuitemradio', { name: /^Voice/ }));
+      const target = screen.getByRole('button', { name: 'Switch to Voice' });
+      expect(target).not.toHaveAttribute('aria-haspopup');
+      expect(screen.queryByRole('button', { name: 'Switch to Workspace' })).toBeNull();
+      fireEvent.click(target);
       expect(confirm).toHaveBeenCalledOnce();
       expect(navigation.push).not.toHaveBeenCalled();
       expect(interfacePreference.mode).toBe('workspace');
@@ -550,21 +549,15 @@ describe('AppShell accessibility', () => {
     }
   });
 
-  it('offers the previous run on returning to Workspace with its explicit event only', async () => {
+  it('offers the previous run on returning to Workspace with its explicit event only', () => {
     navigation.pathname = '/runs/abc';
     navigation.search = '?event=E5&arbitrary=private';
     const { rerender } = render(<AppShell>{null}</AppShell>);
-    const switchTo = async (from: string, to: string) => {
-      fireEvent.keyDown(screen.getAllByRole('button', { name: 'Home: ' + from })[0], {
-        key: 'ArrowDown',
-      });
-      fireEvent.click(await screen.findByRole('menuitemradio', { name: new RegExp('^' + to) }));
-    };
-    await switchTo('Workspace', 'Voice');
+    fireEvent.click(screen.getByRole('button', { name: 'Switch to Voice' }));
     navigation.pathname = '/assistant';
     navigation.search = '';
     rerender(<AppShell>{null}</AppShell>);
-    await switchTo('Voice', 'Workspace');
+    fireEvent.click(screen.getByRole('button', { name: 'Switch to Workspace' }));
     navigation.pathname = '/workspace';
     rerender(<AppShell>{null}</AppShell>);
     expect(screen.getByRole('link', { name: 'Continue in Runs' })).toHaveAttribute(

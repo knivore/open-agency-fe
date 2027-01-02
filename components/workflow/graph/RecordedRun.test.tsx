@@ -12,10 +12,16 @@ vi.mock('../WorkflowGraphCanvas', () => ({
     workflow: { name: string };
     replay?: unknown;
     runSequence?: React.ReactNode;
+    onCloseRunSequence?: () => void;
   }) => (
     <div>
       {props.workflow.name} · {props.replay ? 'Overlay' : 'Current'}
-      {props.runSequence}
+      {props.runSequence && (
+        <>
+          <button onClick={props.onCloseRunSequence}>Back to graph</button>
+          {props.runSequence}
+        </>
+      )}
     </div>
   ),
 }));
@@ -33,6 +39,18 @@ function Harness({ focus }: { focus: string }) {
   return <ReplayStrip events={events} player={player} run={{ id: 'past' }} />;
 }
 describe('recorded evidence', () => {
+  it('seeks a verified sequence in place and rejects missing or stale targets', () => {
+    render(<Harness focus="e0" />);
+    const strip = screen.getByRole('group', {name:'Run replay'});
+    const seek = (runId:string, sequence:number) => fireEvent(strip,
+      new CustomEvent('agency:voice:seek', {cancelable:true, detail:{runId, sequence}}));
+    expect(seek('other', 2)).toBe(true);
+    expect(seek('past', 51)).toBe(true);
+    expect(seek('past', 2)).toBe(false);
+    // The fixture starts at sequence 0, so sequence 2 is the third event.
+    expect(screen.getByRole('slider', {name:'Seek recorded event'})).toHaveValue('3');
+  });
+
   it('adds one participant at each end of a recorded pair without inventing deliveries', () => {
     const def = {
       id: 'report',
@@ -181,7 +199,7 @@ describe('recorded evidence', () => {
         'href',
         '/runs/past?evidence=timeline&event=e2'
       );
-      fireEvent.click(screen.getByRole('button', { name: 'Back to workflow graph' }));
+      fireEvent.click(screen.getByRole('button', { name: /^Back to (workflow )?graph$/ }));
       expect(screen.getByText('Launch email · Overlay')).toBeVisible();
       fireEvent.click(screen.getByRole('button', { name: 'Previous event' }));
       fireEvent.click(screen.getByRole('button', { name: 'Next event' }));

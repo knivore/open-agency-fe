@@ -342,6 +342,23 @@ vi.mock('sonner', () => ({
   },
 }));
 
+it('brings a recorded sequence below the fold into view once when opened', () => {
+  const scroll = vi.spyOn(HTMLElement.prototype, 'scrollIntoView');
+  const rect = vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue(
+    new DOMRect(0, window.innerHeight - 20, 360, 520)
+  );
+  try {
+    const view = <WorkflowGraphCanvas workflow={workflow} runSequence={<div>Recording</div>} />;
+    const { rerender } = render(view);
+    rerender(<WorkflowGraphCanvas workflow={workflow} runSequence={<div>Next event</div>} />);
+    expect(scroll).toHaveBeenCalledTimes(1);
+    expect(scroll.mock.instances[0]).toBe(screen.getByLabelText('Sequence details'));
+  } finally {
+    rect.mockRestore();
+    scroll.mockRestore();
+  }
+});
+
 it('opens a nearby sequence on deep zoom and returns without editing or reopening on pan', () => {
   const onGraphChange = vi.fn();
   const doc: GraphDocument = {

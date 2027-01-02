@@ -34,7 +34,10 @@ export function VoiceRing({
     const tau = Math.PI * 2;
     const speaking = phase === 'speaking';
     const monitor =
-      phase === 'standby' || phase === 'listening' || phase === 'hearing' || phase === 'working';
+      phase === 'standby' ||
+      phase === 'listening' ||
+      phase === 'hearing' ||
+      phase === 'working';
     const still = phase === 'idle' || phase === 'standby';
     let reacting = false;
     let ink = '',
@@ -54,11 +57,11 @@ export function VoiceRing({
           const radius =
             184 +
             19 * blend +
-            (still ? 0.52 : 1) *
-              (19 * Math.sin(4 * a + 3 * blend) +
-                10 * Math.sin(7 * a - 4 * blend) +
-                8 * Math.cos(3 * a + 2 * blend) +
-                4 * Math.sin(11 * a + blend));
+            (still ? 0.33 : 1) *
+              (21 * Math.sin(3 * a + 1.45 * blend) +
+                12 * Math.sin(5 * a + 3.6 * blend) +
+                9 * Math.cos(2 * a + blend)) +
+            6 * Math.sin(4 * a + 5 * blend);
           path.lineTo(radius * Math.cos(a), radius * Math.sin(a));
         }
         path.closePath();
@@ -69,21 +72,37 @@ export function VoiceRing({
       if (!ctx || !node) return;
       if (!reduced.matches || monitor) frame = requestAnimationFrame(draw);
       // Keep the low-power standby rate until a signal actually arrives.
-      if (time && time - last < (reduced.matches ? 240 : still && !reacting ? 65 : 30)) return;
+      if (
+        time &&
+        time - last < (reduced.matches ? 240 : still && !reacting ? 65 : 30)
+      )
+        return;
       last = time;
       const t = reduced.matches ? 0 : time / 1000;
       const size = node.width;
       ctx.setTransform(size / 600, 0, 0, size / 600, size / 2, size / 2);
       ctx.clearRect(-300, -300, 600, 600);
 
-      const arc = (radius: number, width: number, color: string, start = 0, end = tau) => {
+      const arc = (
+        radius: number,
+        width: number,
+        color: string,
+        start = 0,
+        end = tau
+      ) => {
         ctx.beginPath();
         ctx.strokeStyle = color;
         ctx.lineWidth = width;
         ctx.arc(0, 0, radius, start, end);
         ctx.stroke();
       };
-      const tick = (a: number, radius: number, length: number, color: string, width = 1.4) => {
+      const tick = (
+        a: number,
+        radius: number,
+        length: number,
+        color: string,
+        width = 1.4
+      ) => {
         const x = Math.cos(a),
           y = Math.sin(a);
         ctx.beginPath();
@@ -107,8 +126,13 @@ export function VoiceRing({
         const next = (bins[i] / 255) * (speaking ? 1 : strength);
         levels[i] += (next - levels[i]) * (next > levels[i] ? 0.65 : 0.18);
       }
-      const pulse = reduced.matches ? 0 : speaking ? Math.max(...levels) : strength;
-      const angle = t * (phase === 'working' || phase === 'opening' ? 1.2 : 0.075);
+      const pulse = reduced.matches
+        ? 0
+        : speaking
+          ? Math.max(...levels)
+          : strength;
+      const angle =
+        t * (phase === 'working' || phase === 'opening' ? 1.2 : 0.075);
       ctx.globalAlpha = 0.28;
       arc(259, compact ? 9 : 1.5, ink);
       ctx.globalAlpha = 0.85;
@@ -121,7 +145,13 @@ export function VoiceRing({
         for (let i = 0; i < 180; i++) {
           const major = i % 15 === 0;
           ctx.globalAlpha = major ? 0.85 : i % 5 === 0 ? 0.6 : 0.34;
-          tick((i * tau) / 180, 271, major ? 18 : i % 5 === 0 ? 11 : 6, ink, major ? 3 : 1.6);
+          tick(
+            (i * tau) / 180,
+            271,
+            major ? 18 : i % 5 === 0 ? 11 : 6,
+            ink,
+            major ? 3 : 1.6
+          );
         }
         ctx.globalAlpha = 0.3;
         arc(132, 1, ink);
@@ -153,7 +183,9 @@ export function VoiceRing({
           const pos = (1 - Math.sin(a)) * 0.5;
           const peak = 1 / (1 + Math.pow((pos - (0.2 + pitch * 0.6)) * 7, 2));
           const band = levels[Math.round(pos * 90)];
-          const energy = reduced.matches ? 0 : band * 0.7 + strength * (0.25 + 0.7 * peak);
+          const energy = reduced.matches
+            ? 0
+            : band * 0.7 + strength * (0.25 + 0.7 * peak);
           const height =
             4 +
             (still ? 0.4 : 1) *
@@ -175,7 +207,9 @@ export function VoiceRing({
       wave = style.getPropertyValue('--agency-wave').trim();
       light = style.getPropertyValue('--agency-wave-light').trim();
       contours = makeContours();
-      node.width = node.height = Math.round(node.clientWidth * Math.min(devicePixelRatio, 2));
+      node.width = node.height = Math.round(
+        node.clientWidth * Math.min(devicePixelRatio, 2)
+      );
       draw(0);
     }
     const observer = new ResizeObserver(resize);
@@ -194,5 +228,11 @@ export function VoiceRing({
       reduced.removeEventListener('change', resize);
     };
   }, [phase, advanced, meters]);
-  return <canvas ref={canvas} aria-hidden="true" className="absolute inset-0 size-full" />;
+  return (
+    <canvas
+      ref={canvas}
+      aria-hidden="true"
+      className="absolute inset-0 size-full"
+    />
+  );
 }

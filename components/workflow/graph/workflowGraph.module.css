@@ -115,6 +115,12 @@
   background: var(--agency-surface-raised);
   box-shadow: var(--agency-elevation-1);
 }
+.canvas :global(.react-flow__attribution) {
+  background: var(--agency-surface-raised);
+}
+.canvas :global(.react-flow__attribution) a {
+  color: var(--agency-shell-text);
+}
 .canvas :global(.react-flow__minimap) {
   --agency-graph-minimap-bg: var(--agency-surface-raised);
   --agency-graph-minimap-mask: color-mix(in srgb, var(--agency-shell-muted) 21%, transparent);

@@ -29,7 +29,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { queryKeys } from '@/lib/react-query/queryKeys';
 import type { AgentRun, ExecutionTimelineResponse } from '@/types/runtime';
 import { confirmPageExit } from '@/lib/assistant/confirmPageExit';
-import type { VoiceRoute } from './VoiceConsole';
+import type { VoicePanel, VoiceRoute } from './VoiceConsole';
 import type { VoiceControlPhase } from './VoiceHome';
 import { VoiceRing, type VoiceMeters } from './VoiceRing';
 import {
@@ -48,6 +48,7 @@ import styles from './windows.module.css';
 
 export function useVoiceWindows(enabled: boolean, destinations: VoiceRoute[], agent: string) {
   const queryClient = useQueryClient();
+  const [panel, setPanel] = useState<VoicePanel>();
   const [clarification, setClarification] = useState('');
   useEffect(() => {
     if (!clarification) return;
@@ -74,6 +75,7 @@ export function useVoiceWindows(enabled: boolean, destinations: VoiceRoute[], ag
         );
         if (!confirmPageExit(closing)) return false;
       }
+      setPanel(undefined);
       setClarification('');
       setItems((previous) => updateWindows(previous, action, area));
       return true;
@@ -113,7 +115,7 @@ export function useVoiceWindows(enabled: boolean, destinations: VoiceRoute[], ag
   useLayoutEffect(() => {
     latest.current = accept;
   });
-  return { routes, windows, current, clarification, dispatch, area, setArea, accept, latest };
+  return { routes, windows, current, panel, setPanel, clarification, dispatch, area, setArea, accept, latest };
 }
 type Desktop = ReturnType<typeof useVoiceWindows>;
 

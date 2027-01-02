@@ -75,12 +75,18 @@ for (const home of ['Workspace', 'Voice']) {
     const { writes, errors } = await recordedRun(page);
     await signInTo(page, voice ? '/assistant' : '/memory-graph');
     if (voice) {
-      await page.getByRole('button', { name: 'Teams', exact: true }).click();
+      await expect(page.getByRole('button', { name: /^(Solo|Teams)$/ })).toHaveCount(0);
+      await page.locator('summary[aria-label="Voice options"]').click();
+      await page.getByRole('button', { name: 'Activity and teams' }).click();
+      const member = page.getByRole('button', { name: /Lesson editor.*Awaiting approval/ });
+      await member.click();
+      await expect(member).toHaveAttribute('aria-pressed', 'true');
       await expect(page.getByRole('link', { name: /Lesson editor/ })).toHaveAttribute(
         'href',
         '/runs/lesson-run'
       );
-      await page.getByRole('button', { name: 'Solo', exact: true }).click();
+      await page.getByRole('button', { name: 'Close preview' }).click();
+      await expect(member).toHaveCount(0);
       await page.locator('summary[aria-label="Voice options"]').click();
       await page.getByRole('button', { name: 'Open a page' }).click();
       await page

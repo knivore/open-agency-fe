@@ -189,15 +189,15 @@ export default function WorkflowInvestigation({ runs, parameters, ...canvas }: P
                 focus={requested === runId ? focus : null}
                 showWorkflow={false}
               />
-              {events.length > 0 && (
+              {/* The sequence canvas owns Back to graph and Escape while open. */}
+              {events.length > 0 && !active.sequence && (
                 <Button
                   type="button"
                   variant="outline"
                   size="sm"
-                  aria-expanded={active.sequence}
-                  onClick={() => setView({ ...active, sequence: !active.sequence })}
+                  onClick={() => setView({ ...active, sequence: true })}
                 >
-                  {active.sequence ? 'Back to workflow graph' : 'Sequence'}
+                  Sequence
                 </Button>
               )}
               {!definition && (

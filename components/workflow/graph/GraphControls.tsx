@@ -188,7 +188,7 @@ export function WorkflowRelationshipControls({
         <Button type="button" variant="outline" size="sm" className="h-8 gap-1.5 px-2">
           <SlidersHorizontal className="h-3.5 w-3.5" />
           <span>Relationships</span>
-          <span className="rounded bg-neutral-100 px-1.5 text-[10px] text-neutral-500 dark:bg-white/8 dark:text-slate-400">
+          <span className="rounded bg-(--agency-active-bg) px-1.5 text-xs tabular-nums text-(--agency-shell-text)">
             {visibleCount}/{workflowRelationshipOptions.length}
           </span>
         </Button>

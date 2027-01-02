@@ -256,6 +256,9 @@ describe('RunDetailWorkspace', () => {
     fireEvent.mouseDown(timelineTab);
     fireEvent.click(timelineTab);
 
+    const panel = await screen.findByRole('tabpanel', { name: 'Timeline' });
+    expect(timelineTab).toHaveAttribute('aria-controls', panel.id);
+    expect(panel.querySelector('#run-timeline')).toBeInTheDocument();
     expect(await screen.findByTestId('workflow-graph-canvas')).toHaveTextContent('Read-only graph');
   });
 
