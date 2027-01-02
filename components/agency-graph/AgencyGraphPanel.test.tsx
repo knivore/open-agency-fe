@@ -298,6 +298,8 @@ describe('AgencyGraphPanel', () => {
     const counts = await screen.findByRole('button', { name: /2 runs · 0 events/ });
     const canvas = screen.getByTestId('memory-force-graph-canvas');
     fireEvent.click(screen.getByRole('button', {name: 'Inspect first cluster'}));
+    // The first cluster click loads the activity drawer through React.lazy.
+    await act(() => vi.dynamicImportSettled());
     expect(await screen.findByRole('button', { name: /run-1 · completed/ })).toBeVisible();
     expect(screen.queryByRole('button', { name: /run-2 · completed/ })).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: /run-1 · completed/ }));
